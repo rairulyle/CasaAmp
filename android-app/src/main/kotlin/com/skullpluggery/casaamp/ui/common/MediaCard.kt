@@ -32,9 +32,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +64,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -75,6 +71,7 @@ import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.providers.ProviderSource
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -211,7 +208,7 @@ private fun PlayGlyph(playing: Boolean, modifier: Modifier) {
         if (playing) {
             PlayingMark()
         } else {
-            Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(playIconSize))
+            CasaIcon(icon = AppIcons.Play, contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(playIconSize))
         }
     }
 }
@@ -375,8 +372,8 @@ private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boo
     ) {
         Row(modifier = Modifier.padding(start = TextLinkRoom), verticalAlignment = Alignment.CenterVertically) {
             Text(text = title, style = CasaType.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            CasaIcon(
+                icon = AppIcons.OpensPage,
                 contentDescription = null,
                 tint = CasaTheme.colors.textSecondary,
                 modifier = Modifier.size(titleChevronSize).alpha(if (focused || showsPointerControls()) 1f else 0f),

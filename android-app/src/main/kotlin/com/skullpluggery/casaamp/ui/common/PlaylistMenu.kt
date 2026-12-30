@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -21,10 +19,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -62,7 +60,7 @@ fun PlaylistMenu(track: MediaItem, choice: PlaylistChoice, returnTo: FocusReques
                 askForNew(track, returnTo)
             },
             modifier = Modifier.focusRequester(newFocus),
-            icon = { Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(newIconSize)) },
+            icon = { CasaIcon(icon = AppIcons.Add, contentDescription = null, modifier = Modifier.size(newIconSize)) },
         )
     }
     when (val shown = playlists) {

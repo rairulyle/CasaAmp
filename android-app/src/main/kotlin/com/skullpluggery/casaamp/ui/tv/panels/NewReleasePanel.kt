@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -38,6 +35,7 @@ import com.skullpluggery.casaamp.core.update.AppRelease
 import com.skullpluggery.casaamp.core.update.NoteBlock
 import com.skullpluggery.casaamp.core.update.NotePart
 import com.skullpluggery.casaamp.core.update.noteBlocks
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -119,8 +117,8 @@ private fun NoteText(parts: List<NotePart>) {
 
 @Composable
 private fun Answers(onOpenPage: () -> Unit, onDecline: () -> Unit, openFocus: FocusRequester) = SettingRowGroup {
-    MenuRow(stringResource(R.string.release_open_page), onOpenPage, Modifier.focusRequester(openFocus)) { SettingIcon(Icons.AutoMirrored.Rounded.OpenInNew) }
-    MenuRow(stringResource(R.string.release_not_now), onDecline) { SettingIcon(Icons.Rounded.Schedule) }
+    MenuRow(stringResource(R.string.release_open_page), onOpenPage, Modifier.focusRequester(openFocus)) { SettingIcon(AppIcons.OpenLink) }
+    MenuRow(stringResource(R.string.release_not_now), onDecline) { SettingIcon(AppIcons.Later) }
 }
 
 @Preview(device = "id:tv_1080p")

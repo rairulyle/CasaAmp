@@ -19,12 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +63,7 @@ import com.skullpluggery.casaamp.core.party.partyMarkOf
 import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.QueueList
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -434,11 +429,11 @@ private fun QueueRow(
     }
 
     val rowActions = listOf(
-        RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
-        RowAction(Icons.Rounded.ArrowUpward, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
-        RowAction(Icons.Rounded.ArrowDownward, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
-        RowAction(Icons.Rounded.VerticalAlignBottom, R.string.queue_move_to_end, onMoveToEnd, enabled = moves.toEnd),
-        RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
+        RowAction(AppIcons.PlayNext, R.string.queue_play_next, onPlayNext, enabled = moves.playNext),
+        RowAction(AppIcons.MoveUp, R.string.queue_move_up, { onMove(-1) }, enabled = moves.up),
+        RowAction(AppIcons.MoveDown, R.string.queue_move_down, { onMove(1) }, enabled = moves.down),
+        RowAction(AppIcons.MoveToEnd, R.string.queue_move_to_end, onMoveToEnd, enabled = moves.toEnd),
+        RowAction(AppIcons.Close, R.string.queue_remove, onRemove),
     ) + pages
 
     MenuListRow(

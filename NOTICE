@@ -185,7 +185,7 @@ Solar Icons, the set's extension, by Hakim Saoudi
   Source: https://github.com/saoudi-h/solar-icons
   Commit: 87014b8af605efda08ea202863fbd8b75e3b759f
   Licence: for its new icons the MIT License, below; for its corrections of
-    the set's icons (heart, shuffle, repeat, refresh) CC BY 4.0, as above
+    the set's icons (heart, shuffle, repeat, refresh, playback-speed) CC BY 4.0, as above
   The icons used are in theme/icons/solar/extension/, and are converted and
   modified in the same way.
 

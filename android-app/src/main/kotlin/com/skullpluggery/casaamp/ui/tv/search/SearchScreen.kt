@@ -19,10 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -54,6 +50,7 @@ import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -289,7 +286,7 @@ private fun SearchField(
             state = query,
             focusRequester = fieldFocus,
             placeholder = stringResource(if (voice.listening) R.string.voice_listening else R.string.search_placeholder),
-            leadingIcon = Icons.Rounded.Search.takeUnless { narrow },
+            leadingIcon = AppIcons.Search.takeUnless { narrow },
             imeAction = ImeAction.Search,
             onImeAction = onSearchNow,
             doneWithAction = true,
@@ -306,7 +303,7 @@ private fun SearchField(
         if (filterable) SourceButton(source = source, onChoose = onSource, size = FieldButtonSize, iconSize = FieldButtonIconSize, modifier = button)
         if (clearable) {
             CasaIconButton(
-                icon = Icons.Rounded.Clear,
+                icon = AppIcons.Close,
                 contentDescription = stringResource(R.string.search_clear_field),
                 onClick = {
                     fieldFocus.tryRequestFocus()
@@ -335,11 +332,11 @@ private fun RecentSearches(recent: List<String>, onRecent: (String) -> Unit, onC
                 CasaPill(
                     text = query,
                     onClick = { onRecent(query) },
-                    icon = Icons.Rounded.History,
+                    icon = AppIcons.Recent,
                     modifier = Modifier.widthIn(max = recentMaxWidth).then(if (index == 0) Modifier.focusRequester(latestFocus) else Modifier),
                 )
             }
-            CasaPill(text = stringResource(R.string.search_recent_clear), onClick = onClear, icon = Icons.Rounded.Clear)
+            CasaPill(text = stringResource(R.string.search_recent_clear), onClick = onClear, icon = AppIcons.Close)
         }
     }
 }

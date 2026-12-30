@@ -17,13 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Replay30
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -33,7 +26,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +39,6 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -56,9 +47,12 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
@@ -183,11 +177,11 @@ private fun PlayerButtonState.LikeButton(size: DpSize) {
 @Composable
 private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, iconSize: Dp, container: Color = buttonFill()) {
     val (icon, label) = when (action) {
-        PlayerAction.PREVIOUS -> Icons.Rounded.FastRewind to R.string.action_previous
-        PlayerAction.SKIP_BACK -> Icons.Rounded.Replay30 to R.string.action_skip_back
+        PlayerAction.PREVIOUS -> AppIcons.Previous to R.string.action_previous
+        PlayerAction.SKIP_BACK -> AppIcons.SkipBack to R.string.action_skip_back
         PlayerAction.PLAY_PAUSE -> playPauseFace(track.isPlaying, track.showsStarting)
-        PlayerAction.SKIP_FORWARD -> Icons.Rounded.Forward30 to R.string.action_skip_forward
-        PlayerAction.NEXT -> Icons.Rounded.FastForward to R.string.action_next
+        PlayerAction.SKIP_FORWARD -> AppIcons.SkipForward to R.string.action_skip_forward
+        PlayerAction.NEXT -> AppIcons.Next to R.string.action_next
     }
     TouchButton(
         icon = icon,
@@ -206,7 +200,7 @@ internal fun MoreButton(menu: MoreMenu, size: Dp, modifier: Modifier = Modifier)
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
     TouchButton(
-        icon = Icons.Rounded.ExpandLess,
+        icon = AppIcons.Collapse,
         label = stringResource(R.string.action_more),
         onClick = menu::show,
         size = DpSize(size, size),
@@ -232,7 +226,7 @@ internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, 
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (glyph) Icon(imageVector = Icons.Rounded.Speaker, contentDescription = stringResource(R.string.action_speakers), modifier = Modifier.size(speakerIconSize))
+        if (glyph) CasaIcon(icon = AppIcons.Speaker, contentDescription = stringResource(R.string.action_speakers), modifier = Modifier.size(speakerIconSize))
         Text(text = name, style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -242,7 +236,7 @@ internal fun buttonFill(): Color = CasaTheme.colors.text.copy(alpha = BUTTON_FIL
 
 @Composable
 internal fun TouchButton(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     onClick: () -> Unit,
     size: DpSize,
@@ -261,5 +255,5 @@ internal fun TouchButton(
     border = CasaFocus.border(CasaTheme.shapes.pill),
     scale = CasaFocus.scale,
 ) {
-    Icon(imageVector = icon, contentDescription = label, tint = tint ?: LocalContentColor.current, modifier = iconModifier.givesWay(interactions).size(iconSize).align(Alignment.Center))
+    CasaIcon(icon = icon, contentDescription = label, tint = tint ?: LocalContentColor.current, modifier = iconModifier.givesWay(interactions).size(iconSize).align(Alignment.Center))
 }

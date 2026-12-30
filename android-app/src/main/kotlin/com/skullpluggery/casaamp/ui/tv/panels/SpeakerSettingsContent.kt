@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.JoinInner
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -29,6 +24,7 @@ import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SoundSettings
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -84,7 +80,7 @@ internal fun ColumnScope.SpeakerSettingsContent(
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         SettingEditRow(
-            icon = Icons.Rounded.Speaker,
+            icon = AppIcons.Speaker,
             label = stringResource(R.string.settings_speaker_name),
             value = name,
             refused = stringResource(R.string.settings_speaker_name_empty),
@@ -100,15 +96,15 @@ internal fun ColumnScope.SpeakerSettingsContent(
 @Composable
 private fun Sound(rows: SoundRows) {
     rows.settings?.normalizes?.let {
-        SettingToggle(Icons.Rounded.Equalizer, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
+        SettingToggle(AppIcons.Normalize, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
     }
     rows.crossfades?.let {
         val length = rows.settings?.crossfade
         val help = stringResource(if (it && length == CrossfadeLength.Smart) R.string.speaker_crossfade_smart else R.string.speaker_crossfade_help)
-        SettingToggle(Icons.Rounded.JoinInner, stringResource(R.string.audio_crossfade), help, it, rows.crossfade)
+        SettingToggle(AppIcons.Crossfade, stringResource(R.string.audio_crossfade), help, it, rows.crossfade)
         if (it && length is CrossfadeLength.Fixed) {
             SettingStepRow(
-                icon = Icons.Rounded.Timer,
+                icon = AppIcons.CrossfadeLength,
                 label = stringResource(R.string.speaker_crossfade_length),
                 help = stringResource(R.string.speaker_crossfade_length_help),
                 value = stringResource(R.string.speaker_crossfade_seconds, length.seconds),

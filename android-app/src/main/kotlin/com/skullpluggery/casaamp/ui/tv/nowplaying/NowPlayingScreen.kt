@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -78,6 +76,7 @@ import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -649,7 +648,7 @@ private fun speakerLabel(state: NowPlaying): String =
 private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> Unit, browseModifier: Modifier) {
     val words: @Composable () -> Unit = {
         Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
-        CasaPill(text = stringResource(R.string.now_playing_browse), onClick = onBrowse, icon = Icons.Rounded.LibraryMusic, modifier = browseModifier)
+        CasaPill(text = stringResource(R.string.now_playing_browse), onClick = onBrowse, icon = AppIcons.Library, modifier = browseModifier)
     }
     when (look) {
         NowPlayingLook.VINYL -> ArtAndColumn(

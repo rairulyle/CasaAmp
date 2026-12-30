@@ -3,21 +3,6 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.BookmarkRemove
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Podcasts
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -32,7 +17,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.EmptyItems
@@ -56,6 +40,7 @@ import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -90,13 +75,13 @@ val LocalLibraryMembers = compositionLocalOf { KnownMembers() }
 
 val LocalEmptyItems = compositionLocalOf { EmptyItems() }
 
-internal fun playNextAction(onClick: () -> Unit) = RowAction(Icons.AutoMirrored.Rounded.PlaylistPlay, R.string.action_play_next, onClick)
+internal fun playNextAction(onClick: () -> Unit) = RowAction(AppIcons.PlayNext, R.string.action_play_next, onClick)
 
-internal fun addToQueueAction(onClick: () -> Unit) = RowAction(Icons.AutoMirrored.Rounded.PlaylistAdd, R.string.action_add_to_queue, onClick)
+internal fun addToQueueAction(onClick: () -> Unit) = RowAction(AppIcons.AddToQueue, R.string.action_add_to_queue, onClick)
 
-internal fun shuffleAction(onClick: () -> Unit) = RowAction(Icons.Rounded.Shuffle, R.string.action_shuffle, onClick)
+internal fun shuffleAction(onClick: () -> Unit) = RowAction(AppIcons.Shuffle, R.string.action_shuffle, onClick)
 
-internal fun mixAction(onClick: () -> Unit) = RowAction(Icons.Rounded.AllInclusive, R.string.action_endless_mix, onClick)
+internal fun mixAction(onClick: () -> Unit) = RowAction(AppIcons.EndlessMix, R.string.action_endless_mix, onClick)
 
 private fun likeAction(liked: Boolean, onClick: () -> Unit) = RowAction(likeIcon(liked), likeLabel(liked), onClick, staysOpen = true)
 
@@ -104,7 +89,7 @@ private fun dislikeAction(disliked: Boolean, onClick: () -> Unit) =
     RowAction(dislikeIcon(disliked), if (disliked) R.string.action_remove_dislike else R.string.action_dislike, onClick, staysOpen = true)
 
 private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = RowAction(
-    icon = Icons.Rounded.LibraryAdd,
+    icon = AppIcons.AddToPlaylist,
     label = R.string.action_add_to_playlist,
     menu = { close ->
         PlaylistMenu(track, playlists, onDone = close)
@@ -112,8 +97,8 @@ private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = R
 )
 
 private fun markAction(mark: PlayedMark, onClick: () -> Unit) = when (mark) {
-    PlayedMark.PLAYED -> RowAction(Icons.Rounded.CheckCircleOutline, R.string.action_mark_played, onClick)
-    PlayedMark.UNPLAYED -> RowAction(Icons.Rounded.RadioButtonUnchecked, R.string.action_mark_unplayed, onClick)
+    PlayedMark.PLAYED -> RowAction(AppIcons.MarkPlayed, R.string.action_mark_played, onClick)
+    PlayedMark.UNPLAYED -> RowAction(AppIcons.MarkUnplayed, R.string.action_mark_unplayed, onClick)
 }
 
 @get:StringRes
@@ -126,9 +111,9 @@ private val Removal.question: Int
     }
 
 private fun libraryAction(item: MediaItem, inLibrary: Boolean, actions: MediaActions) = if (inLibrary) {
-    RowAction(Icons.Rounded.BookmarkRemove, R.string.action_remove_from_library, { actions.removeFromLibrary(item) }, confirm = item.removal.question)
+    RowAction(AppIcons.RemoveFromLibrary, R.string.action_remove_from_library, { actions.removeFromLibrary(item) }, confirm = item.removal.question)
 } else {
-    RowAction(Icons.Rounded.BookmarkAdd, R.string.action_add_to_library, { actions.addToLibrary(item) })
+    RowAction(AppIcons.AddToLibrary, R.string.action_add_to_library, { actions.addToLibrary(item) })
 }
 
 /* What is known of an item besides its likes, for what its menu offers to change. `inLibrary` is null for what the library
@@ -147,20 +132,20 @@ internal fun standingActions(item: MediaItem, standing: ItemStanding, actions: M
         listOfNotNull(standing.inLibrary?.let { libraryAction(item, it, actions) })
 
 private fun writeTagAction(item: MediaItem, write: (MediaItem) -> Unit): RowAction? =
-    encodePlayTag(PlayTag(item = item.uri))?.let { RowAction(Icons.Rounded.Nfc, R.string.action_write_tag, onClick = { write(item) }) }
+    encodePlayTag(PlayTag(item = item.uri))?.let { RowAction(AppIcons.Tag, R.string.action_write_tag, onClick = { write(item) }) }
 
 internal fun pageActions(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): List<RowAction> = listOfNotNull(
     track.albumPage?.takeUnless { page?.mediaType == MediaType.ALBUM }
-        ?.let { RowAction(Icons.Rounded.Album, R.string.action_go_to_album, onClick = { open(it) }) },
+        ?.let { RowAction(AppIcons.Album, R.string.action_go_to_album, onClick = { open(it) }) },
     track.artistPage?.takeUnless { page?.isSameItemAs(it) == true }
-        ?.let { RowAction(Icons.Rounded.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
+        ?.let { RowAction(AppIcons.Person, R.string.action_go_to_artist, onClick = { open(it) }) },
     track.podcastPage?.takeUnless { page?.mediaType == MediaType.PODCAST }
-        ?.let { RowAction(Icons.Rounded.Podcasts, R.string.action_go_to_podcast, onClick = { open(it) }) },
+        ?.let { RowAction(AppIcons.Podcast, R.string.action_go_to_podcast, onClick = { open(it) }) },
 )
 
 private fun trackPageAction(track: MediaItem, page: MediaItem?, open: (MediaItem) -> Unit): RowAction? =
     track.trackPage?.takeUnless { page?.isSameItemAs(it) == true }
-        ?.let { RowAction(Icons.Rounded.MusicNote, R.string.action_go_to_track, onClick = { open(it) }) }
+        ?.let { RowAction(AppIcons.Track, R.string.action_go_to_track, onClick = { open(it) }) }
 
 /* What an item's page shows beside Play, and leads the actions of its card or row. None for an item with nothing to play. */
 internal fun playActions(item: MediaItem, playable: Boolean, playNext: () -> Unit, addToQueue: () -> Unit, shuffle: () -> Unit): List<RowAction> {
@@ -241,7 +226,7 @@ internal fun ColumnScope.ActionMenu(actions: List<RowAction>, close: () -> Unit)
                 }
             },
             modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier).onFocusChanged { if (!it.isFocused) confirming.drop() },
-            icon = { Icon(imageVector = action.icon, contentDescription = null, modifier = Modifier.size(menuIconSize)) },
+            icon = { CasaIcon(icon = action.icon, contentDescription = null, modifier = Modifier.size(menuIconSize)) },
         )
     }
 }

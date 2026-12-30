@@ -25,23 +25,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Input
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.IndeterminateCheckBox
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +44,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -85,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -103,9 +84,12 @@ import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -211,7 +195,7 @@ fun SpeakersPanel(
         action = {
             val back = if (party != null) ({ actions.showParty(false) }) else actions.closeSettings
             if ((party != null || configured != null) && showsPointerControls()) {
-                CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), back, TouchTarget, touchIconSize)
+                CasaIconButton(AppIcons.Back, stringResource(R.string.action_back), back, TouchTarget, touchIconSize)
             }
             if (partyOffered && party == null && configured == null) {
                 CasaPill(
@@ -437,16 +421,16 @@ private fun SpeakerCard(
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
                     ) {
                         if (entry.canReceiveQueue) {
-                            SpeakerAction(R.string.speaker_move_here, Icons.AutoMirrored.Rounded.Input, rowFocus) {
+                            SpeakerAction(R.string.speaker_move_here, AppIcons.MoveHere, rowFocus) {
                                 rowFocus.requestFocus()
                                 actions.moveQueueTo(id)
                             }
                         }
                         if (settingsOffered) {
-                            SpeakerAction(R.string.nav_settings, Icons.Rounded.Settings, rowFocus) { actions.openSettings(id) }
+                            SpeakerAction(R.string.nav_settings, AppIcons.Settings, rowFocus) { actions.openSettings(id) }
                         }
                         writeTag?.let { write ->
-                            SpeakerAction(R.string.action_write_tag, Icons.Rounded.Nfc, rowFocus) { write(player) }
+                            SpeakerAction(R.string.action_write_tag, AppIcons.Tag, rowFocus) { write(player) }
                         }
                     }
                 }
@@ -479,7 +463,7 @@ private class RowControls(val row: FocusRequester) {
 
 /* One that goes while it has focus stays until the row has taken that. */
 @Composable
-private fun RowControl(shown: Boolean, icon: ImageVector, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun RowControl(shown: Boolean, icon: AppIcon, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(shown) { if (!shown && focused) rowFocus.requestFocus() }
     if (!shown && !focused) return
@@ -491,17 +475,17 @@ private fun RowControl(shown: Boolean, icon: ImageVector, label: String, rowFocu
         border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
     ) {
-        Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(touchIconSize).align(Alignment.Center))
+        CasaIcon(icon = icon, contentDescription = label, modifier = Modifier.size(touchIconSize).align(Alignment.Center))
     }
 }
 
 @StringRes
 private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlaying, entry.showsStarting).second
 
-private fun playPauseIcon(entry: SpeakerRow): ImageVector = playPauseFace(entry.isPlaying, entry.showsStarting).first
+private fun playPauseIcon(entry: SpeakerRow): AppIcon = playPauseFace(entry.isPlaying, entry.showsStarting).first
 
 @Composable
-private fun SpeakerAction(@StringRes label: Int, icon: ImageVector, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(
+private fun SpeakerAction(@StringRes label: Int, icon: AppIcon, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(
     text = stringResource(label),
     onClick = onClick,
     modifier = Modifier.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
@@ -548,11 +532,11 @@ private fun GroupChoiceCard(choice: GroupChoice, leaderName: String, onToggle: (
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = when (choice.membership) {
-                    Membership.IN, Membership.FIXED -> Icons.Rounded.CheckBox
-                    Membership.OUT -> Icons.Rounded.CheckBoxOutlineBlank
-                    Membership.JOINING, Membership.LEAVING -> Icons.Rounded.IndeterminateCheckBox
+            CasaIcon(
+                icon = when (choice.membership) {
+                    Membership.IN, Membership.FIXED -> AppIcons.Checked
+                    Membership.OUT -> AppIcons.Unchecked
+                    Membership.JOINING, Membership.LEAVING -> AppIcons.Changing
                 },
                 contentDescription = null,
                 tint = when (choice.membership) {
@@ -601,16 +585,19 @@ private fun ThisTvCard(row: ThisTvRow, rowFocus: FocusRequester, onRetry: () -> 
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SpeakerIcon(group = false, tint = CasaTheme.colors.textTertiary)
+            SpeakerIcon(group = false, selected = false, tint = CasaTheme.colors.textTertiary)
             SpeakerLabels(name = row.name, status = stringResource(row.status), available = false, isOwn = true, focused = focused, statusLines = Int.MAX_VALUE)
         }
     }
 }
 
 @Composable
-private fun SpeakerIcon(group: Boolean, tint: Color) {
-    Icon(
-        imageVector = if (group) Icons.Rounded.SpeakerGroup else Icons.Rounded.Speaker,
+private fun SpeakerIcon(group: Boolean, selected: Boolean, tint: Color) {
+    CasaIcon(
+        icon = when {
+            group -> if (selected) AppIcons.SpeakerGroupSelected else AppIcons.SpeakerGroup
+            else -> if (selected) AppIcons.SpeakerSelected else AppIcons.Speaker
+        },
         contentDescription = null,
         tint = tint,
         modifier = Modifier.size(speakerIconSize),
@@ -684,6 +671,7 @@ private fun SpeakerRowContent(
     ) {
         SpeakerIcon(
             group = entry.followerCount > 0,
+            selected = entry.selected,
             tint = when {
                 !player.available -> CasaTheme.colors.textTertiary
                 entry.selected -> CasaTheme.colors.accent
@@ -694,8 +682,8 @@ private fun SpeakerRowContent(
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
             /* First, so that it takes room from this row's name alone and the levels stay under each other. */
             if (entry.selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
+                CasaIcon(
+                    icon = AppIcons.Check,
                     contentDescription = stringResource(R.string.speaker_selected),
                     tint = CasaTheme.colors.accent,
                     modifier = Modifier.size(controlIconSize),
@@ -717,7 +705,7 @@ private fun SpeakerRowContent(
             }
             RowControl(
                 shown = player.available,
-                icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                icon = if (expanded) AppIcons.Collapse else AppIcons.Expand,
                 label = stringResource(R.string.action_more),
                 rowFocus = controls.row,
                 onClick = onExpand,
@@ -736,8 +724,8 @@ internal fun CompactVolume(level: Int?, muted: Boolean, style: TextStyle = CasaT
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+        CasaIcon(
+            icon = if (muted) AppIcons.Muted else AppIcons.Volume,
             contentDescription = stringResource(if (muted) R.string.speaker_muted else R.string.speaker_volume),
             tint = if (muted) CasaTheme.colors.error else CasaTheme.colors.textTertiary,
             modifier = Modifier.size(pillIconSize),
@@ -775,7 +763,7 @@ private fun VolumeControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ControlButton(
-            icon = Icons.Rounded.Remove,
+            icon = AppIcons.Remove,
             label = R.string.speaker_volume_down,
             onClick = { onStep(false) },
             repeats = true,
@@ -783,14 +771,14 @@ private fun VolumeControls(
         )
         VolumeLevel(level = level, muted = muted, onChange = onChange, modifier = Modifier.weight(1f))
         ControlButton(
-            icon = Icons.Rounded.Add,
+            icon = AppIcons.Add,
             label = R.string.speaker_volume_up,
             onClick = { onStep(true) },
             repeats = true,
         )
         onToggleMuted?.let {
             ControlButton(
-                icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                icon = if (muted) AppIcons.Muted else AppIcons.Volume,
                 label = if (muted) R.string.speaker_unmute else R.string.speaker_mute,
                 onClick = it,
                 tint = if (muted) CasaTheme.colors.error else null,
@@ -875,7 +863,7 @@ internal fun volumeButtonSize(layout: WindowLayout): Dp = if (layout.television)
 
 @Composable
 private fun ControlButton(
-    icon: ImageVector,
+    icon: AppIcon,
     @StringRes label: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

@@ -1,26 +1,23 @@
 package com.skullpluggery.casaamp.ui.common
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.AskedMusic
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayWaitTest {
@@ -56,9 +53,9 @@ class PlayWaitTest {
 
     @Test
     fun aButtonOffersNoPauseOnceTheWaitShows() {
-        assertEquals(Icons.Rounded.HourglassEmpty to R.string.playback_starting, playPauseFace(isPlaying = true, showsStarting = true))
-        assertEquals(Icons.Rounded.Pause to R.string.action_pause, playPauseFace(isPlaying = true, showsStarting = false))
-        assertEquals(Icons.Rounded.PlayArrow to R.string.action_play, playPauseFace(isPlaying = false, showsStarting = false))
+        assertEquals(AppIcons.Starting to R.string.playback_starting, playPauseFace(isPlaying = true, showsStarting = true))
+        assertEquals(AppIcons.Pause to R.string.action_pause, playPauseFace(isPlaying = true, showsStarting = false))
+        assertEquals(AppIcons.Play to R.string.action_play, playPauseFace(isPlaying = false, showsStarting = false))
     }
 
     @Test

@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -68,6 +64,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -334,7 +331,7 @@ internal fun TopCorner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         onBack?.let {
-            CasaIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), it, size = TouchTarget, iconSize = backIconSize, modifier = Modifier.padding(start = CasaSpace.small))
+            CasaIconButton(AppIcons.Back, stringResource(R.string.action_back), it, size = TouchTarget, iconSize = backIconSize, modifier = Modifier.padding(start = CasaSpace.small))
         }
         Box(modifier = Modifier.weight(1f)) {
             title?.let {

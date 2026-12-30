@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,6 +34,7 @@ import com.skullpluggery.casaamp.core.diagnostics.LogLine
 import com.skullpluggery.casaamp.core.diagnostics.RoundTrip
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -83,7 +82,7 @@ private fun DiagnosticsScreen(sections: List<DiagnosticsSection>, log: List<LogL
         action = onShare?.let { share ->
             { modifier ->
                 SettingRowGroup(modifier = modifier) {
-                    SettingRow(icon = Icons.Rounded.Share, label = stringResource(R.string.diagnostics_share), onClick = share)
+                    SettingRow(icon = AppIcons.Share, label = stringResource(R.string.diagnostics_share), onClick = share)
                 }
             }
         },

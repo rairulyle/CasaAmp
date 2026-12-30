@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,11 +24,12 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.VolumeGlyph
@@ -88,8 +86,8 @@ internal fun VolumeSlider(target: VolumeTarget, bar: Dp, onMove: (by: Int) -> Un
     ) {
         Row(modifier = Modifier.height(TouchTarget).padding(end = CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(VolumeGlyph, TouchTarget).tappable(remember { MutableInteractionSource() }, target.canMute, onMute), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (target.muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                CasaIcon(
+                    icon = if (target.muted) AppIcons.Muted else AppIcons.Volume,
                     contentDescription = stringResource(if (target.muted) R.string.speaker_unmute else R.string.speaker_mute),
                     tint = if (target.muted) CasaTheme.colors.error else CasaTheme.colors.textSecondary,
                     modifier = Modifier.size(glyphSize),

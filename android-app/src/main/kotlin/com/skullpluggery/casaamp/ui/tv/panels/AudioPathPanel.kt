@@ -21,10 +21,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.AudioPath
@@ -78,6 +73,7 @@ import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -85,6 +81,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.AnchoredMenu
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.PathChange
@@ -99,11 +96,11 @@ import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.shortNumber
-import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.tierLabel
 
 private val verdictStarSize = 30.dp
 private val changeStarSize = 18.dp
@@ -206,7 +203,7 @@ private fun LinkRow(action: PathFixAction, onFix: (PathFix) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text = action.label, style = CasaType.body, color = CasaTheme.colors.text, modifier = Modifier.weight(1f))
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(changeStarSize))
+        CasaIcon(AppIcons.OpensPage, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(changeStarSize))
     }
 }
 
@@ -247,7 +244,7 @@ private fun RatingStar(fill: Float) {
 
 @Composable
 private fun Star(size: Dp, color: Color, modifier: Modifier = Modifier) =
-    Icon(imageVector = Icons.Rounded.Star, contentDescription = null, tint = color, modifier = modifier.size(size))
+    CasaIcon(icon = AppIcons.Star, contentDescription = null, tint = color, modifier = modifier.size(size))
 
 @Composable
 private fun Quality(quality: QualityClass) = when (quality) {
@@ -292,7 +289,7 @@ private fun Changes(changes: List<PathChange>, inset: Dp, onFix: (PathFix) -> Un
 @Composable
 private fun FixArrow(shown: Boolean) {
     Box(modifier = Modifier.size(changeStarSize)) {
-        if (shown) Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = CasaTheme.colors.textSecondary)
+        if (shown) CasaIcon(AppIcons.Expand, contentDescription = null, tint = CasaTheme.colors.textSecondary)
     }
 }
 

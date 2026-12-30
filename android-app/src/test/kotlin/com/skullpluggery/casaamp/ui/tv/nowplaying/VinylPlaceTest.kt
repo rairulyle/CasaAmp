@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.TurntablePlace
-import com.skullpluggery.casaamp.theme.placeIn
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
@@ -18,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VinylPlaceTest {
+    private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
     private val bars = Edges(top = 24.dp, bottom = 24.dp)
     private val phone = WindowLayout(411.dp, 914.dp, television = false, insets = bars)
     private val sideways = WindowLayout(914.dp, 411.dp, television = false, insets = Edges(start = 52.dp, top = 24.dp, end = 24.dp, bottom = 24.dp))
@@ -36,12 +36,12 @@ class VinylPlaceTest {
 
     private val everywhere = touched + television
 
-    private fun WindowLayout.place(): TurntablePlace = vinylPlace.fit.placeIn(vinylRoom(), Density(1f))
+    private fun WindowLayout.place(): TurntablePlace = vinylPlace.turntable(Density(1f))
 
     private fun Rect.within(other: Rect) = other.inflate(0.5f).let { left >= it.left && top >= it.top && right <= it.right && bottom <= it.bottom }
 
     /* Of the section, what no bar and no cutout takes. */
-    private fun WindowLayout.clear() = Rect(maxOf(0f, insets.start.value), insets.top.value, vinylRoom().width, vinylRoom().height)
+    private fun WindowLayout.clear() = Rect(maxOf(0f, insets.start.value), insets.top.value, vinylPlace.section.width.value, vinylPlace.section.height.value)
 
     @Test fun theArmIsWholeAndClearOfTheSystemEverywhere() = everywhere.forEach { layout ->
         assertTrue(layout.place().arm.within(layout.clear()), "${layout.place().arm} in $layout")
@@ -52,8 +52,34 @@ class VinylPlaceTest {
         .flatMap { listOf(it, it.copy(fontScale = 1.3f, textScale = SystemText(1.3f))) }
         .map { it.keepingCardRoom(NowPlayingLook.VINYL, canHaveLyrics = true, lyricsOn = true) }
 
+    private fun WindowLayout.deck(actions: List<PlayerAction> = music) = vinylDeck(primaryPlace(NowPlayingLook.VINYL, actions, this))
+
+    private val steps = listOf(0f, 0.25f, 0.6f, 1f)
+
+    /* Wherever it is on its way between the buttons' two states. */
+    private fun WindowLayout.ways() = deck().let { deck -> steps.map { deck.turntable(it, Density(1f)) } }
+
+    @Test fun theArmStaysWholeWhileTheTurntableGrows() = (everywhere + phones).forEach { layout ->
+        val clear = layout.clear().let { it.copy(right = layout.deck().grown.section.width.value) }
+        layout.ways().forEach { assertTrue(it.arm.within(clear), "${it.arm} in $clear of $layout") }
+    }
+
+    @Test fun withoutTheButtonsTheRecordIsNeverSmallerAndKeepsItsLabelInTheWindow() = (everywhere + phones).forEach { layout ->
+        val sizes = layout.ways().map { it.record.width }
+        assertEquals(sizes.sorted(), sizes, "$layout")
+        assertTrue(layout.ways().last().label.center.x > 0f, "$layout")
+    }
+
+    @Test fun theRecordGrowsWhereTheButtonsLeaveItRoom() {
+        fun growth(layout: WindowLayout) = layout.ways().let { it.last().record.width / it.first().record.width }
+        listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, Folds.ultraWide, Folds.ultraUpright, Folds.wide, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach {
+            assertTrue(growth(it) > 1.04f, "${growth(it)} in $it")
+        }
+        assertEquals(1f, growth(laptop), 1e-3f)
+    }
+
     @Test fun theArmAndTheRecordHaveOneScaleEverywhere() {
-        val ratios = (everywhere + phones).map { it.place().run { arm.height / record.height } }
+        val ratios = (everywhere + phones).flatMap { it.ways() + it.place() }.map { it.run { arm.height / record.height } }
         assertEquals(ratios.min(), ratios.max(), 1e-3f)
     }
 
@@ -84,11 +110,10 @@ class VinylPlaceTest {
 
     /* At rest the arm hangs down at the right, and while music plays its head goes over the record. */
     @Test fun noPillStandsOnTheArmWhereverItIs() {
-        val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
         (touched + phones).filter { it.artAbove && it.laptop == null }.forEach { layout ->
             listOf(music, PlayerAction.entries).forEach { actions ->
                 val plan = columnPlan(NowPlayingLook.VINYL, actions, layout)
-                val top = layout.height - layout.edges.bottom - layout.barHeight(plan.words, plan.speaker) - layout.pillsAndWords(plan.place, plan.words, plan.qualityBelow)
+                val top = layout.height - layout.edges.bottom - layout.blockHeight(plan.place, plan.words, plan.speaker, plan.qualityBelow)
                 assertTrue(top.value >= layout.place().arm.bottom, "a pill at $top on ${layout.place().arm} in $layout")
                 assertTrue(top.value >= layout.place().label.center.y, "$layout")
             }

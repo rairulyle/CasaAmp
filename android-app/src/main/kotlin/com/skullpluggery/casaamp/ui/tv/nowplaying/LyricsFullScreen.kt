@@ -93,6 +93,7 @@ import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
+import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -202,7 +203,9 @@ fun WithLyrics(
         snapshotFlow { stage.open }.drop(1).collect { choice.moved(it, offered) }
     }
     val playersLayout = layout.keepingCardRoom(look, canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on)
-    WithTravelingCover(stage, look, playersLayout, track?.artUrl(ArtSize.S1024), track?.playingItem.placeholder) {
+    val place = primaryPlace(look, track?.transportActions.orEmpty(), playersLayout)
+    val deck = remember(playersLayout, place) { playersLayout.vinylDeck(place) }
+    WithTravelingCover(stage, look, playersLayout, deck, track?.artUrl(ArtSize.S1024), track?.playingItem.placeholder) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,

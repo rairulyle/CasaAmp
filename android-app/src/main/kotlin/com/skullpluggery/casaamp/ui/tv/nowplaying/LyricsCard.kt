@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,8 +59,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -68,6 +71,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -79,14 +83,16 @@ import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
-private val cardMaxWidth = 600.dp
-private val lineStart = 18.dp
+internal val cardMaxWidth = 600.dp
+internal val lineStart = 18.dp
+internal val lineEnd = 10.dp
+internal val lineGap = 12.dp
 private val lineFade = 18.dp
 private const val QUIET_ALPHA = 0.55f
 internal val cardLineStyle = CasaType.rowTitle.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
 
-
-private val lyricsCardRoom = TouchTarget
+/* The card of one line. */
+internal val lyricsCardRoom = TouchTarget
 internal val lyricsCardTakes = lyricsCardRoom + CasaSpace.small
 
 internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): ClosedFloatingPointRange<Float> {
@@ -98,9 +104,10 @@ internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): 
 /* The player with the card's room taken from it counts that as the system's. */
 internal fun WindowLayout.withLyricsCard(): WindowLayout = copy(insets = insets.copy(bottom = insets.bottom + lyricsCardTakes), lyricsCard = lyricsCardTakes)
 
-/* One line of the lyrics at the bottom of the player. A press or a pull upwards opens them all. */
+/* The lyrics at the bottom of the player: one line of them, or where the player's column has the room for more, as many as
+   fit in `linesWidth`. A press or a pull upwards opens them all. `place` is its own in the window. */
 @Composable
-internal fun LyricsCard(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, position: () -> Double) {
+internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, linesWidth: Dp?, place: () -> DpRect) {
     DisposableEffect(stage) {
         stage.cardStands = true
         onDispose { stage.cardStands = false }
@@ -112,12 +119,12 @@ internal fun LyricsCard(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, positi
     Box(
         modifier = Modifier
             .layout { measurable, constraints ->
-                val column = stage.column ?: Rect(layout.textEdges.start.toPx(), 0f, constraints.maxWidth - layout.textEdges.end.toPx(), 0f)
-                val across = cardAcross(column.left, column.right, cardMaxWidth.toPx())
-                val height = (layout.insets.bottom - CasaSpace.small).roundToPx()
-                val card = measurable.measure(Constraints.fixed((across.endInclusive - across.start).toInt().coerceAtLeast(0), height))
-                layout(constraints.maxWidth, constraints.maxHeight) { card.place(across.start.toInt(), constraints.maxHeight - height) }
+                val at = place()
+                val top = at.top.roundToPx().coerceAtMost(constraints.maxHeight)
+                val card = measurable.measure(Constraints.fixed(at.width.roundToPx().coerceAtLeast(0), constraints.maxHeight - top))
+                layout(constraints.maxWidth, constraints.maxHeight) { card.place(at.left.roundToPx(), top) }
             }
+            .onPlaced { stage.cardPart = it }
             .lyricsPart(stage) { stage.card = it }
             .pulledUp(stage)
             .drawBehind { if (stage.progress == 0f) drawLyricsCard(pastTheEdge(Rect(Offset.Zero, size)), lyricsCardCorner.toPx(), colors.text) },
@@ -131,7 +138,11 @@ internal fun LyricsCard(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, positi
             modifier = Modifier.okOrLooks(stage::show).fillMaxSize().focusRequester(stage.cardFocus).semantics { contentDescription = label },
         ) {}
         /* Over the surface, which would cut the line as it flies out of it, and which rises when it has focus. */
-        CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))
+        if (linesWidth == null) {
+            CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))
+        } else {
+            CardLines(stage, look, lyrics, shiftMs, position, linesWidth, Modifier.zIndex(1f).fillMaxSize().padding(start = lineStart, bottom = layout.withoutLyricsCard.edges.bottom))
+        }
     }
 }
 
@@ -182,7 +193,7 @@ private fun CardLine(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, position:
             contentAlignment = Alignment.CenterStart,
             label = "cardLine",
             modifier = modifier
-                .lyricsPart(stage) { stage.cardLine = it.centerLeft }
+                .lineOnCard(stage)
                 .graphicsLayer { flyToPage(stage, pivot = Offset(0f, size.height / 2), cardToPage = CARD_TO_PAGE) }
                 .clipToBounds(),
         ) { (from, shown) ->

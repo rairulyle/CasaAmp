@@ -118,7 +118,8 @@ internal val TelevisionInsets = Edges(bottom = CasaSpace.edgeVertical - CasaSpac
    only what the lyrics' card has to clear counts.
    `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track.
    `textScale` is the system's own scale, which enlarges small text more than large; without it all text grows by `fontScale`.
-   `deck` is whether now playing shows its turntable. */
+   `deck` is whether now playing shows its turntable. `pillsTake` is what its buttons, in a column at the end, leave the text
+   beside them less of its column's width. */
 @Immutable
 data class WindowLayout(
     val width: Dp,
@@ -130,6 +131,7 @@ data class WindowLayout(
     val lyricsCard: Dp = 0.dp,
     val textScale: Density? = null,
     val deck: Boolean = true,
+    val pillsTake: Dp = 0.dp,
 ) {
     val book = hinge?.takeIf { it.upright }
     val laptop = hinge?.takeUnless { it.upright }
@@ -229,12 +231,13 @@ data class WindowLayout(
     private val halfRoom get() = if (laptop != null) height - laptop.end - CasaSpace.medium - edges.bottom else height - edges.top - edges.bottom
     val columnRoom: Dp
         get() = if (laptop == null && artAbove && artShown) halfRoom - artMaxHeight - CasaSpace.medium else halfRoom
-    val columnWidth: Dp
+    val columnStart: Dp
         get() = when {
-            book != null -> width - book.end - CasaSpace.large - textEdges.end
-            laptop != null || artAbove || !artShown -> width - textEdges.start - textEdges.end
-            else -> width - (if (deckInHalf) width / 2 + besideDeck else artMaxWidth) - CasaSpace.large - textEdges.end
+            book != null -> book.end + CasaSpace.large
+            laptop != null || artAbove || !artShown -> textEdges.start
+            else -> (if (deckInHalf) width / 2 + besideDeck else artMaxWidth) + CasaSpace.large
         }
+    val columnWidth: Dp get() = width - columnStart - textEdges.end - pillsTake
 
     /* Under the system's bar, or in a TV's margin: where now playing's handle begins, and where a list over it may. */
     val handleTop get() = if (television) edges.top - CasaSpace.small else insets.top

@@ -1,37 +1,75 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.ArmEnds
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.TurntableFit
+import com.skullpluggery.casaamp.theme.TurntablePlace
 import com.skullpluggery.casaamp.theme.heightFor
+import com.skullpluggery.casaamp.theme.lerp
+import com.skullpluggery.casaamp.theme.placeIn
+import com.skullpluggery.casaamp.theme.widthFor
 import com.skullpluggery.casaamp.ui.common.WindowLayout
-import com.skullpluggery.casaamp.ui.common.besideDeck
 
-/* The section that the turntable fills, up to the window's edges and to the text, and how. */
-internal class VinylPlace(val fit: TurntableFit, val modifier: Modifier)
+/* The section that the turntable fills, from the window's top corner to the text, and how. */
+internal data class VinylPlace(val fit: TurntableFit, val section: DpSize) {
+    fun turntable(density: Density): TurntablePlace = fit.placeIn(with(density) { section.toSize() }, density)
+}
+
+/* The turntable while the buttons show, and `grown` into the room they leave: beside the text up to the window's top, where
+   the sheet's handle goes with them, and as far to the side as a column of pills was wide; above the text down to the words. */
+internal class VinylDeck(val shown: VinylPlace, val grown: VinylPlace) {
+    /* How far the text moves aside for it. */
+    val aside: Dp get() = grown.section.width - shown.section.width
+
+    fun turntable(rest: Float, density: Density): TurntablePlace = lerp(shown.turntable(density), grown.turntable(density), rest)
+}
+
+internal fun WindowLayout.vinylDeck(place: PrimaryPlace): VinylDeck {
+    val shown = vinylPlace
+    val grown = when {
+        laptop != null -> shown
+        artAbove -> vinylColumn.let { column ->
+            val room = (height - belowBar - armGap * 2 - columnIn(column.place).heightOf(column.words) - edges.bottom) / ArmEnds
+            val turntable = room.coerceIn(column.turntable, maxOf(column.turntable, vinylInFull * PAST_THE_EDGE))
+            shown.copy(fit = shown.fit.copy(bottom = height - belowBar - turntable, larger = PAST_THE_EDGE))
+        }
+        else -> {
+            val fit = shown.fit.copy(top = belowBar)
+            val aside = if (book == null && place == PrimaryPlace.StackBeside) (fit.widthFor(height) - shown.section.width).coerceIn(0.dp, PillsWidth + BesideGap) else 0.dp
+            VinylPlace(fit, shown.section.copy(width = shown.section.width + aside))
+        }
+    }
+    return VinylDeck(shown, grown)
+}
+
+/* A record that already fills the window's width can still grow a little past the edge: more, and its label would leave the
+   window. */
+private const val PAST_THE_EDGE = 1.12f
 
 /* The lyrics' card stands under the text, so a turntable beside the text keeps its size. One above the text has the whole
    window: the buttons and the words float over its lower part. */
 internal val WindowLayout.vinylPlace: VinylPlace
     get() {
-        fun beside(section: Dp) = TurntableFit(textBelow = false, top = if (section > width / 2 - handleLength / 2) belowHandle else belowBar, bottom = if (television) 0.dp else armMargin)
+        fun beside(section: Dp) = VinylPlace(TurntableFit(textBelow = false, top = if (section > width / 2 - handleLength / 2) belowHandle else belowBar, bottom = if (television) 0.dp else armMargin), DpSize(section, height))
         return when {
-            deckInHalf -> VinylPlace(beside(width / 2), Modifier.padding(end = besideDeck).width(width / 2).fillMaxHeight())
-            laptop != null -> VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = armMargin * 2 - CasaSpace.medium), Modifier.fillMaxSize())
-            book != null -> VinylPlace(beside(book.start), Modifier.fillMaxSize())
-            artAbove -> vinylColumn.let { VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = height - belowBar - it.turntable, text = height - edges.bottom - barHeight(it.words, it.speaker) - heightOf(it.words)), Modifier.fillMaxSize()) }
-            else -> VinylPlace(beside(artMaxWidth), Modifier.width(artMaxWidth).fillMaxHeight())
+            deckInHalf -> beside(width / 2)
+            laptop != null -> VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = armMargin * 2 - CasaSpace.medium), DpSize(width, laptop.start))
+            book != null -> beside(book.start)
+            artAbove -> vinylColumn.let { VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = height - belowBar - it.turntable, text = height - edges.bottom - columnIn(it.place).run { barHeight(it.words, it.speaker) + heightOf(it.words) }), DpSize(width, height)) }
+            else -> beside(artMaxWidth)
         }
     }
+
+/* Whether a window has room for a turntable besides the text. */
+internal val WindowLayout.vinylShown: Boolean get() = if (artAbove && laptop == null) vinylAbove else artShown
+
+/* Where the turntable's arm ends above the text, with a gap under it. */
+internal fun WindowLayout.underArm(turntable: Dp): Dp = belowBar + turntable * ArmEnds + armGap
 
 private val armMargin = CasaSpace.small
 
@@ -84,7 +122,7 @@ internal val WindowLayout.vinylRow: VinylColumn
     }
 
 private fun WindowLayout.vinylColumn(place: PrimaryPlace, words: ColumnWords, speaker: Boolean): VinylColumn {
-    val under = armGap + pillsAndWords(place, words) + barHeight(words, speaker) + edges.bottom
+    val under = armGap + blockHeight(place, words, speaker) + edges.bottom
     return VinylColumn(place, words, speaker, turntable = ((height - belowBar - under) / ArmEnds).coerceIn(0.dp, vinylInFull))
 }
 

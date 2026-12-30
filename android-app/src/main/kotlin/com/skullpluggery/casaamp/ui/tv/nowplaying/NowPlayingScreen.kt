@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,17 +13,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +38,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -46,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -80,14 +85,15 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.Turntable
-import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -103,6 +109,7 @@ import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextFit
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
+import com.skullpluggery.casaamp.ui.common.TrackTitleFitsOneLine
 import com.skullpluggery.casaamp.ui.common.besideDeck
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
@@ -221,14 +228,20 @@ fun NowPlayingScreen(
         val speakerLine: @Composable (Modifier, Boolean) -> Unit = { placed, glyph -> SpeakerLine(speakerName, speakerAvailable, openSpeakers, placed.focusRequester(speakerFocus), glyph) }
         if (track != null) {
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
-            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume).ColumnLayout(look, cardEase)
+            val carded = lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)
+            val taken = LocalPlayerControls.current.onceLeftAlone(carded)
+            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume)
+                .ColumnLayout(look, cardEase, withLyrics = taken) { stand, places, comes ->
+                    if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
+                        LyricsCard(lyricsStage, look, lyrics.lyrics, lyrics.shiftMs, position, linesWidth = stand.linesWidth.takeIf { stand.lyricsFill }, place = places)
+                    }
+                }
         } else {
             /* Beside a turntable in the window's half, under the words and not over its edge. */
             val besideArt = if (look == NowPlayingLook.VINYL && layout.deckInHalf) layout.width / 2 + besideDeck else 0.dp
             speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true)
             MoreButton(more, DpSize(MoreSize, MoreSize), Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
-        if (lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
         SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop))
         val back = listOf(more.focus)
         MoreActions(
@@ -308,146 +321,104 @@ private class TrackView(
     fun speaker(plan: ColumnPlan): FocusRequester = if (plan.speaker) speakerFocus else FocusRequester.Default
 }
 
-/* The artwork's place in the column arrangement: at the left, or above in an upright window. A cover is drawn behind the
-   whole arrangement and leaves its place empty. */
+/* The artwork, and over the whole window the column with the text and the controls (`ColumnStand`). A cover is drawn behind
+   both and leaves its place empty. `card` stands with the column: it gets its place for how far the lyrics have come. */
 @Composable
-private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
+private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, withLyrics: Boolean, card: @Composable (ColumnStand, () -> DpRect, State<Float>) -> Unit) {
     val layout = LocalWindowLayout.current
-    val (start, top, end, bottom) = layout.textEdges
-    val vinyl = when (look) {
+    val density = LocalDensity.current
+    val travel = LocalCoverTravel.current
+    val controls = LocalPlayerControls.current
+    val rest = { controls?.rests ?: 0f }
+    val plan = columnPlan(look, track.transportActions, layout, timed = (track.duration ?: 0) > 0)
+    val deck = when (look) {
         NowPlayingLook.COVER -> null
-        NowPlayingLook.VINYL -> layout.vinylPlace
+        NowPlayingLook.VINYL -> remember(layout, plan.place) { layout.vinylDeck(plan.place) }.takeIf { layout.vinylShown }
     }
-    val fit = vinyl?.fit ?: TurntableFit(textBelow = false)
-    when {
-        layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {
-                art(fit, vinyl?.modifier ?: Modifier.fillMaxSize())
-            }
-            column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = layout.laptop.end - layout.laptop.start + CasaSpace.medium, bottom = bottom))
+    val artUrl = track.artUrl(ArtSize.S1024)
+    when (look) {
+        NowPlayingLook.COVER -> {
+            CoverStage(artUrl = artUrl, missing = track.placeholder, place = coverPlace(layout), statusBar = layout.insets.top, pictures = travel.pictures, coverShows = { !travel.travels })
+            Spacer(modifier = Modifier.fillMaxSize().lyricsArt(look))
         }
-        layout.book != null -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.width(layout.book.start).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                art(fit, vinyl?.modifier ?: Modifier.fillMaxSize())
-            }
-            column(Modifier.weight(1f).fillMaxHeight().padding(start = layout.book.end - layout.book.start + CasaSpace.large, end = end, top = top, bottom = bottom))
-        }
-        !(if (vinyl != null && layout.artAbove) layout.vinylAbove else layout.artShown) -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
-        vinyl != null && layout.artAbove -> Box(modifier = Modifier.fillMaxSize()) {
-            art(fit, vinyl.modifier)
-            column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
-        }
-        layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            art(fit, Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
-            column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = CasaSpace.medium, bottom = bottom))
-        }
-        else -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            art(fit, vinyl?.modifier ?: Modifier.fillMaxHeight().widthIn(max = layout.artMaxWidth))
-            column(Modifier.weight(1f).fillMaxHeight().then(if (margins) Modifier.padding(start = CasaSpace.large, end = end, top = top, bottom = bottom) else Modifier))
+        NowPlayingLook.VINYL -> if (deck != null) {
+            val ways = remember(layout, plan.place, density) { layout.turntableWays(plan.place, density) }
+            Turntable(
+                artUrl = artUrl,
+                missing = track.placeholder,
+                playing = track.isHeard && !travel.travels,
+                fit = deck.grown.fit,
+                arm = track.armPlace,
+                drawn = { ways.at(rest(), cardEase.taken) },
+                reaches = ways.all,
+                progress = { track.duration?.takeIf { it > 0 }?.let { (scrub.place ?: (position() / it)).toFloat() } ?: 0f },
+                drag = rememberArmSeek(track, scrub, actions.seek),
+                names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
+                turned = LocalLyricsStage.current?.turned ?: remember { mutableFloatStateOf(0f) },
+                labelShows = { !travel.travels },
+                modifier = Modifier.size(deck.grown.section).lyricsArt(look),
+            )
         }
     }
+    val stand = remember(layout, plan, look, deck) { ColumnStand(layout, plan, look, deck) }
+    val taken = animateFloatAsState(if (withLyrics) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.cardMakesRoom else snap(), label = "lyricsTaken")
+    val words = rememberWordsRoom(follows = stand.buttonsFollowWords(withLyrics))
+    val wordsHigh = { with(density) { words.height.toDp() } }
+    CompositionLocalProvider(LocalWindowLayout provides layout.columnIn(plan.place)) {
+        PlayerColumn(plan, words, start = layout.columnStart, places = { stand.at(rest(), taken.value, wordsHigh()) }, modifier = Modifier.fillMaxSize().outsideGrowingCard())
+    }
+    card(stand, { stand.card(rest(), taken.value, wordsHigh()) }, taken)
 }
 
+private enum class ColumnPart { Buttons, Playback, Message, Words }
+
+/* The words come last: once the buttons are gone they have the touches where these stood. */
 @Composable
-private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
-    val artUrl = track.artUrl(ArtSize.S1024)
-    val travel = LocalCoverTravel.current
-    if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, missing = track.placeholder, place = coverPlace(it), statusBar = it.insets.top, pictures = travel.pictures, coverShows = { !travel.travels }) }
-    ArtAndColumn(
-        look = look,
-        art = { fit, modifier ->
-            when (look) {
-                NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt(look))
-                NowPlayingLook.VINYL -> Turntable(
-                    artUrl = artUrl,
-                    missing = track.placeholder,
-                    playing = track.isHeard && !travel.travels,
-                    fit = fit,
-                    arm = track.armPlace,
-                    drawnHeight = easedTurntableHeight(cardEase, LocalWindowLayout.current),
-                    progress = { track.duration?.takeIf { it > 0 }?.let { (scrub.place ?: (position() / it)).toFloat() } ?: 0f },
-                    drag = rememberArmSeek(track, scrub, actions.seek),
-                    names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                    turned = LocalLyricsStage.current?.turned ?: remember { mutableFloatStateOf(0f) },
-                    labelShows = { !travel.travels },
-                    modifier = modifier.lyricsArt(look),
-                )
+private fun TrackView.PlayerColumn(plan: ColumnPlan, words: WordsRoom, start: Dp, places: () -> ColumnPlaces, modifier: Modifier) {
+    val column = LocalWindowLayout.current
+    Layout(
+        modifier = modifier,
+        content = {
+            Box(modifier = Modifier.layoutId(ColumnPart.Buttons)) {
+                when (plan.place) {
+                    PrimaryPlace.Row -> Unit
+                    PrimaryPlace.PillRow -> buttons.PillRow(more, Modifier.restsWhenUnused())
+                    PrimaryPlace.Stack, PrimaryPlace.StackBeside -> buttons.Pills(more, Modifier.restsWhenUnused())
+                }
+            }
+            Column(modifier = Modifier.layoutId(ColumnPart.Playback).restsWhenUnused()) { ColumnPlayback(plan) }
+            Message(Modifier.layoutId(ColumnPart.Message).padding(vertical = CasaSpace.small))
+            Column(modifier = Modifier.layoutId(ColumnPart.Words)) {
+                val beside = Modifier.widthIn(max = if (plan.place == PrimaryPlace.StackBeside) column.besidePillsWidth else Dp.Unspecified)
+                if (plan.source) Box(modifier = beside) { Source(plan) }
+                ColumnTitle(plan, words, beside)
+                if (plan.words.quality) ColumnQuality(plan)
             }
         },
-    ) { modifier ->
-        PlayerColumn(look, modifier.lyricsColumn().outsideGrowingCard().easedOverCard(cardEase, LocalWindowLayout.current))
-    }
-}
-
-/* The column: all of it stands at the bottom, right over the lyrics' card, and what is left above is free
-   for a message, which may reach over the artwork. */
-@Composable
-private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
-    val layout = LocalWindowLayout.current
-    val plan = columnPlan(look, track.transportActions, layout, timed = (track.duration ?: 0) > 0)
-    Column(modifier = modifier) {
-        val free = Modifier.weight(1f).fillMaxWidth()
-        when (plan.place) {
-            /* The controls get their height first, however high the words turn out to be. */
-            PrimaryPlace.Row -> Column(modifier = free) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
-                Column(modifier = Modifier.reachingUp()) {
-                    if (plan.source) Source(plan)
-                    TitleAndQuality(plan)
-                }
-            }
-            PrimaryPlace.Stack -> {
-                Box(modifier = free) {
-                    ColumnMessage(Modifier.padding(end = PillsWidth + BesideGap))
-                    buttons.Pills(more, Modifier.restsWhenUnused().align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
-                }
-                Spacer(modifier = Modifier.height(stackGap))
-                WordsInTheirRoom(plan)
-            }
-            PrimaryPlace.PillRow -> {
-                Box(modifier = free) { ColumnMessage() }
-                buttons.PillRow(more, Modifier.restsWhenUnused())
-                Spacer(modifier = Modifier.height(pillRowGap))
-                WordsInTheirRoom(plan)
-            }
-            PrimaryPlace.StackBeside -> {
-                Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
-                        Column(modifier = Modifier.reachingUp()) {
-                            if (plan.source) Source(plan)
-                            TitleAndQuality(plan)
-                        }
-                    }
-                    buttons.Pills(more, Modifier.restsWhenUnused())
-                }
-                if (plan.qualityBelow) ColumnQuality(plan)
-            }
+    ) { measurables, constraints ->
+        val wide = Constraints(maxWidth = column.columnWidth.roundToPx())
+        val (pills, playback, message, text) = ColumnPart.entries.map { part ->
+            measurables.first { it.layoutId == part }.measure(if (part == ColumnPart.Playback) wide.copy(minWidth = wide.maxWidth) else wide)
         }
-        Column(modifier = Modifier.restsWhenUnused()) { ColumnPlayback(plan) }
+        words.around = text.height - words.shown
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val at = places()
+            val left = start.roundToPx()
+            val aside = left + at.aside.roundToPx()
+            val end = left + (column.columnWidth + column.pillsTake).roundToPx()
+            /* Fewer pills than the most stand at the end of their room, by the words under them. */
+            val spare = if (plan.place == PrimaryPlace.Stack || plan.place == PrimaryPlace.StackBeside && column.artAbove) stackHeight(MOST_PILLS).roundToPx() - pills.height else 0
+            pills.place(if (plan.place == PrimaryPlace.PillRow) left else end - pills.width, at.buttons.roundToPx() + spare)
+            playback.place(left, at.playback.roundToPx())
+            text.place(aside, at.words.roundToPx())
+            val over = minOf(at.words, if (plan.place == PrimaryPlace.Row) at.words else at.buttons).roundToPx() - message.height
+            message.place(aside, if (over >= column.textEdges.top.roundToPx()) over else constraints.maxHeight - column.withoutLyricsCard.edges.bottom.roundToPx() - message.height)
+        }
     }
 }
 
 @Composable
-private fun TrackView.ColumnMessage(modifier: Modifier = Modifier) =
-    Message(modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom, unbounded = true).padding(vertical = CasaSpace.small))
-
-/* Words higher than their room pass its top, and none of them is cut. */
-private fun Modifier.reachingUp() = wrapContentHeight(Alignment.Bottom, unbounded = true)
-
-@Composable
-private fun TrackView.TitleAndQuality(plan: ColumnPlan) {
-    ColumnTitle(plan)
-    if (plan.words.quality && !plan.qualityBelow) ColumnQuality(plan)
-}
-
-/* As high for a short title as for a long one: the pills above must not move from under a finger that presses Next again. */
-@Composable
-private fun TrackView.WordsInTheirRoom(plan: ColumnPlan) =
-    Column(modifier = Modifier.height(LocalWindowLayout.current.heightOf(plan.words)).reachingUp()) { TitleAndQuality(plan) }
-
-@Composable
-private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan), badge = if (plan.words.badge) ({ Quality(below = belowQuality(plan), alone = false, gap = 0.dp, badge = true) }) else null)
+private fun TrackView.ColumnTitle(plan: ColumnPlan, room: WordsRoom, modifier: Modifier) = Title(modifier = modifier, room = room, fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan), badge = if (plan.words.badge) ({ Quality(below = belowQuality(plan), alone = false, gap = 0.dp, badge = true) }) else null)
 
 @Composable
 private fun TrackView.ColumnQuality(plan: ColumnPlan) = Quality(below = belowQuality(plan), alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
@@ -542,6 +513,8 @@ private fun TrackView.Source(plan: ColumnPlan) {
    column the title keeps to one line, and in a lower one the names share one, cut short. */
 @Composable
 private fun TrackView.Title(
+    modifier: Modifier,
+    room: WordsRoom,
     fits: List<TextFit>,
     blockLines: Int,
     withNames: Boolean,
@@ -554,6 +527,7 @@ private fun TrackView.Title(
     val stackedNames = remember { AtomicBoolean() }
     val names = listOf(track.chapter?.name.orEmpty() to track.chapterPage, track.artist to track.artistPage, track.album to track.albumPage).filter { (name, _) -> withNames && name.isNotEmpty() }
     Layout(
+        modifier = modifier,
         content = {
             FittedText(
                 text = track.title,
@@ -561,6 +535,7 @@ private fun TrackView.Title(
                 color = CasaTheme.colors.text,
                 explicit = track.isExplicit,
             )
+            FittedText(text = track.title, fits = TrackTitleFitsOneLine, color = CasaTheme.colors.text, explicit = track.isExplicit, modifier = Modifier.clearAndSetSemantics {})
             LinkSeparator(nameStyle)
             names.forEachIndexed { index, (name, page) ->
                 val linkBelow = names.drop(index + 1).any { (_, below) -> below != null }
@@ -581,12 +556,20 @@ private fun TrackView.Title(
         val markWidth = mark?.width ?: 0
         val ringRoom = TextLinkRoom.roundToPx()
         val lineRoom = loose.maxWidth + ringRoom
-        val title = measurables[0].measure(loose)
-        val titleLines = (title.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
-        val dot = measurables[1].measure(loose)
-        val links = measurables.drop(2).take(names.size)
+        val dot = measurables[2].measure(loose)
+        val links = measurables.drop(3).take(names.size)
         val widths = links.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val stacked = namesInRows(widths, dot.width, lineRoom - markWidth, free = blockLines - titleLines)
+        fun stacks(titleLines: Int, rows: Int) = namesInRows(widths, dot.width, lineRoom - markWidth, free = rows - titleLines)
+        val whole = measurables[0].measure(loose)
+        val wholeLines = (whole.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
+        val row = maxOf(links.maxOfOrNull { it.maxIntrinsicHeight(lineRoom) } ?: 0, mark?.height ?: 0)
+        fun height(title: Int, stacked: Boolean) = title + titleGap.roundToPx() + row * (if (stacked) links.size else minOf(1, links.size + if (mark == null) 0 else 1))
+        room.wanted = height(whole.height, stacks(wholeLines, blockLines))
+        /* While a finger may press the buttons over it again, a longer title does with the room of the one before. */
+        val cut = room.isShort
+        val title = if (cut && wholeLines > 1) measurables[1].measure(loose) else whole
+        val titleLines = if (title === whole) wholeLines else 1
+        val stacked = stacks(titleLines, blockLines) && !(cut && height(title.height, stacked = true) > room.now)
         stackedNames.set(stacked)
         val shares = if (links.size < 2 || stacked) widths.mapIndexed { i, it -> minOf(it, if (i == widths.lastIndex) lineRoom - markWidth else lineRoom) } else sharedWidths(lineRoom - markWidth - dot.width, widths[0], widths[1]).toList()
         val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
@@ -594,7 +577,9 @@ private fun TrackView.Title(
         val lines = (rows.dropLast(1) + listOf(rows.last() + listOfNotNull(mark))).filter { it.isNotEmpty() }
         val width = maxOf(title.width, lines.maxOfOrNull { line -> line.sumOf { it.width } - ringRoom } ?: 0).coerceAtMost(loose.maxWidth)
         val namesTop = title.height + titleGap.roundToPx()
-        layout(width, namesTop + lines.sumOf { line -> line.maxOf { it.height } }) {
+        val high = namesTop + lines.sumOf { line -> line.maxOf { it.height } }
+        room.shown = high
+        layout(width, high) {
             title.place(0, 0)
             lines.fold(namesTop) { y, line ->
                 val height = line.maxOf { it.height }
@@ -667,13 +652,18 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
         CasaPill(text = stringResource(R.string.now_playing_browse), onClick = onBrowse, icon = AppIcons.Library, modifier = browseModifier)
     }
     when (look) {
-        NowPlayingLook.VINYL -> ArtAndColumn(
-            look = NowPlayingLook.VINYL,
-            art = { fit, modifier -> Turntable(artUrl = null, names = emptyList(), playing = false, arm = ArmPlace.AT_REST, progress = { 0f }, fit = fit, modifier = modifier) },
-            margins = false,
-        ) { modifier ->
+        NowPlayingLook.VINYL -> {
+            val layout = LocalWindowLayout.current
+            val deck = layout.vinylPlace.takeIf { layout.vinylShown }
+            if (deck != null) Turntable(artUrl = null, names = emptyList(), playing = false, arm = ArmPlace.AT_REST, progress = { 0f }, fit = deck.fit, modifier = Modifier.size(deck.section))
+            val (start, top) = when {
+                deck == null -> 0.dp to 0.dp
+                layout.laptop != null -> 0.dp to layout.laptop.end
+                layout.artAbove -> 0.dp to layout.underArm(layout.height - deck.fit.top - deck.fit.bottom)
+                else -> (layout.columnStart - CasaSpace.large) to 0.dp
+            }
             Column(
-                modifier = modifier,
+                modifier = Modifier.fillMaxSize().padding(start = start, top = top),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.large, Alignment.CenterVertically),
             ) { words() }

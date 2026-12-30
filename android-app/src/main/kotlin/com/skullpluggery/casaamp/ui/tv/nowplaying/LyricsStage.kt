@@ -72,6 +72,9 @@ private val rowRiseStep = 26.dp
 private const val MAX_RISE_STEPS = 12
 internal val lyricsCardCorner = 24.dp
 
+/* The words on the card are gone by this part of the way to the page, which has its own. */
+internal const val CARD_GONE_BY = 0.38f
+
 /* Whether the lyrics end up open when a finger lets go of them at `progress`, moving at `speed` a second. Either way it
    has to bring them the same part of the way. */
 internal fun opensWhenLetGo(progress: Float, speed: Float, wasOpen: Boolean): Boolean =
@@ -109,13 +112,15 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     internal val playerGone: Boolean by derivedStateOf { !held && !readying && progress >= CasaMotion.LYRICS_PLAYER_GONE_BY }
 
     internal var screen: LayoutCoordinates? = null
-    internal var column by mutableStateOf<Rect?>(null)
     internal var art by mutableStateOf<Pair<NowPlayingLook, Rect>?>(null)
     internal var cover by mutableStateOf<Rect?>(null)
     internal var card by mutableStateOf<Rect?>(null)
     /* How far the turntable's record has turned, for the cover that lands on it or leaves it. */
     internal val turned = mutableFloatStateOf(0f)
-    internal var cardLine by mutableStateOf(Offset.Unspecified)
+    internal var cardPart: LayoutCoordinates? = null
+    /* From the card's own corner: the line has no part in where the card goes. */
+    internal var lineOnCard by mutableStateOf(Offset.Unspecified)
+    internal val cardLine: Offset get() = card?.takeIf { lineOnCard != Offset.Unspecified }?.let { it.topLeft + lineOnCard } ?: Offset.Unspecified
     internal var pageLine by mutableStateOf(Offset.Unspecified)
     internal var cardStands by mutableStateOf(false)
     internal val cardFocus = FocusRequester()
@@ -208,19 +213,15 @@ internal fun Modifier.lyricsArt(look: NowPlayingLook): Modifier {
     return onPlaced { part -> stage.art = stage.placeOf(part)?.let { look to it } }
 }
 
-/* On the column with the player's text and controls: the card stands under it. Without one it stands in the middle. */
-@Composable
-internal fun Modifier.lyricsColumn(): Modifier {
-    val stage = LocalLyricsStage.current ?: return this
-    DisposableEffect(stage) { onDispose { stage.column = null } }
-    return onPlaced { stage.column = stage.placeOf(it) }
-}
-
 /* On the player's lowest controls: with keys, down from them goes to the card. */
 @Composable
 internal fun Modifier.aboveLyricsCard(): Modifier {
     val stage = LocalLyricsStage.current?.takeIf { it.cardStands } ?: return this
     return focusProperties { down = stage.cardFocus }
+}
+
+internal fun Modifier.lineOnCard(stage: LyricsStage): Modifier = onPlaced { line ->
+    stage.cardPart?.takeIf { it.isAttached }?.let { stage.lineOnCard = it.localBoundingBoxOf(line, clipBounds = false).centerLeft }
 }
 
 internal fun Modifier.lyricsPart(stage: LyricsStage, onPlace: (Rect) -> Unit): Modifier = onPlaced { part -> stage.placeOf(part)?.let(onPlace) }
@@ -253,7 +254,7 @@ private class CardShape(var at: Rect, var corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rounded(RoundRect(at, CornerRadius(corner)))
 }
 
-/* On the player's column, which the card grows over: the card is of glass, and the words on it would be seen among the controls behind. */
+/* On the player's column, which has the whole window and which the card grows over: the card is of glass, and the words on it would be seen among the controls behind. */
 @Composable
 internal fun Modifier.outsideGrowingCard(): Modifier {
     val stage = LocalLyricsStage.current ?: return this
@@ -261,11 +262,10 @@ internal fun Modifier.outsideGrowingCard(): Modifier {
     return drawWithContent {
         val card = stage.card
         val t = stage.progress.coerceIn(0f, 1f)
-        val column = stage.column
         val screen = stage.screen?.size?.toSize()
-        if (card == null || column == null || screen == null || t == 0f) return@drawWithContent drawContent()
+        if (card == null || screen == null || t == 0f) return@drawWithContent drawContent()
         outline.rewind()
-        outline.addRoundRect(RoundRect(growingCard(pastTheEdge(card), screen, t).translate(-column.topLeft), CornerRadius(lerp(lyricsCardCorner.toPx(), 0f, t))))
+        outline.addRoundRect(RoundRect(growingCard(pastTheEdge(card), screen, t), CornerRadius(lerp(lyricsCardCorner.toPx(), 0f, t))))
         clipPath(outline, ClipOp.Difference) { this@drawWithContent.drawContent() }
     }
 }
@@ -322,7 +322,7 @@ internal fun GraphicsLayerScope.flyToPage(stage: LyricsStage, pivot: Offset, car
     val to = stage.pageLine
     val e = stage.progress
     if (e == 0f) return
-    alpha = 1f - smoothStep(e / 0.38f)
+    alpha = 1f - smoothStep(e / CARD_GONE_BY)
     if (from != Offset.Unspecified && to != Offset.Unspecified) fly((to - from) * e, lerp(1f, 1f / cardToPage, e), pivot)
 }
 

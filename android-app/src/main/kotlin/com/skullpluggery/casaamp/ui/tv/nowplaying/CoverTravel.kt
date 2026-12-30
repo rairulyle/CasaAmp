@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +31,6 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CoverLook
 import com.skullpluggery.casaamp.theme.CoverPictures
 import com.skullpluggery.casaamp.theme.TravelingCover
-import com.skullpluggery.casaamp.theme.placeIn
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.Scrubbed
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -52,9 +52,9 @@ internal class CoverTravel(private val growth: PlayerGrowth?, val lyrics: Scrubb
 internal val LocalCoverTravel = staticCompositionLocalOf { CoverTravel(growth = null, lyrics = null) }
 
 /* Where now playing has its cover: from edge to edge at its place, or as the record's label. Null where it has none. */
-internal fun artLanding(look: NowPlayingLook, layout: WindowLayout, art: Rect?, window: Size, turned: () -> Float, density: Density): CoverLanding? = when (look) {
+internal fun artLanding(look: NowPlayingLook, layout: WindowLayout, deck: VinylDeck, rest: Float, window: Size, turned: () -> Float, density: Density): CoverLanding? = when (look) {
     NowPlayingLook.COVER -> coverPlace(layout)?.let { CoverLanding(Rect(Offset.Zero, Size(window.width * it.width, window.height * it.height)), CoverLook.stage(it)) }
-    NowPlayingLook.VINYL -> art?.let { CoverLanding(layout.vinylPlace.fit.placeIn(it.size, density).label.translate(it.topLeft), CoverLook.label(turned)) }
+    NowPlayingLook.VINYL -> CoverLanding(deck.turntable(rest, density).label, CoverLook.label(turned))
 }?.takeUnless { it.place.isEmpty }
 
 private val pageLook = CoverLook(corner = { headerCoverCorner.toPx() })
@@ -62,7 +62,7 @@ private val pageLook = CoverLook(corner = { headerCoverCorner.toPx() })
 /* Now playing and its lyrics' page, and over them the cover, which is one: between the compact player and the player, and
    between the player and the page. Its places are here and not in the player, which is not laid out under the open page. */
 @Composable
-internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout: WindowLayout, url: String?, missing: Placeholder, content: @Composable () -> Unit) {
+internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout: WindowLayout, deck: VinylDeck, url: String?, missing: Placeholder, content: @Composable () -> Unit) {
     val growth = LocalPlayerGrowth.current.takeUnless { LocalStillPlayer.current }
     val lyrics = rememberScrubbed(stage::setsOut) { stage.progress }
     val travel = remember(growth, lyrics) { CoverTravel(growth, lyrics) }
@@ -73,13 +73,17 @@ internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout
         CompositionLocalProvider(LocalCoverTravel provides travel, content = content)
         val density = LocalDensity.current
         val turned = remember(stage) { { stage.turned.floatValue } }
-        val art = remember(look, layout, stage.art, window, density) { artLanding(look, layout, stage.art?.takeIf { it.first == look }?.second, window, turned, density) }
+        val controls = LocalPlayerControls.current
+        val landing by remember(look, layout, deck, density, controls, stage) {
+            derivedStateOf { if (stage.art?.first == look) artLanding(look, layout, deck, controls?.rests ?: 0f, window, turned, density) else null }
+        }
+        val art = landing
         val page = stage.cover?.takeIf { stage.shown }?.let { CoverLanding(it, pageLook) }
         if (growth != null) {
             val lands = if (stage.open) page ?: art else art
             SideEffect { growth.landing = lands }
             if (lands != null && growth.involves(player = true)) Box(modifier = with(growth) { Modifier.at(lands.place).cover(player = true) }) { if (growth.moving) TravelingPlayerCover(growth) }
-            if (art != null && url != null && lyrics.involves(there = false)) Box(modifier = Modifier.at(art.place).lyricsCover(shared, lyrics, page = false)) { if (lyrics.moving) TravelingCover(growth.pictures, art?.look ?: pageLook, pageLook, lyrics::far) }
+            if (art != null && url != null && lyrics.involves(there = false)) Box(modifier = Modifier.at(art.place).lyricsCover(shared, lyrics, page = false)) { if (lyrics.moving) TravelingCover(growth.pictures, art.look, pageLook, lyrics::far) }
         }
         if (page != null) {
             Artwork(url = url, missing = missing, modifier = Modifier.at(page.place).graphicsLayer { alpha = if (travel.travels || lyrics.far < 1f) 0f else 1f }, shape = RoundedCornerShape(headerCoverCorner))

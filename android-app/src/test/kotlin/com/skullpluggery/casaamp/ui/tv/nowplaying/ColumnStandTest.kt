@@ -28,7 +28,7 @@ class ColumnStandTest {
     private class Case(window: WindowLayout, val look: NowPlayingLook, actions: List<PlayerAction>) {
         val layout = window.keepingCardRoom(look, canHaveLyrics = true, lyricsOn = true)
         val plan = columnPlan(look, actions, layout)
-        val deck = layout.vinylDeck(plan.place).takeIf { look == NowPlayingLook.VINYL && layout.vinylShown }
+        val deck = layout.vinylDeck.takeIf { look == NowPlayingLook.VINYL && layout.vinylShown }
         val stand = ColumnStand(layout, plan, look, deck)
         val short = stand.wordsMost - 40.dp
         val lyrics = layout.lyricsCard > 0.dp
@@ -49,8 +49,8 @@ class ColumnStandTest {
     @Test fun whereTheLyricsFillTheyRunFromUnderTheTextToTheWindowsEnd() = cases(roomy).forEach {
         assertEquals(wordsTop(it.layout), it.at(rest = 0f).words, it.said)
         assertEquals(wordsTop(it.layout), it.at(rest = 1f).words, it.said)
-        assertTrue(it.card(0f).run { bottom - top } >= lyricsRow(it.layout) * 2, it.said)
-        assertEquals(it.layout.height, it.card(0f).bottom)
+        assertTrue(it.card(0f).run { bottom - top } >= 68.dp, it.said)
+        assertEquals(it.layout.height - it.layout.withoutLyricsCard.edges.bottom, it.card(0f).bottom)
     }
 
     @Test fun inAnyOtherWindowTheCardKeepsItsOneLineAndItsPlace() = cases(tight).filter { it.lyrics }.forEach { case ->
@@ -103,12 +103,12 @@ class ColumnStandTest {
 
     @Test fun withoutTheButtonsTheLyricsTakeTheirRoom() = cases(roomy).forEach { case ->
         assertTrue(case.card(1f).top <= case.card(0f).top - 60.dp, case.said)
-        assertTrue(case.card(1f).run { right - left } >= case.stand.linesWidth, case.said)
     }
 
-    @Test fun theTextMovesAsideAsFarAsTheTurntableGrowsAndStaysInItsColumn() = cases(roomy, listOf(NowPlayingLook.VINYL)).forEach { case ->
-        val column = case.layout.columnIn(case.plan.place)
-        assertTrue(case.at(1f).aside + column.columnWidth <= case.layout.columnWidth, case.said)
-        assertEquals(0.dp, case.at(0f).aside)
+    @Test fun besideTheTextTheTurntableAndTheColumnKeepTheirPlace() = cases(roomy).forEach { case ->
+        case.deck?.let { assertEquals(it.shown, it.grown, case.said) }
+        val (shown, hidden) = listOf(0f, 1f).map { case.card(it) }
+        assertEquals(shown.left to shown.right, hidden.left to hidden.right, case.said)
+        assertEquals(case.layout.columnStart, shown.left + blurRoom, "the lines start under the title")
     }
 }

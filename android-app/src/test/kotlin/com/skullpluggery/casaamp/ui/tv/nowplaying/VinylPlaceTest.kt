@@ -52,15 +52,13 @@ class VinylPlaceTest {
         .flatMap { listOf(it, it.copy(fontScale = 1.3f, textScale = SystemText(1.3f))) }
         .map { it.keepingCardRoom(NowPlayingLook.VINYL, canHaveLyrics = true, lyricsOn = true) }
 
-    private fun WindowLayout.deck(actions: List<PlayerAction> = music) = vinylDeck(primaryPlace(NowPlayingLook.VINYL, actions, this))
-
     private val steps = listOf(0f, 0.25f, 0.6f, 1f)
 
     /* Wherever it is on its way between the buttons' two states. */
-    private fun WindowLayout.ways() = deck().let { deck -> steps.map { deck.turntable(it, Density(1f)) } }
+    private fun WindowLayout.ways() = vinylDeck.let { deck -> steps.map { deck.turntable(it, Density(1f)) } }
 
     @Test fun theArmStaysWholeWhileTheTurntableGrows() = (everywhere + phones).forEach { layout ->
-        val clear = layout.clear().let { it.copy(right = layout.deck().grown.section.width.value) }
+        val clear = layout.clear().let { it.copy(right = layout.vinylDeck.grown.section.width.value) }
         layout.ways().forEach { assertTrue(it.arm.within(clear), "${it.arm} in $clear of $layout") }
     }
 

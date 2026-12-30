@@ -120,6 +120,10 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     internal var cardPart: LayoutCoordinates? = null
     /* From the card's own corner: the line has no part in where the card goes. */
     internal var lineOnCard by mutableStateOf(Offset.Unspecified)
+
+    /* How much smaller than on the page that line is, and whether the lyrics stand in the column without a card around them. */
+    internal var lineToPage by mutableFloatStateOf(CARD_TO_PAGE)
+    internal var bare by mutableStateOf(false)
     internal val cardLine: Offset get() = card?.takeIf { lineOnCard != Offset.Unspecified }?.let { it.topLeft + lineOnCard } ?: Offset.Unspecified
     internal var pageLine by mutableStateOf(Offset.Unspecified)
     internal var cardStands by mutableStateOf(false)
@@ -220,8 +224,8 @@ internal fun Modifier.aboveLyricsCard(): Modifier {
     return focusProperties { down = stage.cardFocus }
 }
 
-internal fun Modifier.lineOnCard(stage: LyricsStage): Modifier = onPlaced { line ->
-    stage.cardPart?.takeIf { it.isAttached }?.let { stage.lineOnCard = it.localBoundingBoxOf(line, clipBounds = false).centerLeft }
+internal fun Modifier.lineOnCard(stage: LyricsStage, wordsAt: Float = 0f): Modifier = onPlaced { line ->
+    stage.cardPart?.takeIf { it.isAttached }?.let { stage.lineOnCard = it.localBoundingBoxOf(line, clipBounds = false).centerLeft + Offset(wordsAt, 0f) }
 }
 
 internal fun Modifier.lyricsPart(stage: LyricsStage, onPlace: (Rect) -> Unit): Modifier = onPlaced { part -> stage.placeOf(part)?.let(onPlace) }
@@ -241,6 +245,7 @@ internal fun Modifier.growingGlass(stage: LyricsStage, color: Color, scrim: Colo
     val t = stage.progress.coerceIn(0f, 1f)
     if (t == 0f || t == 1f) return@drawBehind
     drawRect(scrim.copy(alpha = DIM_PEAK * sin(PI.toFloat() * t)))
+    if (stage.bare) return@drawBehind
     drawLyricsCard(
         at = growingCard(pastTheEdge(card), size, t),
         corner = lerp(lyricsCardCorner.toPx(), 0f, t),
@@ -263,7 +268,7 @@ internal fun Modifier.outsideGrowingCard(): Modifier {
         val card = stage.card
         val t = stage.progress.coerceIn(0f, 1f)
         val screen = stage.screen?.size?.toSize()
-        if (card == null || screen == null || t == 0f) return@drawWithContent drawContent()
+        if (card == null || screen == null || stage.bare || t == 0f) return@drawWithContent drawContent()
         outline.rewind()
         outline.addRoundRect(RoundRect(growingCard(pastTheEdge(card), screen, t), CornerRadius(lerp(lyricsCardCorner.toPx(), 0f, t))))
         clipPath(outline, ClipOp.Difference) { this@drawWithContent.drawContent() }
@@ -301,12 +306,12 @@ internal fun GraphicsLayerScope.rise(progress: Float, step: Int, from: Float = r
 
 /* The card's line and the page's own copy of it travel the same way at the same time, and the first hands over to the
    second. `pivot` is where the words start in what flies. */
-internal fun GraphicsLayerScope.flyFromCard(stage: LyricsStage, pivot: Offset, cardToPage: Float): Boolean {
+internal fun GraphicsLayerScope.flyFromCard(stage: LyricsStage, pivot: Offset): Boolean {
     val from = stage.cardLine
     val to = stage.pageLine
     if (from == Offset.Unspecified || to == Offset.Unspecified) return false
     val e = stage.progress
-    fly((from - to) * (1f - e), lerp(cardToPage, 1f, e), pivot)
+    fly((from - to) * (1f - e), lerp(stage.lineToPage, 1f, e), pivot)
     alpha = smoothStep((e - 0.06f) / 0.36f)
     return true
 }
@@ -317,13 +322,13 @@ internal fun GraphicsLayerScope.followFromCard(stage: LyricsStage, step: Int) {
     if (step > 0 && !flight.isNaN()) rise(stage.progress, step, from = flight) else rise(stage.progress, 0)
 }
 
-internal fun GraphicsLayerScope.flyToPage(stage: LyricsStage, pivot: Offset, cardToPage: Float) {
+internal fun GraphicsLayerScope.flyToPage(stage: LyricsStage, pivot: Offset) {
     val from = stage.cardLine
     val to = stage.pageLine
     val e = stage.progress
     if (e == 0f) return
     alpha = 1f - smoothStep(e / CARD_GONE_BY)
-    if (from != Offset.Unspecified && to != Offset.Unspecified) fly((to - from) * e, lerp(1f, 1f / cardToPage, e), pivot)
+    if (from != Offset.Unspecified && to != Offset.Unspecified) fly((to - from) * e, lerp(1f, 1f / stage.lineToPage, e), pivot)
 }
 
 private fun GraphicsLayerScope.fly(by: Offset, scale: Float, pivot: Offset) {

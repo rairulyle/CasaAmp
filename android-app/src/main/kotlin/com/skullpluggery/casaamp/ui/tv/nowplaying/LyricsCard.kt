@@ -18,12 +18,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -53,7 +57,9 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +67,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.util.lerp
@@ -70,6 +77,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
+import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
@@ -78,15 +86,12 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaSurface
-import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 internal val cardMaxWidth = 600.dp
-internal val lineStart = 18.dp
-internal val lineEnd = 10.dp
-internal val lineGap = 12.dp
+private val lineStart = 18.dp
 private val lineFade = 18.dp
 private const val QUIET_ALPHA = 0.55f
 internal val cardLineStyle = CasaType.rowTitle.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
@@ -104,30 +109,31 @@ internal fun cardAcross(columnStart: Float, columnEnd: Float, maxWidth: Float): 
 /* The player with the card's room taken from it counts that as the system's. */
 internal fun WindowLayout.withLyricsCard(): WindowLayout = copy(insets = insets.copy(bottom = insets.bottom + lyricsCardTakes), lyricsCard = lyricsCardTakes)
 
-/* The lyrics at the bottom of the player: one line of them, or where the player's column has the room for more, as many as
-   fit in `linesWidth`. A press or a pull upwards opens them all. `place` is its own in the window. */
+/* The lyrics in the player: a card with one line at its bottom, or where its column has the room, the lines as they flow on
+   their page, without a card around them and laid out for `linesHigh`, all the room they ever get. A press or a pull upwards
+   opens them all. `place` is their own in the window. */
 @Composable
-internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, linesWidth: Dp?, place: () -> DpRect) {
+internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, linesHigh: (() -> Dp)?, place: () -> DpRect) {
+    val bare = linesHigh != null
     DisposableEffect(stage) {
         stage.cardStands = true
         onDispose { stage.cardStands = false }
     }
-    val layout = LocalWindowLayout.current
     val colors = CasaTheme.colors
     val label = stringResource(R.string.settings_group_lyrics)
-    val shape = RoundedCornerShape(topStart = lyricsCardCorner, topEnd = lyricsCardCorner)
+    val shape = if (bare) RoundedCornerShape(lyricsCardCorner) else RoundedCornerShape(topStart = lyricsCardCorner, topEnd = lyricsCardCorner)
     Box(
         modifier = Modifier
             .layout { measurable, constraints ->
                 val at = place()
                 val top = at.top.roundToPx().coerceAtMost(constraints.maxHeight)
-                val card = measurable.measure(Constraints.fixed(at.width.roundToPx().coerceAtLeast(0), constraints.maxHeight - top))
+                val card = measurable.measure(Constraints.fixed(at.width.roundToPx().coerceAtLeast(0), (at.bottom.roundToPx() - top).coerceAtLeast(0)))
                 layout(constraints.maxWidth, constraints.maxHeight) { card.place(at.left.roundToPx(), top) }
             }
             .onPlaced { stage.cardPart = it }
             .lyricsPart(stage) { stage.card = it }
             .pulledUp(stage)
-            .drawBehind { if (stage.progress == 0f) drawLyricsCard(pastTheEdge(Rect(Offset.Zero, size)), lyricsCardCorner.toPx(), colors.text) },
+            .then(if (bare) Modifier.pressed(stage::show) else Modifier.drawBehind { if (stage.progress == 0f) drawLyricsCard(pastTheEdge(Rect(Offset.Zero, size)), lyricsCardCorner.toPx(), colors.text) }),
     ) {
         CasaSurface(
             onClick = stage::show,
@@ -138,10 +144,60 @@ internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics
             modifier = Modifier.okOrLooks(stage::show).fillMaxSize().focusRequester(stage.cardFocus).semantics { contentDescription = label },
         ) {}
         /* Over the surface, which would cut the line as it flies out of it, and which rises when it has focus. */
-        if (linesWidth == null) {
+        if (linesHigh == null) {
             CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))
         } else {
-            CardLines(stage, look, lyrics, shiftMs, position, linesWidth, Modifier.zIndex(1f).fillMaxSize().padding(start = lineStart, bottom = layout.withoutLyricsCard.edges.bottom))
+            val asHigh = Modifier.layout { measurable, constraints ->
+                val lines = measurable.measure(Constraints.fixed(constraints.maxWidth, linesHigh().roundToPx()))
+                layout(constraints.maxWidth, constraints.maxHeight) { lines.place(0, 0) }
+            }
+            ColumnLines(stage, look, lyrics, shiftMs, position, room = { place().height }, Modifier.zIndex(1f).then(asHigh).clearAndSetSemantics {})
+        }
+    }
+}
+
+/* The page's lines in the player's column. A finger goes to what they stand in, and so does a screen reader: they are not
+   scrolled here, and lying over the button they would leave it a strip at their side. */
+@Composable
+private fun ColumnLines(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, room: () -> Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val type = remember(maxWidth) { linesTypeIn(maxWidth - blurRoom) }
+    val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
+    DisposableEffect(stage, type) {
+        stage.bare = true
+        stage.lineToPage = type.toPage
+        onDispose {
+            stage.bare = false
+            stage.lineToPage = CARD_TO_PAGE
+        }
+    }
+    val goes = Modifier.graphicsLayer {
+        alpha = 1f - smoothStep(stage.progress / CARD_GONE_BY)
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+    when (lyrics) {
+        Lyrics.None -> BreakDots(type.dot, goes.padding(start = blurRoom, top = type.space * 2)) { 0f }
+        is Lyrics.Plain -> PlainLines(lyrics.text, rememberLazyListState(), goes.padding(start = blurRoom).fillMaxSize(), scrolls = false, room = room) { Modifier.alpha(QUIET_ALPHA) }
+        is Lyrics.Synced -> key(lyrics) {
+            val lines = lyrics.lines
+            val now = rememberPosition(position)
+            val state = remember { LinesState().apply { current = currentLineIndex(lines, (position() * 1_000).toLong(), shiftMs) } }
+            val onCard by rememberLineOnCard(lyrics, shiftMs, now)
+            FollowPosition(state, lines, shiftMs, position)
+            FlowingLines(
+                lines = lines,
+                state = state,
+                list = remember { LazyListState(firstVisibleItemIndex = state.current.coerceAtLeast(0)) },
+                type = type,
+                look = look,
+                now = now,
+                shiftMs = shiftMs,
+                scrolls = false,
+                rest = restIn(maxHeight, with(LocalDensity.current) { type.style.lineHeight.toDp() }, type.space),
+                room = room,
+                modifier = Modifier.fillMaxSize(),
+            ) { index ->
+                if (index == onCard) Modifier.lineOnCard(stage, wordsAt).graphicsLayer { flyToPage(stage, pivot = Offset(wordsAt, size.height / 2)) } else goes
+            }
         }
     }
 }
@@ -194,7 +250,7 @@ private fun CardLine(stage: LyricsStage, lyrics: Lyrics, shiftMs: Int, position:
             label = "cardLine",
             modifier = modifier
                 .lineOnCard(stage)
-                .graphicsLayer { flyToPage(stage, pivot = Offset(0f, size.height / 2), cardToPage = CARD_TO_PAGE) }
+                .graphicsLayer { flyToPage(stage, pivot = Offset(0f, size.height / 2)) }
                 .clipToBounds(),
         ) { (from, shown) ->
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {

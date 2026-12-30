@@ -29,7 +29,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private const val SET_MEMBERS = "set_members"
-private const val NO_CONTROL = "none"
 private const val GROUP_PLAYER = "group"
 
 private val confirmWait = 10.seconds
@@ -58,7 +57,7 @@ internal fun groupLeaderOf(player: Player, all: List<Player>): Player =
 internal fun followersOf(player: Player): List<String> = player.groupMembers - player.playerId
 
 /* A group player makes no sound of its own. */
-private fun membersOf(leader: Player): List<String> =
+internal fun membersOf(leader: Player): List<String> =
     if (leader.type == GROUP_PLAYER) followersOf(leader) else leader.groupMembers + leader.playerId
 
 internal fun playsWithOthers(playerId: String?, all: List<Player>): Boolean {
@@ -108,12 +107,8 @@ internal fun speakerGroupOf(
 
 /* As the server counts it, the loudest member, but from the levels the speakers' rows show: its own `group_volume` has
    what was just asked of a speaker only once the speaker reports it. */
-private fun groupVolumeOf(leader: Player, all: List<Player>): Int? {
-    if (followersOf(leader).isEmpty()) return null
-    val members = membersOf(leader)
-    return all.filter { it.playerId in members && it.available && it.powered != false && it.volumeControl != NO_CONTROL }
-        .mapNotNull { it.volumeLevel }.maxOrNull()
-}
+private fun groupVolumeOf(leader: Player, all: List<Player>): Int? =
+    if (followersOf(leader).isEmpty()) null else volumeMembersOf(leader, all).maxOfOrNull { it.volumeLevel ?: 0 }
 
 /* The server leaves out a speaker that cannot join without failing the command, and speakers report their group a
    while after the reply, or before a slow one, so a change counts as made only once the leader's members show it.

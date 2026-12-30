@@ -267,6 +267,7 @@ data class Player(
     @SerialName("volume_muted") val volumeMuted: Boolean? = null,
     val powered: Boolean? = null,
     @SerialName("volume_control") val volumeControl: String? = null,
+    @SerialName("mute_control") val muteControl: String? = null,
     @SerialName("group_members") val groupMembers: List<String> = emptyList(),
     @SerialName("static_group_members") val staticGroupMembers: List<String> = emptyList(),
     @SerialName("can_group_with") val canGroupWith: List<String> = emptyList(),

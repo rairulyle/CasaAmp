@@ -92,6 +92,29 @@ class LyricsStageTest {
     }
 
     @Test
+    fun besideTheLinesTheCoverHasWhatItNeedsAndTheyHaveTheRest() {
+        val tv = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
+        val fold = WindowLayout(835.dp, 752.dp, television = false)
+        assertEquals(317.8f, tv.lyricsControlsWidth.value, 0.1f)
+        assertEquals(835 * 0.42f, fold.lyricsControlsWidth.value, 0.1f)
+        assertEquals(280.dp, WindowLayout(914.dp, 411.dp, television = false).lyricsControlsWidth)
+        assertEquals(268.8f, WindowLayout(640.dp, 360.dp, television = false).lyricsControlsWidth.value, 0.1f)
+    }
+
+    @Test
+    fun aLineAtEitherEndGoesAsAWhole() {
+        fun shows(top: Int, rows: Int = 1) = pageLineShows(top.dp, top.dp + 40.dp * rows, room = 400.dp)
+        assertEquals(1f, shows(top = 100))
+        assertEquals(1f, shows(top = 16))
+        assertEquals(0.5f, shows(top = 4))
+        assertEquals(0f, shows(top = -8), "its letters start lower than its row")
+        assertEquals(1f, shows(top = 208))
+        assertEquals(0.5f, shows(top = 284), 0.01f)
+        assertEquals(0f, shows(top = 360))
+        assertEquals(0f, shows(top = 330, rows = 2), "the first row alone would read as cut")
+    }
+
+    @Test
     fun onlyTheCurrentLineIsBrightAndSharp() {
         val current = pageLineLook(index = 4, current = 4, nearAlpha = 0.55f, reading = false)
         assertEquals(1f, current.alpha)

@@ -79,7 +79,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.coerceAtLeast
@@ -128,7 +130,7 @@ private const val CURRENT_SCALE = 1.06f
 /* How much smaller the card draws the line than the page does. */
 internal const val CARD_TO_PAGE = 17f / (PAGE_LINE_SIZE * CURRENT_SCALE)
 
-private val pageLineStyle = CasaType.lyric.copy(fontSize = PAGE_LINE_SIZE.sp, lineHeight = 40.sp)
+private val pageLineStyle = CasaType.lyric.copy(fontSize = PAGE_LINE_SIZE.sp, lineHeight = 40.sp, lineBreak = LineBreak.Heading)
 private val plainStyle = CasaType.rowTitle.copy(fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
 private val lineSpace = 14.dp
 private val lineCorner = 16.dp
@@ -140,11 +142,16 @@ private val blurRoom = 12.dp
 /* The rest of a line's width is what the current one grows into. */
 private const val LINE_WIDTH = 0.93f
 
+/* The current line rests under room for one of two rows, or in a low window for one. */
 private const val REST_FRACTION = 0.055f
-private val restLeast = 72.dp
+private val restLeast = 108.dp
 private const val ROOM_BELOW_LAST = 0.55f
-private const val FADE_TOP = 0.1f
-private const val FADE_BOTTOM_FROM = 0.62f
+
+/* A line fades as a whole, never through its letters: past the top from here on, and gone where the top would cut into them;
+   towards the bottom from `GOES_BELOW` of the room on. */
+private val goesFrom = 16.dp
+private val goneAt = (-8).dp
+private const val GOES_BELOW = 0.62f
 private const val PLAIN_FADE_TOP = 0.05f
 private const val PLAIN_FADE_BOTTOM_FROM = 0.88f
 
@@ -159,6 +166,10 @@ internal val headerCoverCorner = 18.dp
 private val headerTop = 28.dp
 private const val BESIDE_COVER_HEIGHT = 0.47f
 private const val BESIDE_WIDTH = 0.42f
+private val besideLeast = 280.dp
+
+/* A longer line is hard to follow back to the next one. */
+private val linesMaxWidth = 680.dp
 
 /* How a line of the page is drawn, by where it stands from the current one. */
 internal data class PageLineLook(val alpha: Float, val scale: Float, val blur: Float)
@@ -173,11 +184,16 @@ internal fun pageLineLook(index: Int, current: Int, nearAlpha: Float, reading: B
     return if (reading && index != current) look.copy(alpha = nearAlpha, blur = 0f) else look
 }
 
+/* How much of a line shows whose rows are from `top` to `bottom` in a `room` that high. */
+internal fun pageLineShows(top: Dp, bottom: Dp, room: Dp): Float =
+    minOf((top - goneAt) / (goesFrom - goneAt), (room - bottom) / (room * (1 - GOES_BELOW))).coerceIn(0f, 1f)
+
 /* Lyrics beside the cover and the controls, or between them. */
 internal val WindowLayout.lyricsBeside: Boolean get() = !artAbove
 
-/* What the cover and the controls beside the lyrics have of the window. */
-internal val WindowLayout.lyricsControlsWidth: Dp get() = book?.start ?: (width * BESIDE_WIDTH)
+/* What the cover and the controls beside the lyrics have of the window: as wide as the cover, and the lines have the rest. */
+internal val WindowLayout.lyricsControlsWidth: Dp
+    get() = book?.start ?: (width * BESIDE_WIDTH).let { most -> (height * BESIDE_COVER_HEIGHT + textEdges.start + CasaSpace.medium).coerceIn(minOf(besideLeast, most), most) }
 
 /* Where the cover and the names above the words end. */
 internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
@@ -284,11 +300,11 @@ private fun LyricsFullScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 cover(Modifier.weight(1f, fill = false).heightIn(max = layout.height * BESIDE_COVER_HEIGHT).aspectRatio(1f, matchHeightConstraintsFirst = true))
-                names(Modifier.padding(top = CasaSpace.medium, bottom = CasaSpace.small))
+                names(Modifier.padding(top = CasaSpace.medium, bottom = CasaSpace.control))
                 controls(Modifier)
             }
             Box(modifier = inCard) {
-                words(Modifier.fillMaxSize().padding(start = (layout.book?.end ?: across) + CasaSpace.large - blurRoom, top = wordsTop(layout), end = end, bottom = bottom))
+                words(Modifier.padding(start = (layout.book?.end ?: across) + CasaSpace.large - blurRoom, top = wordsTop(layout), end = end, bottom = bottom).widthIn(max = linesMaxWidth).fillMaxSize())
             }
         } else {
             Column(modifier = inCard.padding(bottom = bottom), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -370,7 +386,7 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
                 down = playFocus,
                 modifier = Modifier.focusRequester(barFocus).focusProperties { up = handleFocus },
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = CasaSpace.small), horizontalArrangement = Arrangement.SpaceBetween) {
                 ElapsedTime(position = elapsed, duration = duration, scrub = scrub)
                 Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary)
             }
@@ -519,10 +535,10 @@ private fun SyncedWords(
             NowPlayingLook.VINYL -> false
         },
     )
-    val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
+    val density = LocalDensity.current
+    val wordsAt = with(density) { blurRoom.toPx() }
     BoxWithConstraints(
         modifier = modifier
-            .fadedEnds(FADE_TOP, FADE_BOTTOM_FROM)
             .focusProperties { left = playFocus }
             .linesByKeys(state, lines.size, use, canSeek = onSeek != null, seekTo),
     ) {
@@ -537,6 +553,7 @@ private fun SyncedWords(
                     line = line,
                     look = lineLook,
                     motion = motion,
+                    shows = { if (index == state.centre) 1f else list.shows(index, density) },
                     focused = use.linesFocused && LocalFocusShows.current && index == state.centre.coerceAtLeast(0),
                     onTap = onSeek?.let { { seekTo(index) } },
                     passed = { breakPassed(LyricsBrief.Break(index, line.timeMs + shiftMs, lines.getOrNull(index + 1)?.let { it.timeMs + shiftMs }), now.value) },
@@ -551,6 +568,12 @@ private fun SyncedWords(
             }
         }
     }
+}
+
+private fun LazyListState.shows(line: Int, density: Density): Float = with(density) {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == line } ?: return 1f
+    val top = item.offset - layoutInfo.viewportStartOffset
+    pageLineShows(top.toDp() + lineSpace, (top + item.size).toDp() - lineSpace, layoutInfo.viewportSize.height.toDp())
 }
 
 /* Someone who scrolls is reading elsewhere, and the lines wait for a while after. */
@@ -584,7 +607,7 @@ private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
 }
 
 @Composable
-private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean, focused: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
+private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean, shows: () -> Float, focused: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
     val target = look.value
     val ring = if (focused) Modifier.lineFocus(CasaTheme.colors) else Modifier
     /* A television's graphics chip has no time left for blur, nor for drawing the letters anew at every size between two. */
@@ -598,7 +621,7 @@ private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean
             .fillMaxWidth()
             .then(if (onTap == null) Modifier else Modifier.pressed(onTap))
             .graphicsLayer {
-                this.alpha = alpha.value
+                this.alpha = alpha.value * shows()
                 scaleX = scale.value
                 scaleY = scale.value
                 transformOrigin = TransformOrigin(blurRoom.toPx() / size.width, 0.5f)

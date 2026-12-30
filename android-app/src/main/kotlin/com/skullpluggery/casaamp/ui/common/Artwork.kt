@@ -29,8 +29,9 @@ import kotlinx.coroutines.delay
 
 private const val CROSSFADE_MILLIS = 200
 
+/* `smaller` is the same picture where it may have been seen already: it stands in until the larger one is there. */
 @Composable
-fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
+fun Artwork(url: String?, modifier: Modifier, shape: Shape, smaller: String? = null) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
     var settled by remember(url) { mutableStateOf(false) }
@@ -56,11 +57,11 @@ fun Artwork(url: String?, modifier: Modifier, shape: Shape) {
         /* Keyed as well as remembered: Coil ignores a new request that equals the last one. */
         if (url != null) key(retry.askedOn) {
             AsyncImage(
-                model = remember(url) { ImageRequest.Builder(context).data(url).crossfade(CROSSFADE_MILLIS).build() },
+                model = remember(url, smaller) { ImageRequest.Builder(context).data(url).placeholderMemoryCacheKey(smaller).crossfade(CROSSFADE_MILLIS).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onState = {
-                    loaded = it is AsyncImagePainter.State.Success
+                    loaded = it is AsyncImagePainter.State.Success || (it is AsyncImagePainter.State.Loading && it.painter != null)
                     retry.failed = it is AsyncImagePainter.State.Error
                 },
                 modifier = Modifier.fillMaxSize(),

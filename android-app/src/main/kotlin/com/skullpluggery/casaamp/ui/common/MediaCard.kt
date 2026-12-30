@@ -116,9 +116,14 @@ fun MediaCard(
     val focused = remember { mutableStateOf(false) }
     val interactions = remember { MutableInteractionSource() }
     val cardActions = LocalCardActions.current
+    val cover = rememberCardCover(item.uri)
+    val open = {
+        if (!item.playsOnClick) cover.opens()
+        onClick()
+    }
     val picture: @Composable (Modifier, (() -> Unit)?) -> Unit = { presses, onHold ->
         CasaSurface(
-            onClick = onClick,
+            onClick = open,
             onHold = onHold,
             interactions = interactions,
             modifier = presses
@@ -131,19 +136,19 @@ fun MediaCard(
             border = CasaFocus.border(shape, aroundPicture = true),
             scale = CasaFocus.pictureScale(),
         ) {
-            Artwork(url = artUrl, modifier = Modifier.fillMaxSize(), shape = shape)
+            Artwork(url = artUrl, modifier = cover.modifier.fillMaxSize(), shape = shape)
             if (item.playsOnClick) PlayGlyph(playing, modifier = Modifier.align(Alignment.BottomEnd).padding(CasaSpace.small))
         }
     }
     val openMenu = remember { mutableStateOf<(() -> Unit)?>(null) }
     /* The words under the picture answer a finger as the picture does. */
-    Column(modifier = modifier.tappable(interactions, enabled = true, onTap = onClick, onHold = cardActions?.let { { openMenu.value?.invoke() } })) {
+    Column(modifier = modifier.tappable(interactions, enabled = true, onTap = open, onHold = cardActions?.let { { openMenu.value?.invoke() } })) {
         if (cardActions == null) {
             picture(Modifier, null)
         } else {
-            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, offersDislike = true, close) }, staysVisible = true) { open ->
-                SideEffect { openMenu.value = open }
-                picture(Modifier.clickOrHold(onClick = onClick, onHold = open), open)
+            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, offersDislike = true, close) }, staysVisible = true) { menu ->
+                SideEffect { openMenu.value = menu }
+                picture(Modifier.clickOrHold(onClick = open, onHold = menu), menu)
             }
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))

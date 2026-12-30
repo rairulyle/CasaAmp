@@ -17,6 +17,8 @@ Only commits on `main` are built: push `main` before the tag, or the build stops
 
 The version code is the number of commits, so a newer build always installs over an older one.
 
+The release build asks GitHub once a day whether there is a new release, sending nothing about you or your server; turn it off in Settings, About, Check for new releases. It takes the newest version in the list of releases; a pre-release is offered only to people who run one. Builds with `-Pcasaamp.playStore=true` leave all of this out.
+
 Only the release build is published. "CasaAmp Dev" (debug and perf builds, app id ending in `.dev`, signed with the debug key) is for development on the owner's own devices and is never attached to a release.
 
 The release notes write themselves from the commit subjects since the previous tag (`.github/scripts/release-notes.sh`): `feat` commits under New, `fix` under Fixed, `perf` under Faster, each with its scope. Other types are left out, so a subject is worth writing for the person who reads the release.

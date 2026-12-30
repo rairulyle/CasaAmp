@@ -133,6 +133,10 @@ The first sign-in can be done with a code or QR from another device, so you neve
 
 Found a bug or want something added? Open an [issue](../../issues). Questions, ideas and setups to show off go in [Discussions](../../discussions).
 
+## Privacy
+
+The release build asks GitHub once a day whether there is a new release, sending nothing about you or your server; turn it off in Settings, About, Check for new releases.
+
 ## Requirements
 
 - Music Assistant 2.10.7 or newer. Stats, jump to a letter and a few other features need 2.11.

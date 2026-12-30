@@ -390,12 +390,12 @@
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you start something to play in this app</string>
     <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
-    <string name="settings_now_playing_when_idle_help">If the selected speaker plays and nothing is pressed</string>
+    <string name="settings_now_playing_when_idle_help">While music plays and nothing is pressed</string>
     <string name="settings_use_as_speaker">Use this device as a speaker</string>
-    <string name="settings_use_as_speaker_help">Music can play here. Off: this device only controls others.</string>
+    <string name="settings_use_as_speaker_help">Off: it only controls other speakers</string>
     <string name="settings_summary_speaker_off">Not used as a speaker</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
-    <string name="settings_match_output_help">If it is 16-bit, Music Assistant converts music for it</string>
+    <string name="settings_match_output_help">Music Assistant converts music for a 16-bit output</string>
     <string name="settings_stream_format">Stream format</string>
     <string name="stream_format_automatic">Automatic</string>
     <string name="stream_format_automatic_description">Lossless, or smaller where data is metered</string>
@@ -424,7 +424,7 @@
     <string name="settings_speaker_delay_less">Less speaker delay</string>
     <string name="settings_speaker_delay_more">More speaker delay</string>
     <string name="settings_volume_in_player">Volume in the player</string>
-    <string name="settings_volume_in_player_help">A slider for other speakers and groups, on now playing</string>
+    <string name="settings_volume_in_player_help">For other speakers and groups, on now playing</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

@@ -63,7 +63,7 @@ class VinylPlaceTest {
 
     @Test fun onATelevisionTheRecordIsAsLargeAsOnAPhoneForItsSection() {
         assertEquals(1.26f, television.place().record.width / 480f, 0.01f, "a little smaller, for the handle over the arm")
-        assertEquals(1.35f, phone.withLyricsCard().place().record.width / 411f, 0.02f)
+        assertEquals(1.26f, phone.withLyricsCard().place().record.width / 411f, 0.02f)
         assertEquals(1.35f, phone.place().record.width / 411f, 0.01f)
     }
 
@@ -82,7 +82,7 @@ class VinylPlaceTest {
         assertTrue(arm.right <= (layout.width / 2 - handleLength / 2).value || arm.top >= (layout.handleTop + handleBottom).value, "$arm in $layout")
     }
 
-    /* The arm goes from its base at the upper right to its head at the lower left. */
+    /* At rest the arm hangs down at the right, over the pills. */
     @Test fun theHighestPillBesideTheTitleStandsClearOfTheArm() {
         val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
         listOf(320 to 568, 344 to 800, 360 to 640, 360 to 780, 360 to 840, 411 to 891, 416 to 657, 616 to 816, 701 to 841).forEach { (width, height) ->
@@ -91,10 +91,7 @@ class VinylPlaceTest {
                 if (plan.place != PrimaryPlace.StackBeside) return@forEach
                 val under = layout.edges.bottom + layout.timesHeight + ProgressBarHeight + plan.gap + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
                 val top = (layout.height - under - stackHeight(MOST_PILLS)).value
-                val left = (layout.width - layout.textEdges.end - PillsWidth).value
-                val arm = layout.place().arm
-                val along = ((top - arm.top) / arm.height).coerceIn(0f, 1f)
-                assertTrue(top >= arm.bottom || arm.right - arm.width * along <= left - 16f, "a pill at $left, $top on $arm in $layout")
+                assertTrue(top >= layout.place().arm.bottom, "a pill at $top on ${layout.place().arm} in $layout")
             }
         }
     }

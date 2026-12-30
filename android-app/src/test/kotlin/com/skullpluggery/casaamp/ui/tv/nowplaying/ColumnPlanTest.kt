@@ -64,7 +64,7 @@ class ColumnPlanTest {
                         PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(MOST_PILLS) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
                         PrimaryPlace.StackBeside -> {
                             val quality = if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
-                            assertTrue(maxOf(words - quality, layout.lowerStack - 8.dp) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
+                            assertTrue(maxOf(words - quality, stackHeight(MOST_PILLS)) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
                         }
                     }
                 }

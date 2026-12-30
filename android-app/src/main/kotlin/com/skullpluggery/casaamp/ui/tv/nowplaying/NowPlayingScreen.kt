@@ -397,7 +397,7 @@ private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
                             TitleAndQuality(plan)
                         }
                     }
-                    buttons.Pills(more, Modifier.restsWhenUnused().reachingUp())
+                    buttons.Pills(more, Modifier.restsWhenUnused())
                 }
                 if (plan.qualityBelow) ColumnQuality(plan)
             }

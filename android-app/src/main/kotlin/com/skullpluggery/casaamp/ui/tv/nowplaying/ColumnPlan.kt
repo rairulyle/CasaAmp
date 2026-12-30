@@ -80,7 +80,7 @@ internal val WindowLayout.holdsLyricsCard: Boolean
 
 private val WindowLayout.wordsBesidePillsNarrow get() = besidePillsWidth < emsOf(CasaType.body, QUALITY_EMS)
 
-private val WindowLayout.stackOverQuality get() = lowerStack + qualityHeight
+private val WindowLayout.stackOverQuality get() = tallestStack + qualityHeight
 
 /* What a turntable above the text gives up for the column, where that little gives the quality its own line under the pills;
    less than nothing where it takes what the column has over the pills and the words beside them. A column with a row under
@@ -88,7 +88,7 @@ private val WindowLayout.stackOverQuality get() = lowerStack + qualityHeight
 internal val WindowLayout.turntableGives: Dp
     get() {
         if (!artAbove || laptop != null) return 0.dp
-        val spare = roomAboveBar - if (wordsBesidePillsNarrow) stackOverQuality else maxOf(lowerStack, wordsInFull)
+        val spare = roomAboveBar - if (wordsBesidePillsNarrow) stackOverQuality else maxOf(tallestStack, wordsInFull)
         if (spare < 0.dp) return if (wordsBesidePillsNarrow && -spare <= mostGiven) -spare else 0.dp
         return -minOf(spare, columnRoom - rowColumnHeight(ColumnWords.Rows), artMostHeight - artMaxHeight).coerceAtLeast(0.dp)
     }

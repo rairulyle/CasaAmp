@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.AppIcon
@@ -151,7 +152,7 @@ fun CasaTextField(
             }
             Box(modifier = Modifier.weight(1f)) {
                 if (placeholder != null && state.text.isEmpty()) {
-                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1)
+                    Text(text = placeholder, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 innerTextField()
             }

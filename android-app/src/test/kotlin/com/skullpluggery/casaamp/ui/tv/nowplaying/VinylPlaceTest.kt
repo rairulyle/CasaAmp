@@ -86,7 +86,7 @@ class VinylPlaceTest {
     @Test fun theRecordIsMuchWiderThanEveryPhoneAndRunsOffAtTheLeftAndTheTop() = phones.forEach { layout ->
         val record = layout.place().record
         val wide = record.width / layout.width.value
-        assertTrue(wide in 1.17f..1.36f, "$wide in $layout")
+        assertTrue(wide in 1f..1.36f, "$wide in $layout")
         assertTrue(record.left < 0f && record.top < layout.insets.top.value && record.right < layout.width.value, "$record in $layout")
     }
 

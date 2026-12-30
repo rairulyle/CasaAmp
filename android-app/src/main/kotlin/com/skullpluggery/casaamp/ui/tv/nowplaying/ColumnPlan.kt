@@ -52,8 +52,9 @@ internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, 
 
 /*
  * What gives way where the column is too low for all of it, so that play and its neighbors always stand whole:
- * the empty space, the artwork above it (WindowLayout.artMaxHeight), what the music plays from, the second line of the title,
- * the album's own row, the gaps and the size of the transport, the lyrics' card (holdsLyricsCard), the quality, and last the names.
+ * the empty space, the artwork above it down to its least (WindowLayout.artMaxHeight), what the music plays from, the second line
+ * of the title, the album's own row, the gaps and the size of the transport, the lyrics' card (holdsLyricsCard), the quality,
+ * and last the names.
  * Over a turntable above the text it is another order: vinylColumn. What is not `timed`, a radio station, has no bar: its room, which every plan counts, pays for a gap that never goes.
  */
 internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout, timed: Boolean = true): ColumnPlan {
@@ -79,11 +80,10 @@ internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layou
 
 private val inRow = ColumnWords.entries.filter { !it.badge }
 
-/* The card has its room at the bottom while the column over it keeps its names and its quality, and the window its artwork:
-   a cover, or a record that fills the window. */
+/* The card goes last: before that the artwork gets as small as it may be, a turntable that would be smaller still is not
+   shown, and the column over the card loses all but its names and its quality. */
 internal fun WindowLayout.holdsLyricsCard(look: NowPlayingLook): Boolean = withLyricsCard().let {
-    if (look == NowPlayingLook.VINYL && vinylAbove) it.vinylColumn.run { words.quality && speaker && it.vinylFills(this) }
-    else it.rowColumnHeight(ColumnWords.Tight) <= it.columnRoom + slack && (it.artShown || !withoutLyricsCard.artShown)
+    look == NowPlayingLook.VINYL && it.vinylAbove || it.rowColumnHeight(ColumnWords.Tight) <= it.columnRoom + slack && (it.artShown || !withoutLyricsCard.artShown)
 }
 
 internal val WindowLayout.qualityUnder get() = CasaSpace.small + qualityHeight

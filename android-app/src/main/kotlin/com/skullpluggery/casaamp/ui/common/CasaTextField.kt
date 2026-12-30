@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -47,8 +46,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -85,7 +84,7 @@ fun CasaTextField(
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String? = null,
-    leadingIcon: ImageVector? = null,
+    leadingIcon: AppIcon? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     onImeAction: (() -> Unit)? = null,
     imeAction: ImeAction = if (onImeAction == null) ImeAction.Next else ImeAction.Done,
@@ -143,8 +142,8 @@ fun CasaTextField(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
+                CasaIcon(
+                    icon = leadingIcon,
                     contentDescription = null,
                     tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.textSecondary,
                     modifier = Modifier.size(leadingIconSize),

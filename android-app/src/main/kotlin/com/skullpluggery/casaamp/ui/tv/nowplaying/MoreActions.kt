@@ -31,14 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,17 +56,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
@@ -164,17 +157,17 @@ private fun choicesOf(action: MoreAction, state: MoreState, menu: MoreMenu): Men
 
 @Composable
 private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (action) {
-    MoreAction.SPEAKER -> ActionFace(Icons.Rounded.Speaker, state.speakerName)
-    MoreAction.QUEUE -> ActionFace(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_queue))
+    MoreAction.SPEAKER -> ActionFace(AppIcons.Speaker, state.speakerName)
+    MoreAction.QUEUE -> ActionFace(AppIcons.Queue, stringResource(R.string.action_queue))
     MoreAction.SHUFFLE -> shuffleFace(state.modes?.shuffle == true)
     MoreAction.REPEAT -> faceOf(state.modes?.repeat)
     MoreAction.SPEED -> speedFace(state.speed)
     MoreAction.SLEEP_TIMER -> faceOf(state.sleepTimer)
-    MoreAction.ADD_TO_PLAYLIST -> ActionFace(Icons.Rounded.LibraryAdd, stringResource(R.string.action_add_to_playlist))
+    MoreAction.ADD_TO_PLAYLIST -> ActionFace(AppIcons.AddToPlaylist, stringResource(R.string.action_add_to_playlist))
     MoreAction.LYRICS -> faceOf(state.lyrics)
-    MoreAction.AUDIO_PATH -> ActionFace(Icons.Rounded.GraphicEq, stringResource(R.string.audio_path_title))
-    MoreAction.PARTY -> ActionFace(Icons.Rounded.Celebration, stringResource(R.string.party_title))
-    MoreAction.LOOK -> ActionFace(Icons.Rounded.Palette, stringResource(R.string.action_change_look))
+    MoreAction.AUDIO_PATH -> ActionFace(AppIcons.Sound, stringResource(R.string.audio_path_title))
+    MoreAction.PARTY -> ActionFace(AppIcons.Party, stringResource(R.string.party_title))
+    MoreAction.LOOK -> ActionFace(AppIcons.Colors, stringResource(R.string.action_change_look))
 }
 
 @Composable
@@ -216,7 +209,7 @@ private fun Placed(menu: MoreMenu, actions: List<MoreAction>, row: @Composable (
         /* Leaving, it gives way at once to the player's own where that has moved. */
         if (menu.open || menu.closesInPlace) {
             TouchButton(
-                icon = Icons.Rounded.ExpandLess,
+                icon = AppIcons.Collapse,
                 label = stringResource(R.string.panel_close),
                 onClick = menu::close,
                 size = DpSize(place.close.width, place.close.height),
@@ -250,8 +243,8 @@ private fun MoreRow(face: ActionFace, atStart: Boolean, onClick: () -> Unit, mod
     ) {
         if (!atStart) Box(Modifier.weight(1f, fill = false)) { label() }
         Box(modifier = Modifier.size(circleSize).background(buttonFill(), CasaTheme.shapes.pill), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = face.icon,
+            CasaIcon(
+                icon = face.icon,
                 contentDescription = null,
                 tint = if (face.active == true) CasaTheme.colors.accent else LocalContentColor.current,
                 modifier = Modifier.size(circleIconSize),

@@ -21,11 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -46,7 +41,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -71,6 +65,8 @@ import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -342,7 +338,7 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SettingIcon(if (category == SettingsCategory.ThisDevice && !LocalWindowLayout.current.television) Icons.Rounded.Devices else category.icon)
+            SettingIcon(if (category == SettingsCategory.ThisDevice && !LocalWindowLayout.current.television) AppIcons.Devices else category.icon)
             Column {
                 Text(text = stringResource(category.label), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -573,7 +569,7 @@ private fun ClientCertificateRow(values: SettingsValues, actions: SettingsAction
     SettingChoices(icon, label, firstFocus, modifier, detail = values.clientCertificate, note = refusal) { close ->
         actions.chooseCertificate?.let { choose ->
             SettingRow(
-                icon = Icons.Rounded.VerifiedUser,
+                icon = AppIcons.Certificate,
                 label = stringResource(R.string.settings_client_certificate_change),
                 onClick = {
                     close()
@@ -583,7 +579,7 @@ private fun ClientCertificateRow(values: SettingsValues, actions: SettingsAction
             )
         }
         SettingRow(
-            icon = Icons.Rounded.Remove,
+            icon = AppIcons.Remove,
             label = stringResource(R.string.settings_client_certificate_remove),
             onClick = {
                 close()
@@ -602,7 +598,7 @@ private fun RemoveAccountRow(accounts: AccountsViewModel.Ui, onRemove: (String) 
         accounts.removable.forEachIndexed { index, account ->
             key(account.id) {
                 ConfirmedRow(
-                    icon = Icons.Rounded.Person,
+                    icon = AppIcons.Person,
                     label = account.name,
                     detail = account.host.takeIf { accounts.severalServers },
                     question = stringResource(R.string.settings_remove_account_confirm, account.name),
@@ -632,7 +628,7 @@ private fun SignOutRow(signingOut: Boolean, onSignOut: () -> Unit, modifier: Mod
 /* These are one press away from rows that only show or switch something, so the first press only asks. */
 @Composable
 private fun ConfirmedRow(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     question: String,
     help: String,

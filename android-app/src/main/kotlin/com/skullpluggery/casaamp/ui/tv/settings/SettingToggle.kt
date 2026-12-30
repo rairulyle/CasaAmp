@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -41,7 +41,7 @@ private val switchHeight = 28.dp
 private val thumbInset = 5.dp
 
 @Composable
-fun SettingToggle(icon: ImageVector, label: String, help: String, on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SettingToggle(icon: AppIcon, label: String, help: String, on: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val state = stringResource(if (on) R.string.settings_on else R.string.settings_off)
     SettingRow(
         icon = icon,

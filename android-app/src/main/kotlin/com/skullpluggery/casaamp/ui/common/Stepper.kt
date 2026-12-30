@@ -3,16 +3,14 @@ package com.skullpluggery.casaamp.ui.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -24,7 +22,7 @@ private const val REPEAT_MILLIS = 150L
 @Composable
 fun Stepper(value: String, less: String, more: String, onStep: (up: Boolean) -> Unit, modifier: Modifier = Modifier, lessModifier: Modifier = Modifier) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-        StepButton(Icons.Rounded.Remove, less, lessModifier) { onStep(false) }
+        StepButton(AppIcons.Remove, less, lessModifier) { onStep(false) }
         Text(
             text = value,
             style = CasaType.timecode,
@@ -33,12 +31,12 @@ fun Stepper(value: String, less: String, more: String, onStep: (up: Boolean) -> 
             maxLines = 1,
             modifier = Modifier.widthIn(min = valueWidth),
         )
-        StepButton(Icons.Rounded.Add, more) { onStep(true) }
+        StepButton(AppIcons.Add, more) { onStep(true) }
     }
 }
 
 @Composable
-private fun StepButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = CasaIconButton(
+private fun StepButton(icon: AppIcon, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = CasaIconButton(
     icon = icon,
     contentDescription = label,
     onClick = onClick,

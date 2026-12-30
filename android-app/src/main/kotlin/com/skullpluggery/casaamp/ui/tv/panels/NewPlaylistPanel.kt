@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +30,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.providers.PlaylistMaker
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -76,7 +75,7 @@ private fun ColumnScope.NewPlaylist(track: MediaItem, onCreate: CreatePlaylist) 
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
             CasaTextField(state = name, focusRequester = nameFocus, placeholder = stringResource(R.string.playlist_name), onImeAction = create, modifier = Modifier.weight(1f))
-            CasaIconButton(Icons.Rounded.Check, stringResource(R.string.settings_save), create, FieldButtonSize, FieldButtonIconSize)
+            CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), create, FieldButtonSize, FieldButtonIconSize)
         }
         if (refused) {
             Text(

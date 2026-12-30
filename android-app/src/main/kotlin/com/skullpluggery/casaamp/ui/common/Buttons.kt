@@ -4,15 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -21,10 +16,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -35,7 +31,7 @@ private val pillIconSize = 18.dp
 // TV Surfaces ignore OK key repeats, so `repeatIntervalMillis` makes a held OK key act repeatedly, throttled.
 @Composable
 fun CasaIconButton(
-    icon: ImageVector,
+    icon: AppIcon,
     contentDescription: String,
     onClick: () -> Unit,
     size: Dp,
@@ -56,8 +52,8 @@ fun CasaIconButton(
         border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
     ) {
-        Icon(
-            imageVector = icon,
+        CasaIcon(
+            icon = icon,
             contentDescription = contentDescription,
             tint = tint ?: LocalContentColor.current,
             modifier = iconModifier.size(iconSize).align(Alignment.Center),
@@ -66,10 +62,10 @@ fun CasaIconButton(
 }
 
 /* The face of every play and pause button, and what it is called. It says so once music takes long to be heard. */
-internal fun playPauseFace(isPlaying: Boolean, showsStarting: Boolean): Pair<ImageVector, Int> = when {
-    showsStarting -> Icons.Rounded.HourglassEmpty to R.string.playback_starting
-    isPlaying -> Icons.Rounded.Pause to R.string.action_pause
-    else -> Icons.Rounded.PlayArrow to R.string.action_play
+internal fun playPauseFace(isPlaying: Boolean, showsStarting: Boolean): Pair<AppIcon, Int> = when {
+    showsStarting -> AppIcons.Starting to R.string.playback_starting
+    isPlaying -> AppIcons.Pause to R.string.action_pause
+    else -> AppIcons.Play to R.string.action_play
 }
 
 @Composable
@@ -79,9 +75,9 @@ fun CasaPill(
     modifier: Modifier = Modifier,
     style: TextStyle = CasaType.body,
     textColor: Color? = null,
-    icon: ImageVector? = null,
+    icon: AppIcon? = null,
     iconTint: Color? = null,
-    endIcon: ImageVector? = null,
+    endIcon: AppIcon? = null,
     selected: Boolean? = null,
     colors: ClickableSurfaceColors? = null,
 ) {
@@ -102,8 +98,8 @@ fun CasaPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon?.let {
-                Icon(
-                    imageVector = it,
+                CasaIcon(
+                    icon = it,
                     contentDescription = null,
                     tint = iconTint ?: LocalContentColor.current,
                     modifier = Modifier.size(pillIconSize),
@@ -118,7 +114,7 @@ fun CasaPill(
                 /* A weight takes nothing in a row that scrolls sideways, where the text would vanish. */
                 modifier = if (endIcon == null) Modifier else Modifier.weight(1f, fill = false),
             )
-            endIcon?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(pillIconSize)) }
+            endIcon?.let { CasaIcon(icon = it, contentDescription = null, modifier = Modifier.size(pillIconSize)) }
         }
     }
 }

@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +40,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -54,11 +50,13 @@ import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
@@ -139,7 +137,7 @@ internal fun folderActions(
         emptyList()
     } else {
         listOf(
-            RowAction(Icons.Rounded.PlayArrow, R.string.action_play, { play(folder) }),
+            RowAction(AppIcons.Play, R.string.action_play, { play(folder) }),
             playNextAction { actions.playNext(folder) },
             addToQueueAction { actions.addToQueue(folder) },
             shuffleAction { actions.shuffle(folder) },
@@ -353,7 +351,7 @@ private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActio
             Box(modifier = Modifier.size(rowLeadSize), contentAlignment = Alignment.Center) {
                 val source = LocalProviderNames.current.browsedSource(folder)
                 if (source == null) {
-                    Icon(imageVector = Icons.Rounded.Folder, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
+                    CasaIcon(icon = AppIcons.Folder, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
                 } else {
                     SourceIcon(source = source, size = rowIconSize, color = CasaTheme.colors.textSecondary)
                 }

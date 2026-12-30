@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -61,15 +58,15 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.volumeKeyOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.volumeKeyOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -170,7 +167,7 @@ fun MenuAnchor(
 @Composable
 fun MenuChip(text: String, modifier: Modifier = Modifier, description: String = text, menu: MenuContent) {
     MenuAnchor(menu, modifier) { open ->
-        CasaPill(text = text, onClick = open, endIcon = Icons.Rounded.ExpandMore, modifier = Modifier.semantics { contentDescription = description })
+        CasaPill(text = text, onClick = open, endIcon = AppIcons.Expand, modifier = Modifier.semantics { contentDescription = description })
     }
 }
 
@@ -196,8 +193,8 @@ fun <T> ChoiceRows(options: List<T>, current: T, label: @Composable (T) -> Strin
 @Composable
 fun ChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, endIcon: @Composable () -> Unit = {}) {
     MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, chosen = chosen, endIcon = endIcon) {
-        Icon(
-            imageVector = Icons.Rounded.Check,
+        CasaIcon(
+            icon = AppIcons.Check,
             contentDescription = null,
             modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
         )

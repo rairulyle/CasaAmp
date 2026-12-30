@@ -5,8 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -21,14 +19,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.VectorPath
-import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -249,12 +244,8 @@ internal fun DrawScope.drawPlaceholder(shape: FadeShape, bounds: IntRect, colors
     val side = area.minDimension * PLACEHOLDER_ICON_FRACTION
     val corner = area.center - Offset(side / 2, side / 2)
     translate(corner.x, corner.y) {
-        scale(side / noteViewport, pivot = Offset.Zero) { drawPath(notePath, colors.textTertiary) }
+        scale(side / ICON_GRID, pivot = Offset.Zero) { drawPath(note, colors.textTertiary) }
     }
 }
 
-private val noteViewport by lazy { Icons.Rounded.MusicNote.viewportWidth }
-
-private val notePath by lazy {
-    Path().apply { Icons.Rounded.MusicNote.root.filterIsInstance<VectorPath>().forEach { addPath(it.pathData.toPath()) } }
-}
+private val note by lazy { AppIcons.MissingCover.outline() }

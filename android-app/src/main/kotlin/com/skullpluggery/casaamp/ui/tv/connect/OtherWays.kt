@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +28,7 @@ import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserMethod
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.session.SignInStop
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.BrandIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -60,7 +59,7 @@ internal val ConnectViewModel.WaysUi.isEmpty: Boolean
     get() = !hasButton && stopped == null && !noWay
 
 /* The server names an icon only from schema 142, and one of its web app's own set. */
-private val BrowserMethod.mark: ImageVector get() = if (isHomeAssistant) BrandIcons.HomeAssistant else Icons.Rounded.Key
+private val BrowserMethod.mark: ImageVector @Composable get() = if (isHomeAssistant) BrandIcons.HomeAssistant else AppIcons.Key.image
 
 @StringRes
 internal fun SignInStop.message(): Int = when (this) {

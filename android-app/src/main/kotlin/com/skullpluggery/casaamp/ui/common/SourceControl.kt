@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,11 +14,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -67,7 +64,7 @@ fun SourceButton(source: SourceChoice, onChoose: (key: String?) -> Unit, size: D
         ) {
             val centred = Modifier.align(Alignment.Center).clearAndSetSemantics {}
             source.current?.provider?.let { SourceIcon(source = it, size = iconSize, color = LocalContentColor.current, modifier = centred) }
-                ?: Icon(imageVector = if (source.current == null) Icons.Rounded.FilterAlt else Icons.Rounded.LibraryMusic, contentDescription = null, modifier = centred.size(iconSize))
+                ?: CasaIcon(icon = if (source.current == null) AppIcons.Filter else AppIcons.Library, contentDescription = null, modifier = centred.size(iconSize))
         }
     }
 }

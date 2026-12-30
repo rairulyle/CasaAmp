@@ -18,11 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +31,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -44,14 +38,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
@@ -94,7 +90,7 @@ fun SettingDivider() {
 
 @Composable
 fun SettingRow(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -139,7 +135,7 @@ fun SettingRow(
    beside them. */
 @Composable
 fun SettingStepRow(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     help: String,
     value: String,
@@ -168,15 +164,15 @@ fun SettingStepRow(
 }
 
 @Composable
-fun SettingIcon(icon: ImageVector) {
-    Icon(imageVector = icon, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
+fun SettingIcon(icon: AppIcon) {
+    CasaIcon(icon = icon, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
 }
 
 @Composable
-fun OpensInPlace(open: Boolean) = SettingIcon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore)
+fun OpensInPlace(open: Boolean) = SettingIcon(if (open) AppIcons.Collapse else AppIcons.Expand)
 
 @Composable
-fun OpensScreen() = SettingIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight)
+fun OpensScreen() = SettingIcon(AppIcons.OpensPage)
 
 @Composable
 private fun Note(note: RowNote) {
@@ -205,7 +201,7 @@ internal fun unsavedText(text: String, value: String, sent: String?): String? =
 fun SaveButton(edit: SettingEdit) {
     if (!edit.unsaved) return
     CasaIconButton(
-        icon = Icons.Rounded.Check,
+        icon = AppIcons.Check,
         contentDescription = stringResource(R.string.settings_save),
         onClick = edit.confirm,
         size = FieldButtonSize,
@@ -221,7 +217,7 @@ fun SaveButton(edit: SettingEdit) {
    Focus moves between the row and the field while both are shown, so it is never dropped. */
 @Composable
 fun SettingEditRow(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     value: String,
     onConfirm: (String) -> Boolean,

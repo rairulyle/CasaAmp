@@ -2,13 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.PlayingLike
@@ -29,6 +21,8 @@ import com.skullpluggery.casaamp.core.playback.ownSleepLength
 import com.skullpluggery.casaamp.core.playback.sleepTimerChoices
 import com.skullpluggery.casaamp.core.playback.speedChoices
 import com.skullpluggery.casaamp.core.playback.stepped
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.overArtCurrent
@@ -39,8 +33,8 @@ import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.MenuText
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.PlaylistMenu
-import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.Stepper
+import com.skullpluggery.casaamp.ui.common.markOf
 import com.skullpluggery.casaamp.ui.common.shortNumber
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -48,11 +42,11 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 
 /* How an action shows, wherever it stands. `active` is null for one that has no state. */
-internal class ActionFace(val icon: ImageVector, val label: String, val active: Boolean? = null)
+internal class ActionFace(val icon: AppIcon, val label: String, val active: Boolean? = null)
 
 @Composable
 internal fun faceOf(sleepTimer: SleepTimer) = ActionFace(
-    icon = Icons.Rounded.Bedtime,
+    icon = AppIcons.SleepTimer,
     label = when (sleepTimer) {
         SleepTimer.Off -> stringResource(R.string.sleep_timer_off)
         is SleepTimer.Minutes -> stringResource(R.string.sleep_timer_minutes, sleepTimer.count)
@@ -62,11 +56,11 @@ internal fun faceOf(sleepTimer: SleepTimer) = ActionFace(
 )
 
 @Composable
-internal fun speedFace(speed: Double) = ActionFace(Icons.Rounded.Speed, stringResource(R.string.audio_reason_speed, shortNumber(speed)), active = speed != NORMAL_SPEED)
+internal fun speedFace(speed: Double) = ActionFace(AppIcons.Speed, stringResource(R.string.audio_reason_speed, shortNumber(speed)), active = speed != NORMAL_SPEED)
 
 @Composable
 internal fun faceOf(lyrics: LyricsShown) = ActionFace(
-    icon = Icons.Rounded.Lyrics,
+    icon = AppIcons.Lyrics,
     label = stringResource(
         when {
             lyrics.on && !lyrics.present -> R.string.lyrics_none
@@ -78,13 +72,13 @@ internal fun faceOf(lyrics: LyricsShown) = ActionFace(
 )
 
 @Composable
-internal fun shuffleFace(on: Boolean) = ActionFace(Icons.Rounded.Shuffle, stringResource(if (on) R.string.shuffle_on else R.string.shuffle_off), on)
+internal fun shuffleFace(on: Boolean) = ActionFace(AppIcons.Shuffle, stringResource(if (on) R.string.shuffle_on else R.string.shuffle_off), on)
 
 @Composable
 internal fun faceOf(repeat: RepeatMode?): ActionFace = when (repeat) {
-    RepeatMode.ALL -> ActionFace(Icons.Rounded.Repeat, stringResource(R.string.repeat_all), true)
-    RepeatMode.ONE -> ActionFace(Icons.Rounded.RepeatOne, stringResource(R.string.repeat_one), true)
-    RepeatMode.OFF, RepeatMode.UNKNOWN, null -> ActionFace(Icons.Rounded.Repeat, stringResource(R.string.repeat_off), false)
+    RepeatMode.ALL -> ActionFace(AppIcons.Repeat, stringResource(R.string.repeat_all), true)
+    RepeatMode.ONE -> ActionFace(AppIcons.RepeatOne, stringResource(R.string.repeat_one), true)
+    RepeatMode.OFF, RepeatMode.UNKNOWN, null -> ActionFace(AppIcons.Repeat, stringResource(R.string.repeat_off), false)
 }
 
 @Composable

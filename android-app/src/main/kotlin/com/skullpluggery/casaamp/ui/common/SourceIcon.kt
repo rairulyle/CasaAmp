@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,12 +18,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderSource
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.rememberImageRetry
 
@@ -48,7 +46,7 @@ fun SourceIcon(source: ProviderSource, size: Dp, color: Color, modifier: Modifie
     val retry = rememberImageRetry(ref)
     var loaded by remember(ref) { mutableStateOf(false) }
     if (ref == null || retry.failed) {
-        Icon(imageVector = Icons.Rounded.Album, contentDescription = source.name, tint = color, modifier = modifier.size(size))
+        CasaIcon(icon = AppIcons.Album, contentDescription = source.name, tint = color, modifier = modifier.size(size))
         return
     }
     val backed = ref.variant == ProviderIconVariant.DEFAULT

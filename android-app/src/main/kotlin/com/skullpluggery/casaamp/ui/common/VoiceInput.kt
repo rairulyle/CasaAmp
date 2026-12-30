@@ -11,9 +11,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -31,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.speech.bestHeard
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 val FieldButtonSize = 52.dp
@@ -151,7 +149,7 @@ private fun rememberVoiceScreen(prompt: String, onHeard: (String) -> Unit): Voic
 fun VoiceButton(voice: VoiceInput, contentDescription: String, fieldFocus: FocusRequester, modifier: Modifier = Modifier) {
     if (!voice.available) return
     CasaIconButton(
-        icon = if (voice.listening) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+        icon = if (voice.listening) AppIcons.Sound else AppIcons.Microphone,
         contentDescription = if (voice.listening) stringResource(R.string.voice_stop) else contentDescription,
         onClick = {
             when {

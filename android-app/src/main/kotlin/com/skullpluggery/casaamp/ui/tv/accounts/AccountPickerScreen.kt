@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,18 +38,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.Avatar
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -142,7 +141,7 @@ private fun failureText(failure: AccountsViewModel.Failure, accounts: List<Accou
 private fun AddItem(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.accounts_add)
     CirclePick(label = label, description = label, onClick = onClick, modifier = modifier) {
-        Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(addIconSize).align(Alignment.Center))
+        CasaIcon(icon = AppIcons.Add, contentDescription = null, modifier = Modifier.size(addIconSize).align(Alignment.Center))
     }
 }
 

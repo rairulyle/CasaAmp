@@ -32,6 +32,8 @@ import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.layout.barArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalIconStroke
+import com.skullpluggery.casaamp.theme.iconStroke
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
 private val compactBelow = 600.dp
@@ -285,7 +287,7 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
             hinge = fold?.let { hingeOf(it, IntSize(size.width, size.height), this) },
         )
     }
-    CompositionLocalProvider(LocalWindowLayout provides layout, content = content)
+    CompositionLocalProvider(LocalWindowLayout provides layout, LocalIconStroke provides iconStroke(television), content = content)
 }
 
 /* Only a fold that parts the window counts: one lying flat hides nothing and is not in anyone's way. */

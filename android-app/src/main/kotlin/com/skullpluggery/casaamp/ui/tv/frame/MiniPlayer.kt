@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +34,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -71,6 +65,8 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.session.speakerAwaited
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -78,6 +74,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.ui.common.Artwork
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -205,9 +202,9 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
         /* A surface with focus comes before what lies on it. */
         Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = barInset).width(buttons)) {
             val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
-            if (showsPrevious) PlayerButton(Icons.Rounded.FastRewind, skipIconSize, stringResource(R.string.action_previous), facts.onPrevious, Modifier.focusProperties { canFocus = false })
+            if (showsPrevious) PlayerButton(AppIcons.Previous, skipIconSize, stringResource(R.string.action_previous), facts.onPrevious, Modifier.focusProperties { canFocus = false })
             PlayerButton(icon, playIconSize, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
-            if (showsNext) PlayerButton(Icons.Rounded.FastForward, skipIconSize, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
+            if (showsNext) PlayerButton(AppIcons.Next, skipIconSize, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
         }
     }
 }
@@ -225,7 +222,7 @@ private fun Byline(track: NowPlaying, marquee: MarqueeGroup) = BoxWithConstraint
 
 /* Without a backing: it stands on the player. Under a finger its icon goes in and springs back. */
 @Composable
-private fun PlayerButton(icon: ImageVector, iconSize: Dp, label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun PlayerButton(icon: AppIcon, iconSize: Dp, label: String, onClick: () -> Unit, modifier: Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) CasaMotion.PRESSED_SCALE else 1f, if (LocalEffects.current.motion) CasaMotion.press() else snap(), label = "playerButton")
@@ -238,8 +235,8 @@ private fun PlayerButton(icon: ImageVector, iconSize: Dp, label: String, onClick
         border = CasaFocus.border(CircleShape),
         scale = CasaFocus.still,
     ) {
-        Icon(
-            imageVector = icon,
+        CasaIcon(
+            icon = icon,
             contentDescription = label,
             modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer {
                 scaleX = scale
@@ -304,8 +301,8 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
                 Text(text = stringResource(R.string.bar_no_speaker), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = speakerTextMaxWidth))
             }
             is SpeakerFace.Chosen -> Box(modifier = Modifier.size(BarItemHeight), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Speaker,
+                CasaIcon(
+                    icon = AppIcons.Speaker,
                     contentDescription = null,
                     tint = if (face.speaker.available) CasaTheme.colors.text else CasaTheme.colors.textTertiary,
                     modifier = Modifier.size(speakerIconSize),

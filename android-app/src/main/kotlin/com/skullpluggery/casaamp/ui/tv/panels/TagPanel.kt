@@ -12,10 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Nfc
-import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -34,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.Player
@@ -43,9 +37,12 @@ import com.skullpluggery.casaamp.core.tags.TAG_MAX_VOLUME
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import com.skullpluggery.casaamp.tags.TagWriteResult
 import com.skullpluggery.casaamp.tags.WritesTags
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.ChoiceRows
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -96,7 +93,7 @@ private fun ColumnScope.TagContent(subject: TagSubject, speakers: List<Player>, 
     Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small)) {
         if (subject.speakerId == null) {
             TagChoice(
-                icon = Icons.Rounded.Speaker,
+                icon = AppIcons.Speaker,
                 label = R.string.tag_speaker,
                 options = speakerChoices(speakers),
                 current = speakerId,
@@ -106,7 +103,7 @@ private fun ColumnScope.TagContent(subject: TagSubject, speakers: List<Player>, 
             )
         }
         TagChoice(
-            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            icon = AppIcons.Volume,
             label = R.string.speaker_volume,
             options = volumeChoices,
             current = volume,
@@ -120,7 +117,7 @@ private fun ColumnScope.TagContent(subject: TagSubject, speakers: List<Player>, 
 
 @Composable
 private fun <T> TagChoice(
-    icon: ImageVector,
+    icon: AppIcon,
     @StringRes label: Int,
     options: List<T>,
     current: T,
@@ -154,8 +151,8 @@ private fun TagStatus(result: TagWriteResult?) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Nfc,
+        CasaIcon(
+            icon = AppIcons.Tag,
             contentDescription = null,
             tint = if (result == TagWriteResult.WRITTEN) CasaTheme.colors.accent else CasaTheme.colors.textSecondary,
             modifier = Modifier.size(tagIconSize),

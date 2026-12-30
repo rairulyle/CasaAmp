@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +25,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -39,8 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
@@ -49,7 +45,7 @@ private val playingMarkSize = 20.dp
 private val moreIconSize = 24.dp
 
 class RowAction(
-    val icon: ImageVector,
+    val icon: AppIcon,
     @StringRes val label: Int,
     val onClick: () -> Unit = {},
     val enabled: Boolean = true,
@@ -167,8 +163,8 @@ fun RowMore(focused: Boolean) {
     val button = if (pointer && open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier
     Box(modifier = Modifier.size(if (pointer) TouchTarget else moreIconSize).then(button), contentAlignment = Alignment.Center) {
         if (open != null) {
-            Icon(
-                imageVector = Icons.Rounded.MoreVert,
+            CasaIcon(
+                icon = AppIcons.More,
                 contentDescription = stringResource(R.string.action_more),
                 tint = CasaTheme.colors.textSecondary,
                 modifier = Modifier.size(moreIconSize).alpha(if (pointer || focused) 1f else 0f),
@@ -182,8 +178,8 @@ val LocalTrackStarts = compositionLocalOf { false }
 
 /* What marks the playing track in a list. */
 @Composable
-fun PlayingMark() = Icon(
-    imageVector = if (LocalTrackStarts.current) Icons.Rounded.HourglassEmpty else Icons.Rounded.GraphicEq,
+fun PlayingMark() = CasaIcon(
+    icon = if (LocalTrackStarts.current) AppIcons.Starting else AppIcons.Sound,
     contentDescription = stringResource(if (LocalTrackStarts.current) R.string.playback_starting else R.string.queue_now_playing),
     tint = CasaTheme.colors.accent,
     modifier = Modifier.size(playingMarkSize),

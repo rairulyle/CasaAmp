@@ -10,15 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -37,7 +28,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
@@ -46,14 +36,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.layout.BarArrangement
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.barMark
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -61,13 +53,13 @@ import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private class Place(val item: BarItem, val destination: Destination, val icon: ImageVector, val currentIcon: ImageVector, @StringRes val label: Int)
+private class Place(val item: BarItem, val destination: Destination, val icon: AppIcon, val currentIcon: AppIcon, @StringRes val label: Int)
 
 private val places = listOf(
-    Place(BarItem.Home, Destination.Home, Icons.Outlined.Home, Icons.Rounded.Home, R.string.nav_home),
-    Place(BarItem.Search, Destination.Search, Icons.Outlined.Search, Icons.Rounded.Search, R.string.nav_search),
-    Place(BarItem.Library, Destination.Library, Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic, R.string.nav_library),
-    Place(BarItem.Stats, Destination.Stats, Icons.Outlined.BarChart, Icons.Rounded.BarChart, R.string.nav_stats),
+    Place(BarItem.Home, Destination.Home, AppIcons.Home, AppIcons.HomeSelected, R.string.nav_home),
+    Place(BarItem.Search, Destination.Search, AppIcons.Search, AppIcons.SearchSelected, R.string.nav_search),
+    Place(BarItem.Library, Destination.Library, AppIcons.Library, AppIcons.LibrarySelected, R.string.nav_library),
+    Place(BarItem.Stats, Destination.Stats, AppIcons.Stats, AppIcons.StatsSelected, R.string.nav_stats),
 )
 
 @StringRes
@@ -128,8 +120,8 @@ private fun DestinationItem(place: Place, current: Boolean, onClick: () -> Unit,
         border = CasaFocus.border(CircleShape),
         scale = CasaFocus.still,
     ) {
-        Icon(place.icon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = UNLIT * (1f - lit) })
-        Icon(place.currentIcon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = lit })
+        CasaIcon(place.icon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = UNLIT * (1f - lit) })
+        CasaIcon(place.currentIcon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = lit })
     }
 }
 

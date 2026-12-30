@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -74,6 +72,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -236,7 +235,7 @@ private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live
     CasaPill(
         text = stringResource(lookCards[middle].title),
         onClick = { choose(middle) },
-        icon = Icons.Rounded.Check.takeIf { middle == live },
+        icon = AppIcons.Check.takeIf { middle == live },
         modifier = Modifier
             .focusRequester(named)
             .align(Alignment.TopCenter)

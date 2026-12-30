@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +26,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
@@ -40,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.StreamFormat
@@ -49,10 +45,13 @@ import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
@@ -115,7 +114,7 @@ private class ShownWholeNode(var below: Float) : Modifier.Node(), BringIntoViewM
 /* With a single choice there is nothing to open: the row then only shows it, as Version does. */
 @Composable
 internal fun <T : Any> LookSetting(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     looks: List<T>,
     current: T,
@@ -144,7 +143,7 @@ internal fun <T : Any> LookSetting(
 /* A row that opens a list under it, on `firstFocus`. The list is given what closes it, back on the row. */
 @Composable
 internal fun SettingChoices(
-    icon: ImageVector,
+    icon: AppIcon,
     label: String,
     firstFocus: FocusRequester,
     modifier: Modifier = Modifier,
@@ -216,8 +215,8 @@ private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, 
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.Check,
+            CasaIcon(
+                icon = AppIcons.Check,
                 contentDescription = if (current) stringResource(R.string.settings_look_current) else null,
                 tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.accent,
                 modifier = Modifier.size(iconSize).alpha(if (current) 1f else 0f),

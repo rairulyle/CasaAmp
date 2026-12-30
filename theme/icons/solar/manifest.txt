@@ -95,3 +95,15 @@ ic_widget_play | solar | Bold/Video, Audio, Sound/Play | 76%
 ic_widget_pause | solar | Bold/Video, Audio, Sound/Pause | 72%
 ic_widget_next | solar | Bold/Video, Audio, Sound/Rewind Forward | 85%
 ic_widget_starting | solar | Bold/Time/Hourglass | 85%
+OpenLink | solar | Linear/Arrows/Square Arrow Right Up | mirrored
+Later | solar | Linear/Time/Clock Circle
+NewRelease | solar | Linear/Notifications/Bell
+MarkPlayed | solar | Linear/Essentional, UI/Check Circle
+MarkUnplayed | extension | tools/Linear/circle
+AddToLibrary | extension | school/Linear/bookmark-plus
+RemoveFromLibrary | extension | school/Linear/bookmark-minus
+MoveToEnd | drawn | Linear/Move To End
+Speed | extension | video/Linear/playback-speed
+Normalize | solar | Linear/Settings, Fine Tuning/Tuning
+Crossfade | extension | tools/Linear/exclude
+CrossfadeLength | solar | Linear/Time/Stopwatch

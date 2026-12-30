@@ -6,9 +6,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -24,7 +21,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -41,6 +37,8 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
+import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -171,7 +169,7 @@ internal fun LyricsTiming(shiftMs: Int, onStep: (later: Boolean) -> Unit, use: L
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TimingButton(Icons.Rounded.Remove, R.string.lyrics_earlier, { onStep(false) }, Modifier.focusRequester(use.timing).focusProperties { left = use.lines })
+        TimingButton(AppIcons.Remove, R.string.lyrics_earlier, { onStep(false) }, Modifier.focusRequester(use.timing).focusProperties { left = use.lines })
         Text(
             text = when {
                 shiftMs == 0 -> stringResource(R.string.lyrics_timing)
@@ -183,12 +181,12 @@ internal fun LyricsTiming(shiftMs: Int, onStep: (later: Boolean) -> Unit, use: L
             maxLines = 1,
             modifier = Modifier.widthIn(min = timingTextWidth),
         )
-        TimingButton(Icons.Rounded.Add, R.string.lyrics_later, { onStep(true) }, Modifier.focusProperties { this.right = right })
+        TimingButton(AppIcons.Add, R.string.lyrics_later, { onStep(true) }, Modifier.focusProperties { this.right = right })
     }
 }
 
 @Composable
-private fun TimingButton(icon: ImageVector, @StringRes label: Int, onClick: () -> Unit, modifier: Modifier) = CasaIconButton(
+private fun TimingButton(icon: AppIcon, @StringRes label: Int, onClick: () -> Unit, modifier: Modifier) = CasaIconButton(
     icon = icon,
     contentDescription = stringResource(label),
     onClick = onClick,

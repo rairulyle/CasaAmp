@@ -22,9 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -73,6 +70,7 @@ import com.skullpluggery.casaamp.core.model.Metadata
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.playback.hasEndlessMix
 import com.skullpluggery.casaamp.core.playback.isOn
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -656,7 +654,7 @@ private fun Header(
                                 },
                             ),
                             onClick = { if (!waiting) actions.play() },
-                            icon = Icons.Rounded.PlayArrow.takeUnless { waiting || starting },
+                            icon = AppIcons.Play.takeUnless { waiting || starting },
                             modifier = Modifier.focusRequester(playFocus),
                         )
                     }
@@ -668,7 +666,7 @@ private fun Header(
                 LikeButton(header, toggleLike, likeFocus)
                 if (offered.inMenu.isNotEmpty()) {
                     MenuAnchor(menu = { close -> ActionMenu(offered.inMenu, close) }) { open ->
-                        CasaIconButton(Icons.Rounded.MoreVert, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
+                        CasaIconButton(AppIcons.More, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
                     }
                 }
             }

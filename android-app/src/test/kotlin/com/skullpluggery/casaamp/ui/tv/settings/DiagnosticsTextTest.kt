@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.diagnostics.RoundTrip
+import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.ui.common.DiagnosticsViewModel.Facts
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
@@ -57,6 +58,7 @@ class DiagnosticsTextTest {
             Model: Box 4K
             Android: 14 (API 34)
             Layout: Wide
+            Local network access: Not needed on this Android version
             Acts as a speaker: Yes
             Audio output: Bluetooth · 48${'\u00A0'}kHz · 16-bit
 
@@ -67,6 +69,12 @@ class DiagnosticsTextTest {
             reportText(sections(), ring.lines.value, EnglishStrings, ZoneOffset.UTC),
         )
     }
+
+    @Test
+    fun localNetworkAccessSaysWhetherItIsGranted() = assertEquals(
+        listOf("Granted", "Not granted"),
+        listOf(LocalNetworkAccess.GRANTED, LocalNetworkAccess.MISSING).map { sections(facts.copy(localNetwork = it)).value("Local network access") },
+    )
 
     @Test
     fun aClientCertificateIsOnlySaidToBeThere() =

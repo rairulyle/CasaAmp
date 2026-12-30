@@ -7,12 +7,12 @@ What it takes to put CasaAmp on Google Play. The rules were read on 2026-12-30 a
 Google Play takes an Android App Bundle (`.aab`), not an APK, and makes a smaller APK from it for each device. This has been so [for new apps](https://developer.android.com/guide/app-bundle/faq) since August 2021 and holds for [all TV apps](https://developer.android.com/docs/quality-guidelines/tv-app-quality). One bundle serves TVs, phones, tablets and foldables. Outside Google Play one universal APK stays allowed, so the GitHub releases do not change.
 
 ```sh
-./gradlew :android-app:bundleRelease "-Pcasaamp.versionCode=$(git rev-list --count HEAD)" "-Pcasaamp.versionName=<version>"
+./gradlew :android-app:bundleRelease -Pcasaamp.playStore=true "-Pcasaamp.versionCode=$(git rev-list --count HEAD)" "-Pcasaamp.versionName=<version>"
 ```
 
 The unsigned bundle is `android-app/build/outputs/bundle/release/android-app-release.aab`. It is the same release build as the APK on GitHub. Google Play refuses a version code it has already seen, so each upload needs a newer commit.
 
-**No updates from elsewhere.** An app from Google Play ["may not modify, replace, or update itself using any method other than Google Play's update mechanism"](https://support.google.com/googleplay/android-developer/answer/9888379), and [`REQUEST_INSTALL_PACKAGES`](https://support.google.com/googleplay/android-developer/answer/12085295) is for stores, browsers, file managers and the like. CasaAmp does neither today. If it ever tells of new releases, the Google Play build must send people to Google Play for them and contain no code or permission to install an APK.
+**No updates from elsewhere.** An app from Google Play ["may not modify, replace, or update itself using any method other than Google Play's update mechanism"](https://support.google.com/googleplay/android-developer/answer/9888379), and [`REQUEST_INSTALL_PACKAGES`](https://support.google.com/googleplay/android-developer/answer/12085295) is for stores, browsers, file managers and the like. CasaAmp does neither, but the GitHub build tells of new releases and links to their pages, which offer an APK. Google Play [counts a link to an app download](https://support.google.com/googleplay/android-developer/answer/16470497) as something to enroll and register for, so build the bundle with `-Pcasaamp.playStore=true`: it leaves out the check, the notice and every link to the releases. A run that names `bundleRelease` does so by itself.
 
 | Requirement | Rule | CasaAmp |
 |---|---|---|

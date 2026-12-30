@@ -1,9 +1,11 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -21,8 +23,11 @@ import androidx.compose.ui.platform.LocalDensity
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.held
+import com.skullpluggery.casaamp.ui.common.settleAt
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -38,18 +43,16 @@ internal fun songStep(moved: Float, speed: Float, fling: Float, canSkip: Boolean
     else -> SongStep.None
 }
 
-/* Where there is no other song it only gives a little. */
-internal fun pulledTo(pulled: Float, canSkip: Boolean): Float = if (canSkip) pulled.coerceIn(-1f, 1f) else pulled * CasaMotion.SONG_EDGE_GIVE
-
 /* How long the other song may take to be known before the player shows again what it shows. */
 private const val SONG_AWAITED_MILLIS = 1500L
 
 /* The song on the compact player under a finger: it goes along, leaves to that side when it is let go far or fast enough, and
-   the other one comes in from the other side once it is known. */
+   the other one comes in from the other side once it is known. No pager: which song is next is the server's to say, and it says
+   it only once it plays, so there is no page to show beside this one. Where there is no other song it only gives a little. */
 @Stable
 internal class SongPull(private val scope: CoroutineScope) {
-    private val place = Animatable(0f)
-    private var pulled = 0f
+    private val place = AnchoredDraggableState(SongStep.None, DraggableAnchors { SongStep.Next at -1f; SongStep.None at 0f; SongStep.Previous at 1f })
+    private var leaving: Job? = null
     internal var song by mutableStateOf<Any?>(null)
     internal var width by mutableFloatStateOf(1f)
     internal var canSkip = false
@@ -57,36 +60,34 @@ internal class SongPull(private val scope: CoroutineScope) {
     internal var onNext = {}
     internal var onPrevious = {}
 
-    val shift: Float get() = place.value * width
-    val alpha: Float get() = (1f - abs(place.value)).coerceIn(0f, 1f)
+    internal val moved: Float get() = place.requireOffset()
+    val shift: Float get() = moved * width
+    val alpha: Float get() = (1f - abs(moved)).coerceIn(0f, 1f)
 
+    /* A song that is still awaited is no longer: it would come in from the side while a finger has this one. */
     fun start() {
-        pulled = place.value
+        leaving?.cancel()
+        place.held(scope)
     }
 
     fun pull(by: Float) {
-        pulled += by / width
-        val to = pulledTo(pulled, canSkip)
-        scope.launch { place.snapTo(to) }
+        place.dispatchRawDelta(by / width * if (canSkip) 1f else CasaMotion.SONG_EDGE_GIVE)
     }
 
     fun letGo(speed: Float, fling: Float) {
-        val step = songStep(pulledTo(pulled, canSkip), speed / width, fling / width, canSkip)
-        scope.launch {
-            if (step == SongStep.None) return@launch settle(0f, speed)
-            val side = if (step == SongStep.Next) -1f else 1f
+        val step = songStep(moved, speed / width, fling / width, canSkip)
+        leaving = scope.launch {
+            if (step == SongStep.None) return@launch settle(step, speed)
             val before = song
             if (step == SongStep.Next) onNext() else onPrevious()
-            settle(side, speed)
+            settle(step, speed)
             withTimeoutOrNull(SONG_AWAITED_MILLIS) { snapshotFlow { song }.first { it != before } }
-            place.snapTo(if (motion) -side else 0f)
-            settle(0f, 0f)
+            if (motion) place.snapTo(if (step == SongStep.Next) SongStep.Previous else SongStep.Next)
+            settle(SongStep.None, 0f)
         }
     }
 
-    private suspend fun settle(to: Float, speed: Float) {
-        if (motion) place.animateTo(to, CasaMotion.songSettles(), initialVelocity = speed / width) else place.snapTo(to)
-    }
+    private suspend fun settle(to: SongStep, speed: Float) = place.settleAt(to, CasaMotion.songSettles<Float>().takeIf { motion }, speed / width)
 }
 
 @Composable

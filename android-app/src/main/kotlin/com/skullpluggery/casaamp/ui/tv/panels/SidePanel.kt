@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -79,6 +81,7 @@ import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.DISMISS_FRACTION
 import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -88,6 +91,7 @@ import com.skullpluggery.casaamp.ui.common.Settling
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.dismissSpeed
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -109,7 +113,7 @@ internal fun panelFloor(edge: Dp, keyboard: WindowInsets, television: Boolean): 
     WindowInsets(bottom = edge).let { if (television) it else it.union(keyboard.only(WindowInsetsSides.Bottom)) }
 
 /* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a compact window there is
-   nothing beside it, so it has a button there. */
+   nothing beside it, so it has a button there. `words` is for a panel whose title changes with its pages. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SidePanel(
@@ -119,6 +123,7 @@ fun SidePanel(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     message: PlaybackMessage? = null,
+    words: @Composable () -> Unit = { PanelWords(title, subtitle) },
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -171,6 +176,8 @@ fun SidePanel(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        /* A page of the panel leaves by its side, not over the screen behind. */
+                        .clipToBounds()
                         .keepsFocus(open = visible)
                         .focusProperties { onExit = { if (open) cancelFocusChange() } }
                         .focusGroup()
@@ -181,13 +188,15 @@ fun SidePanel(
                         )
                         .windowInsetsPadding(panelFloor(layout.edges.bottom, WindowInsets.ime, layout.television)),
                 ) {
-                    if (layout.panelTitleShown(WindowInsets.isImeVisible)) {
-                        PanelHeader(title = title, subtitle = subtitle, action = action) {
-                            if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
+                    CompositionLocalProvider(LocalPanelComes provides (transition.currentState == EnterExitState.PreEnter)) {
+                        if (layout.panelTitleShown(WindowInsets.isImeVisible)) {
+                            PanelHeader(title = title, words = words, action = action) {
+                                if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
+                            }
+                            Spacer(modifier = Modifier.height(CasaSpace.medium))
                         }
-                        Spacer(modifier = Modifier.height(CasaSpace.medium))
+                        content()
                     }
-                    content()
                     MessageLine(message.takeIf { visible })
                 }
             }
@@ -218,30 +227,17 @@ private fun Modifier.keepsFocus(open: Boolean): Modifier {
 /* The title, then the panel's own buttons and the one that closes it. By touch the panel's buttons go under a title that
    they would leave too little room. */
 @Composable
-private fun PanelHeader(title: String, subtitle: String?, action: @Composable RowScope.() -> Unit, close: @Composable () -> Unit) {
+private fun PanelHeader(title: String, words: @Composable () -> Unit, action: @Composable RowScope.() -> Unit, close: @Composable () -> Unit) {
     val television = LocalWindowLayout.current.television
     Layout(
         contents = listOf(
-            {
-                Column {
-                    Text(text = title, style = CasaType.screenTitle, color = CasaTheme.colors.text, maxLines = 1, overflow = if (television) TextOverflow.Clip else TextOverflow.Ellipsis)
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = CasaType.caption,
-                            color = CasaTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            },
+            words,
             { Text(text = title, style = CasaType.screenTitle, maxLines = 1, softWrap = false) },
             { Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically, content = action) },
             close,
         ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = PanelIndent),
-    ) { (words, whole, buttons, closes), constraints ->
+    ) { (said, whole, buttons, closes), constraints ->
         val gap = CasaSpace.medium.roundToPx()
         val loose = Constraints(maxWidth = constraints.maxWidth)
         val closing = closes.firstOrNull()?.measure(loose)
@@ -249,13 +245,35 @@ private fun PanelHeader(title: String, subtitle: String?, action: @Composable Ro
         val besideClose = constraints.maxWidth - (closing?.let { it.width + gap } ?: 0)
         val besideAll = besideClose - if (acting.width > 0) acting.width + gap else 0
         val under = !television && acting.width > 0 && whole.first().maxIntrinsicWidth(Constraints.Infinity) > besideAll
-        val text = words.first().measure(Constraints(maxWidth = (if (under) besideClose else besideAll).coerceAtLeast(0)))
+        val text = said.first().measure(Constraints(maxWidth = (if (under) besideClose else besideAll).coerceAtLeast(0)))
         val first = maxOf(text.height, closing?.height ?: 0, if (under) 0 else acting.height)
         val underTop = first + CasaSpace.small.roundToPx()
         layout(constraints.maxWidth, if (under) underTop + acting.height else first) {
             text.place(0, (first - text.height) / 2)
             if (under) acting.place(0, underTop) else acting.place(besideClose - acting.width, (first - acting.height) / 2)
             closing?.place(constraints.maxWidth - closing.width, (first - closing.height) / 2)
+        }
+    }
+}
+
+@Composable
+internal fun PanelWords(title: String, subtitle: String?) {
+    Column {
+        Text(
+            text = title,
+            style = CasaType.screenTitle,
+            color = CasaTheme.colors.text,
+            maxLines = 1,
+            overflow = if (LocalWindowLayout.current.television) TextOverflow.Clip else TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = CasaType.caption,
+                color = CasaTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -274,14 +292,10 @@ fun Modifier.fadingEdges(top: Boolean, bottom: Boolean): Modifier =
 
 @Composable
 private fun MessageLine(message: PlaybackMessage?) {
+    val said = lastOf(message)
     Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        message?.let {
-            Text(
-                text = textOf(it),
-                style = CasaType.body,
-                color = it.tone.color,
-                modifier = Modifier.padding(start = PanelIndent, end = PanelIndent, top = CasaSpace.medium),
-            )
+        ComingRow(visible = message != null, gap = CasaSpace.medium) {
+            said?.let { Text(text = textOf(it), style = CasaType.body, color = it.tone.color, modifier = Modifier.padding(horizontal = PanelIndent)) }
         }
     }
 }

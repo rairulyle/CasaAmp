@@ -2,6 +2,8 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -37,7 +39,9 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 val ExpandableRowHeight = 64.dp
@@ -85,7 +89,7 @@ fun MenuListRow(
 }
 
 /* A list row that opens in place under a held OK or finger. Focus going back to the row, leaving it, or Back closes it;
-   focus starts on `firstActionFocus` when it opens. */
+   focus starts on `firstActionFocus` when it opens. On a page that is on its way out (`inFront` is false) it stays as it is. */
 @Composable
 fun ExpandableRow(
     expanded: Boolean,
@@ -94,6 +98,7 @@ fun ExpandableRow(
     onClick: () -> Unit,
     rowFocus: FocusRequester,
     firstActionFocus: FocusRequester,
+    inFront: Boolean,
     modifier: Modifier = Modifier,
     rowModifier: Modifier = Modifier,
     actions: @Composable () -> Unit,
@@ -101,17 +106,19 @@ fun ExpandableRow(
 ) {
     val touch = byTouch()
     LaunchedEffect(expanded) { if (expanded) firstActionFocus.requestFocus() }
-    if (expanded) BackHandler { if (touch) onExpandedChange(false) else rowFocus.requestFocus() }
+    if (expanded && inFront) BackHandler { if (touch) onExpandedChange(false) else rowFocus.requestFocus() }
     LaunchedEffect(expanded, canExpand) {
         if (actionsMustClose(expanded, canExpand)) {
             rowFocus.requestFocus()
             onExpandedChange(false)
         }
     }
+    val fill = CasaTheme.colors.fill
+    val ground by animateColorAsState(if (expanded) fill else fill.copy(alpha = 0f), if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "openRow")
     Column(
         modifier = modifier
-            .background(if (expanded) CasaTheme.colors.fill else Color.Transparent, CasaTheme.shapes.card)
-            .onFocusChanged { if (!it.hasFocus) onExpandedChange(false) }
+            .background(ground, CasaTheme.shapes.card)
+            .onFocusChanged { if (!it.hasFocus && inFront) onExpandedChange(false) }
             .focusGroup(),
     ) {
         ListRow(
@@ -121,7 +128,7 @@ fun ExpandableRow(
             content = content,
         )
         /* A held OK that opened it still repeats on what takes the focus. */
-        if (expanded) Box(modifier = Modifier.ignoresPressFromBefore()) { actions() }
+        ComingRow(visible = expanded) { Box(modifier = Modifier.ignoresPressFromBefore()) { actions() } }
     }
 }
 

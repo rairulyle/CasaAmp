@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -39,12 +38,11 @@ internal fun partyLine(code: PartyCode): Int = when (code) {
     is PartyCode.Ready -> R.string.party_scan
 }
 
-/* The code guests scan, in place of the list of speakers. Back returns to it. */
+/* The code guests scan, in place of the list of speakers. */
 @Composable
-internal fun ColumnScope.PartyContent(code: PartyCode, onBack: () -> Unit) {
+internal fun ColumnScope.PartyContent(code: PartyCode, inFront: Boolean) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.tryRequestFocus() }
-    BackHandler(onBack = onBack)
+    LaunchedEffect(inFront) { if (inFront) focus.tryRequestFocus() }
     PanelMessage(text = stringResource(partyLine(code)), focus = focus)
     if (code is PartyCode.Ready) {
         PanelQrCode(url = code.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f))
@@ -73,7 +71,7 @@ private fun PartyContentPreview() {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
             Column(modifier = Modifier.width(384.dp)) {
-                PartyContent(PartyCode.Ready("https://music.example.com/?join=ABC123", "Living Room"), onBack = {})
+                PartyContent(PartyCode.Ready("https://music.example.com/?join=ABC123", "Living Room"), inFront = true)
             }
         }
     }

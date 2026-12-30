@@ -11,7 +11,6 @@ import androidx.navigation3.runtime.NavKey
 import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.math.roundToInt
 
-
 internal val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings)
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
@@ -39,10 +38,11 @@ internal fun pageChange(motion: Boolean, byFinger: Boolean): PageChange = when {
     else -> PageChange.Slide
 }
 
-internal fun PageChange.transform(way: PageWay): ContentTransform {
+/* `width` is that of the page, for a part of it that is narrower. */
+internal fun PageChange.transform(way: PageWay, width: Int? = null): ContentTransform {
     val side = if (way == PageWay.Forward) CasaMotion.PAGE_TRAVEL else -CasaMotion.PAGE_TRAVEL
-    val comes = slideInHorizontally(CasaMotion.pageSlides) { (it * side).roundToInt() }
-    val goes = slideOutHorizontally(CasaMotion.pageSlides) { -(it * side).roundToInt() } + fadeOut(CasaMotion.pageFades)
+    val comes = slideInHorizontally(CasaMotion.pageSlides) { ((width ?: it) * side).roundToInt() }
+    val goes = slideOutHorizontally(CasaMotion.pageSlides) { -((width ?: it) * side).roundToInt() } + fadeOut(CasaMotion.pageFades)
     return when (this) {
         PageChange.Slide -> comes + fadeIn(CasaMotion.pageFades) togetherWith goes
         PageChange.Carried -> EnterTransition.None togetherWith goes

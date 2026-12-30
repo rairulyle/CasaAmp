@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,8 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ChoiceRow
+import com.skullpluggery.casaamp.ui.common.ComingRow
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SaveButton
 import com.skullpluggery.casaamp.ui.tv.settings.SettingEdit
@@ -56,21 +57,21 @@ internal class SoundRows(
     val stepLength: (longer: Boolean) -> Unit,
 )
 
-/* A speaker's own settings, in place of the list of speakers. Back returns to it. Without `all` the account may change only
-   the crossfade. */
+private val rowGap = CasaSpace.small
+
+/* A speaker's own settings, in place of the list of speakers. Without `all` the account may change only the crossfade. */
 @Composable
 internal fun ColumnScope.SpeakerSettingsContent(
+    inFront: Boolean,
     name: String,
     all: Boolean,
     channels: ChannelSetting?,
     sound: SoundRows,
     onRename: (String) -> Boolean,
     onChannels: (OutputChannels) -> Unit,
-    onBack: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(all) { first.tryRequestFocus() }
-    BackHandler(onBack = onBack)
+    LaunchedEffect(all, inFront) { if (inFront) first.tryRequestFocus() }
     val scroll = rememberScrollState()
     Column(
         modifier = Modifier
@@ -78,8 +79,7 @@ internal fun ColumnScope.SpeakerSettingsContent(
             .fillMaxWidth()
             .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
             .verticalScroll(scroll)
-            .padding(CasaSpace.small),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            .padding(start = CasaSpace.small, end = CasaSpace.small, bottom = CasaSpace.small),
     ) {
         if (all) {
             SettingEditRow(
@@ -89,37 +89,53 @@ internal fun ColumnScope.SpeakerSettingsContent(
                 refused = stringResource(R.string.settings_speaker_name_empty),
                 onConfirm = onRename,
                 field = { NameField(it) },
-                modifier = Modifier.focusRequester(first),
+                modifier = Modifier.padding(top = rowGap).focusRequester(first),
             )
         }
         Sound(sound, all, if (all) Modifier else Modifier.focusRequester(first))
-        channels?.takeIf { all }?.let { Channels(it.current, onChannels) }
+        val offered = channels?.takeIf { all }
+        val shown = lastOf(offered)
+        ComingRow(visible = offered != null, gap = rowGap) { shown?.let { Channels(it.current, onChannels) } }
     }
 }
 
 @Composable
 private fun Sound(rows: SoundRows, all: Boolean, crossfadeModifier: Modifier) {
     val normalizes = rows.settings?.normalizes?.takeIf { all }
-    normalizes?.let {
-        SettingToggle(AppIcons.Normalize, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
+    val crossfades = rows.crossfades
+    val length = rows.settings?.crossfade
+    val fixed = (length as? CrossfadeLength.Fixed)?.takeIf { crossfades == true }
+    val leader = rows.leader?.takeIf { normalizes != null || crossfades != null }
+
+    val shownNormalizes = lastOf(normalizes)
+    ComingRow(visible = normalizes != null, gap = rowGap) {
+        shownNormalizes?.let {
+            SettingToggle(AppIcons.Normalize, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
+        }
     }
-    rows.crossfades?.let {
-        val length = rows.settings?.crossfade
-        val help = stringResource(if (it && length == CrossfadeLength.Smart) R.string.speaker_crossfade_smart else R.string.speaker_crossfade_help)
-        SettingToggle(AppIcons.Crossfade, stringResource(R.string.audio_crossfade), help, it, rows.crossfade, crossfadeModifier)
-        if (it && length is CrossfadeLength.Fixed) {
+    val shownCrossfades = lastOf(crossfades)
+    ComingRow(visible = crossfades != null, gap = rowGap) {
+        shownCrossfades?.let {
+            val help = stringResource(if (it && length == CrossfadeLength.Smart) R.string.speaker_crossfade_smart else R.string.speaker_crossfade_help)
+            SettingToggle(AppIcons.Crossfade, stringResource(R.string.audio_crossfade), help, it, rows.crossfade, crossfadeModifier)
+        }
+    }
+    val shownLength = lastOf(fixed)
+    ComingRow(visible = fixed != null, gap = rowGap) {
+        shownLength?.let {
             SettingStepRow(
                 icon = AppIcons.CrossfadeLength,
                 label = stringResource(R.string.speaker_crossfade_length),
                 help = stringResource(R.string.speaker_crossfade_length_help),
-                value = stringResource(R.string.speaker_crossfade_seconds, length.seconds),
+                value = stringResource(R.string.speaker_crossfade_seconds, it.seconds),
                 less = stringResource(R.string.speaker_crossfade_shorter),
                 more = stringResource(R.string.speaker_crossfade_longer),
                 onStep = rows.stepLength,
             )
         }
     }
-    if (rows.leader != null && (normalizes != null || rows.crossfades != null)) Caption(stringResource(R.string.speaker_sound_follows, rows.leader))
+    val shownLeader = lastOf(leader)
+    ComingRow(visible = leader != null, gap = rowGap) { shownLeader?.let { Caption(stringResource(R.string.speaker_sound_follows, it)) } }
 }
 
 @Composable
@@ -137,9 +153,11 @@ private fun NameField(edit: SettingEdit) {
 
 @Composable
 private fun Channels(current: OutputChannels?, onChoose: (OutputChannels) -> Unit) {
-    SettingsHeading(stringResource(R.string.speaker_channels), Modifier.padding(top = CasaSpace.control))
-    OutputChannels.entries.forEach { option ->
-        ChoiceRow(text = stringResource(option.label), chosen = option == current, onClick = { onChoose(option) })
+    Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {
+        SettingsHeading(stringResource(R.string.speaker_channels), Modifier.padding(top = CasaSpace.control))
+        OutputChannels.entries.forEach { option ->
+            ChoiceRow(text = stringResource(option.label), chosen = option == current, onClick = { onChoose(option) })
+        }
+        Caption(stringResource(R.string.speaker_channels_help))
     }
-    Caption(stringResource(R.string.speaker_channels_help))
 }

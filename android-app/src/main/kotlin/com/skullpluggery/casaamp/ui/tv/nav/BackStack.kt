@@ -7,7 +7,7 @@ import androidx.navigation3.runtime.NavKey
 internal fun List<NavKey>.opening(destination: Destination): List<NavKey> = when (destination) {
     Destination.Home -> listOf(Destination.Home)
     Destination.Search, Destination.Library, Destination.Stats, Destination.Settings -> listOf(Destination.Home, destination)
-    Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, Destination.Diagnostics, is Destination.Row, is Destination.Item -> openingOver(destination)
+    Destination.Accounts, Destination.NowPlaying, Destination.Licences, Destination.Gpl, Destination.Diagnostics, Destination.ReportProblem, is Destination.Row, is Destination.Item -> openingOver(destination)
 }
 
 /* The same for a section that Back should leave for the page it was opened from. */

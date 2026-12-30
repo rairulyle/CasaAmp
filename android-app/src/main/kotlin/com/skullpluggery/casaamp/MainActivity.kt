@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.di.speakerSettings
 import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
     private val volumeKeys: VolumeKeys by inject()
     private val controlsRest: ControlsRest by inject()
     private val playback: PlaybackViewModel by viewModel()
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> playbackLog("Permission").i { "notifications: $granted" } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

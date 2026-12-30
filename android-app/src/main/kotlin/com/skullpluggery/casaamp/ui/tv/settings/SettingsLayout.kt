@@ -34,6 +34,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     CheckNow(R.string.settings_check_now, AppIcons.Refresh),
     Licences(R.string.settings_licences, AppIcons.Licenses),
     Diagnostics(R.string.settings_diagnostics, AppIcons.Diagnostics),
+    ReportProblem(R.string.settings_report_problem, AppIcons.ReportProblem),
 }
 
 class SettingGroup(@StringRes val heading: Int?, vararg settings: Setting) {
@@ -86,7 +87,7 @@ enum class SettingsCategory(
         SettingsSection.App,
         R.string.settings_category_about,
         AppIcons.About,
-        SettingGroup(null, Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics),
+        SettingGroup(null, Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics, Setting.ReportProblem),
     ),
     ;
 

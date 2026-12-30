@@ -42,7 +42,7 @@ class SettingsLayoutTest {
                     "Server" to listOf(Setting.Server, Setting.ServerAddress, Setting.ClientCertificate),
                     null to listOf(Setting.RemoveAccount, Setting.SignOut),
                 ),
-                SettingsCategory.About to listOf(null to listOf(Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics)),
+                SettingsCategory.About to listOf(null to listOf(Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics, Setting.ReportProblem)),
             ),
             SettingsCategory.entries.associateWith { category -> category.groups.map { heading(it.heading) to it.settings } },
         )

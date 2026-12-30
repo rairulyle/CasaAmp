@@ -28,7 +28,7 @@ private val playlistChanges = setOf("music/playlists/add_playlist_tracks", "play
 
 /* The commands that 2.10 refuses for a speaker the user may not see. */
 private val limitedCommands = listOf("play_media", "play_index", "play_pause", "pause", "resume", "next", "previous", "seek", "skip").map { "player_queues/$it" } +
-    listOf("play_pause", "play", "pause", "volume_set", "volume_mute", "group_volume_up", "group_volume_down").map { "players/cmd/$it" }
+    listOf("play_pause", "play", "pause", "volume_set", "volume_mute", "volume_up", "volume_down", "group_volume_up", "group_volume_down", "group_volume_mute").map { "players/cmd/$it" }
 private const val GUEST_ROLE = "guest"
 private const val USER_ROLE = "user"
 private const val ADMIN_ROLE = "admin"

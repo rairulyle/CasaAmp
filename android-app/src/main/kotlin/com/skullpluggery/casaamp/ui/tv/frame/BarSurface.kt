@@ -36,7 +36,7 @@ internal fun BarColors(track: NowPlaying?, content: @Composable () -> Unit) = Ar
 internal fun Modifier.barSurface(): Modifier = background(CasaTheme.colors.barSurface, CasaTheme.shapes.bar).barOutline()
 
 @Composable
-internal fun Modifier.barOutline(): Modifier = CasaTheme.colors.barOutline?.let { border(CasaSpace.hairline, it, CasaTheme.shapes.bar) } ?: this
+private fun Modifier.barOutline(): Modifier = CasaTheme.colors.barOutline?.let { border(CasaSpace.hairline, it, CasaTheme.shapes.bar) } ?: this
 
 /* The same around the round buttons beside a bar, which stand on what it stands on. */
 @Composable

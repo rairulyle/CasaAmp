@@ -314,6 +314,15 @@
     </plurals>
     <string name="speaker_muted">Muted</string>
     <string name="speaker_move_here">Move music here</string>
+    <string name="speaker_normalization_help">Evens out the loudness</string>
+    <string name="speaker_crossfade_help">From the next track</string>
+    <string name="speaker_crossfade_smart">Smart, by the server</string>
+    <string name="speaker_crossfade_length">Length</string>
+    <string name="speaker_crossfade_length_help">All speakers</string>
+    <string name="speaker_crossfade_seconds">%1$d s</string>
+    <string name="speaker_crossfade_shorter">Shorter crossfade</string>
+    <string name="speaker_crossfade_longer">Longer crossfade</string>
+    <string name="speaker_sound_follows">While it plays with %1$s, the settings of that speaker count.</string>
     <string name="speaker_channels">Output channel mode</string>
     <string name="speaker_channels_help">Set one speaker to the left channel and another to the right to make a stereo pair.</string>
     <string name="speaker_channels_stereo">Stereo (both channels)</string>

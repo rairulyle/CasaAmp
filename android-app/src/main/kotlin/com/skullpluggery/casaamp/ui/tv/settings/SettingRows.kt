@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -58,11 +59,13 @@ import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
+private val stepperBesideFrom = 320.dp
 private val rowIconSize = 24.dp
 
 /** A line under a row: what it is doing in the secondary colour, or why something failed in the error colour. */
@@ -128,6 +131,38 @@ fun SettingRow(
                 note?.let { Note(it) }
             }
             end()
+        }
+    }
+}
+
+/* Not a SettingRow, whose whole surface is one button: this one holds two, under its words where a narrow panel has no room
+   beside them. */
+@Composable
+fun SettingStepRow(
+    icon: ImageVector,
+    label: String,
+    help: String,
+    value: String,
+    less: String,
+    more: String,
+    onStep: (up: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier.focusGroup().fillMaxWidth().padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small)) {
+        val beside = maxWidth >= stepperBesideFrom
+        val stepper = @Composable { Stepper(value = value, less = less, more = more, onStep = onStep) }
+        Row(
+            modifier = Modifier.heightIn(min = ExpandableRowHeight - CasaSpace.small * 2),
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingIcon(icon)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = label, style = CasaType.body, color = CasaTheme.colors.text)
+                Text(text = help, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+                if (!beside) stepper()
+            }
+            if (beside) stepper()
         }
     }
 }

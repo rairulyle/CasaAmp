@@ -85,7 +85,6 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
-import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
@@ -503,31 +502,17 @@ private fun SpeakerNameField(edit: SettingEdit) {
     edit.note()
 }
 
-/* Not a SettingRow, whose whole surface is one button: this one holds two. */
 @Composable
-private fun SpeakerDelayRow(delayMs: Int, onStep: (up: Boolean) -> Unit, modifier: Modifier) {
-    Row(
-        modifier = modifier
-            .focusGroup()
-            .fillMaxWidth()
-            .heightIn(min = ExpandableRowHeight)
-            .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SettingIcon(Setting.SpeakerDelay.icon)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(Setting.SpeakerDelay.label), style = CasaType.body, color = CasaTheme.colors.text)
-            Text(text = stringResource(R.string.settings_speaker_delay_help), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-        }
-        Stepper(
-            value = stringResource(R.string.settings_speaker_delay_value, delayMs),
-            less = stringResource(R.string.settings_speaker_delay_less),
-            more = stringResource(R.string.settings_speaker_delay_more),
-            onStep = onStep,
-        )
-    }
-}
+private fun SpeakerDelayRow(delayMs: Int, onStep: (up: Boolean) -> Unit, modifier: Modifier) = SettingStepRow(
+    icon = Setting.SpeakerDelay.icon,
+    label = stringResource(Setting.SpeakerDelay.label),
+    help = stringResource(R.string.settings_speaker_delay_help),
+    value = stringResource(R.string.settings_speaker_delay_value, delayMs),
+    less = stringResource(R.string.settings_speaker_delay_less),
+    more = stringResource(R.string.settings_speaker_delay_more),
+    onStep = onStep,
+    modifier = modifier,
+)
 
 @Composable
 private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {

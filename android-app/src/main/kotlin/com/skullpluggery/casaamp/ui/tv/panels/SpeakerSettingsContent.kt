@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.JoinInner
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -23,7 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -33,6 +38,8 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SaveButton
 import com.skullpluggery.casaamp.ui.tv.settings.SettingEdit
 import com.skullpluggery.casaamp.ui.tv.settings.SettingEditRow
+import com.skullpluggery.casaamp.ui.tv.settings.SettingStepRow
+import com.skullpluggery.casaamp.ui.tv.settings.SettingToggle
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsHeading
 
 @get:StringRes
@@ -43,11 +50,22 @@ internal val OutputChannels.label: Int
         OutputChannels.RIGHT -> R.string.speaker_channels_right
     }
 
+/* `leader` is the speaker this one plays along with, whose own settings then count. */
+internal class SoundRows(
+    val settings: SoundSettings?,
+    val crossfades: Boolean?,
+    val leader: String?,
+    val normalize: (Boolean) -> Unit,
+    val crossfade: (Boolean) -> Unit,
+    val stepLength: (longer: Boolean) -> Unit,
+)
+
 /* A speaker's own settings, in place of the list of speakers. Back returns to it. */
 @Composable
 internal fun ColumnScope.SpeakerSettingsContent(
     name: String,
     channels: ChannelSetting?,
+    sound: SoundRows,
     onRename: (String) -> Boolean,
     onChannels: (OutputChannels) -> Unit,
     onBack: () -> Unit,
@@ -74,9 +92,38 @@ internal fun ColumnScope.SpeakerSettingsContent(
             field = { NameField(it) },
             modifier = Modifier.focusRequester(nameFocus),
         )
+        Sound(sound)
         channels?.let { Channels(it.current, onChannels) }
     }
 }
+
+@Composable
+private fun Sound(rows: SoundRows) {
+    rows.settings?.normalizes?.let {
+        SettingToggle(Icons.Rounded.Equalizer, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
+    }
+    rows.crossfades?.let {
+        val length = rows.settings?.crossfade
+        val help = stringResource(if (it && length == CrossfadeLength.Smart) R.string.speaker_crossfade_smart else R.string.speaker_crossfade_help)
+        SettingToggle(Icons.Rounded.JoinInner, stringResource(R.string.audio_crossfade), help, it, rows.crossfade)
+        if (it && length is CrossfadeLength.Fixed) {
+            SettingStepRow(
+                icon = Icons.Rounded.Timer,
+                label = stringResource(R.string.speaker_crossfade_length),
+                help = stringResource(R.string.speaker_crossfade_length_help),
+                value = stringResource(R.string.speaker_crossfade_seconds, length.seconds),
+                less = stringResource(R.string.speaker_crossfade_shorter),
+                more = stringResource(R.string.speaker_crossfade_longer),
+                onStep = rows.stepLength,
+            )
+        }
+    }
+    if (rows.leader != null && (rows.settings?.normalizes != null || rows.crossfades != null)) Caption(stringResource(R.string.speaker_sound_follows, rows.leader))
+}
+
+@Composable
+private fun Caption(text: String) =
+    Text(text = text, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.medium))
 
 @Composable
 private fun NameField(edit: SettingEdit) {
@@ -93,10 +140,5 @@ private fun Channels(current: OutputChannels?, onChoose: (OutputChannels) -> Uni
     OutputChannels.entries.forEach { option ->
         ChoiceRow(text = stringResource(option.label), chosen = option == current, onClick = { onChoose(option) })
     }
-    Text(
-        text = stringResource(R.string.speaker_channels_help),
-        style = CasaType.caption,
-        color = CasaTheme.colors.textSecondary,
-        modifier = Modifier.padding(horizontal = CasaSpace.medium),
-    )
+    Caption(stringResource(R.string.speaker_channels_help))
 }

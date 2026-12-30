@@ -124,7 +124,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.bareLabelIn
+import com.skullpluggery.casaamp.theme.turntableLabelIn
 import com.skullpluggery.casaamp.theme.lyricNearAlpha
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -355,7 +355,7 @@ private fun Modifier.pulledIntoCard(stage: LyricsStage, pull: PagePull): Modifie
 /* What the small cover grows out of: the player's cover, or a turntable's label. */
 internal fun coverSource(look: NowPlayingLook, art: Rect, vinylCentred: Boolean): Rect = when (look) {
     NowPlayingLook.COVER -> Rect(art.center, art.minDimension / 2)
-    NowPlayingLook.VINYL -> bareLabelIn(IntSize(art.width.roundToInt(), art.height.roundToInt()), vinylCentred).translate(art.topLeft)
+    NowPlayingLook.VINYL -> turntableLabelIn(IntSize(art.width.roundToInt(), art.height.roundToInt()), vinylCentred).translate(art.topLeft)
 }
 
 /* It flies over the page and not in it, which shows only inside the growing card. Its image keeps its own size, since it is

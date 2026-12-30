@@ -30,6 +30,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
+import com.skullpluggery.casaamp.ui.common.CardPlace
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.FocusedItem
 import com.skullpluggery.casaamp.ui.common.HomeShelf
@@ -197,6 +198,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                                     )
                                 },
                                 rowModifier = memory.child(shelf.key, restoreKey),
+                                place = CardPlace.HOME,
                             )
                         } else {
                             SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })

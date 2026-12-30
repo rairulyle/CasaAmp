@@ -184,15 +184,18 @@ load now-playing DPAD_CENTER
 expect_gone "Library"
 # Paused, or a next track without lyrics could close them first.
 leg np-pause MEDIA_PAUSE
-# Lyrics open by themselves, and stay closed only while the player is open. A song without any would leave that to the
-# next one, in the middle of a later leg, so the route goes back to one that has them.
+expect_focus "Play"
+# Back to a song that has lyrics.
 for back in 1 2 3 4 5 6 7 8; do
-    if is_shown "Close lyrics"; then break; fi
+    if is_shown "Lyrics"; then break; fi
     shell input keyevent KEYCODE_MEDIA_PREVIOUS
     sleep "$SETTLE"
     shell input keyevent KEYCODE_MEDIA_PAUSE
     sleep "$SETTLE"
 done
+leg to-lyrics DPAD_DOWN
+expect_focus "Lyrics"
+leg lyrics-open DPAD_CENTER
 expect_shown "Close lyrics"
 leg lyrics-close BACK
 expect_gone "Close lyrics"

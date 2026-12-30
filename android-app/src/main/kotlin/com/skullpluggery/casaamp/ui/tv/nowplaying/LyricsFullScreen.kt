@@ -179,7 +179,7 @@ internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
 internal fun wordsTop(layout: WindowLayout): Dp = maxOf(layout.textEdges.top, layout.handleTop + handleRoom)
 
 /* Around now playing: it makes room for the lyrics' card at the bottom of `player`, and opens the lyrics over it, which then
-   hold the focus as a panel does. `startsOpen`: they are open until someone closes them, else closed until someone opens them. */
+   hold the focus as a panel does. */
 @Composable
 fun WithLyrics(
     look: NowPlayingLook,
@@ -188,13 +188,12 @@ fun WithLyrics(
     position: () -> Double,
     actions: NowPlayingActions,
     panelOpen: Boolean,
-    startsOpen: Boolean,
     player: @Composable (lyricsOpen: Boolean) -> Unit,
 ) {
     val layout = LocalWindowLayout.current
     val track = state?.takeIf { it.hasTrack }
     val offered = lyrics.offeredFor(track)
-    val choice = rememberLyricsChoice(startsOpen)
+    val choice = rememberLyricsChoice()
     val stage = rememberLyricsStage(open = offered && choice.open)
     val carded = offered && layout.holdsLyricsCard(look)
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }

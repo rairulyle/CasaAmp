@@ -989,4 +989,17 @@ class MaSessionTest {
         state.value = SessionState.Ready(server, "dev", 1, "https://music.example.com")
         assertEquals(listOf(1), seen)
     }
+
+    @Test
+    fun howAndWhenOneSignedInIsKept() = runTest {
+        server.acceptLogin()
+        val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope, now = { 5 })
+        session.start()
+        session.signIn(URL, "dev", "pw")
+        assertEquals(SignInMark(SignInMethod.PASSWORD, 5), stored()?.signedIn)
+        assertEquals(SignInMethod.PASSWORD, session.accounts.value.single().signInMark?.method)
+    }
+
+    @Test
+    fun aWayToSignInFromANewerVersionIsNotKnown() = assertNull(SignInMark("telepathy", 5).method)
 }

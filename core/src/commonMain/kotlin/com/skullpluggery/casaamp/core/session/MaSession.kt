@@ -79,12 +79,13 @@ data class Account(
     val signedIn: Boolean,
     val active: Boolean,
     val clientCertificate: String? = null,
+    val signInMark: SignInMark? = null,
 ) {
     val name: String get() = displayName ?: username
 }
 
 private fun StoredAccounts.listed(): List<Account> = accounts.map {
-    Account(it.id, it.baseUrl, it.username, it.displayName, it.avatarUrl, signedIn = it.token != null, active = it.id == activeId, it.clientCertificate)
+    Account(it.id, it.baseUrl, it.username, it.displayName, it.avatarUrl, signedIn = it.token != null, active = it.id == activeId, it.clientCertificate, it.signedIn)
 }
 
 sealed interface SessionState {
@@ -199,6 +200,7 @@ class MaSession(
     private val store: SessionStore,
     private val deviceName: String,
     private val scope: CoroutineScope,
+    private val now: (() -> Long)? = null,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -286,8 +288,8 @@ class MaSession(
     /* For a token another device obtained by signing in to this address: it is sent only on a connection
        opened for that address, to the server `serverId` that was found there before, and the username is the
        server's, never the caller's. */
-    suspend fun signInWithToken(addressInput: String, serverId: String, token: String): SignInResult = try {
-        acceptedToken(addressInput, serverId, token)
+    suspend fun signInWithToken(addressInput: String, serverId: String, token: String, method: SignInMethod = SignInMethod.ANOTHER_DEVICE): SignInResult = try {
+        acceptedToken(addressInput, serverId, token, method)
     } finally {
         if (store.load().accounts.none { it.token == token }) discardToken(addressInput, serverId, token)
     }
@@ -298,13 +300,13 @@ class MaSession(
         if (isPlausibleToken(token)) scope.launch { revoke(StoredSession(address.baseUrl, username = "", token, serverId)) }
     }
 
-    private suspend fun acceptedToken(addressInput: String, serverId: String, token: String): SignInResult {
+    private suspend fun acceptedToken(addressInput: String, serverId: String, token: String, method: SignInMethod): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
             val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
             if (!isPlausibleToken(token)) return SignInResult.Failed(SignInError.FAILED)
-            return signInTo(address) { connected -> acceptToken(connected, serverId, token) }
+            return signInTo(address) { connected -> acceptToken(connected, serverId, token, method) }
         } finally {
             busy.unlock()
         }
@@ -596,19 +598,19 @@ class MaSession(
             ?.let { (it["access_token"] as? JsonPrimitive)?.contentOrNull }
             ?: throw SignInFailure(SignInError.FAILED)
         val user = reply.user()
-        return Grant(newSession(connected, user?.username ?: username, token, user), connected, authenticated = false)
+        return Grant(newSession(connected, user?.username ?: username, token, user, SignInMethod.PASSWORD), connected, authenticated = false)
     }
 
-    private suspend fun acceptToken(connected: ConnectionState.Connected, serverId: String, token: String): Grant {
+    private suspend fun acceptToken(connected: ConnectionState.Connected, serverId: String, token: String, method: SignInMethod): Grant {
         if (connected.server.serverId != serverId) throw SignInFailure(SignInError.FAILED)
         val user = signInCall { client.auth(token, connected) }?.takeIf { it.username != null }
             ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.let(::userOf) }
         val username = user?.username ?: throw SignInFailure(SignInError.FAILED)
-        return Grant(newSession(connected, username, token, user), connected, authenticated = true)
+        return Grant(newSession(connected, username, token, user, method), connected, authenticated = true)
     }
 
-    private fun newSession(connected: ConnectionState.Connected, username: String, token: String, user: User?) =
-        StoredSession(connected.baseUrl, username, token, connected.server.serverId, user?.displayName, user?.avatarUrl)
+    private fun newSession(connected: ConnectionState.Connected, username: String, token: String, user: User?, method: SignInMethod) =
+        StoredSession(connected.baseUrl, username, token, connected.server.serverId, user?.displayName, user?.avatarUrl, signedIn = now?.let { SignInMark(method, it()) })
 
     private suspend fun resume(connected: ConnectionState.Connected, session: StoredSession): Grant {
         if (!session.mayGoTo(connected.server)) throw SignInFailure(SignInError.FAILED)

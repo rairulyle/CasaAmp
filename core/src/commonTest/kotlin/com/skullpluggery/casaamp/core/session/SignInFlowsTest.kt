@@ -31,10 +31,10 @@ class SignInFlowsTest {
     private val homeAssistant = BrowserMethod("homeassistant", "Home Assistant")
 
     private class Door : ReturnDoor {
-        var onReturn: ((String, String) -> Boolean)? = null
+        var onReturn: ((String, String) -> (() -> Unit)?)? = null
         var refuses = false
 
-        override suspend fun open(onReturn: (secret: String, query: String) -> Boolean): String? {
+        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String? {
             if (refuses) return null
             this.onReturn = onReturn
             return RETURN
@@ -43,6 +43,8 @@ class SignInFlowsTest {
         override fun close() {
             onReturn = null
         }
+
+        fun comesBack(secret: String, query: String) = onReturn!!(secret, query)?.invoke() != null
     }
 
     private fun json(text: String) = Reply.Ok(maJson.parseToJsonElement(text))
@@ -88,11 +90,12 @@ class SignInFlowsTest {
         signIn.start(place, homeAssistant)
         assertIs<BrowserSignIn.State.Starting>(signIn.state.value)
         settle()
-        assertEquals("https://ha.example.com/auth/authorize?x=1", assertIs<BrowserSignIn.State.Waiting>(signIn.state.value).url)
+        val waiting = assertIs<BrowserSignIn.State.Waiting>(signIn.state.value)
+        assertEquals("https://ha.example.com/auth/authorize?x=1" to true, waiting.url to waiting.bringsToken)
         assertEquals(setOf("provider_id", "return_url"), server.asked("auth/authorization_url").single()?.keys)
         assertEquals("$RETURN/${server.secret()}", server.asked("auth/authorization_url").single()?.string("return_url"))
 
-        assertTrue(door.onReturn!!(server.secret(), "code=tok-1"))
+        assertTrue(door.comesBack(server.secret(), "code=tok-1"))
         val handover = signIn.tokens.first()
         assertEquals(place to "tok-1", handover.server to handover.token)
         settle()
@@ -109,9 +112,10 @@ class SignInFlowsTest {
         val signIn = BrowserSignIn(calls(server), door, backgroundScope)
         signIn.start(place, homeAssistant)
         settle()
+        assertFalse(assertIs<BrowserSignIn.State.Waiting>(signIn.state.value).bringsToken)
         val started = server.asked("auth/authorization_url").single()!!
         assertEquals("S256", started.string("code_challenge_method"))
-        assertTrue(door.onReturn!!(server.secret(), "code=once&state=n.state"))
+        assertTrue(door.comesBack(server.secret(), "code=once&state=n.state"))
         assertEquals("tok-2", signIn.tokens.first().token)
         val exchanged = server.asked("auth/exchange").single()!!
         assertEquals(listOf("n.state", "once", "CasaAmp on Test"), listOf("state", "code", "device_name").map(exchanged::string))
@@ -125,8 +129,8 @@ class SignInFlowsTest {
         val signIn = BrowserSignIn(calls(server), door, backgroundScope)
         signIn.start(place, homeAssistant)
         settle()
-        assertFalse(door.onReturn!!("made-up", "code=stolen&state=n.state"))
-        assertFalse(door.onReturn!!(server.secret(), "code=stolen&state=n.other"))
+        assertFalse(door.comesBack("made-up", "code=stolen&state=n.state"))
+        assertFalse(door.comesBack(server.secret(), "code=stolen&state=n.other"))
         settle()
         assertIs<BrowserSignIn.State.Waiting>(signIn.state.value)
         assertTrue(server.asked("auth/exchange").isEmpty())
@@ -137,9 +141,8 @@ class SignInFlowsTest {
         val door = Door()
         BrowserSignIn(calls(server), door, backgroundScope).start(place, homeAssistant)
         settle()
-        val onReturn = door.onReturn!!
-        assertTrue(onReturn(server.secret(), "code=tok-1"))
-        assertFalse(onReturn(server.secret(), "code=tok-2"))
+        assertTrue(door.comesBack(server.secret(), "code=tok-1"))
+        assertFalse(door.comesBack(server.secret(), "code=tok-2"))
     }
 
     @Test fun aSignInInTheBrowserEndsForEveryReason() = runTest {
@@ -153,10 +156,10 @@ class SignInFlowsTest {
             return signIn.state.value
         }
         val coded = FakeMaServer(HELLO_DEV).apply { startsInBrowser() }
-        assertEquals(BrowserSignIn.State.Stopped(SignInStop.REFUSED), ends(coded) { it.onReturn!!(coded.secret(), "error=access_denied&state=n.state") })
+        assertEquals(BrowserSignIn.State.Stopped(SignInStop.REFUSED), ends(coded) { it.comesBack(coded.secret(), "error=access_denied&state=n.state") })
         assertEquals(BrowserSignIn.State.Stopped(SignInStop.EXPIRED), ends(coded) { advanceTimeBy(browserSignInLifetime + 1.seconds) })
         coded.on("auth/exchange") { json("""{"success":false,"error":"expired"}""") }
-        assertEquals(BrowserSignIn.State.Stopped(SignInStop.FAILED), ends(coded) { it.onReturn!!(coded.secret(), "code=c&state=n.state") })
+        assertEquals(BrowserSignIn.State.Stopped(SignInStop.FAILED), ends(coded) { it.comesBack(coded.secret(), "code=c&state=n.state") })
         assertEquals(BrowserSignIn.State.Stopped(SignInStop.FAILED), ends(coded, Door().apply { refuses = true }) {})
         coded.on("auth/authorization_url") { json("""{"authorization_url":null,"error":"Invalid return_url"}""") }
         assertEquals(BrowserSignIn.State.Stopped(SignInStop.FAILED), ends(coded) {})

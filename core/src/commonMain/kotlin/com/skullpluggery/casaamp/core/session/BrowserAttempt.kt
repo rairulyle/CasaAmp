@@ -43,6 +43,8 @@ class BrowserAttempt internal constructor(
     private val state: String?,
     private val verifier: String?,
 ) {
+    val bringsToken: Boolean get() = verifier == null
+
     /** Null for a return that is not this sign-in's, which leaves it waiting for its own. */
     fun read(secret: String, query: String): BrowserReturn? {
         if (!sameSecret(secret, this.secret)) return null

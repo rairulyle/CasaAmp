@@ -140,7 +140,7 @@ A theme does not set these. The theme module derives them from the roles, so eve
 |---|---|
 | `fill`: resting fill of buttons, chips, the text field, placeholders, the top bar's current destination, the current queue row | `surfaceFocused` |
 | `fillFocused`: the same when focused | the accent's hue, its chroma capped at 24, seven tones lighter than `surfaceFocused` |
-| `overArt`, `overArtCurrent`, `overArtFocused`: the backings of the top bar's items, which sit over the hero | the shade (`scrim` made opaque) at 70%; `surfaceFocused` mixed 14% toward `accent`, opaque; `fillFocused` |
+| `overArt`, `overArtCurrent`, `overArtFocused`: the backing of the bars, which can sit over the hero, the mark of the current destination and the compact player's fill, and an item with focus | the shade (`scrim` made opaque) at 70%; `surfaceFocused` mixed 14% toward `accent`, opaque; `fillFocused` |
 
 `BarOverHeroTest` checks, for a range of artwork palettes, that `text` (and `textSecondary` on a resting item) keeps 4.5:1 on these backings over the brightest hero, and that the current item stands apart from the others.
 

@@ -144,7 +144,7 @@ class FrameState {
 
 val LocalFrame = staticCompositionLocalOf { FrameState() }
 
-private val barGap = CasaSpace.medium
+internal val besideBar = CasaSpace.medium
 
 /* Between the bar and the content under it: room for a focused item's ring and growth. */
 val BarGap = CasaSpace.small
@@ -218,7 +218,7 @@ internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, fr
     ) { (bar, end), constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val gap = barGap.roundToPx()
+        val gap = besideBar.roundToPx()
         val right = end.measure(loose.copy(maxWidth = (width - bar.minIntrinsicWidth(0) - gap).coerceAtLeast(0)))
         val joined = bar.measure(loose.copy(maxWidth = (width - right.width - gap).coerceAtLeast(0)))
         val height = maxOf(joined.height, right.height)
@@ -296,7 +296,7 @@ private fun SpeakerAndProfile(
     wiring: (BarItem) -> Modifier,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(barGap), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(besideBar), verticalAlignment = Alignment.CenterVertically) {
         SpeakerButton(
             face = speaker,
             playing = playing,

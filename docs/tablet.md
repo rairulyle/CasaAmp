@@ -24,13 +24,13 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 760 dp wide, and up to 1000 dp unless the window is low (under 480 dp) or a TV's | Home, Search, Library and Stats go to a bar at the bottom, under a full-width compact player; neither is wider than 640 dp, and they stand in the middle. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left. |
+| under 600 dp wide, or half open as a book | two bars at the bottom, one over the other and 24 dp from the sides: the compact player, and Home, Search, Library and Stats. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left |
+| wider | one bar carries both, the compact player at its left. It stands in the middle at the bottom, with the same row at the top; in a low window (under 480 dp, from 760 dp wide) and on a TV it stands at the top, with the speaker and the account beside it. Without a compact player it is as wide as its destinations |
 | under 840 dp, unless low | Library's heart, source and order go under the tabs |
-| 760 to 1000 dp, low | the bar at the top names only the current destination and shows the others as icons, which leaves the compact player up to 360 dp; every other bar names them all |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
-| half open, as a book | the destinations at the bottom, as under 760 dp, two on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
+| half open, as a book | two bars, two destinations on each side of the fold; the compact player, the panels and Settings' two panes each keep to one side |
 | Library | as many columns as fit cards of a TV's size, at least two |
 
 The same in every window and on a TV: Library has no hero; every row and card whose original is hi-res or lossless has its small badge, and lossy ones have nothing; an item's page has Play, Shuffle and the heart, with everything else in a menu; a track, folder or queue row has its actions in a menu with names; a speaker's row has Play and an arrow in it, and its level where the panel is at least 480 dp wide.
@@ -41,7 +41,9 @@ Home has the same hero on every device: a few pages, turned with a swipe or with
 
 The button and the dots stay in place while the pages turn. The hero is as tall before its first picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text thins out over all the width the text leaves, so it has no edge and the artwork is bright at the other side. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
 
-The compact player is away while the hero shows the same track, and its place stays empty: `compactPlayerShown` in `core`. It is there as soon as the hero is on another page or out of view.
+The compact player is away while the hero shows the same track: `compactPlayerShown` in `core`. It is there as soon as the hero is on another page or out of view. Its place over the destinations stays empty meanwhile; the one bar closes around the destinations and opens again.
+
+Which bars a window has is decided by `barArrangement` in `core`. The parts are the same in both: the compact player in the music's colors with play and next, and the destinations, an icon over its name with a mark that slides to the current one.
 
 Now playing is one design on every device, a TV included. What follows from the window's shape:
 

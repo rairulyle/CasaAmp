@@ -6,7 +6,7 @@
 #       the remote), then prints the frames, the janky frames (deadline missed) and the frame
 #       time percentiles. Use it on a real TV.
 #   scripts/tv-frames.sh route <emulator serial>
-#       Drives a fixed D-pad route on the emulator, signed in to the dev server: Home shelves, an album
+#       Drives a fixed D-pad route on the emulator, signed in to the dev server: Home's hero and shelves, an album
 #       page, the top bar and its compact player, now playing, the controls, the queue panel and Library.
 #       It checks the screen (uiautomator)
 #       before every OK and every Back and stops on any surprise. It refuses any serial that is not an
@@ -125,9 +125,9 @@ expect_focus() {
         }' || stop "expected focus on '$1'"
 }
 
-# The focused node is the mini-player's track (its test tag), not its buttons or a track row.
-expect_focus_miniplayer() {
-    screen | awk -F'|' '$1 == "true" && $4 == "mini-player" { found = 1 } END { exit !found }' || stop "expected focus on the mini-player's track"
+# The focused node has this test tag: the mini-player's track, not its buttons or a track row, or the hero's button.
+expect_focus_tag() {
+    screen | awk -F'|' -v want="$1" '$1 == "true" && $4 == want { found = 1 } END { exit !found }' || stop "expected focus on '$1'"
 }
 
 run() {
@@ -151,6 +151,10 @@ rest() { run "$1" "$REST"; }
 
 header
 expect_shown "Recently played"
+expect_focus_tag "hero-button"
+leg hero-pages DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
+leg hero-back DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT
+leg home-first DPAD_DOWN
 leg home-shelf DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT
 leg home-back DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT DPAD_LEFT
 leg home-down DPAD_DOWN
@@ -163,7 +167,7 @@ expect_focus "Slow Postcard"
 leg to-top BACK
 expect_focus "Home"
 leg to-mini DPAD_LEFT
-expect_focus_miniplayer
+expect_focus_tag "mini-player"
 load now-playing DPAD_CENTER
 expect_gone "Library"
 rest np-rest
@@ -180,11 +184,12 @@ expect_gone "Library"
 expect_gone "Clear"
 leg leave-np BACK
 # The album page again, with focus back on the compact player; Back from the bar of a page goes back.
-expect_focus_miniplayer
+expect_focus_tag "mini-player"
 expect_shown "Play next"
 load album-back BACK
 expect_home
-leg to-bar DPAD_UP DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT
+# Past both shelves' titles, the hero's button and its words.
+leg to-bar DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_RIGHT DPAD_RIGHT
 expect_focus "Library"
 load open-library DPAD_CENTER
 leg library-grid DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_DOWN DPAD_DOWN

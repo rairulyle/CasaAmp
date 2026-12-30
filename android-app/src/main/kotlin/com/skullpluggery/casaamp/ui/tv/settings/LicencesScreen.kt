@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.RawRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,7 @@ internal fun paragraphsOf(text: String): List<String> =
     text.split(Regex("\n\\s*\n")).map { it.trimEnd() }.filter { it.isNotBlank() }
 
 @Composable
-fun LicencesRoute(onOpenGpl: () -> Unit, onOpenApache: () -> Unit) {
+fun LicencesRoute(onOpenGpl: () -> Unit, onOpenApache: () -> Unit, onOpenOther: () -> Unit) {
     val notice = rememberParagraphs(R.raw.notice)
     val libraries = rememberParagraphs(R.raw.libraries)
     val heading = stringResource(R.string.licences_libraries)
@@ -58,22 +59,19 @@ fun LicencesRoute(onOpenGpl: () -> Unit, onOpenApache: () -> Unit) {
         paragraphs = if (notice.isEmpty() || libraries.isEmpty()) emptyList() else notice + heading + libraries,
         action = { modifier ->
             SettingRowGroup(modifier = modifier) {
-                SettingRow(
-                    icon = Setting.Licences.icon,
-                    label = stringResource(R.string.licences_gpl_title),
-                    onClick = onOpenGpl,
-                    end = { OpensScreen() },
-                )
+                LicenceRow(R.string.licences_gpl_title, onOpenGpl)
                 SettingDivider()
-                SettingRow(
-                    icon = Setting.Licences.icon,
-                    label = stringResource(R.string.licences_apache_title),
-                    onClick = onOpenApache,
-                    end = { OpensScreen() },
-                )
+                LicenceRow(R.string.licences_apache_title, onOpenApache)
+                SettingDivider()
+                LicenceRow(R.string.licences_other_title, onOpenOther)
             }
         },
     )
+}
+
+@Composable
+private fun LicenceRow(@StringRes title: Int, onOpen: () -> Unit) {
+    SettingRow(icon = Setting.Licences.icon, label = stringResource(title), onClick = onOpen, end = { OpensScreen() })
 }
 
 @Composable
@@ -84,6 +82,11 @@ fun GplRoute() {
 @Composable
 fun ApacheLicenceRoute() {
     TextPage(title = stringResource(R.string.licences_apache_title), paragraphs = rememberParagraphs(R.raw.apache))
+}
+
+@Composable
+fun OtherLicencesRoute() {
+    TextPage(title = stringResource(R.string.licences_other_title), paragraphs = rememberParagraphs(R.raw.other_licences))
 }
 
 @Composable

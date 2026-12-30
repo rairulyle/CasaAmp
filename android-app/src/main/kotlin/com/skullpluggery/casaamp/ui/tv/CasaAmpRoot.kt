@@ -223,6 +223,7 @@ import com.skullpluggery.casaamp.ui.tv.settings.DiagnosticsRoute
 import com.skullpluggery.casaamp.ui.tv.settings.ApacheLicenceRoute
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
+import com.skullpluggery.casaamp.ui.tv.settings.OtherLicencesRoute
 import com.skullpluggery.casaamp.ui.tv.settings.ReleaseChecks
 import com.skullpluggery.casaamp.ui.tv.settings.ReportProblemRoute
 import com.skullpluggery.casaamp.ui.tv.settings.Setting
@@ -780,10 +781,15 @@ private fun SignedInNavigation(
             entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) {
-                LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }, onOpenApache = { navigate(Destination.ApacheLicence) })
+                LicencesRoute(
+                    onOpenGpl = { navigate(Destination.Gpl) },
+                    onOpenApache = { navigate(Destination.ApacheLicence) },
+                    onOpenOther = { navigate(Destination.OtherLicences) },
+                )
             } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.ApacheLicence> { framed(Destination.ApacheLicence) { ApacheLicenceRoute() } }
+            entry<Destination.OtherLicences> { framed(Destination.OtherLicences) { OtherLicencesRoute() } }
             entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel(), onReport = { navigate(Destination.ReportProblem) }) } }
             entry<Destination.ReportProblem> { framed(Destination.ReportProblem) { ReportProblemRoute(koinViewModel(), openProblemPage) } }
             entry<Destination.Accounts> {

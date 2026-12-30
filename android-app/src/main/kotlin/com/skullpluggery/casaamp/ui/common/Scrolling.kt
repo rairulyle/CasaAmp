@@ -216,15 +216,6 @@ fun LazyGridState.bottomCut(): Float {
     return 0f
 }
 
-internal fun isCutBelow(offset: Int, size: Int, viewportEnd: Int): Boolean = offset + size > viewportEnd
-
-/* An item that grew past the bottom edge goes to the top, from where all of it shows, or the most there is room for. */
-suspend fun LazyListState.showWhole(key: Any, animated: Boolean) {
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return
-    if (!isCutBelow(item.offset, item.size, layoutInfo.viewportEndOffset)) return
-    if (animated) animateScrollToItem(item.index) else scrollToItem(item.index)
-}
-
 /* Fades out exactly the part of an item cut by the bottom edge, so a cut reads as "more below". Above the
    top item's room the previous item's last few pixels would show when items are spaced closer than that
    room, so that strip is hidden. Nothing outside the list is drawn. A list moved by a finger rests anywhere, so there

@@ -30,7 +30,6 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
 private val compactBelow = 600.dp
@@ -38,7 +37,6 @@ private val roomyFrom = 840.dp
 private val barFitsFrom = 760.dp
 private val allNamesFrom = 1000.dp
 private val shortBelow = 480.dp
-private val heroMaxBottom = 270.dp
 private val shelfCard = 126.dp
 private val gridGap = CasaSpace.medium
 private val touchedPanelMinWidth = 400.dp
@@ -49,6 +47,10 @@ private val deckTextWidth = 340.dp
 /* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
 internal val besideDeck = 14.dp
 private const val HOME_HERO_HEIGHT = 0.6f
+
+/* A shelf with its title and its cards' names, clear of the window's edge. */
+private val shelfRoom = 266.dp
+private val homeHeroLowBelow = 600.dp
 private const val PANEL_WIDTH = 0.4f
 private const val ART_HEIGHT_ABOVE = 0.6f
 private val artLeastHeight = 120.dp
@@ -137,13 +139,10 @@ data class WindowLayout(
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
-    /* Where a TV's Home shelves begin; null where the hero would take the room they need, and where it would
-       only repeat the compact player at the bottom. */
-    val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || sectionsBelow }
-
-    /* Home's own hero, on a device used by touch, runs from the window's top edge to here. */
-    val homeHeroHeight = height * HOME_HERO_HEIGHT
-    val homeHeroLow = short && !sectionsBelow
+    /* Home's own hero runs from the window's top edge to here, and leaves a shelf in view where the window has the height for
+       both. In a low one its title keeps to a line. */
+    val homeHeroHeight = (height * HOME_HERO_HEIGHT).let { if (short) it else it.coerceAtMost(height - shelfRoom) }
+    val homeHeroLow = height < homeHeroLowBelow && !sectionsBelow
 
     /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is
        the same place whatever it shows and before anything of it is known, so nothing moves under a finger. */

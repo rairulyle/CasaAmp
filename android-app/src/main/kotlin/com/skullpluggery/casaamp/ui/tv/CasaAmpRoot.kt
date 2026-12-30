@@ -127,7 +127,6 @@ import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
-import com.skullpluggery.casaamp.ui.common.showsFocusedHero
 import com.skullpluggery.casaamp.ui.common.showsHero
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -140,11 +139,9 @@ import com.skullpluggery.casaamp.ui.tv.frame.BarItem
 import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.ConnectionPill
-import com.skullpluggery.casaamp.ui.tv.frame.FocusedHeroImage
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
-import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
 import com.skullpluggery.casaamp.ui.tv.frame.MessageArea
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
@@ -159,7 +156,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
-import com.skullpluggery.casaamp.ui.tv.home.TouchedHero
+import com.skullpluggery.casaamp.ui.tv.home.OwnHero
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.item.Playing
@@ -360,9 +357,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val page = pages.lastOrNull()
     val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying)
     val touch = byTouch()
-    LaunchedEffect(top, layout) {
+    LaunchedEffect(top, page) {
         onTop(top)
-        heroes.focused.setHeroOnTop(showsHero(page, layout), settled = touch)
+        heroes.focused.setHeroOnTop(showsHero(page), settled = touch || page == Destination.Home)
     }
     LaunchedEffect(top, touch) { frame.dropBarFocus(touch) }
     val nowPlaying by playback.nowPlaying.collectAsStateWithLifecycle()
@@ -498,10 +495,6 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 preloadArtwork(context, small)
                 heroes.focused.coloursReady(small)
             }
-            val heroShown by heroes.focused.shown.collectAsStateWithLifecycle()
-            val heroOnTop by heroes.focused.heroOnTop.collectAsStateWithLifecycle()
-            val focusedHero = showsFocusedHero(page, layout)
-            val ownHero = showsHero(page, layout) && !focusedHero
             val player: @Composable () -> Unit = {
                 NowPlayingRoute(
                     playback = playback,
@@ -518,7 +511,6 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 )
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
                 SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
@@ -587,6 +579,7 @@ private fun BarArea(
     val position = remember(playback, track) { { playback.position(playingNow) } }
     val account = accounts.firstOrNull { it.active }
     val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
+    val playerShown = compactPlayerShown(onHome = section == Destination.Home && !subpage, hero = homeHeroOf(track, shelves = null), page = frame.heroPage, heroInView = frame.heroInView)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
@@ -597,6 +590,7 @@ private fun BarArea(
                     section = section,
                     track = track,
                     position = position,
+                    playerShown = playerShown,
                     tier = playing?.quality?.tier,
                     silentHere = silentHere,
                     speaker = speaker,
@@ -611,12 +605,6 @@ private fun BarArea(
         if (layout.sectionsBelow) {
             Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
                 DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
-                val playerShown = compactPlayerShown(
-                    atBottom = layout.sectionsBelow,
-                    onHome = section == Destination.Home && !subpage,
-                    hero = homeHeroOf(track, shelves = null),
-                    heroInView = frame.heroInView,
-                )
                 BottomBar(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
@@ -650,10 +638,6 @@ private fun SignedInNavigation(
             content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
         )
     }
-    val withHero: @Composable (@Composable () -> Unit) -> Unit = { content ->
-        val hero by heroes.focused.shown.collectAsStateWithLifecycle()
-        CompositionLocalProvider(LocalFocusReporter provides heroes.focused, LocalHero provides { hero }, content = content)
-    }
     NavDisplay(
         backStack = pages,
         onBack = { backStack.removeLastOrNull() },
@@ -663,10 +647,7 @@ private fun SignedInNavigation(
         predictivePopTransitionSpec = { fade() },
         entryProvider = entryProvider {
             entry<Destination.Home> {
-                framed(Destination.Home) {
-                    /* Home's own hero follows the music, not the focus. */
-                    if (LocalWindowLayout.current.television) withHero { HomeRoute(playback, heroes, navigate) } else HomeRoute(playback, heroes, navigate)
-                }
+                framed(Destination.Home) { HomeRoute(playback, heroes, navigate) }
             }
             entry<Destination.Row> { framed(it) { RowRoute(it, playback, navigate) } }
             entry<Destination.Search> {
@@ -714,12 +695,12 @@ private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavi
         onStats = { onNavigate(Destination.Stats) },
         onRow = { onNavigate(Destination.Row(it.itemId, it.provider, it.name)) },
         onRetry = viewModel::retry,
-        hero = if (LocalWindowLayout.current.television) null else rememberTouchedHero(rows, playback, heroes, onNavigate),
+        hero = rememberOwnHero(rows, playback, heroes, onNavigate),
     )
 }
 
 @Composable
-private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): TouchedHero {
+private fun rememberOwnHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit): OwnHero {
     val playingNow = playback.playingNow.collectAsStateWithLifecycle()
     val nowPlaying by remember(playingNow) { derivedStateOf { playingNow.value?.track } }
     val awaited by playback.awaitedMusic.collectAsStateWithLifecycle()
@@ -733,9 +714,8 @@ private fun rememberTouchedHero(rows: Loadable<List<HomeShelf>>, playback: Playb
             play = { playback.playMedia(listOf(it.uri), defaultPlayOption(it.mediaType)) },
         )
     }
-    val standsForPlayer = LocalWindowLayout.current.sectionsBelow
     val playing = remember(playback, playingNow, nowPlaying) { Playing(nowPlaying) { playback.position(playingNow.value) } }
-    return TouchedHero(shows, silentHere && standsForPlayer, playing.takeIf { standsForPlayer }, heroes.focused, actions)
+    return OwnHero(shows, silentHere, playing, heroes.focused, actions)
 }
 
 @Composable

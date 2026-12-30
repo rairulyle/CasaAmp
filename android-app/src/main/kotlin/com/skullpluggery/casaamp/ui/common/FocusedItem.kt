@@ -15,6 +15,8 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,8 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 val HERO_SETTLE: Duration = 350.milliseconds
 
@@ -75,21 +75,19 @@ fun NowPlaying.hero(): Hero? {
     )
 }
 
-/* Where the focused item's artwork and name stand at the top. Home has a hero of its own on a device used by touch. */
-fun showsFocusedHero(top: NavKey?, layout: WindowLayout): Boolean = top == Destination.Home && layout.television
+/* Where a hero's large image is drawn. */
+fun showsHero(top: NavKey?): Boolean = top == Destination.Home
 
-/* Where a hero's large image is drawn, whichever hero it is. */
-fun showsHero(top: NavKey?, layout: WindowLayout): Boolean = showsFocusedHero(top, layout) || top == Destination.Home
+private val followsItsItems = setOf<NavKey>(Destination.Home, Destination.Library, Destination.Search)
 
-private val followsFocus = setOf<NavKey>(Destination.Home, Destination.Library, Destination.Search)
-
-private fun followsTheItemInView(top: NavKey?) = top in followsFocus || top is Destination.Item
+private fun followsTheItemInView(top: NavKey?) = top in followsItsItems || top is Destination.Item
 
 /* The artwork the screen's colours come from. */
 fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
     if (followsTheItemInView(top)) colours ?: playing else playing
 
-/* Decides the hero of Home, and the colours of Library and Search, from the card or row under focus, and the colours
+/* Decides the colours of Library and Search from the card or row under focus, those of Home from the page its hero is on,
+   and the colours
    of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving along
    a shelf loads nothing. `target` is the hero to load; `shown` follows it once both its image and its palette are
    ready (or COLOURS_WAIT after the image), so its name, its colours and its picture change together, and the previous
@@ -142,7 +140,7 @@ class FocusedItem(
         if (page == null) settle()
     }
 
-    /* `settled` where no focus will come and choose another hero: a screen used by touch. */
+    /* `settled` where no focus will come and choose another hero: Home, and a screen used by touch. */
     fun setHeroOnTop(onTop: Boolean, settled: Boolean = false) {
         if (_heroOnTop.value == onTop) return
         _heroOnTop.value = onTop

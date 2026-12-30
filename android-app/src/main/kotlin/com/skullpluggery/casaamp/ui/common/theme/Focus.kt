@@ -98,6 +98,12 @@ object CasaFocus {
         )
     }
 
+    /* For a stop that lies over what it stands for: only its ring shows. */
+    @Composable
+    fun clear(): ClickableSurfaceColors = Color.Transparent.let { none ->
+        ClickableSurfaceDefaults.colors(containerColor = none, focusedContainerColor = none, pressedContainerColor = none, disabledContainerColor = none)
+    }
+
     @Composable
     fun colors(container: Color = CasaTheme.colors.fill, content: Color = CasaTheme.colors.text): ClickableSurfaceColors {
         val colors = CasaTheme.colors

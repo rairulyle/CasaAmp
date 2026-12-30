@@ -1546,7 +1546,7 @@ class SelectedSpeakerTest {
             val now = speaker.nowPlaying.value
             assertTrue(now!!.showsStarting)
             assertTrue(assertIs<Glance.Track>(glanceOf(now)).showsStarting)
-            assertTrue(assertIs<HomeHero.Track>(homeHeroOf(now, null)).showsStarting)
+            assertTrue(assertIs<HeroPage.Track>(homeHeroOf(now, null)?.pages?.first()).showsStarting)
             assertTrue(speaker.speakerRows.value.first { it.player.playerId == "living" }.showsStarting)
             job.cancel()
             runCurrent()

@@ -2,13 +2,10 @@ package com.skullpluggery.casaamp.ui.tv.library
 
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItemHeight
-import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -32,13 +29,6 @@ class BrowseHeightsTest {
     fun aFoldersFirstCardsEndAboveTheScreensBottom() {
         listOf(1f, 1.15f, 1.3f).forEach { scale -> assertTrue(cardBottom(scale) <= screen.height.value, "$scale: ${cardBottom(scale)}") }
         assertTrue(cardBottom(1.3f) <= screen.height.value / 1.5f)
-    }
-
-    @Test
-    fun theHeroHoldsATitleOfTwoLinesWithItsDetailsAndQuality() {
-        val text = CasaType.hero.lineHeight.value * 2 + CasaType.body.lineHeight.value
-        val needed = text.dp + CasaSpace.small * 2 + QualityBadgeHeight + CasaSpace.medium
-        assertTrue(needed <= heroTextHeight(screen.heroBottom, top = underBar))
     }
 
     @Test

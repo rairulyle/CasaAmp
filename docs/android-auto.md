@@ -9,7 +9,7 @@ What a car may list, hear and do is decided in `core` (`core/.../car`), without 
 | File | What it decides |
 |---|---|
 | `CarNode.kt` | the places of the tree and their ids, the tabs, what is a tile and what a row |
-| `CarCatalog.kt` | what each place lists, from the same lists and in the same order as the app's screens; a long list is cut at 100 and ends with "More", as a car asks for no pages |
+| `CarCatalog.kt` | what each place lists, from the same lists and in the same order as the app's screens; a list of the library, an album, a playlist or a podcast is given 100 at a time and ends with "More", as a car asks for no pages; a shelf of Home has up to 12 items, an artist 10 tracks and 100 releases, and a genre or a search what the server sends, without "More" |
 | `CarSpeaker.kt` | which speaker an act from the car touches |
 | `CarPlayback.kt` | playing, searching, and what is said when that fails |
 | `CarVoice.kt` | what "play …" means |
@@ -18,17 +18,34 @@ What a car may list, hear and do is decided in `core` (`core/.../car`), without 
 The app offers that in two ways, and the car picks:
 
 1. **The browse tree** of the media session: `PlaybackService` is a `MediaLibraryService`, and `CarSessionCallback` and `CarTree` give the car its items. Every car has this.
-2. **Screens of its own**, from the Car App Library's media templates (`CasaCarAppService`, `CarTabsScreen`, `CarListScreen`, `CarPlayerScreens`), where Android Auto supports Car API level 8: shelves as tiles, shuffle on a list, and lyrics. They are adapted from Mochy Music (see `NOTICE`).
+2. **Screens of its own**, in builds with `casaamp.carTemplates` (below), from the Car App Library's media templates (`CasaCarAppService`, `CarTabsScreen`, `CarListScreen`, `CarPlayerScreens`), where Android Auto supports Car API level 8: shelves as tiles, shuffle on a list, and lyrics. They are adapted from Mochy Music (see `NOTICE`).
 
 Covers go through `CarArtProvider`, as a car loads pictures only from an app on the same device.
 
 ## Which speaker plays
 
-Only this device, whatever speaker the app has selected, and that selection stays as it is. If this device plays along with other speakers, starting something in the car takes it out of the group first (or lets the others go, if it leads them); pause only leaves; next, seek, shuffle and repeat are refused, as the others would hear them. If this device's player is switched off or does not connect within 10 seconds, nothing plays and the car says so.
+In a car, only this device, whatever speaker the app has selected, and that selection stays as it is. Nothing done in a car starts, changes or stops the music of another speaker. When this device plays along with others:
+
+- **Starting something** takes this device out of the group first. The others play on: if this device led them, it takes itself out, and the server gives them another leader and the queue. Servers before 2.10.16 are not known to do that, and would stop them all, so there nothing starts and the car says why.
+- **Play with nothing chosen** changes nothing while the group plays, as Android Auto sends one by itself when it connects. If the group is paused, this device leaves it and goes on alone; a group it led is dissolved for that, which silences nobody, and the queue stays here.
+- **Pause** takes this device out of a group that plays, in the same way.
+- **Next, seek, shuffle and repeat** are refused, as the others would hear them.
+
+If this device's player is switched off or does not connect within 10 seconds, nothing plays and the car says so.
+
+**Outside a car**, "Play … on CasaAmp" said to an assistant plays on this device as it stands, together with its group. What goes wrong shows in the app's own message.
+
+## Who may use it
+
+A car has to bind the playback service, so the service is open to every app on the device. Three things keep that safe:
+
+- `CarSessionCallback` lets in only apps that may control media, and Android Auto and the assistants where they came with the device.
+- Media3 takes the buttons of its own notification as start intents, without asking who sent them. `PlaybackService` ignores those that do not name this session, whose id is new each time.
+- What is handed out says nothing about the server: a cover goes by a made-up name (`CarArtProvider`), and the id of an item is encrypted (`CarIds`), as the uri of a radio station can hold an address with a sign-in.
 
 ## Test without a car
 
-Automated: `CarPlaybackTest` and the others in `core/.../car`, `CarTreeTest`, and on an emulator or device where nobody is signed in to the debug build:
+Automated: `CarPlaybackTest` and the others in `core/.../car`, `CarTreeTest` and `CarAccessTest`, and on an emulator or device where nobody is signed in to the debug build:
 
 ```sh
 ./gradlew :android-app:connectedDebugAndroidTest
@@ -44,6 +61,7 @@ adb shell "am broadcast -n $P.CarProbeReceiver --es play 'Playlists/Night Ferry 
 adb shell "am broadcast -n $P.CarProbeReceiver --es speak 'hollow gardens'"
 adb shell am broadcast -n $P.CarProbeReceiver --es press next
 adb shell am broadcast -n $P.CarProbeReceiver --es custom SHUFFLE
+adb shell am broadcast -n $P.CarProbeReceiver --ei key 87   # a media key, as the system hands it to the session
 adb shell am broadcast -n $P.CarProbeReceiver --ez player true
 adb logcat -s CasaAmp.CarProbe CasaAmp.Car
 ```
@@ -62,6 +80,29 @@ Android Auto on the device has to be the full app, updated from Google Play. The
 
 Things only a head unit or a car shows: the look of both kinds of screens, the keyboard and voice search, how quickly sound starts, and that Android lets playback begin while the app is not open.
 
+## Builds with and without the media templates
+
+Google Play takes an app with the media templates only in its internal and closed tests (they are in beta, as of December 2026). So everything that declares them is in `android-app/src/carTemplates`, and `casaamp.carTemplates` decides whether a build has it:
+
+| Build | Without the property |
+|---|---|
+| debug, perf | has them |
+| release APK | has them |
+| release in a run that also builds a bundle, the APK of that run included | does not |
+
+`-Pcasaamp.carTemplates=true` or `false` decides for every build of the run. Both kinds of release therefore take two runs:
+
+```sh
+./gradlew :android-app:assembleRelease
+./gradlew :android-app:bundleRelease
+```
+
+`check<Variant>CarTemplates` runs with every `assemble` and `bundle` and fails if the merged manifest does not match. A build without them still works in every car, through the browse tree.
+
 ## Google Play
 
-An app that declares Android Auto gets a review against the car quality guidelines, and the car's form factor has to be opted in to in the Play Console. The media templates are in beta: as of December 2026 an app with them can only go to the internal and closed testing tracks, so a public release there needs the `template` line in `automotive_app_desc.xml`, the `MEDIA_TEMPLATES` permission, the Car API level and `CasaCarAppService` taken out of the manifest. "Lyrics on the player" is off until it is chosen, as the guidelines forbid text that scrolls by itself.
+An app that declares Android Auto gets a review against the [car quality guidelines](https://developer.android.com/docs/quality-guidelines/car-app-quality), and the car's form factor has to be added in Play Console. "Lyrics on the player" is off until it is chosen, as the guidelines forbid text that scrolls by itself.
+
+## When moving to Car App Library 1.9
+
+`Action.MEDIA_PLAYBACK`, the round button for the player in `CarListScreen.kt`, is not supported from Car API level 9 on: there the car shows a miniplayer by itself, which opens the player with `ACTION_SHOW_MEDIA_PLAYBACK`. `CasaCarAppService` takes that already. So leave the button out where `carContext.carAppApiLevel` is 9 or more, and check on a head unit that the miniplayer is there.

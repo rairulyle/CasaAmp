@@ -55,7 +55,7 @@ With the same key, Google Play can also update a copy that came from GitHub, onc
 - [ ] **Foreground service.** See below.
 - [ ] **Content rating, target audience, ads.** Fill in the [questionnaire](https://support.google.com/googleplay/android-developer/answer/9859655). There are no ads and no purchases. The app plays whatever the user's own server has.
 - [ ] **Android TV.** [Add the form factor](https://developer.android.com/training/tv/publishing/distribute) under Advanced settings and mention Android TV in the description. Google then reviews the app against its [TV quality list](https://developer.android.com/docs/quality-guidelines/tv-app-quality).
-- [ ] **Android Auto,** only once the app supports it. [Add the form factor](https://developer.android.com/training/cars/distribute) and put the build in a testing track first. The review stops an open test or a production release, not a closed test. Add no Android Auto form factor for a build without it.
+- [ ] **Android Auto.** The app supports it, so [add the form factor](https://developer.android.com/training/cars/distribute) and put the build in a testing track first. The review stops an open test or a production release, not a closed test. The bundle must not have the media templates, which Google Play takes only in internal and closed tests: `bundleRelease` leaves them out by itself (see [android-auto.md](android-auto.md)).
 - [ ] **Listing.** See below.
 
 ### Data safety

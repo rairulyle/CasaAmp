@@ -41,10 +41,10 @@ internal fun spokenAsk(query: String, extra: (String) -> String?): CarAsk.Spoken
 }
 
 /* Null for an item that is not from this app. */
-internal fun askOf(item: MediaItem): CarAsk? {
+internal fun askOf(item: MediaItem, ids: CarIds): CarAsk? {
     val request = item.requestMetadata
     val query = request.searchQuery ?: request.extras?.getString(SearchManager.QUERY)
-    return if (query != null) spokenAsk(query) { request.extras?.getString(it) } else CarNode.of(item.mediaId)?.let { CarAsk.Item(it) }
+    return if (query != null) spokenAsk(query) { request.extras?.getString(it) } else ids.nodeOf(item.mediaId)?.let { CarAsk.Item(it) }
 }
 
 private val CarNode.mediaType: Int?
@@ -68,7 +68,7 @@ private val CarNode.mediaType: Int?
 
 /* What a car lists, as the browse tree of the media session gives it. */
 @OptIn(UnstableApi::class)
-internal class CarTree(private val context: Context, private val baseUrl: () -> String) {
+internal class CarTree(private val context: Context, private val ids: CarIds, private val baseUrl: () -> String) {
     fun root(): MediaItem = item(CarNode.Root, context.nameOf(CarNode.Root), extras = styles())
 
     fun itemOf(node: CarNode): MediaItem = item(node, context.nameOf(node), iconOf(node)?.let(::resource))
@@ -105,7 +105,7 @@ internal class CarTree(private val context: Context, private val baseUrl: () -> 
         Uri.Builder().scheme("android.resource").authority(context.packageName).appendPath("drawable").appendPath(context.resources.getResourceEntryName(id)).build()
 
     private fun item(node: CarNode, title: String, art: Uri? = null, subtitle: String = "", extras: Bundle = Bundle.EMPTY): MediaItem = MediaItem.Builder()
-        .setMediaId(node.id)
+        .setMediaId(ids.idOf(node))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

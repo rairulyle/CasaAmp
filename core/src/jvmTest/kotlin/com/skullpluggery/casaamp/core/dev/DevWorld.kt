@@ -690,6 +690,7 @@ class DevWorld(
     fun setMembers(targetId: String, add: List<String>, remove: List<String>) = synchronized(lock) {
         val target = usable(targetId)
         if ("set_members" !in target.features) throw DevError(9, "Player ${target.name} does not support group commands")
+        if (targetId in remove && groupOf(target).isNotEmpty()) return@synchronized leaveOwnGroup(target, remove)
         val before = speakers.values.associateWith(::canGroupWith)
         val touched = linkedSetOf(target)
         target.syncedTo?.let { touched += leave(speakers.getValue(it), target) }
@@ -705,6 +706,21 @@ class DevWorld(
         target.groupMembers = groupOf(target)
         val regrouped = speakers.values.filter { canGroupWith(it) != before.getValue(it) }
         (touched + regrouped).forEach(::playerUpdated)
+    }
+
+    /* As the real server: a group that plays or is paused goes on under the first of the others, with the queue; any other is
+       dissolved. */
+    private fun leaveOwnGroup(leader: Speaker, removed: List<String>) {
+        val members = groupOf(leader) - leader.playerId
+        val heirs = members.filter { it !in removed && speakers.getValue(it).available }
+        val state = queues.getValue(leader.playerId).state
+        members.forEach { leave(leader, speakers.getValue(it)) }
+        if (heirs.isNotEmpty() && state != State.IDLE) {
+            queueTransfer(leader.playerId, heirs.first(), autoPlay = state == State.PLAYING)
+            heirs.drop(1).forEach { speakers.getValue(it).syncedTo = heirs.first() }
+            speakers.getValue(heirs.first()).let { it.groupMembers = groupOf(it) }
+        }
+        (members + leader.playerId).forEach { playerUpdated(speakers.getValue(it)) }
     }
 
     fun volumeSet(playerId: String, level: Int) = synchronized(lock) {

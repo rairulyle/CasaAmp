@@ -11,6 +11,10 @@ import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.car.CarConnected
+import com.skullpluggery.casaamp.core.car.CarAsk
+import com.skullpluggery.casaamp.core.car.CarPlayback
+import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
@@ -121,6 +125,19 @@ internal fun tapMessage(outcome: TapOutcome?): PlaybackMessage? = when (outcome?
     TapResult.UNREADABLE -> PlaybackMessage(R.string.tag_unreadable, MessageTone.Error)
 }
 
+/* What an assistant or a car asked for and did not get, as this app says it. */
+internal fun troubleMessage(trouble: CarTrouble): PlaybackMessage = PlaybackMessage(
+    text = when (trouble) {
+        CarTrouble.SIGNED_OUT -> R.string.playback_sign_in
+        CarTrouble.NOT_CONNECTED -> R.string.playback_not_connected
+        CarTrouble.NOT_ON_THIS_DEVICE -> R.string.playback_not_here
+        CarTrouble.PLAYS_WITH_OTHERS -> R.string.playback_with_others
+        CarTrouble.NOTHING_FOUND -> R.string.car_nothing_found
+        CarTrouble.FAILED -> R.string.playback_failed
+    },
+    tone = MessageTone.Error,
+)
+
 private val fixNotAllowed = PlaybackMessage(R.string.audio_fix_not_allowed, MessageTone.Error)
 
 internal fun fixFailureMessage(error: Exception): PlaybackMessage =
@@ -216,6 +233,8 @@ class PlaybackViewModel(
     private val library: LibraryRepository,
     private val speakerSettings: SpeakerSettings,
     private val tags: TagTaps,
+    private val asked: CarPlayback,
+    private val car: CarConnected,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
@@ -266,6 +285,7 @@ class PlaybackViewModel(
     private var tap: Job? = null
 
     init {
+        viewModelScope.launch { asked.troubles.collect { show(troubleMessage(it)) } }
         viewModelScope.launch { localSpeaker.stopMessages.collect { show(PlaybackMessage(it, MessageTone.Error)) } }
         viewModelScope.launch {
             tags.tapped.collect { tag ->
@@ -280,6 +300,9 @@ class PlaybackViewModel(
         tapMessage(outcome)?.let(::show)
         if (outcome?.result == TapResult.PLAYING) _played.tryEmit(PlayOption.REPLACE)
     }
+
+    /* What an assistant asks for: it plays on this device, not on the speaker that is selected here. */
+    fun start(ask: CarAsk.Spoken) = asked.start(ask, alone = car.connected.value)
 
     fun position(of: PlayingNow?): Double = speaker.position(of)
 

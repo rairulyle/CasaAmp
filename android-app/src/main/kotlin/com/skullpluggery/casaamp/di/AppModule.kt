@@ -11,6 +11,7 @@ import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.car.CarConnected
+import com.skullpluggery.casaamp.car.CarIds
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
@@ -365,7 +366,8 @@ val appModule = module {
         val preferences = get<Preferences>().accounts
         CarCatalog(get(), { get<ProvidersRepository>().names.value }) { preferences.of(get<MaSession>().accountId) }
     }
-    single { CarPlayback(get(), get(), get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
+    single { CarPlayback(get(), get(), get(), get(), verify = { get<MaClient>().verify() }, soundsHere = get<LocalSpeaker>().isPlaying, scope = get()) }
+    single { CarIds(SharedPreferencesSettings(androidContext().getSharedPreferences("car", Context.MODE_PRIVATE))) }
     single {
         val selected = get<SelectedSpeaker>()
         val preferences = get<Preferences>().accounts

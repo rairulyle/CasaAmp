@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         searchRequestOf(intent.action, intent.getStringExtra(SearchManager.QUERY), fromHistory)?.let { searches.pending = it }
         if (asksForNowPlaying(intent.action, fromHistory)) nowPlayingRequests.pending = true
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH && !fromHistory) {
-            car.start(spokenAsk(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent::getStringExtra))
+            playback.start(spokenAsk(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent::getStringExtra))
         }
     }
 

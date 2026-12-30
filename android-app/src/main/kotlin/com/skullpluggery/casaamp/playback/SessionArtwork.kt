@@ -15,6 +15,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.skullpluggery.casaamp.car.CarArtProvider
 import com.skullpluggery.casaamp.core.image.ArtSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ class SessionArtwork(private val context: Context, private val scope: CoroutineS
         bitmap { BitmapFactory.decodeByteArray(data, 0, data.size) ?: error("not an image") }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = bitmap {
-        val request = ImageRequest.Builder(context).data(uri.toString()).size(ArtSize.S512.px).allowHardware(false).build()
+        val request = ImageRequest.Builder(context).data(CarArtProvider.addressOf(uri) ?: uri.toString()).size(ArtSize.S512.px).allowHardware(false).build()
         when (val result = SingletonImageLoader.get(context).execute(request)) {
             is SuccessResult -> result.image.toBitmap()
             is ErrorResult -> throw result.throwable

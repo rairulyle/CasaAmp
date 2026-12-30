@@ -1345,11 +1345,13 @@ class SelectedSpeakerTest {
 
     private val ownFollowing = OWN_TV.replace("\"synced_to\":null", "\"synced_to\":\"living\"")
     private val ownLeading = OWN_TV.replace("\"group_members\":[]", "\"group_members\":[\"$OWN_ID\",\"kitchen\"]")
+    private val ownPaused = OWN_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")
 
-    private suspend fun TestScope.leavesBy(own: String, target: String, removed: String) {
+    private suspend fun TestScope.leavesBy(own: String, target: String, removed: String, queue: String = OWN_QUEUE, keepsQueue: Boolean = false) {
         playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, own)
+        queuesJson = "[${Fixtures.PLAYING_QUEUE},$queue]"
         val speaker = stack(ownSettings()).speaker
-        val left = async { speaker.leaveOthers() }
+        val left = async { speaker.leaveOthers(keepsQueue) }
         runCurrent()
         assertFalse(left.isCompleted)
         val args = sentArgs("players/cmd/set_members").single()
@@ -1361,7 +1363,35 @@ class SelectedSpeakerTest {
 
     @Test fun aFollowerLeavesItsGroupAndTheOthersPlayOn() = runTest { leavesBy(ownFollowing, target = "living", removed = OWN_ID) }
 
-    @Test fun aLeaderLetsTheOthersGo() = runTest { leavesBy(ownLeading, target = OWN_ID, removed = "kitchen") }
+    @Test fun aLeaderTakesItselfOutSoThatTheOthersPlayOn() = runTest { leavesBy(ownLeading, target = OWN_ID, removed = OWN_ID) }
+
+    @Test fun aLeaderHandsAPausedQueueOverUnlessItIsToGoOnWithIt() = runTest {
+        leavesBy(ownLeading, target = OWN_ID, removed = OWN_ID, queue = ownPaused)
+        sent.clear()
+        leavesBy(ownLeading, target = OWN_ID, removed = "kitchen", queue = ownPaused, keepsQueue = true)
+    }
+
+    @Test fun aGroupWhoseLeaderIsNotShownIsLeftToo() = runTest {
+        leavesBy(OWN_TV.replace("\"active_group\":null", "\"active_group\":\"hidden\""), target = "hidden", removed = OWN_ID)
+    }
+
+    private suspend fun TestScope.assertStays(queue: String = OWN_QUEUE) {
+        playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, ownLeading)
+        queuesJson = "[$queue]"
+        assertFalse(stack(ownSettings()).speaker.leaveOthers())
+        assertEquals(emptyList(), commands())
+    }
+
+    @Test fun aLeaderStaysWhereTheServerWouldSilenceTheOthers() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_10_16.replace("2.10.16", "2.10.15")
+        assertStays()
+    }
+
+    @Test fun aRefusalToLetGoIsSaid() = runTest {
+        playersJson = players(Fixtures.LIVING_ROOM, ownFollowing)
+        server.on("players/cmd/set_members") { Reply.Fail(9, "not allowed") }
+        assertFalse(stack(ownSettings()).speaker.leaveOthers())
+    }
 
     @Test fun aGroupThatDoesNotLetGoIsSaid() = runTest {
         playersJson = players(Fixtures.LIVING_ROOM, ownFollowing)
@@ -1372,6 +1402,16 @@ class SelectedSpeakerTest {
         playersJson = PLAYERS_WITH_OWN
         assertTrue(stack(ownSettings()).speaker.leaveOthers())
         assertEquals(emptyList(), commands())
+    }
+
+    @Test fun playOnThisDeviceDoesNotStartAfreshWhatPlays() = runTest {
+        playersJson = PLAYERS_WITH_OWN
+        queuesJson = "[$OWN_QUEUE]"
+        stack(ownSettings()).speaker.playOwn()
+        assertEquals(emptyList(), commands())
+        queuesJson = "[$ownPaused]"
+        stack(ownSettings()).speaker.playOwn()
+        assertEquals(listOf("player_queues/resume"), commands())
     }
 
     @Test fun shuffledPlaySaysSoInTheSameCommand() = runTest {

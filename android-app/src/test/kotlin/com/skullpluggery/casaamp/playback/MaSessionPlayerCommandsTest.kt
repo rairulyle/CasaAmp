@@ -97,14 +97,15 @@ private class ScriptedSocket(private val players: List<String>, private val queu
 
 /* The player's constructor needs Android's main looper, which local tests do not have, and its command handlers use none
    of what the constructor sets up in media3: so the object is made without it, and the handlers are called as media3 does. */
-private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope) {
+private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope, start: (MediaItem?) -> Boolean = { false }, pause: () -> Boolean = { false }) {
     private val player = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }
         .let { it.get(null) as Unsafe }
         .allocateInstance(MaSessionPlayer::class.java)
         .also {
             set(it, "speaker", speaker)
             set(it, "appScope", scope)
-            set(it, "start", { _: MediaItem? -> false })
+            set(it, "startAsked", start)
+            set(it, "pauseAsked", pause)
         }
 
     private fun set(target: Any, field: String, value: Any) =
@@ -125,7 +126,13 @@ private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope) {
 class MaSessionPlayerCommandsTest {
     private lateinit var socket: ScriptedSocket
 
-    private fun TestScope.commands(vararg players: String, selected: String = LIVING, queues: (String) -> String = ::queue): Commands {
+    private fun TestScope.commands(
+        vararg players: String,
+        selected: String = LIVING,
+        start: (MediaItem?) -> Boolean = { false },
+        pause: () -> Boolean = { false },
+        queues: (String) -> String = ::queue,
+    ): Commands {
         socket = ScriptedSocket(players.toList(), queues)
         val store = SettingsSessionStore(MapSettings())
         store.save(StoredSession("https://music.example.com", "dev", "tok-1", "srv").let { StoredAccounts(listOf(it), it.id) })
@@ -147,7 +154,7 @@ class MaSessionPlayerCommandsTest {
         speaker.select(selected)
         runCurrent()
         assertEquals(selected, speaker.selected.value?.playerId)
-        return Commands(speaker, backgroundScope)
+        return Commands(speaker, backgroundScope, start, pause)
     }
 
     private fun TestScope.sentBy(command: () -> Unit): List<Sent> {
@@ -211,6 +218,16 @@ class MaSessionPlayerCommandsTest {
         assertEquals(listOf(toPlayer("pause", OWN)), sentBy { commands.setPlayWhenReady(false) })
         assertEquals(emptyList(), sentBy { commands.seek(Player.COMMAND_SEEK_TO_NEXT) })
         assertEquals(emptyList(), sentBy { commands.seek(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, 5_000) })
+    }
+
+    @Test
+    fun aPlayAndAPauseAreToldApart() = runTest {
+        val heard = mutableListOf<String>()
+        val commands = commands(OWN_ALONE, LIVING_ROOM, start = { heard += "play $it"; true }, pause = { heard += "pause"; true })
+        assertEquals(emptyList(), sentBy { commands.setPlayWhenReady(true) }, "taken over")
+        assertEquals(emptyList(), sentBy { commands.setPlayWhenReady(true) })
+        assertEquals(emptyList(), sentBy { commands.setPlayWhenReady(false) })
+        assertEquals(listOf("play null", "play null", "pause"), heard)
     }
 
     @Test

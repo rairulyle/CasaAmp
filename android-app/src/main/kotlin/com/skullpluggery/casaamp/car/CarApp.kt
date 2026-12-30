@@ -70,7 +70,7 @@ internal class CarApp(
     }
 
     fun play(node: CarNode, shuffled: Boolean = false) {
-        playback.start(CarAsk.Item(node, shuffled))
+        playback.start(CarAsk.Item(node, shuffled), alone = true)
         showNowPlaying()
     }
 

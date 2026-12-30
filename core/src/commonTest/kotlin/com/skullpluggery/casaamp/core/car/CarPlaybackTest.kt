@@ -19,6 +19,7 @@ import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,6 +57,7 @@ class CarPlaybackTest {
     private val troubles = mutableListOf<CarTrouble>()
     private var players = "[${Fixtures.LIVING_ROOM},${Fixtures.KITCHEN},$OWN]"
     private var queues = Fixtures.QUEUES
+    private val soundsHere = MutableStateFlow(true)
 
     init {
         reply("players/all") { players }
@@ -85,7 +87,7 @@ class CarPlaybackTest {
         val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, preferences, backgroundScope)
         val library = LibraryRepository(signedIn.client, StandardTestDispatcher(testScheduler))
         val catalog = CarCatalog(library, { ProviderNames.NONE }) { preferences.accounts.of(signedIn.session.accountId) }
-        val car = CarPlayback(signedIn.session, players, speaker, catalog, signedIn.client::verify, backgroundScope)
+        val car = CarPlayback(signedIn.session, players, speaker, catalog, signedIn.client::verify, soundsHere, backgroundScope)
         car.troubles.onEach(troubles::add).launchIn(backgroundScope)
         runCurrent()
         speaker.select("living")
@@ -99,7 +101,7 @@ class CarPlaybackTest {
 
     @Test fun whatIsChosenPlaysHereAndTheSelectionStays() = runTest {
         val stack = stack()
-        stack.car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")))
+        stack.car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")), alone = true)
         runCurrent()
         assertEquals("own", played.text("queue_id"))
         assertEquals("play", played.text("option"))
@@ -108,14 +110,14 @@ class CarPlaybackTest {
     }
 
     @Test fun aTrackOfAListPlaysTheListFromThere() = runTest {
-        stack().car.start(CarAsk.Item(CarNode.Play("library://track/103", MediaType.TRACK, "Track 3", page = playlist)))
+        stack().car.start(CarAsk.Item(CarNode.Play("library://track/103", MediaType.TRACK, "Track 3", page = playlist)), alone = true)
         runCurrent()
         assertEquals(listOf("library://playlist/8", "library://track/103", "replace"), listOf("media", "start_item", "option").map { played.text(it) })
     }
 
     @Test fun aPopularTrackPlaysTheOnesBelowIt() = runTest {
         reply("music/artists/top_tracks") { "[${(1..3).joinToString(",") { Fixtures.playlistTrack(it) }}]" }
-        stack().car.start(CarAsk.Item(CarNode.Play("library://track/102", MediaType.TRACK, "Track 2", page = artist)))
+        stack().car.start(CarAsk.Item(CarNode.Play("library://track/102", MediaType.TRACK, "Track 2", page = artist)), alone = true)
         runCurrent()
         assertEquals(listOf("library://track/102", "library://track/103"), played.getValue("media").jsonArray.map { it.jsonPrimitive.content })
         assertEquals("own", played.text("queue_id"))
@@ -123,7 +125,7 @@ class CarPlaybackTest {
 
     @Test fun inAGroupThisDeviceLeavesBeforeItPlays() = runTest {
         players = "[${Fixtures.LIVING_ROOM},$OWN_FOLLOWING]"
-        stack().car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")))
+        stack().car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")), alone = true)
         runCurrent()
         assertEquals(listOf("players/cmd/set_members"), commands(), "nothing plays while the others would hear it")
         server.push("""{"event":"player_updated","object_id":"own","data":$OWN}""")
@@ -133,7 +135,7 @@ class CarPlaybackTest {
 
     @Test fun aGroupThatDoesNotLetGoPlaysNothing() = runTest {
         players = "[${Fixtures.LIVING_ROOM},$OWN_FOLLOWING]"
-        stack().car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")))
+        stack().car.start(CarAsk.Item(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")), alone = true)
         advanceTimeBy(20_000)
         assertEquals(listOf("players/cmd/set_members"), commands())
         assertEquals(listOf(CarTrouble.PLAYS_WITH_OTHERS), troubles)
@@ -148,26 +150,160 @@ class CarPlaybackTest {
         runCurrent()
         assertEquals(emptyList(), commands())
         assertEquals(List(2) { CarTrouble.PLAYS_WITH_OTHERS }, troubles)
-        car.pause()
+        car.pause(alone = true)
         runCurrent()
         assertEquals(listOf("players/cmd/set_members"), commands())
     }
 
-    @Test fun aLeaderThatPausesLetsTheOthersGoAndStops() = runTest {
-        players = "[${OWN.replace("\"hide_in_ui\"", "\"group_members\":[\"own\",\"kitchen\"],\"hide_in_ui\"")},${Fixtures.KITCHEN}]"
-        queues = "[${OWN_QUEUE.replace("\"state\":\"paused\"", "\"state\":\"playing\"")}]"
-        stack().car.pause()
-        runCurrent()
-        assertEquals(listOf("kitchen"), sent.single().second!!.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content })
+    private val ownLeading = OWN.replace("\"hide_in_ui\"", "\"group_members\":[\"own\",\"kitchen\"],\"hide_in_ui\"")
+    private val ownPlaying = OWN_QUEUE.replace("\"state\":\"paused\"", "\"state\":\"playing\"")
+    private fun removed() = sent.single { it.first == "players/cmd/set_members" }.second!!.getValue("player_ids_to_remove").jsonArray.map { it.jsonPrimitive.content }
+
+    private fun leads(queue: String) {
+        players = "[$ownLeading,${Fixtures.KITCHEN}]"
+        queues = "[$queue]"
+    }
+
+    private suspend fun TestScope.isAlone() {
         server.push("""{"event":"player_updated","object_id":"own","data":$OWN}""")
         runCurrent()
-        assertEquals(listOf("players/cmd/set_members", "player_queues/pause"), commands())
+    }
+
+    @Test fun aLeaderThatPausesLeavesAndTheOthersPlayOn() = runTest {
+        leads(ownPlaying)
+        stack().car.pause(alone = true)
+        runCurrent()
+        assertEquals(listOf("own"), removed())
+        isAlone()
+        assertEquals(listOf("players/cmd/set_members"), commands(), "the queue is the others' now")
+    }
+
+    @Test fun aLeaderThatStartsSomethingLeavesFirstAndTheOthersPlayOn() = runTest {
+        leads(ownPlaying)
+        stack().car.start(CarAsk.Item(playlist), alone = true)
+        runCurrent()
+        assertEquals(listOf("own"), removed())
+        assertEquals(listOf("players/cmd/set_members"), commands())
+        isAlone()
+        assertEquals("own", played.text("queue_id"))
+    }
+
+    @Test fun aLeaderOnAnOldServerStartsNothing() = runTest {
+        server.helloJson = FakeMaServer.HELLO_2_10_16.replace("2.10.16", "2.10.15")
+        leads(ownPlaying)
+        val car = stack().car
+        car.start(CarAsk.Item(playlist), alone = true)
+        runCurrent()
+        car.pause(alone = true)
+        runCurrent()
+        assertEquals(emptyList(), commands())
+        assertEquals(List(2) { CarTrouble.PLAYS_WITH_OTHERS }, troubles)
+    }
+
+    @Test fun aPlayWhileTheGroupPlaysChangesNothing() = runTest {
+        leads(ownPlaying)
+        stack().car.resume(alone = true)
+        runCurrent()
+        players = "[${Fixtures.LIVING_ROOM},$OWN_FOLLOWING]"
+        queues = "[${Fixtures.PLAYING_QUEUE}]"
+        stack().car.resume(alone = true)
+        runCurrent()
+        assertEquals(emptyList(), commands())
+        assertEquals(emptyList(), troubles)
+    }
+
+    @Test fun aPausedGroupIsNotStartedWithThisDevice() = runTest {
+        leads(OWN_QUEUE)
+        stack().car.resume(alone = true)
+        runCurrent()
+        assertEquals(listOf("kitchen"), removed(), "nothing is silenced, and the queue stays here")
+        isAlone()
+        assertEquals(listOf("players/cmd/set_members", "player_queues/resume"), commands())
+    }
+
+    @Test fun outsideACarTheGroupStays() = runTest {
+        leads(ownPlaying)
+        val car = stack().car
+        car.start(CarAsk.Spoken("late drives"), alone = false)
+        runCurrent()
+        assertEquals("own", played.text("queue_id"))
+        car.pause(alone = false)
+        runCurrent()
+        assertEquals(listOf("player_queues/play_media", "player_queues/pause"), commands())
+    }
+
+    @Test fun outsideACarAFollowerPlaysWithItsGroup() = runTest {
+        players = "[${Fixtures.LIVING_ROOM},$OWN_FOLLOWING]"
+        stack().car.start(CarAsk.Item(playlist), alone = false)
+        runCurrent()
+        assertEquals("living", played.text("queue_id"))
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun aPlayWhileMusicPlaysIsNoPause() = runTest {
+        queues = "[$ownPlaying]"
+        val alone = stack().car
+        assertFalse(alone.takesPlay(null, inCar = true), "for this device, which plays already")
+        assertFalse(alone.takesPause(inCar = true))
+        leads(ownPlaying)
+        val leading = stack().car
+        assertTrue(leading.takesPlay(null, inCar = true))
+        runCurrent()
+        assertEquals(emptyList(), commands())
+        assertEquals(emptyList(), troubles)
+        assertTrue(leading.takesPause(inCar = true))
+        runCurrent()
+        assertEquals(listOf("own"), removed())
+    }
+
+    @Test fun aPlayRightAfterAChoiceDoesNotEndIt() = runTest {
+        server.on("player_queues/play_media") { args ->
+            sent += "player_queues/play_media" to args
+            Reply.Silent
+        }
+        val car = stack().car
+        listOf(true, false).forEach { inCar ->
+            sent.clear()
+            assertTrue(car.takesPlay(CarAsk.Item(playlist), inCar))
+            assertTrue(car.takesPlay(null, inCar))
+            runCurrent()
+            assertTrue(car.takesPlay(null, inCar))
+            runCurrent()
+            assertEquals(listOf("player_queues/play_media"), commands())
+            assertTrue(car.asked.value)
+            assertTrue(car.takesPause(inCar))
+            runCurrent()
+            assertFalse(car.asked.value)
+        }
+    }
+
+    @Test fun outsideACarAGroupIsPausedAndPlayedAsAWhole() = runTest {
+        leads(ownPlaying)
+        val car = stack().car
+        assertFalse(car.takesPlay(null, inCar = false))
+        assertFalse(car.takesPause(inCar = false))
+    }
+
+    @Test fun thisDeviceIsWantedUntilItSounds() = runTest {
+        soundsHere.value = false
+        val car = stack().car
+        car.start(CarAsk.Item(playlist), alone = true)
+        advanceTimeBy(5_000)
+        assertEquals("own", played.text("queue_id"))
+        assertTrue(car.asked.value, "the server has answered, but nothing is heard yet")
+        soundsHere.value = true
+        runCurrent()
+        assertFalse(car.asked.value)
+        soundsHere.value = false
+        car.start(CarAsk.Item(playlist), alone = true)
+        advanceTimeBy(10_001)
+        assertFalse(car.asked.value, "it does not wait for ever")
     }
 
     @Test fun withoutThisDeviceNothingPlaysAnywhere() = runTest {
         players = "[${Fixtures.LIVING_ROOM},$OWN_AWAY]"
         val car = stack().car
-        car.start(CarAsk.Item(playlist))
+        car.start(CarAsk.Item(playlist), alone = true)
         runCurrent()
         assertTrue(car.asked.value, "its player is wanted meanwhile")
         advanceTimeBy(10_001)
@@ -178,7 +314,7 @@ class CarPlaybackTest {
 
     @Test fun aDeviceThatComesInTimePlays() = runTest {
         players = "[${Fixtures.LIVING_ROOM},$OWN_AWAY]"
-        stack().car.start(CarAsk.Item(playlist))
+        stack().car.start(CarAsk.Item(playlist), alone = true)
         advanceTimeBy(4_000)
         server.push("""{"event":"player_updated","object_id":"own","data":$OWN}""")
         runCurrent()
@@ -188,13 +324,13 @@ class CarPlaybackTest {
     @Test fun aPauseGivesUpWhatWasNotHeardYet() = runTest {
         players = "[${Fixtures.LIVING_ROOM},$OWN_AWAY]"
         val car = stack().car
-        car.start(CarAsk.Item(playlist))
+        car.start(CarAsk.Item(playlist), alone = true)
         advanceTimeBy(1_000)
-        car.pause()
+        car.pause(alone = true)
         runCurrent()
         assertFalse(car.asked.value)
-        car.start(CarAsk.Item(playlist))
-        car.pause()
+        car.start(CarAsk.Item(playlist), alone = true)
+        car.pause(alone = true)
         runCurrent()
         assertFalse(car.asked.value, "given up before it began")
         server.push("""{"event":"player_updated","object_id":"own","data":$OWN}""")
@@ -204,7 +340,7 @@ class CarPlaybackTest {
     }
 
     @Test fun switchedOffAsASpeakerItSaysSoAtOnce() = runTest {
-        stack(MapSettings("own_player_id" to "own", "use_as_speaker" to false)).car.start(CarAsk.Item(playlist))
+        stack(MapSettings("own_player_id" to "own", "use_as_speaker" to false)).car.start(CarAsk.Item(playlist), alone = true)
         runCurrent()
         assertEquals(listOf(CarTrouble.NOT_ON_THIS_DEVICE), troubles)
     }
@@ -213,10 +349,10 @@ class CarPlaybackTest {
         server.on("player_queues/play_media") { Reply.Silent }
         val car = stack().car
         val track = CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain")
-        car.start(CarAsk.Item(track))
+        car.start(CarAsk.Item(track), alone = true)
         runCurrent()
         assertEquals(track, car.starting.value)
-        car.start(CarAsk.Item(playlist))
+        car.start(CarAsk.Item(playlist), alone = true)
         runCurrent()
         assertNull(car.starting.value)
         assertTrue(car.asked.value)
@@ -225,18 +361,18 @@ class CarPlaybackTest {
 
     @Test fun spokenWordsAreSearchedFor() = runTest {
         val car = stack().car
-        car.start(CarAsk.Spoken("late drives"))
+        car.start(CarAsk.Spoken("late drives"), alone = true)
         runCurrent()
         assertEquals("library://playlist/8", played.text("media"))
         reply("music/search") { "{}" }
-        car.start(CarAsk.Spoken("nothing like it"))
+        car.start(CarAsk.Spoken("nothing like it"), alone = true)
         runCurrent()
         assertEquals(listOf(CarTrouble.NOTHING_FOUND), troubles)
     }
 
     @Test fun withoutWordsTheLastQueueGoesOn() = runTest {
         queues = "[$OWN_QUEUE]"
-        stack().car.start(CarAsk.Spoken(" "))
+        stack().car.start(CarAsk.Spoken(" "), alone = true)
         runCurrent()
         assertEquals(listOf("player_queues/resume"), commands())
         assertEquals("own", sent.single().second!!.text("queue_id"))
@@ -244,14 +380,14 @@ class CarPlaybackTest {
 
     @Test fun whatPlaysAlreadyIsNotStartedAgain() = runTest {
         queues = "[${OWN_QUEUE.replace("\"state\":\"paused\"", "\"state\":\"playing\"")}]"
-        stack().car.start(CarAsk.Spoken(""))
+        stack().car.start(CarAsk.Spoken(""), alone = true)
         runCurrent()
         assertEquals(emptyList(), commands())
     }
 
     @Test fun withoutAQueueTheFirstOfHomePlays() = runTest {
         reply("music/recommendations/items") { args -> if (args!!.text("item_id") == "made_for_you") "[${Fixtures.PLAYLIST_SUMMARY}]" else "[]" }
-        stack().car.resume()
+        stack().car.resume(alone = true)
         runCurrent()
         assertEquals("library://playlist/8" to "own", played.text("media") to played.text("queue_id"))
     }
@@ -261,7 +397,7 @@ class CarPlaybackTest {
         stack.session.signOut()
         assertEquals(CarTrouble.SIGNED_OUT, assertFailsWith<CarTroubleException> { stack.car.children(CarNode.Home) }.trouble)
         assertEquals(carTabs, stack.car.children(CarNode.Root).map { it.node }, "the tabs need no server")
-        stack.car.start(CarAsk.Item(playlist))
+        stack.car.start(CarAsk.Item(playlist), alone = true)
         runCurrent()
         assertEquals(listOf(CarTrouble.SIGNED_OUT), troubles)
     }

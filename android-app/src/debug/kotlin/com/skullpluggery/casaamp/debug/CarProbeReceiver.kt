@@ -9,6 +9,7 @@ import android.media.browse.MediaBrowser
 import android.media.browse.MediaBrowser.MediaItem
 import android.media.session.MediaController
 import android.os.Bundle
+import android.view.KeyEvent
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.playbackLog
 
@@ -36,6 +37,9 @@ class CarProbeReceiver : BroadcastReceiver() {
                 "previous" -> controls.skipToPrevious()
             }
             intent.getStringExtra("custom")?.let { controls.sendCustomAction("com.skullpluggery.casaamp.$it", null) }
+            if (intent.hasExtra("key")) {
+                listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { MediaController(app, browser.sessionToken).dispatchMediaButtonEvent(KeyEvent(it, intent.getIntExtra("key", 0))) }
+            }
             if (intent.hasExtra("player")) sayPlayer(MediaController(app, browser.sessionToken))
         }
     }

@@ -38,9 +38,9 @@ Mochy Music
   Licence: GNU General Public License, version 3
   Adapted, and changed for CasaAmp, for the turntable of vinyl mode, the hero
   of Home, choosing now playing's look by holding it, the buttons and the
-  lyrics of now playing by touch, and the screens in a car. Each file names what it took, and from which
-  commit where it is not the one above, in its header. Nothing else from Mochy
-  Music is used.
+  lyrics of now playing by touch, and the screens and the lyrics in a car. Each
+  file names what it took, and from which commit where it is not the one above,
+  in its header. Nothing else from Mochy Music is used.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
     the tonearm's proportions and parts (counterweight, pivot block, sleeve,
     tube, collar, headshell, finger lift), their metal finishes and shading, the
@@ -137,3 +137,10 @@ Mochy Music
     screens/CarNowPlayingScreen.kt and screens/CarLyricsScreen.kt.
   CarArtProvider.kt
     the size of a cover and of its corners, from CarImages.kt.
+  From the same commit and directory, the sung line on the player a car draws,
+  which takes the artist's place while the song and its artist share the title,
+  from CarLyrics.kt and CarLyricsPlayer.kt:
+  core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/car/CarLyrics.kt
+    when the line shows and how long it stands.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/MaSessionPlayer.kt
+    how the line, the title and the artist are arranged.

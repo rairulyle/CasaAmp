@@ -23,6 +23,13 @@ class CarSpeakerTest {
     @Test fun aMemberThatIsAwayStillCounts() =
         assertEquals(CarMove.ALONE, moves(own.copy(groupMembers = listOf("own", "kitchen")), kitchen.copy(available = false)).first())
 
+    @Test fun aLeaderThatThisUserIsNotShownStillLeads() {
+        val expected = listOf(CarMove.ALONE, CarMove.LEAVE, CarMove.REFUSE)
+        assertEquals(expected, moves(own.copy(syncedTo = "hidden")))
+        assertEquals(expected, moves(own.copy(activeGroup = "hidden")))
+        assertEquals(List(3) { CarMove.GO }, moves(own.copy(syncedTo = "own", activeGroup = "", groupMembers = listOf("own"))), "itself is no company")
+    }
+
     @Test fun withoutThisDeviceNoOtherSpeakerStandsIn() {
         val expected = List(3) { CarMove.UNAVAILABLE }
         assertEquals(expected, moves(kitchen, leading))

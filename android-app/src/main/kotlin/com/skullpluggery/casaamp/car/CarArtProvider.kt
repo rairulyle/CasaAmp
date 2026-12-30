@@ -21,18 +21,27 @@ import coil3.request.transformations
 import coil3.size.Scale
 import coil3.toBitmap
 import coil3.transform.RoundedCornersTransformation
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 private const val COVER_PX = 320
 private const val CORNER_PX = 36f
+private const val AUTHORITY = ".covers"
 private const val ROUNDED = "rounded"
 private const val PLAIN = "plain"
 private const val KNOWN_COVERS = 4_000
-private val loadWait = 10.seconds
+private const val QUALITY = 90
+private const val LOADS_AT_ONCE = 4
+private val loadWait = 5.seconds
 
 private fun mimeOf(rounded: Boolean) = if (rounded) "image/png" else "image/jpeg"
 
@@ -41,26 +50,33 @@ private fun mimeOf(rounded: Boolean) = if (rounded) "image/png" else "image/jpeg
 class CarArtProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
+    /* The picture is written once it is loaded, so the caller waits for it and none of this app's few binder threads does. */
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val rounded = uri.pathSegments.firstOrNull() == ROUNDED
-        val cover = uri.lastPathSegment?.let(covers::get)?.takeIf { mode == "r" }?.let { load(it, rounded) } ?: throw FileNotFoundException()
-        return openPipeHelper(uri, mimeOf(rounded), null, cover) { output, _, _, _, bitmap ->
-            runCatching {
-                ParcelFileDescriptor.AutoCloseOutputStream(output).use { bitmap?.compress(if (rounded) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, it) }
+        val address = addressOf(uri)?.takeIf { mode == "r" } ?: throw FileNotFoundException()
+        val rounded = uri.pathSegments.first() == ROUNDED
+        val (read, write) = ParcelFileDescriptor.createReliablePipe()
+        loading.launch {
+            try {
+                val cover = withTimeoutOrNull(loadWait) { loads.withPermit { load(address, rounded) } }
+                if (cover == null) return@launch write.closeWithError("no picture")
+                ParcelFileDescriptor.AutoCloseOutputStream(write).use { cover.compress(if (rounded) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, QUALITY, it) }
+            } catch (_: IOException) {
+                /* The car is no longer interested. */
             }
         }
+        return read
     }
 
-    private fun load(url: String, rounded: Boolean): Bitmap? = runBlocking {
-        val context = context ?: return@runBlocking null
+    private suspend fun load(address: String, rounded: Boolean): Bitmap? {
+        val context = context ?: return null
         val request = ImageRequest.Builder(context)
-            .data(url)
+            .data(address)
             .size(COVER_PX)
             .scale(Scale.FILL)
             .allowHardware(false)
             .apply { if (rounded) transformations(RoundedCornersTransformation(CORNER_PX)) }
             .build()
-        withTimeoutOrNull(loadWait) { (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() }
+        return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
     }
 
     override fun getType(uri: Uri): String = mimeOf(uri.pathSegments.firstOrNull() == ROUNDED)
@@ -74,16 +90,21 @@ class CarArtProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?): Int = 0
 
     companion object {
+        private val loading = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val loads = Semaphore(LOADS_AT_ONCE)
         private val covers = LruCache<String, String>(KNOWN_COVERS)
 
         /* New with each start of the app, so nobody can work out a name to ask whether a cover was shown. */
         private val salt = UUID.randomUUID().toString()
 
+        /** Where the picture comes from, for this app alone. Null for a name that is not from here. */
+        fun addressOf(uri: Uri): String? = uri.takeIf { it.scheme == "content" && it.authority.orEmpty().endsWith(AUTHORITY) }?.lastPathSegment?.let(covers::get)
+
         /** `rounded` where the car draws the picture as it is; else it gives it corners of its own. */
         fun uriOf(context: Context, url: String, rounded: Boolean = false): Uri {
             val name = UUID.nameUUIDFromBytes("$salt$url".toByteArray()).toString()
             covers.put(name, url)
-            return Uri.Builder().scheme("content").authority("${context.packageName}.covers").appendPath(if (rounded) ROUNDED else PLAIN).appendPath(name).build()
+            return Uri.Builder().scheme("content").authority("${context.packageName}$AUTHORITY").appendPath(if (rounded) ROUNDED else PLAIN).appendPath(name).build()
         }
     }
 }

@@ -21,16 +21,17 @@ import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.ListenableFuture
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.car.ANDROID_AUTO
+import com.skullpluggery.casaamp.car.CarArtProvider
 import com.skullpluggery.casaamp.car.CarConnected
+import com.skullpluggery.casaamp.car.CarIds
 import com.skullpluggery.casaamp.car.CarSessionCallback
 import com.skullpluggery.casaamp.car.CarTree
 import com.skullpluggery.casaamp.car.askOf
 import com.skullpluggery.casaamp.car.buttonOf
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.attempt
-import com.skullpluggery.casaamp.core.car.CarAct
 import com.skullpluggery.casaamp.core.car.CarLyrics
-import com.skullpluggery.casaamp.core.car.CarMove
 import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.car.carButtonsOf
 import com.skullpluggery.casaamp.core.car.carTabs
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+import java.util.UUID
 
 private const val CHANNEL_ID = "playback"
 private const val NOTIFICATION_ID = 1
@@ -67,6 +69,12 @@ private const val LOCK_TAG = "CasaAmp:Playback"
 private const val NOT_IN_FOREGROUND = 0
 
 private val log = playbackLog("Service")
+
+private val buttonActions = setOf(Intent.ACTION_MEDIA_BUTTON, "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION")
+
+/* `androidx://media3.session/<id>` is what Media3 1.11.1 puts on every intent of a session. */
+internal fun isOwnStart(action: String?, data: String?, sessionId: String): Boolean =
+    action !in buttonActions || data == "androidx://media3.session/$sessionId"
 
 /* Runs while this TV is a wanted speaker. It is started as a plain service while the app is visible;
    media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
@@ -87,6 +95,8 @@ class PlaybackService : MediaLibraryService() {
     private val client: MaClient by inject()
     private val likes: Likes by inject()
     private val preferences: Preferences by inject()
+    private val carIds: CarIds by inject()
+    private val sessionId = UUID.randomUUID().toString()
     private var session: MediaLibrarySession? = null
     private var stopWatch: Job? = null
     private var lastStartId = 0
@@ -125,9 +135,10 @@ class PlaybackService : MediaLibraryService() {
         val line = combine(carConnected.connected, preferences.lyricsInCar, Boolean::and)
             .flatMapLatest { wanted -> if (wanted) carLyrics.line else flowOf(null) }
             .stateIn(mainScope, SharingStarted.Eagerly, null)
-        val player = MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked)
-        val callback = CarSessionCallback(this, car, CarTree(this) { maSession.state.value.baseUrl }, carConnected.connected, { toggleLike(like) }, mainScope)
+        val player = MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked, ::pauseAsked) { CarArtProvider.uriOf(this, it) }
+        val callback = CarSessionCallback(this, car, CarTree(this, carIds) { maSession.state.value.baseUrl }, carIds, ::isFromCar, { toggleLike(like) }, mainScope)
         val built = MediaLibrarySession.Builder(this, player, callback)
+            .setId(sessionId)
             .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
@@ -147,20 +158,19 @@ class PlaybackService : MediaLibraryService() {
         }
         mainScope.launch {
             merge(maSession.state.newConnections().map {}, accountEnds(maSession.state, maSession.accounts))
-                .collect { carTabs.forEach { built.notifyChildrenChanged(it.id, Int.MAX_VALUE, null) } }
+                .collect { carTabs.forEach { built.notifyChildrenChanged(carIds.idOf(it), Int.MAX_VALUE, null) } }
         }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
-    private fun startAsked(item: MediaItem?): Boolean {
-        when {
-            item != null -> askOf(item)?.let(car::start)
-            carConnected.connected.value && car.moveFor(CarAct.START) != CarMove.GO -> car.resume()
-            else -> return false
-        }
-        return true
-    }
+    private fun isFromCar(controller: MediaSession.ControllerInfo?) = carConnected.connected.value || controller?.packageName == ANDROID_AUTO
+
+    private val asksFromCar: Boolean get() = isFromCar(session?.controllerForCurrentRequest)
+
+    private fun startAsked(item: MediaItem?) = car.takesPlay(item?.let { askOf(it, carIds) }, asksFromCar)
+
+    private fun pauseAsked() = car.takesPause(asksFromCar)
 
     private suspend fun toggleLike(like: PlayingLikes) {
         val shown = like.current.value ?: return
@@ -168,7 +178,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        super.onStartCommand(intent, flags, startId)
+        /* Any app may start this service, now that a car can bind it. Media3 takes these two for the buttons of its own
+           notification and asks nobody who sent them, so only those that name this session, which no other app can, go on. */
+        val isOurs = isOwnStart(intent?.action, intent?.dataString, sessionId)
+        if (!isOurs) log.w { "ignored a media button from another app" }
+        super.onStartCommand(intent.takeIf { isOurs }, flags, startId)
         lastStartId = startId
         log.i { "service start command $startId, wanted=${presence.serviceWanted.value}" }
         if (stopWatch == null) {

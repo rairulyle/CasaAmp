@@ -1,8 +1,6 @@
 package com.skullpluggery.casaamp.car
 
-import androidx.media3.common.Player
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.car.CarAct
 import com.skullpluggery.casaamp.core.car.CarAsk
 import com.skullpluggery.casaamp.core.car.CarItem
 import com.skullpluggery.casaamp.core.car.CarNode
@@ -41,14 +39,6 @@ class CarTreeTest {
         val artist = mapOf(FOCUS to "vnd.android.cursor.item/artist")
         assertEquals(CarAsk.Spoken("the lanterns", MediaType.ARTIST), spokenAsk("the lanterns", artist::get), "without the name every word counts")
         assertEquals(CarAsk.Spoken("something"), spokenAsk("something", mapOf(FOCUS to "vnd.android.cursor.item/*")::get))
-    }
-
-    @Test
-    fun onlyWhatChangesTheMusicLooksAtTheSpeakers() {
-        assertEquals(CarAct.PAUSE, actOf(Player.COMMAND_PLAY_PAUSE, playing = true))
-        assertNull(actOf(Player.COMMAND_PLAY_PAUSE, playing = false))
-        assertEquals(CarAct.CHANGE, actOf(Player.COMMAND_SEEK_TO_NEXT, playing = true))
-        assertNull(actOf(Player.COMMAND_SET_MEDIA_ITEM, playing = true))
     }
 
     @Test

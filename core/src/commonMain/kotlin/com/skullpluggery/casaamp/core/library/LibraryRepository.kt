@@ -11,6 +11,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.decodeList
+import com.skullpluggery.casaamp.core.providers.PlaylistMaker
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlinx.coroutines.CoroutineDispatcher
@@ -555,6 +556,23 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             },
         )
         learnEmpty { without(playlist) }
+    }
+
+    /** Null for a name that is blank or that the server refuses. */
+    suspend fun createPlaylist(name: String, on: PlaylistMaker): MediaItem? {
+        val wanted = name.trim().ifEmpty { return null }
+        return try {
+            client.itemOrNull(
+                "music/playlists/create_playlist",
+                buildJsonObject {
+                    put("name", wanted)
+                    putJsonArray("media_types") { add("track") }
+                    put("provider_instance_or_domain", on.instanceId)
+                },
+            )
+        } catch (e: MaException) {
+            if (e.errorCode == INVALID_DATA) null else throw e
+        }
     }
 
     private suspend fun children(

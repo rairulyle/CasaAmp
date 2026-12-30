@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.ProviderMapping
+import com.skullpluggery.casaamp.core.providers.PlaylistMaker
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.signedIn
@@ -508,6 +509,21 @@ class LibraryRepositoryTest {
         assertEquals("2", playlist.itemId)
         assertEquals(JsonPrimitive("last_played_desc"), sent.first().second?.get("order_by"))
         assertEquals(args { put("db_playlist_id", "2"); putJsonArray("uris") { add("spotify--x://track/t1") } }, sent.last().second)
+    }
+
+    @Test fun aNewPlaylistIsMadeWhereItWasAskedForUnderATidiedName() = runTest {
+        reply("music/playlists/create_playlist", """{"item_id":"12","provider":"library","name":"Rain","uri":"library://playlist/12","media_type":"playlist","is_editable":true}""")
+        val repository = repository()
+        val maker = PlaylistMaker("builtin", "Music Assistant")
+        assertEquals("12", repository.createPlaylist("  Rain ", maker)?.itemId)
+        assertEquals(args { put("name", "Rain"); putJsonArray("media_types") { add("track") }; put("provider_instance_or_domain", "builtin") }, sent.last().second)
+        sent.clear()
+        assertNull(repository.createPlaylist("  ", maker))
+        assertEquals(emptyList(), sent.toList())
+        answer("music/playlists/create_playlist") { Reply.Fail(3, "a/b is not a valid Playlist name") }
+        assertNull(repository.createPlaylist("a/b", maker))
+        answer("music/playlists/create_playlist") { Reply.Fail(999, "no") }
+        assertFailsWith<MaException> { repository.createPlaylist("Rain", maker) }
     }
 
     @Test fun aGenresShelvesKeepTheServersOrderWithoutWhatTheAppCannotShow() = runTest {

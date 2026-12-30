@@ -53,6 +53,9 @@ private data class ProviderManifest(
     @SerialName("icon_images") val iconImages: List<String> = emptyList(),
 )
 
+/* A provider that can make a playlist of tracks and add to it later. */
+data class PlaylistMaker(val instanceId: String, val name: String, internal val takesAny: Boolean = true)
+
 /* A domain names a provider only while one instance of it is loaded; two Tidal accounts have two names. */
 data class ProviderNames(
     private val byInstance: Map<String, String>,
@@ -66,6 +69,7 @@ data class ProviderNames(
     private val searchable: Set<String> = emptySet(),
     private val playable: Set<String>? = null,
     private val withoutFolders: Set<String> = emptySet(),
+    private val playlistMakers: List<PlaylistMaker> = emptyList(),
 ) {
     fun nameOf(instanceOrDomain: String): String? = byInstance[instanceOrDomain] ?: byDomain[instanceOrDomain]
 
@@ -98,6 +102,11 @@ data class ProviderNames(
 
     internal fun isNonStreaming(instanceId: String): Boolean = instanceId in nonStreaming
 
+    /* Where a new playlist can hold the track, Music Assistant's own first. A service without a stream of its own takes only
+       tracks that it has. */
+    fun playlistMakersFor(track: MediaItem): List<PlaylistMaker> =
+        playlistMakers.filter { maker -> maker.takesAny || track.providerMappings.any { it.providerInstance == maker.instanceId } }
+
     /* The server skips a source that is not available now, and lets another account of a streaming service stand in. */
     internal fun canPlay(mapping: ProviderMapping): Boolean =
         playable == null || mapping.providerInstance in playable || mapping.providerDomain in playable
@@ -114,6 +123,9 @@ private const val MUSIC = "music"
 private const val ARTIST_ALBUMS = "artist_albums"
 private const val SEARCH = "search"
 private const val BROWSE = "browse"
+private const val BUILT_IN = "builtin"
+private const val EDITS_PLAYLISTS = "playlist_tracks_edit"
+private val makesPlaylists = setOf("playlist_create", "playlist_create_tracks")
 private const val PROVIDER_FOLDER = "root"
 private const val LIVE_INPUTS = "live_sources"
 
@@ -132,6 +144,10 @@ private fun namesOf(providers: List<ProviderInstance>, manifests: List<ProviderM
         searchable = providers.filter { it.type == MUSIC && SEARCH in it.supportedFeatures }.map { it.instanceId }.toSet(),
         playable = providers.filter { it.available }.flatMap { listOfNotNull(it.instanceId, it.domain.takeIf { _ -> it.isStreamingProvider == true }) }.toSet(),
         withoutFolders = providers.filter { BROWSE !in it.supportedFeatures }.map { it.instanceId }.toSet(),
+        playlistMakers = named
+            .filter { it.available && EDITS_PLAYLISTS in it.supportedFeatures && it.supportedFeatures.any(makesPlaylists::contains) }
+            .sortedWith(compareBy({ it.domain != BUILT_IN }, { it.name.lowercase() }))
+            .map { PlaylistMaker(it.instanceId, it.name, takesAny = it.domain == BUILT_IN || it.isStreamingProvider == true) },
     )
 }
 

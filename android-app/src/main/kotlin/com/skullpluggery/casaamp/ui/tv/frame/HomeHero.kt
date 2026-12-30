@@ -191,26 +191,27 @@ private fun detailsLine(details: HeroDetails): String =
 
 private class KnownPages(var pages: List<HeroPage>)
 
+/* The place is known with the page that shows, or that is being turned to. */
 @Composable
-fun rememberHomeHeroPlace(list: LazyListState, pages: List<HeroPage>): HomeHeroPlace {
+fun rememberHomeHeroPlace(list: LazyListState, pages: List<HeroPage>): Pair<HomeHeroPlace, Int> {
     val count by rememberUpdatedState(pages.size)
     val pager = rememberPagerState { count.coerceAtLeast(1) }
     val known = remember { KnownPages(pages) }
+    val moved = known.pages.map { it.key } != pages.map { it.key }
+    val page = if (moved) heroPageAfter(known.pages, pages, pager.targetPage) else pager.targetPage
     /* Before the pager is laid out with the new pages, so that it never shows another one for a frame. */
     SideEffect {
-        if (known.pages.map { it.key } != pages.map { it.key }) {
-            pager.requestScrollToPage(heroPageAfter(known.pages, pages, pager.currentPage))
-        }
+        if (moved) pager.requestScrollToPage(page)
         known.pages = pages
     }
-    return remember(list, pager) { HomeHeroPlace(list, pager) }
+    return remember(list, pager) { HomeHeroPlace(list, pager) } to page
 }
 
 @Composable
-fun HeroInViewEffect(place: HomeHeroPlace) {
+fun HeroInViewEffect(place: HomeHeroPlace, page: Int) {
     val frame = LocalFrame.current
     LaunchedEffect(frame, place) { snapshotFlow { place.inView }.filterNotNull().collect { frame.heroInView = it } }
-    LaunchedEffect(frame, place) { snapshotFlow { place.pager.targetPage }.collect { frame.heroPage = it } }
+    SideEffect { frame.heroPage = page }
 }
 
 @Composable
@@ -249,7 +250,7 @@ private fun shown(page: HeroPage, silentHere: Boolean, actions: HomeHeroActions)
    of the two stops, which stand one above the other: the words open what they name, the button plays. Whichever way focus
    comes in, it comes to the button. */
 @Composable
-fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: HomeHeroPlace, actions: HomeHeroActions, modifier: Modifier = Modifier) {
+fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: HomeHeroPlace, page: Int, actions: HomeHeroActions, modifier: Modifier = Modifier) {
     val height = LocalWindowLayout.current.homeHeroItemHeight(above = LocalFrame.current.barHeight + ScrollRoom)
     val pages = hero.pages
     val button = remember { FocusRequester() }
@@ -276,11 +277,11 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
         contentAlignment = Alignment.BottomStart,
     ) {
         if (pages.isEmpty()) return@Box
-        val current = shown(pages[place.pager.targetPage.coerceAtMost(pages.lastIndex)], silentHere, actions)
+        val current = shown(pages[page.coerceAtMost(pages.lastIndex)], silentHere, actions)
         Column {
             HorizontalPager(state = place.pager, beyondViewportPageCount = 1, verticalAlignment = Alignment.Bottom, userScrollEnabled = pages.size > 1) { index ->
-                val page = pages.getOrNull(index) ?: return@HorizontalPager
-                val text = shown(page, silentHere, actions)
+                val turned = pages.getOrNull(index) ?: return@HorizontalPager
+                val text = shown(turned, silentHere, actions)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -289,7 +290,7 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
                         .turning(index, place, motion),
                     contentAlignment = Alignment.BottomStart,
                 ) {
-                    HeroWords(text, playing.takeIf { page is HeroPage.Track }, onSize = { place.words[index] = it })
+                    HeroWords(text, playing.takeIf { turned is HeroPage.Track }, onSize = { place.words[index] = it })
                 }
             }
             Row(
@@ -298,10 +299,10 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayButton(current.playing, current.starting, current.onButton, Modifier.focusRequester(button))
-                if (pages.size > 1) PageDots(place.pager.targetPage, pages.size)
+                if (pages.size > 1) PageDots(page, pages.size)
             }
         }
-        WordsStop(current, place)
+        WordsStop(current, place, page)
     }
 }
 
@@ -339,14 +340,17 @@ private fun HeroWords(text: Shown, playing: Playing?, onSize: (IntSize) -> Unit)
                 if (byline.isNotEmpty()) Text(text = byline, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        playing?.now?.let { PlayedLine(it, playing.position, Modifier.padding(top = CasaSpace.small)) }
+        /* Its room is there on every page, so the words of all of them stand at one height. */
+        Box(modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = PlayedLineHeight)) {
+            playing?.now?.let { PlayedLine(it, playing.position) }
+        }
     }
 }
 
 /* Where the words of the page in view have focus. It lies over the pager, so that turning the page moves no focus, and
    lets a finger through to it. For a screen reader it is the words. */
 @Composable
-private fun WordsStop(text: Shown, place: HomeHeroPlace) {
+private fun WordsStop(text: Shown, place: HomeHeroPlace, page: Int) {
     val shape = CasaTheme.shapes.thumb
     val description = listOf(text.label, text.title, text.byline).filter { it.isNotEmpty() }.joinToString()
     CasaSurface(
@@ -359,7 +363,7 @@ private fun WordsStop(text: Shown, place: HomeHeroPlace) {
         modifier = Modifier.semantics { contentDescription = description }.layout { measurable, constraints ->
             val beside = wordsRoomBeside.roundToPx()
             val above = wordsRoomAbove.roundToPx()
-            val words = place.words[place.pager.targetPage] ?: IntSize.Zero
+            val words = place.words[page] ?: IntSize.Zero
             val stop = measurable.measure(Constraints.fixed((words.width + beside * 2).coerceAtMost(constraints.maxWidth), words.height + above * 2))
             layout(stop.width, stop.height + place.controls - above) { stop.place(CasaSpace.control.roundToPx() - beside, 0) }
         },
@@ -411,7 +415,7 @@ private fun <S> AnimatedContentTransitionScope<S>.atOnce(): ContentTransform =
 /* The hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
    is cut off under that bar, and moves with it. */
 @Composable
-fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place: HomeHeroPlace, focused: FocusedItem) {
+fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place: HomeHeroPlace, page: Int, focused: FocusedItem) {
     val layout = LocalWindowLayout.current
     val density = LocalDensity.current
     val barHeight = LocalFrame.current.barHeight
@@ -420,16 +424,16 @@ fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place:
     val start = with(density) { (layout.edges.start + CasaSpace.control).toPx() }
     val width = with(density) { layout.width.toPx() }
     val urls = remember(hero, playing.now, baseUrl) {
-        hero.pages.map { page ->
-            when (page) {
+        hero.pages.map { each ->
+            when (each) {
                 is HeroPage.Track -> playing.now?.artUrl(ArtSize.S1024)
-                is HeroPage.Suggestion -> artworkUrl(baseUrl, page.item.art, ArtSize.S1024)
+                is HeroPage.Suggestion -> artworkUrl(baseUrl, each.item.art, ArtSize.S1024)
             }
         }
     }
     HomeHeroArt(
         pages = urls,
-        settled = place.pager.targetPage,
+        settled = page,
         position = place::position,
         target = focused.target.collectAsStateWithLifecycle().value?.largeArt,
         onLoaded = focused::ready,

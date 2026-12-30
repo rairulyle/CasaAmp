@@ -3,15 +3,14 @@ package com.skullpluggery.casaamp.ui.tv.frame
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
@@ -48,6 +47,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -55,9 +55,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.CasaSurface
-import com.skullpluggery.casaamp.ui.common.DestinationsPlace
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
-import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -76,38 +74,38 @@ private val places = listOf(
 @StringRes
 internal fun titleOf(section: Destination): Int = places.firstOrNull { it.destination == section }?.label ?: R.string.nav_settings
 
-private val gap = CasaSpace.small / 2
-private val iconBelow = 24.dp
-private val iconAtTop = 20.dp
+internal val DestinationGap = CasaSpace.small / 2
+private val iconSize = 24.dp
+internal val DestinationWidth = 72.dp
+private val itemShape = RoundedCornerShape(compactCorner)
 private val iconMargin = CasaSpace.small / 4
 
-/* A destination at the bottom, high enough for its icon and its name at every size of the font. */
+/* A destination, high enough for its icon and its name at every size of the font. */
 internal fun destinationHeight(layout: WindowLayout): Dp =
-    maxOf(BarItemHeight, iconBelow + iconMargin * 2 + layout.lineOf(CasaType.caption) + CasaSpace.small)
+    maxOf(BarItemHeight, iconSize + iconMargin * 2 + layout.lineOf(CasaType.caption) + CasaSpace.small)
 
-/* The destinations, in either bar: an icon and its name, and a mark behind the current one that moves to the next. At the
-   bottom the name is under the icon and they share the width; at the top it is beside it, on a backing of its own, as Home's
-   artwork reaches under that bar. */
+/* The destinations, in either arrangement of the bars: an icon over its name, and a mark behind the current one that moves
+   to the next. They stand on their bar and have no backing of their own. In a bar of their own they share its width. */
 @Composable
 fun Destinations(section: Destination, items: List<BarItem>, onPress: (BarItem) -> Unit, wiring: (BarItem) -> Modifier, modifier: Modifier = Modifier) {
     val layout = LocalWindowLayout.current
-    val below = layout.sectionsBelow
+    val shares = layout.bars == BarArrangement.TWO_AT_BOTTOM
     val mark = remember { CurrentMark() }
     val current = places.firstOrNull { it.destination == section }?.item
     val motion = LocalEffects.current.motion
     val place = mark.places[current]
     LaunchedEffect(current, place, motion) { mark.goTo(current, place, motion) }
     val color = CasaTheme.colors.overArtCurrent
-    Row(modifier = modifier.drawBehind { mark.draw(this, color) }, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier.drawBehind { mark.draw(this, color) }, horizontalArrangement = Arrangement.spacedBy(DestinationGap)) {
         places.filter { it.item in items }.forEach { place ->
             DestinationItem(
                 place = place,
                 current = place.item == current,
-                fit = layout.destinations,
                 onClick = { onPress(place.item) },
                 modifier = Modifier
                     .onPlaced { mark.places[place.item] = it.boundsInParent() }
-                    .then(if (below) Modifier.weight(1f).height(destinationHeight(layout)) else Modifier.height(TouchTarget).widthIn(min = TouchTarget))
+                    .then(if (shares) Modifier.weight(1f) else Modifier.width(DestinationWidth * layout.textGrowth))
+                    .height(destinationHeight(layout))
                     .then(wiring(place.item)),
             )
         }
@@ -115,8 +113,7 @@ fun Destinations(section: Destination, items: List<BarItem>, onPress: (BarItem) 
 }
 
 @Composable
-private fun DestinationItem(place: Place, current: Boolean, fit: DestinationsPlace, onClick: () -> Unit, modifier: Modifier) {
-    val shape = CasaTheme.shapes.pill
+private fun DestinationItem(place: Place, current: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val label = stringResource(place.label)
     CasaSurface(
         onClick = onClick,
@@ -124,21 +121,14 @@ private fun DestinationItem(place: Place, current: Boolean, fit: DestinationsPla
             selected = current
             contentDescription = label
         },
-        shape = ClickableSurfaceDefaults.shape(shape),
-        colors = CasaFocus.overArt(resting = if (current || fit == DestinationsPlace.Below) Color.Transparent else CasaTheme.colors.overArt),
-        border = CasaFocus.border(shape),
-        scale = CasaFocus.scale,
+        shape = ClickableSurfaceDefaults.shape(itemShape),
+        colors = CasaFocus.overArt(resting = Color.Transparent),
+        border = CasaFocus.border(itemShape),
+        scale = CasaFocus.still,
     ) {
-        if (fit == DestinationsPlace.Below) {
-            Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(imageVector = place.icon, contentDescription = null, modifier = Modifier.padding(vertical = iconMargin).size(iconBelow))
-                Text(text = label, style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        } else {
-            Row(modifier = Modifier.align(Alignment.Center).padding(horizontal = CasaSpace.control), horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = place.icon, contentDescription = null, modifier = Modifier.size(iconAtTop))
-                if (current || fit == DestinationsPlace.Top) Text(text = label, style = CasaType.body, maxLines = 1)
-            }
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(imageVector = place.icon, contentDescription = null, modifier = Modifier.padding(vertical = iconMargin).size(iconSize))
+            Text(text = label, style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -171,6 +161,6 @@ private class CurrentMark {
 
     fun draw(scope: DrawScope, color: Color) {
         val at = row ?: return
-        scope.drawRoundRect(color, Offset(start.value, at.top), Size(end.value - start.value, at.height), CornerRadius(at.height / 2))
+        with(scope) { drawRoundRect(color, Offset(start.value, at.top), Size(end.value - start.value, at.height), CornerRadius(compactCorner.toPx())) }
     }
 }

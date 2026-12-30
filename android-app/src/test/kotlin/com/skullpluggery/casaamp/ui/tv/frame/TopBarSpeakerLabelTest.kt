@@ -11,9 +11,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /*
- * The bar at 1920x1080 is 960 dp wide, less the screen's edges and the bar's own start padding, in every theme
- * (themes change colours and corners, not sizes) and with or without the compact player (its place is kept while
- * it is away). Text widths come from the advances of Roboto Regular, Android's default face, written down here
+ * The row at the top at 1920x1080 is 960 dp wide, less the screen's edges, in every theme (themes change colours and
+ * corners, not sizes) and with or without the compact player (what stands beside it never gets its room). Text widths come from the advances of Roboto Regular, Android's default face, written down here
  * because a font asked of the JVM is a different one on each system. 10% is to spare for a device with its own face.
  */
 class TopBarSpeakerLabelTest {
@@ -29,8 +28,8 @@ class TopBarSpeakerLabelTest {
     private fun pill(text: Int) = padding + text + padding
 
     private fun speakerTextRoom(): Int {
-        val centre = listOf("nav_home", "nav_search", "nav_library", "nav_stats").sumOf { pill(textWidth(it)) } + PILL_ICON + spacing + 3 * spacing
-        val right = rightRoom(barWidth, MiniPlayerWidth.value.toInt(), centre, barGap)
+        val bar = DestinationWidth * 4 + DestinationGap * 3 + MiniPlayerWidth + barInset * 3
+        val right = barWidth - bar.value.toInt() - barGap
         val pillRoom = right - BarItemHeight.value.toInt() - barGap
         return minOf(pillRoom - pill(0), speakerTextMaxWidth.value.toInt())
     }
@@ -46,12 +45,10 @@ class TopBarSpeakerLabelTest {
 
     private companion object {
         val layout = WindowLayout(960.dp, 540.dp, television = true)
-        val barWidth = (layout.width - layout.edges.start - CasaSpace.control - layout.edges.end).value.toInt()
+        val barWidth = (layout.width - layout.edges.start - layout.edges.end).value.toInt()
         val barGap = CasaSpace.medium.value.toInt()
         val padding = CasaSpace.medium.value.toInt()
-        val spacing = CasaSpace.small.value.toInt()
         val bodySize = CasaType.body.fontSize.value
-        const val PILL_ICON = 18
         const val SPARE = 1.1
         const val UNITS_PER_EM = 2048
 

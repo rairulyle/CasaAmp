@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
@@ -88,14 +89,16 @@ import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.tierLabel
+import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
 val BarItemHeight = 56.dp
 private val barItemMostHeight = 72.dp
 private val lineMargin = CasaSpace.small / 2
-internal val MiniPlayerWidth = 228.dp
-internal val MiniPlayerMostWidth = 360.dp
+internal val MiniPlayerWidth = 240.dp
+internal val MiniPlayerMostWidth = 340.dp
+private val playerStops = setOf(BarItem.Player, BarItem.PlayPause, BarItem.Next)
 private val artSize = 44.dp
 private val artInset = (BarItemHeight - artSize) / 2
 
@@ -137,18 +140,22 @@ internal fun miniPlayerFit(layout: WindowLayout): MiniPlayerFit {
     }
 }
 
-/* The bar's compact player, in the music's own colors: what plays, where it is, play or pause, and the next song. Names too
-   long for it scroll once for each track and again when it takes focus, then rest. It opens now playing. With a remote its
-   two buttons are stops of their own beside it (see `barMove`). A finger pulls the cover and the words along: far enough to a
-   side it goes to the next or the previous song, and up it opens now playing. Its height never follows what plays. */
+/* The compact player, in the music's own colors, over the destinations or beside them in one bar: what plays, where it is,
+   play or pause, and the next song. Names too long for it scroll once for each track and again when it takes focus, then rest.
+   It opens now playing. With a remote its two buttons are stops of their own (see `barMove`), and the next song shows only
+   while one of the three has focus. A finger pulls the cover and the words along: far enough to a side it goes to the next or
+   the previous song, and up it opens now playing. Its height never follows what plays. */
 @Composable
-fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, silentHere: Boolean, onPress: (BarItem) -> Unit, onPrevious: () -> Unit, wiring: (BarItem) -> Modifier, modifier: Modifier = Modifier) {
+internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, wiring: (BarItem) -> Modifier, modifier: Modifier = Modifier) {
+    val onPress = facts.onPress
     val layout = LocalWindowLayout.current
     val pointer = showsPointerControls()
     val fit = miniPlayerFit(layout)
-    val songs = rememberSongPull(track, onNext = { onPress(BarItem.Next) }, onPrevious = onPrevious)
+    val songs = rememberSongPull(track, onNext = { onPress(BarItem.Next) }, onPrevious = facts.onPrevious)
     var timesFocused by remember { mutableIntStateOf(0) }
-    val sheet = LocalFrame.current.playerSheet
+    val sheet = frame.playerSheet
+    val showsNext = track.canSkip && (pointer || frame.focusedBarItem in playerStops)
+    val buttons by animateDpAsState(layout.playerButton * if (showsNext) 2 else 1, if (LocalEffects.current.motion) CasaMotion.barJoins() else snap(), label = "playerButtons")
     var cover by remember { mutableStateOf(Rect.Zero) }
     ArtworkColors(track.artUrl(ArtSize.S80)) {
         Box(modifier = modifier.height(fit.height).growsIntoPlayer(sheet, track, CasaTheme.colors.overArtCurrent, cover).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
@@ -165,7 +172,7 @@ fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, si
                 Row(
                     modifier = Modifier
                         .height(fit.height)
-                        .padding(start = artInset, end = artInset + layout.playerButton * if (track.canSkip) 2 else 1)
+                        .padding(start = artInset, end = artInset + buttons)
                         .clipToBounds()
                         .graphicsLayer {
                             translationX = songs.shift
@@ -178,20 +185,20 @@ fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, si
                     Column(modifier = Modifier.weight(1f)) {
                         MarqueeText(text = track.title, style = CasaType.body, group = marquee)
                         if (fit.details) Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                            tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
-                            val line = if (silentHere) stringResource(R.string.speaker_silent_here) else track.subtitle
+                            facts.tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
+                            val line = if (facts.silentHere) stringResource(R.string.speaker_silent_here) else track.subtitle
                             if (line.isNotEmpty()) {
                                 MarqueeText(text = line, style = CasaType.caption, group = marquee, color = CasaTheme.colors.textSecondary)
                             }
                         }
                     }
                 }
-                PlayedLine(track, position, Modifier.align(Alignment.BottomCenter).padding(start = lineEnds, end = lineEnds, bottom = if (pointer) lineRise else lineRiseInRing))
+                PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = lineEnds, end = lineEnds, bottom = if (pointer) lineRise else lineRiseInRing))
             }
-            Row(modifier = Modifier.align(Alignment.CenterEnd).padding(end = artInset)) {
+            Row(modifier = Modifier.align(Alignment.CenterEnd).padding(end = artInset).width(buttons).clipToBounds()) {
                 val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
                 PlayerButton(icon, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
-                if (track.canSkip) PlayerButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
+                if (showsNext) PlayerButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
             }
         }
     }
@@ -231,22 +238,6 @@ internal fun MiniPlayerArtEffect(track: NowPlaying) {
     val url = track.artUrl(ArtSize.S160)
     LaunchedEffect(url, size) {
         url?.let { SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(it).size(size).build()) }
-    }
-}
-
-/* The compact player's place with nothing queued; there is nothing to open. */
-@Composable
-fun NothingPlayingChip(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .height(BarItemHeight)
-            .background(CasaTheme.colors.overArt, playerShape)
-            .padding(horizontal = artInset),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Artwork(url = null, modifier = Modifier.size(artSize), shape = artShape)
-        Text(text = stringResource(R.string.mini_nothing_playing), style = CasaType.body, color = CasaTheme.colors.textSecondary, maxLines = 1)
     }
 }
 
@@ -354,6 +345,9 @@ internal val previewNowPlaying = NowPlaying(
     albumPage = null,
 )
 
+private fun previewFacts(tier: QualityTier?) =
+    BarFacts(Destination.Home, previewNowPlaying, position = { 55.0 }, playerShown = true, tier = tier, silentHere = false, offersStats = true, onPress = {}, onPrevious = {})
+
 @Composable
 private fun PlayerPreview(content: @Composable () -> Unit) {
     CasaAmpTheme {
@@ -363,11 +357,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, position = { 55.0 }, tier = QualityTier.HI_RES, silentHere = false, onPress = {}, onPrevious = {}, wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewFacts(tier = QualityTier.HI_RES), previewNowPlaying, FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), position = { 55.0 }, tier = null, silentHere = false, onPress = {}, onPrevious = {}, wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewFacts(tier = null), previewNowPlaying.copy(isPlaying = false), FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable

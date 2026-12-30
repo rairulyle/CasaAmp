@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.HomeHero
@@ -43,10 +44,10 @@ import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.bleedToBottom
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
-import com.skullpluggery.casaamp.ui.common.previewShelfItems
-import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.heroShelves
+import com.skullpluggery.casaamp.ui.common.previewShelfItems
+import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -146,7 +147,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
     val pages = hero.shows?.pages.orEmpty()
     val (place, page) = rememberHomeHeroPlace(state, pages)
     val layout = LocalWindowLayout.current
-    val overPlayer = layout.sectionsBelow
+    val overPlayer = layout.bars == BarArrangement.TWO_AT_BOTTOM
     val roomForPlayer = with(LocalDensity.current) { playerRoom(layout).toPx() }
     val covered = { if (overPlayer) frame.playerRisen * roomForPlayer else 0f }
     if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place, page)

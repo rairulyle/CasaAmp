@@ -1153,6 +1153,17 @@ class DevServerTest {
     }
 
     @Test
+    fun aBookPlaysAtAnotherSpeed() = devTest {
+        signIn()
+        selectSpeaker(DevWorld.LIVING_ROOM)
+        speaker.playMedia(listOf("library://audiobook/1"), PlayOption.REPLACE)
+        speaker.nowPlaying.awaitFirst { it?.hasSpeed == true && it.speed == 1.0 }
+        speaker.setSpeed(1.5)
+        speaker.nowPlaying.awaitFirst { it?.speed == 1.5 }
+        assertEquals(3, errorCodeOf { speaker.setSpeed(3.5) })
+    }
+
+    @Test
     fun crossfadeGoesWithTheNextTrack() = devTest {
         signIn()
         val crossfade = listOf(NotBitPerfectReason.Crossfade)

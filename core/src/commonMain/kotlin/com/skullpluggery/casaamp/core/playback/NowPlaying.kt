@@ -62,6 +62,7 @@ data class NowPlaying(
     /* That has lasted long enough for words, icons and buttons to say so. */
     val showsStarting: Boolean = false,
     val isExplicit: Boolean = false,
+    val speed: Double = NORMAL_SPEED,
 ) {
     /* For what moves with the music. */
     val isHeard: Boolean get() = isPlaying && !isStarting
@@ -84,6 +85,9 @@ data class NowPlaying(
 
     /* An audiobook or a podcast episode moves by `skipSeconds` as well. */
     val skipsSeconds: Boolean get() = isSpoken && canSeek
+
+    /* The server refuses another speed for music, and for what it does not know the length of. */
+    val hasSpeed: Boolean get() = isSpoken && canSeek
 
     /* Where the chapter's name leads: the page that lists it with the others. */
     val chapterPage: MediaItem? get() = playingItem?.takeIf { it.mediaType == MediaType.AUDIOBOOK }?.ownPage
@@ -181,6 +185,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
         isStarting = source.isStarting,
         showsStarting = source.showsStarting,
         isExplicit = item?.mediaItem?.isExplicit == true,
+        speed = source.transportQueue?.takeIf { source.isSpoken }?.playbackSpeed ?: NORMAL_SPEED,
     )
 }
 

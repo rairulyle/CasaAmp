@@ -65,6 +65,7 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.ArmPlace
 import com.skullpluggery.casaamp.core.playback.MoreAction
+import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
@@ -125,6 +126,7 @@ class NowPlayingActions(
     val seek: (seconds: Int) -> Unit,
     val toggleShuffle: () -> Unit,
     val cycleRepeat: () -> Unit,
+    val setSpeed: (Double) -> Unit,
     val cycleSleepTimer: () -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (PlayingLike) -> Unit,
@@ -233,7 +235,7 @@ fun NowPlayingScreen(
                 partyOffered = partyOffered,
                 lookOffered = onHold != null && !showsPointerControls(),
             ),
-            state = MoreState(speakerName, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, lyrics, sleepTimer, track?.playingItem, actions.playlists),
+            state = MoreState(speakerName, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, track?.playingItem, actions.playlists),
         ) { action ->
             when (action) {
                 MoreAction.SPEAKER -> onOpenSpeakers(back)
@@ -253,7 +255,7 @@ fun NowPlayingScreen(
                     more.close()
                     onHold?.invoke()
                 }
-                MoreAction.ADD_TO_PLAYLIST -> Unit
+                MoreAction.SPEED, MoreAction.ADD_TO_PLAYLIST -> Unit
             }
         }
     } }
@@ -672,7 +674,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

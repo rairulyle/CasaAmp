@@ -61,6 +61,6 @@ class PlayerButtonsTest {
     }
 
     @Test fun whatShowsItsNewStateInPlaceKeepsTheMenuOpen() {
-        assertEquals(listOf(MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SLEEP_TIMER, MoreAction.LYRICS), MoreAction.entries.filter { it.keepsMenu })
+        assertEquals(listOf(MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.LYRICS), MoreAction.entries.filter { it.keepsMenu })
     }
 }

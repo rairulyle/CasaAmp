@@ -78,6 +78,7 @@ import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
+import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -94,13 +95,15 @@ private val circleRoom = (TouchTarget - circleSize) / 2
 /* These show their new state in place, so the menu stays for the next press. */
 internal val MoreAction.keepsMenu: Boolean
     get() = when (this) {
-        MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
+        MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
         MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY, MoreAction.LOOK -> false
     }
 
 internal class MoreState(
     val speakerName: String,
     val modes: PlaybackModes?,
+    val speed: Double,
+    val chooseSpeed: (Double) -> Unit,
     val lyrics: LyricsShown,
     val sleepTimer: SleepTimer,
     val playingItem: MediaItem?,
@@ -131,8 +134,9 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
             val risen = Modifier.risen(transition, listed.size - 1 - index, motion)
             if (index == 0) InitialFocusEffect { menu.firstFocus.tryRequestFocus() }
             val modifier = risen.then(if (index == 0) Modifier.focusRequester(menu.firstFocus) else Modifier)
-            if (action == MoreAction.ADD_TO_PLAYLIST && state.playingItem != null) {
-                MenuAnchor(addToPlaylist(state.playingItem, state.playlists, returnTo = menu.focus) { menu.close() }, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
+            val choices = choicesOf(action, state, menu)
+            if (choices != null) {
+                MenuAnchor(choices, staysVisible = true) { open -> MoreRow(faceOf(action, state), atStart, open, modifier) }
             } else {
                 MoreRow(
                     face = faceOf(action, state),
@@ -148,12 +152,20 @@ internal fun MoreActions(menu: MoreMenu, actions: List<MoreAction>, state: MoreS
     }
 }
 
+/* What an action asks in a menu of its own, or null for one that acts at once. */
+private fun choicesOf(action: MoreAction, state: MoreState, menu: MoreMenu): MenuContent? = when (action) {
+    MoreAction.SPEED -> speedMenu(state.speed, state.chooseSpeed)
+    MoreAction.ADD_TO_PLAYLIST -> state.playingItem?.let { addToPlaylist(it, state.playlists, returnTo = menu.focus) { menu.close() } }
+    else -> null
+}
+
 @Composable
 private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (action) {
     MoreAction.SPEAKER -> ActionFace(Icons.Rounded.Speaker, state.speakerName)
     MoreAction.QUEUE -> ActionFace(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.action_queue))
     MoreAction.SHUFFLE -> shuffleFace(state.modes?.shuffle == true)
     MoreAction.REPEAT -> faceOf(state.modes?.repeat)
+    MoreAction.SPEED -> speedFace(state.speed)
     MoreAction.SLEEP_TIMER -> faceOf(state.sleepTimer)
     MoreAction.ADD_TO_PLAYLIST -> ActionFace(Icons.Rounded.LibraryAdd, stringResource(R.string.action_add_to_playlist))
     MoreAction.LYRICS -> faceOf(state.lyrics)

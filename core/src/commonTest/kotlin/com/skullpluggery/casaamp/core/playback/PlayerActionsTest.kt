@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.playback.MoreAction.QUEUE
 import com.skullpluggery.casaamp.core.playback.MoreAction.REPEAT
 import com.skullpluggery.casaamp.core.playback.MoreAction.SHUFFLE
 import com.skullpluggery.casaamp.core.playback.MoreAction.SLEEP_TIMER
+import com.skullpluggery.casaamp.core.playback.MoreAction.SPEED
 import com.skullpluggery.casaamp.core.playback.MoreAction.SPEAKER
 import com.skullpluggery.casaamp.core.playback.PlayerAction.NEXT
 import com.skullpluggery.casaamp.core.playback.PlayerAction.PLAY_PAUSE
@@ -62,8 +63,10 @@ class PlayerActionsTest {
     }
 
     @Test fun whatDoesNothingForAnItemIsNotOffered() {
-        listOf(MediaType.RADIO, MediaType.AUDIOBOOK, MediaType.PODCAST_EPISODE).forEach {
-            assertEquals(listOf(SPEAKER, QUEUE, SLEEP_TIMER, AUDIO_PATH), more(playing(it)), "$it")
+        assertEquals(listOf(SPEAKER, QUEUE, SLEEP_TIMER, AUDIO_PATH), more(playing(MediaType.RADIO)))
+        listOf(MediaType.AUDIOBOOK, MediaType.PODCAST_EPISODE).forEach {
+            assertEquals(listOf(SPEAKER, QUEUE, SPEED, SLEEP_TIMER, AUDIO_PATH), more(playing(it)), "$it")
+            assertEquals(listOf(SPEAKER, QUEUE, SLEEP_TIMER, AUDIO_PATH), more(playing(it).copy(canSeek = false)), "$it")
         }
         assertEquals(listOf(SPEAKER, QUEUE, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH), more(playing(MediaType.TRACK).copy(ordersItself = true)))
         assertEquals(listOf(SPEAKER, QUEUE, SHUFFLE, REPEAT, SLEEP_TIMER, ADD_TO_PLAYLIST, AUDIO_PATH), more(playing(MediaType.TRACK), lyrics = false))

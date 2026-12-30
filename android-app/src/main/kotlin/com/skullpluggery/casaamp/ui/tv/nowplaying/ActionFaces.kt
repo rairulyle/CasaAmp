@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,15 +19,19 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.RepeatMode
+import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.speedChoices
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.ui.common.ChoiceRows
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.PlaylistMenu
 import com.skullpluggery.casaamp.ui.common.markOf
+import com.skullpluggery.casaamp.ui.common.shortNumber
 
 class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 
@@ -43,6 +48,9 @@ internal fun faceOf(sleepTimer: SleepTimer) = ActionFace(
     },
     active = sleepTimer != SleepTimer.Off,
 )
+
+@Composable
+internal fun speedFace(speed: Double) = ActionFace(Icons.Rounded.Speed, stringResource(R.string.audio_reason_speed, shortNumber(speed)), active = speed != NORMAL_SPEED)
 
 @Composable
 internal fun faceOf(lyrics: LyricsShown) = ActionFace(
@@ -72,6 +80,18 @@ internal fun faceOf(like: PlayingLike): ActionFace {
     val mark = LocalLikes.current.markOf(like.item)
     val label = stringResource(mark.label)
     return ActionFace(mark.icon, like.song?.let { stringResource(R.string.like_of_song, label, it.title) } ?: label, mark.liked)
+}
+
+internal fun speedMenu(current: Double, choose: (Double) -> Unit): MenuContent = { close ->
+    ChoiceRows(
+        options = remember { speedChoices(current) },
+        current = current,
+        label = { stringResource(R.string.speed_value, shortNumber(it)) },
+        onChoose = {
+            close()
+            choose(it)
+        },
+    )
 }
 
 /* For the track it was opened for, also when the next one starts meanwhile. */

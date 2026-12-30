@@ -1178,6 +1178,7 @@ private fun NowPlayingRoute(
             seek = { seconds -> playback.act { seek(seconds) } },
             toggleShuffle = { playback.act { toggleShuffle() } },
             cycleRepeat = { playback.act { cycleRepeat() } },
+            setSpeed = { speed -> playback.act { setSpeed(speed) } },
             cycleSleepTimer = { playback.act { cycleSleepTimer() } },
             openPage = { openOrPlay(it, playback, onNavigate) },
             toggleLike = playback::togglePlayingLike,

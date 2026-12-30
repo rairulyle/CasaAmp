@@ -19,7 +19,7 @@ class ArtworkPaletteTest {
     private val size = ART_PX * ART_PX
     private val fallback = 0xFF6750A4.toInt()
 
-    private fun look(palette: ThemeColors) = ArtworkLook(textLuminance = 0.5f, centredTextLuminance = 0.5f, palette = palette)
+    private fun look(palette: ThemeColors) = ArtworkLook(palette = palette)
 
     @Test
     fun seedOfASolidImageIsThatHue() {

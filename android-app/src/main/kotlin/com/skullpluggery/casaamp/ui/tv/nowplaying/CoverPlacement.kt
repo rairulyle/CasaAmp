@@ -8,7 +8,7 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
    fills what is left above the text. */
 private const val LEAST_COVER_ASPECT = 0.85f
 
-/* Where the Cover look puts the artwork on a touch screen: from the window's top corner over the whole width above the
+/* Where the Cover look puts the artwork: from the window's top corner over the whole width above the
    text, or the whole height beside it, up to where the text's own part starts; at a fold, over the first half. Null where
    the window is too small for more than the text, which then stands on the blurred artwork alone. The lyrics' card does not
    change it: the text it lifts then stands over the cover's end, which is melted away there, so the cover keeps its size

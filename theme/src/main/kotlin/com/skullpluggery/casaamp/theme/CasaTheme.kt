@@ -71,7 +71,6 @@ fun CasaTheme(
         LocalEffects provides effects,
         LocalThemeLook provides look,
         LocalCasaColors provides colors,
-        LocalArtwork provides artwork,
         LocalBackdrop provides remember { BackdropState() },
         content = content,
     )

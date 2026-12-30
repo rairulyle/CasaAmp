@@ -68,7 +68,7 @@ data class CoverPlace(val width: Float, val height: Float) {
     internal val melt: FadeShape get() = if (height < 1f) FadeShape.BELOW else FadeShape.BESIDE
 }
 
-/* Now playing's cover on a touch screen, over the whole window: the artwork from edge to edge at `place`, melting into a
+/* Now playing's cover, over the whole window: the artwork from edge to edge at `place`, melting into a
    surface made of itself, blurred and dark enough for text; on pure black it melts into the black. A null `place` leaves
    only the surface. Both are baked once per track off the main thread, on every Android version alike, so a frame draws
    two images and no blur. They change together, and the previous ones stay until then, also when it is the place that

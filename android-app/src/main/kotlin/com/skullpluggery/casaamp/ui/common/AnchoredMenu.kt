@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
+import android.annotation.SuppressLint
+import android.view.MotionEvent
 import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -107,6 +109,7 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         HandsOnVolumeKeys()
+        ClosesByTouchBeside { close() }
         Box(modifier = Modifier.onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
             menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
         }) {
@@ -135,6 +138,40 @@ private fun HandsOnVolumeKeys() {
         val listener = View.OnUnhandledKeyEventListener { _, event -> event.keyCode in volumeKeyOf && activity?.dispatchKeyEvent(event) == true }
         view.addOnUnhandledKeyEventListener(listener)
         onDispose { view.removeOnUnhandledKeyEventListener(listener) }
+    }
+}
+
+internal enum class BesideUse { NotOurs, Held, Closes }
+
+/* A finger put down beside the menu. The popup itself closes at once, and a swipe back from the screen's edge begins with
+   that: the page would then get the rest of the swipe and leave too. The system cancels the touch such a swipe began with. */
+internal class TouchBeside {
+    private var began = false
+
+    fun use(action: Int, inside: Boolean): BesideUse {
+        if (action == MotionEvent.ACTION_DOWN) began = !inside
+        return when {
+            !began || action == MotionEvent.ACTION_OUTSIDE -> BesideUse.NotOurs
+            action == MotionEvent.ACTION_UP -> BesideUse.Closes
+            else -> BesideUse.Held
+        }
+    }
+}
+
+/* Only a touch that nothing in the menu took gets to the outermost view of its window. */
+@SuppressLint("ClickableViewAccessibility")
+@Composable
+private fun ClosesByTouchBeside(close: () -> Unit) {
+    val popup = LocalView.current.rootView
+    val closes by rememberUpdatedState(close)
+    DisposableEffect(popup) {
+        val beside = TouchBeside()
+        popup.setOnTouchListener { view, event ->
+            val use = beside.use(event.actionMasked, inside = event.x >= 0 && event.y >= 0 && event.x < view.width && event.y < view.height)
+            if (use == BesideUse.Closes) closes()
+            use != BesideUse.NotOurs
+        }
+        onDispose { popup.setOnTouchListener(null) }
     }
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.library.matches
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.formatTime
@@ -80,7 +81,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
                 Text(text = number.toString(), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
             }
         } else {
-            Artwork(url = artUrl, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.thumb)
+            Artwork(url = artUrl, missing = track.placeholder, modifier = Modifier.size(leadSize), shape = CasaTheme.shapes.thumb)
         }
         RowText(
             tier = badgeOf(track),

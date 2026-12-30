@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
@@ -201,7 +202,7 @@ fun WithLyrics(
         snapshotFlow { stage.open }.drop(1).collect { choice.moved(it, offered) }
     }
     val playersLayout = layout.keepingCardRoom(look, canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on)
-    WithTravelingCover(stage, look, playersLayout, track?.artUrl(ArtSize.S1024)) {
+    WithTravelingCover(stage, look, playersLayout, track?.artUrl(ArtSize.S1024), track?.playingItem.placeholder) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,

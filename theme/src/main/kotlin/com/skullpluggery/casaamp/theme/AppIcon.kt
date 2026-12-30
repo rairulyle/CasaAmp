@@ -36,7 +36,10 @@ class AppIcon internal constructor(val name: String, internal val linear: Boolea
 
     fun image(stroke: Float): ImageVector = (if (linear) stroke else DRAWN_STROKE).let { width -> drawn.getOrPut(width) { draw(width) } }
 
-    fun outline(): Path = Path().apply { parts.forEach { addPath(addPathNodes(it.data).toPath()) } }
+    /* Of a Bold one, whose parts are all filled. */
+    internal val fills: List<Path> by lazy {
+        parts.map { part -> addPathNodes(part.data).toPath().apply { fillType = if (part.evenOdd) PathFillType.EvenOdd else PathFillType.NonZero } }
+    }
 
     private fun draw(stroke: Float): ImageVector = parts
         .fold(ImageVector.Builder(name, ICON_GRID.dp, ICON_GRID.dp, ICON_GRID, ICON_GRID, autoMirror = mirrored).addGroup(scaleX = scale, scaleY = scale, pivotX = ICON_GRID / 2, pivotY = ICON_GRID / 2)) { icon, part -> icon.add(part, stroke) }

@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.Contents
@@ -583,6 +584,7 @@ private fun Header(
         if (header.mediaType != MediaType.GENRE || artUrl != null) {
             Artwork(
                 url = artUrl,
+                missing = header.placeholder,
                 modifier = Modifier.size(artSize).pageCover(),
                 shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
                 smaller = cardArtUrl,

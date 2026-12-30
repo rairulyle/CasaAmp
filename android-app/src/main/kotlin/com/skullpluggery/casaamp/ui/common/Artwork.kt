@@ -20,8 +20,10 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.PLACEHOLDER_ICON
+import com.skullpluggery.casaamp.theme.icon
 import com.skullpluggery.casaamp.theme.rememberImageRetry
 import kotlinx.coroutines.delay
 
@@ -29,7 +31,7 @@ private const val CROSSFADE_MILLIS = 200
 
 /* `smaller` is the same picture where it may have been seen already: it stands in until the larger one is there. */
 @Composable
-fun Artwork(url: String?, modifier: Modifier, shape: Shape, smaller: String? = null) {
+fun Artwork(url: String?, missing: Placeholder, modifier: Modifier, shape: Shape, smaller: String? = null) {
     val context = LocalContext.current
     var loaded by remember(url) { mutableStateOf(false) }
     var settled by remember(url) { mutableStateOf(false) }
@@ -46,10 +48,10 @@ fun Artwork(url: String?, modifier: Modifier, shape: Shape, smaller: String? = n
     Box(modifier = modifier.clip(shape).then(placeholder), contentAlignment = Alignment.Center) {
         if (!loaded) {
             CasaIcon(
-                icon = AppIcons.MissingCover,
+                icon = missing.icon,
                 contentDescription = null,
                 tint = CasaTheme.colors.textTertiary,
-                modifier = Modifier.fillMaxSize(0.4f),
+                modifier = Modifier.fillMaxSize(PLACEHOLDER_ICON),
             )
         }
         /* Keyed as well as remembered: Coil ignores a new request that equals the last one. */

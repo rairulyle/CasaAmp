@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CoverLook
 import com.skullpluggery.casaamp.theme.CoverPictures
@@ -61,7 +62,7 @@ private val pageLook = CoverLook(corner = { headerCoverCorner.toPx() })
 /* Now playing and its lyrics' page, and over them the cover, which is one: between the compact player and the player, and
    between the player and the page. Its places are here and not in the player, which is not laid out under the open page. */
 @Composable
-internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout: WindowLayout, url: String?, content: @Composable () -> Unit) {
+internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout: WindowLayout, url: String?, missing: Placeholder, content: @Composable () -> Unit) {
     val growth = LocalPlayerGrowth.current.takeUnless { LocalStillPlayer.current }
     val lyrics = rememberScrubbed(stage::setsOut) { stage.progress }
     val travel = remember(growth, lyrics) { CoverTravel(growth, lyrics) }
@@ -81,7 +82,7 @@ internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout
             if (art != null && url != null && lyrics.involves(there = false)) Box(modifier = Modifier.at(art.place).lyricsCover(shared, lyrics, page = false)) { if (lyrics.moving) TravelingCover(growth.pictures, art?.look ?: pageLook, pageLook, lyrics::far) }
         }
         if (page != null) {
-            Artwork(url = url, modifier = Modifier.at(page.place).graphicsLayer { alpha = if (travel.travels || lyrics.far < 1f) 0f else 1f }, shape = RoundedCornerShape(headerCoverCorner))
+            Artwork(url = url, missing = missing, modifier = Modifier.at(page.place).graphicsLayer { alpha = if (travel.travels || lyrics.far < 1f) 0f else 1f }, shape = RoundedCornerShape(headerCoverCorner))
             if (growth != null && lyrics.involves(there = true)) Box(modifier = Modifier.at(page.place).lyricsCover(shared, lyrics, page = true)) { if (lyrics.moving) TravelingCover(growth.pictures, art?.look ?: pageLook, pageLook, lyrics::far) }
         }
     }

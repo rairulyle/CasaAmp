@@ -1,6 +1,6 @@
 # What an icon is for | where its drawing comes from | the drawing there | "mirrored" where it turns around in a right-to-left language, or how large
 # it is drawn where it fills the grid more than the others
-# See docs/theming.md, "Icons". A name that starts with ic_ is one of the drawables of the widget.
+# See docs/theming.md, "Icons". A name that starts with ic_ is one of the drawables of the widget and the car.
 
 Home | solar | Linear/Essentional, UI/Home Angle
 HomeSelected | solar | Bold/Essentional, UI/Home Angle
@@ -50,7 +50,20 @@ Changing | solar | Linear/Essentional, UI/Minus Square
 Album | solar | Linear/Video, Audio, Sound/Vinyl
 Person | solar | Linear/Users/User Rounded
 Track | solar | Linear/Video, Audio, Sound/Music Note
-MissingCover | solar | Bold/Video, Audio, Sound/Music Note
+MissingArtist | solar | Bold/Users/User Rounded
+MissingAlbum | solar | Bold/Video, Audio, Sound/Vinyl
+MissingMusic | solar | Bold/Video, Audio, Sound/Music Note
+MissingPlaylist | solar | Bold/List/Playlist 2 | mirrored
+MissingRadio | solar | Bold/Electronic, Devices/Radio Minimalistic
+MissingAudiobook | solar | Bold/School/Book
+MissingPodcast | solar | Bold/Video, Audio, Sound/Podcast
+ic_missing_artist | solar | Bold/Users/User Rounded
+ic_missing_album | solar | Bold/Video, Audio, Sound/Vinyl
+ic_missing_music | solar | Bold/Video, Audio, Sound/Music Note
+ic_missing_playlist | solar | Bold/List/Playlist 2
+ic_missing_radio | solar | Bold/Electronic, Devices/Radio Minimalistic
+ic_missing_audiobook | solar | Bold/School/Book
+ic_missing_podcast | solar | Bold/Video, Audio, Sound/Podcast
 Podcast | solar | Linear/Video, Audio, Sound/Podcast
 Folder | solar | Linear/Folders/Folder
 Filter | solar | Linear/Essentional, UI/Filter

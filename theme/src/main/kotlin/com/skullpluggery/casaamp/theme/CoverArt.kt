@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -43,13 +41,15 @@ import coil3.size.Scale
 import coil3.size.pxOrElse
 import coil3.toBitmap
 import coil3.transform.Transformation
+import com.skullpluggery.casaamp.core.image.Placeholder
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /* How much of the height a tall image loses is cut from its top: a face sits in the upper middle. */
 private const val CROP_FROM_TOP = 0.15f
 
-private const val PLACEHOLDER_ICON_FRACTION = 0.3f
+/* Smaller than elsewhere: the lower end of the cover melts away. */
+private const val STAGE_ICON = 0.3f
 private const val FADE_STOPS = 16
 
 /* Where the cover starts to melt, as a fraction of its own length toward the text. */
@@ -91,10 +91,10 @@ internal class Pixels(val argb: IntArray, val width: Int, val height: Int)
 /* The record's label: it keeps showing the previous track's image until the new one has loaded, then fades between them
    for as long as the backdrop does; an image that was still at hand when there was none shows at once. The same track's
    image for another size takes the place of the one shown, wherever its fade is. Without artwork, or while that cannot be
-   loaded, `plain` is drawn, which takes part in the fades. Not AsyncImage's own crossfade: its last frame still shows the
+   loaded, `missing` is drawn, which takes part in the fades, and until either is known `plain`. Not AsyncImage's own crossfade: its last frame still shows the
    old image. */
 @Composable
-internal fun HeldArtwork(url: String?, modifier: Modifier = Modifier, alpha: Float = 1f, plain: DrawScope.() -> Unit) {
+internal fun HeldArtwork(url: String?, modifier: Modifier = Modifier, alpha: Float = 1f, plain: DrawScope.() -> Unit, missing: DrawScope.() -> Unit) {
     val context = LocalContext.current
     if (url != null && LocalInspectionMode.current) return AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, alpha = alpha, modifier = modifier)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
@@ -119,7 +119,7 @@ internal fun HeldArtwork(url: String?, modifier: Modifier = Modifier, alpha: Flo
             plain()
             images.forEachShown { held, strength ->
                 val image = held.image
-                if (image == null) asOne(strength, plain) else drawCropped(image, IntRect(IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt())), alpha * strength)
+                if (image == null) asOne(strength, missing) else drawCropped(image, IntRect(IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt())), alpha * strength)
             }
         },
     )
@@ -235,17 +235,11 @@ private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
 private fun fadeShader(stops: List<Pair<Float, Float>>, color: Color, from: Offset, to: Offset) =
     LinearGradientShader(from, to, stops.map { color.copy(alpha = color.alpha * it.second) }, stops.map { it.first })
 
-/* With no artwork: the fill, drawn through the same fade as a cover, and a note in its middle. */
-internal fun DrawScope.drawPlaceholder(shape: FadeShape, bounds: IntRect, colors: CasaColors) {
+/* With no artwork: the fill, drawn through the same fade as a cover, and the icon of what it is in its middle. */
+internal fun DrawScope.drawPlaceholder(missing: Placeholder, shape: FadeShape, bounds: IntRect, colors: CasaColors) {
     val area = bounds.toRect()
     val down = fadeShader(downStops(shape), Color.Black, area.topLeft, area.bottomLeft)
     val across = fadeShader(acrossStops(shape), colors.fill, area.topLeft, area.topRight)
     drawRect(ShaderBrush(ComposeShader(across, down, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size)
-    val side = area.minDimension * PLACEHOLDER_ICON_FRACTION
-    val corner = area.center - Offset(side / 2, side / 2)
-    translate(corner.x, corner.y) {
-        scale(side / ICON_GRID, pivot = Offset.Zero) { drawPath(note, colors.textTertiary) }
-    }
+    drawPlaceholderIcon(missing, area, STAGE_ICON, colors.textTertiary)
 }
-
-private val note by lazy { AppIcons.MissingCover.outline() }

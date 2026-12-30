@@ -117,7 +117,7 @@ private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to
     val through = (if (from.spindle) partThere(1f - far) else 0f) + if (to.spindle) partThere(far) else 0f
     if (through > 0f) {
         val side = size.minDimension * (1f - SPINDLE_RADIUS / (LABEL_RADIUS * RECORD_RADIUS))
-        inset(side / 2) { asOne(through) { drawSpindle() } }
+        asOne(through) { inset(side / 2) { drawSpindle() } }
     }
 }
 

@@ -1,5 +1,8 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.network.AddressPlace
+import com.skullpluggery.casaamp.core.network.placeOf
+
 @ConsistentCopyVisibility
 data class ServerAddress private constructor(val baseUrl: String) {
     val isSecure: Boolean get() = baseUrl.startsWith("https://")
@@ -30,15 +33,8 @@ data class ServerAddress private constructor(val baseUrl: String) {
             return if (scheme in supportedSchemes) ServerAddress("$scheme://$authority") else null
         }
 
-        private fun String.isLocal() =
-            this == "localhost" || '.' !in this || endsWith(".local") || ipv4Octets()?.isPrivate() == true
+        private fun String.isLocal() = this == "localhost" || '.' !in this || endsWith(".local") || placeOf(this) in privatePlaces
 
-        private fun String.ipv4Octets(): List<Int>? =
-            split('.').takeIf { it.size == 4 }?.map { part -> part.toIntOrNull()?.takeIf { it in 0..255 } ?: return null }
-
-        private fun List<Int>.isPrivate(): Boolean {
-            val (a, b) = this
-            return a == 10 || a == 127 || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 169 && b == 254)
-        }
+        private val privatePlaces = setOf(AddressPlace.THIS_DEVICE, AddressPlace.LOCAL_NETWORK)
     }
 }

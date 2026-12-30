@@ -5,12 +5,15 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
+import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.ReturnDoor
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -50,7 +53,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 private const val GOOD_TOKEN = "good-token"
 private const val HELLO = """{"server_id":"srv","server_version":"2.10.16","schema_version":65,"name":"Home"}"""
@@ -63,6 +68,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var loginAccepted = true
     var reachable = true
     var wantsCertificate = false
+    var localNetworkDenied = false
     val commands = mutableListOf<String>()
     var schema = 65
     val replies = mutableMapOf<String, String>()
@@ -70,6 +76,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
 
     override suspend fun open(url: String): MaSocket {
         if (!reachable) throw IOException("unreachable")
+        if (localNetworkDenied) throw LocalNetworkDeniedException()
         if (wantsCertificate) throw ClientCertificateRequiredException()
         val frames = Channel<String>(Channel.UNLIMITED)
         frames.trySend(HELLO.replace("65", "$schema"))
@@ -135,6 +142,45 @@ class ConnectViewModelTest {
         }
     }
 
+    private var access = LocalNetworkAccess.NOT_NEEDED
+    private val localNetwork = LocalNetworkPermission(MapSettings()) { access }
+
+    private fun loseLocalNetwork() {
+        access = LocalNetworkAccess.MISSING
+        localNetwork.refresh()
+    }
+
+    @Test fun arrivingWithoutAnAddressAsksForTheLocalNetworkToFindServers() = runTest(dispatcher) {
+        loseLocalNetwork()
+        newSetup().viewModel.arrived()
+        assertTrue(localNetwork.state.value.explaining)
+    }
+
+    @Test fun arrivingWithAnAddressAsksForNothing() = runTest(dispatcher) {
+        loseLocalNetwork()
+        val viewModel = newSetup().viewModel
+        Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        viewModel.arrived()
+        assertFalse(localNetwork.state.value.explaining)
+    }
+
+    @Test fun aSignInThatNeededTheLocalNetworkIsMadeAgainOnceItIsAllowed() = runTest(dispatcher) {
+        loseLocalNetwork()
+        val setup = newSetup()
+        setup.server.localNetworkDenied = true
+        Snapshot.withMutableSnapshot {
+            listOf(setup.viewModel.address to "http://192.0.2.1:8095", setup.viewModel.username to "dev", setup.viewModel.password to "pw")
+                .forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
+        }
+        setup.viewModel.signIn(); runCurrent()
+        assertEquals(SignInError.LOCAL_NETWORK, setup.viewModel.ui.value.error)
+        assertTrue(localNetwork.state.value.explaining)
+        setup.server.localNetworkDenied = false
+        access = LocalNetworkAccess.GRANTED
+        localNetwork.answered(); runCurrent()
+        assertTrue(setup.viewModel.ui.value.signingIn || setup.session.state.value !is SessionState.SignedOut)
+    }
+
     private fun TestScope.newSetup(
         savedState: SavedStateHandle = SavedStateHandle(),
         store: SettingsSessionStore = SettingsSessionStore(MapSettings()),
@@ -147,13 +193,18 @@ class ConnectViewModelTest {
             session = session,
             serverSource = { emptyFlow() },
             confirmServer = { false },
-            serverInfo = { if (server.wantsCertificate) throw ClientCertificateRequiredException() else ServerInfo("srv", "2.10.16", 65, "Home") },
+            serverInfo = {
+                if (server.localNetworkDenied) throw LocalNetworkDeniedException()
+                if (server.wantsCertificate) throw ClientCertificateRequiredException()
+                ServerInfo("srv", "2.10.16", 65, "Home")
+            },
             newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, calls, scope, dispatcher) },
             newBrowserSignIn = { scope -> BrowserSignIn(calls, door, scope) },
             calls = calls,
             hasBrowser = hasBrowser,
             deviceName = "CasaAmp on Test",
             savedState = savedState,
+            localNetwork = localNetwork,
         )
         runCurrent()
         return Setup(viewModel, session, server)
@@ -191,6 +242,27 @@ class ConnectViewModelTest {
     }
 
     private val homeAssistant = """{"provider_id":"homeassistant","provider_type":"homeassistant","requires_redirect":true}"""
+
+    @Test fun everyWayToSignInShowsOnceTheLocalNetworkIsAllowed() = runTest(dispatcher) {
+        loseLocalNetwork()
+        val setup = newSetup()
+        setup.server.localNetworkDenied = true
+        setup.server.schema = 133
+        setup.server.replies["auth/providers"] = "[$homeAssistant]"
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("http://192.0.2.1:8095") }
+        setup.viewModel.setShown(true)
+        settle()
+        assertEquals(SignInError.LOCAL_NETWORK, setup.viewModel.ui.value.error)
+        assertFalse(localNetwork.state.value.explaining, "nothing asks while an address is typed")
+        setup.server.localNetworkDenied = false
+        access = LocalNetworkAccess.GRANTED
+        localNetwork.refresh()
+        settle()
+        assertEquals(null, setup.viewModel.ui.value.error)
+        assertEquals(1, setup.viewModel.ways.value.offer.inBrowser.size)
+        assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state)
+        assertIs<SessionState.SignedOut>(setup.session.state.value)
+    }
 
     @Test fun aServerWithPasswordsAloneShowsNothingNew() = runTest(dispatcher) {
         val setup = waitingOnConnect()

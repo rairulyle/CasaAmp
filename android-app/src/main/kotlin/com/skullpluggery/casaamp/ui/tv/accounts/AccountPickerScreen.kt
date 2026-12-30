@@ -60,6 +60,7 @@ import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.connect.FormButton
 import com.skullpluggery.casaamp.ui.tv.connect.message
+import com.skullpluggery.casaamp.ui.tv.frame.LocalNetworkFixer
 
 private val avatarSize = 128.dp
 private val accountWidth = 176.dp
@@ -109,6 +110,9 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAd
             ui.failure?.let { failure ->
                 Text(text = failureText(failure, ui.accounts, onChooseCertificate != null), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
             }
+        }
+        if (ui.failure?.error == SignInError.LOCAL_NETWORK && !ui.busy) {
+            FormButton(text = stringResource(R.string.local_network_allow), onClick = LocalNetworkFixer.current)
         }
         ui.certificateWantedBy?.takeIf { onChooseCertificate != null }?.let { account ->
             FormButton(

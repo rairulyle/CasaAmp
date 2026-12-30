@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.server
 
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineConfig
@@ -35,7 +36,8 @@ suspend fun HttpClient.confirmServer(server: DiscoveredServer, timeout: Duration
     serverInfo(server.baseUrl, timeout)?.serverId == server.serverId
 
 /* What the server at this address says about itself, or null if nothing there answers like one. Throws
-   ClientCertificateRequiredException where the address demands a client certificate first. */
+   ClientCertificateRequiredException where the address demands a client certificate first, and LocalNetworkDeniedException
+   where the system keeps the app from it. */
 suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTimeout): ServerInfo? = try {
     withTimeoutOrNull(timeout) {
         prepareGet("$baseUrl/info").execute { reply ->
@@ -50,6 +52,8 @@ suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTi
 } catch (e: CancellationException) {
     throw e
 } catch (e: ClientCertificateRequiredException) {
+    throw e
+} catch (e: LocalNetworkDeniedException) {
     throw e
 } catch (_: Exception) {
     null

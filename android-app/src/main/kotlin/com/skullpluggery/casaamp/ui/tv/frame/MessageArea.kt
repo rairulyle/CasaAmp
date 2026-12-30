@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -37,6 +40,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.nowplaying.handleRoom
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
@@ -142,8 +146,41 @@ internal fun wordsOf(notice: ConnectionNotice): Int = when (notice) {
     ConnectionNotice.LOCAL_NETWORK_WANTED -> R.string.local_network_wanted
 }
 
+/* What can be pressed in a pill. It takes no focus by itself: Up from the bar leads to it, to the last one that came where
+   there are two. */
+@Composable
+internal fun PillLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val frame = LocalFrame.current
+    val link = remember { FocusRequester() }
+    DisposableEffect(frame) {
+        frame.overBar = link
+        onDispose { if (frame.overBar == link) frame.overBar = null }
+    }
+    TextLink(
+        text = text,
+        style = pillText,
+        color = CasaTheme.colors.text,
+        onClick = onClick,
+        modifier = modifier
+            .focusProperties {
+                down = frame.requesters.getValue(BarItem.Home)
+                left = FocusRequester.Cancel
+                right = FocusRequester.Cancel
+            }
+            .focusRequester(link),
+    )
+}
+
 /* The one place that says in words that there is no connection. */
 @Composable
 fun ConnectionPill(notice: ConnectionNotice?, modifier: Modifier = Modifier) = MessagePill(notice, modifier) {
-    Text(text = stringResource(wordsOf(it)), style = pillText, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
+    val fixable = it == ConnectionNotice.LOCAL_NETWORK_WANTED
+    Text(
+        text = stringResource(wordsOf(it)),
+        style = pillText,
+        color = if (fixable) CasaTheme.colors.textSecondary else CasaTheme.colors.text,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.weight(1f, fill = false),
+    )
+    if (fixable) PillLink(stringResource(R.string.local_network_allow), LocalNetworkFixer.current)
 }

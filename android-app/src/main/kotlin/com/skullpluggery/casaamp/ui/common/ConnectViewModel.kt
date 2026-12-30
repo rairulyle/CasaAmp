@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.server.CheckedServer
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerCheck
@@ -66,6 +67,7 @@ class ConnectViewModel(
     private val hasBrowser: Boolean,
     private val deviceName: String,
     private val savedState: SavedStateHandle,
+    private val localNetwork: LocalNetworkPermission,
 ) : ViewModel() {
     private val deviceSignIn = newDeviceSignIn(viewModelScope)
     private val browserSignIn = newBrowserSignIn(viewModelScope)
@@ -78,10 +80,15 @@ class ConnectViewModel(
     val password = TextFieldState()
 
     private val _ui = MutableStateFlow(UiState())
-    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
+    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope, localNetwork)
     val servers: StateFlow<ServerPickerState.Ui> = picker.ui
 
     fun findServers() = picker.refresh()
+
+    /** On a visit with an address filled in nobody is looking for a server, and that one may not need the local network. */
+    fun arrived() {
+        if (address.text.isEmpty()) localNetwork.needed()
+    }
 
     private val shown = MutableStateFlow(false)
 
@@ -92,9 +99,15 @@ class ConnectViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerCheck())
     private val checked = check.map { it.server }
 
-    /* That the address wants a certificate is known before anyone signs in, and is needed for the other device's sign-in too. */
+    /* That the address wants a certificate, or the local network, is known before anyone signs in, and is needed for the
+       other ways to sign in too: they show only once the server answers. */
     val ui: StateFlow<UiState> = combine(_ui, check) { ui, check ->
-        if (check.certificateWanted && !ui.signingIn && ui.error == null) ui.copy(error = SignInError.CLIENT_CERTIFICATE) else ui
+        val refusal = when {
+            check.certificateWanted -> SignInError.CLIENT_CERTIFICATE
+            check.localNetworkWanted -> SignInError.LOCAL_NETWORK
+            else -> null
+        }
+        if (refusal != null && !ui.signingIn && ui.error == null) ui.copy(error = refusal) else ui
     }.stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value)
 
     /** `visible` keeps the block's place through the moments the page is off: between two codes, during a sign-in, and
@@ -210,6 +223,13 @@ class ConnectViewModel(
         viewModelScope.launch { merge(deviceSignIn.tokens, browserSignIn.tokens, approvalSignIn.tokens).collect(::signInWith) }
         viewModelScope.launch { offered.map { it?.server }.distinctUntilChanged().drop(1).collect { cancelOtherWay() } }
         viewModelScope.launch {
+            localNetwork.allowed.collect {
+                rechecks.update { it + 1 }
+                newCode()
+                if (_ui.value.error == SignInError.LOCAL_NETWORK && password.text.isNotEmpty()) signIn()
+            }
+        }
+        viewModelScope.launch {
             snapshotFlow { texts() }
                 .drop(1)
                 .filter { it != submitted }
@@ -298,6 +318,7 @@ class ConnectViewModel(
                 password.clearText()
                 submitted = texts()
             }
+            if (error == SignInError.LOCAL_NETWORK) localNetwork.needed()
             /* An error for texts the user has changed since would stand under the corrected ones. */
             _ui.value = UiState(error = error?.takeUnless { it == SignInError.BUSY || edited })
         }.also { signInJob = it }

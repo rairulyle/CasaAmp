@@ -31,6 +31,8 @@ import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.ListenedLog
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
+import com.skullpluggery.casaamp.core.network.LocalNetworkSockets
 import com.skullpluggery.casaamp.core.party.PartyRepository
 import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.Glances
@@ -61,6 +63,8 @@ import com.skullpluggery.casaamp.core.update.AppReleases
 import com.skullpluggery.casaamp.core.update.ReleaseSite
 import com.skullpluggery.casaamp.core.update.releases
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
+import com.skullpluggery.casaamp.network.isOnSameNetwork
+import com.skullpluggery.casaamp.network.localNetworkAccess
 import com.skullpluggery.casaamp.playback.DefaultNetworkCost
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
@@ -167,9 +171,10 @@ val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single {
         val tls = get<ServerTls>()
+        val localNetwork = get<LocalNetworkSockets>()
         HttpClient(OkHttp) {
             // The ping is what notices a silent network drop, such as the TV sleeping; OkHttp ignores the plugin's ping setting.
-            engine { config { tls.installOn(this).pingInterval(15, TimeUnit.SECONDS) } }
+            engine { config { localNetwork.installOn(tls.installOn(this)).pingInterval(15, TimeUnit.SECONDS) } }
             install(WebSockets)
         }
     }
@@ -217,7 +222,8 @@ val appModule = module {
     // The audio link has its own liveness check; an engine ping drops it while a stream-start burst delays the pong.
     single(sendspinHttp) {
         val tls = get<ServerTls>()
-        HttpClient(OkHttp) { engine { config { tls.installOn(this) } } }
+        val localNetwork = get<LocalNetworkSockets>()
+        HttpClient(OkHttp) { engine { config { localNetwork.installOn(tls.installOn(this)) } } }
     }
     single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
     single { GainVolumeControl(get(speakerSettings)) }
@@ -301,20 +307,22 @@ val appModule = module {
     single<ServerSource> { get<ServerDiscovery>() }
     single(discoveryHttp) {
         val tls = get<ServerTls>()
-        discoveryHttpClient(OkHttp) { config { tls.installOn(this) } }
+        val localNetwork = get<LocalNetworkSockets>()
+        discoveryHttpClient(OkHttp) { config { localNetwork.installOn(tls.installOn(this)) } }
     }
     viewModel {
         val http = get<HttpClient>(discoveryHttp)
         val context = androidContext()
         val calls = SignInCalls(get(), SESSION_DEVICE_NAME)
         val links = get<AppReturnLink>()
+        val localNetwork = get<LocalNetworkPermission>()
         ConnectViewModel(
             session = get(),
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
             serverInfo = { http.serverInfo(it) },
             newDeviceSignIn = { scope ->
-                DeviceSignIn(DeviceSignInServer(), lanAddress = { lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, scope = scope)
+                DeviceSignIn(DeviceSignInServer(), lanAddress = { if (localNetwork.missing) null else lanAddress(context) }, texts = { deviceSignInTexts(context, it) }, calls = calls, scope = scope)
             },
             newBrowserSignIn = { scope ->
                 val door = LoopbackDoor(
@@ -328,6 +336,7 @@ val appModule = module {
             hasBrowser = hasBrowser(context),
             deviceName = SESSION_DEVICE_NAME,
             savedState = get(),
+            localNetwork = localNetwork,
         )
     }
     single { AppReturnLink(scheme = androidContext().packageName) }
@@ -365,6 +374,7 @@ val appModule = module {
             switchSpeaker = { on -> scope.launch { selected.setUseAsSpeaker(on) } },
             serverSource = get(),
             confirmServer = { http.confirmServer(it) },
+            localNetwork = get(),
         )
     }
     viewModel { HomeViewModel(library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>()) }
@@ -425,4 +435,9 @@ val appModule = module {
     viewModelOf(::NewReleaseViewModel)
     /* The session is looked up only when a connection is made: it needs the clients that need this. */
     single { ServerTls(AndroidClientKeys(androidContext())) { endpoint -> get<MaSession>().certificateFor(endpoint) } }
+    single {
+        val context = androidContext()
+        LocalNetworkPermission(SharedPreferencesSettings(context.getSharedPreferences("preferences", Context.MODE_PRIVATE))) { localNetworkAccess(context) }
+    }
+    single { LocalNetworkSockets(missing = { get<LocalNetworkPermission>().missing }, sameNetwork = { isOnSameNetwork(androidContext(), it) }) }
 }

@@ -55,12 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.audio.QualityLine
 import com.skullpluggery.casaamp.core.model.MediaItem
-import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.QueueItem
+import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.party.PartyMark
 import com.skullpluggery.casaamp.core.party.partyMarkOf
@@ -81,17 +81,17 @@ import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlayingMark
-import com.skullpluggery.casaamp.ui.common.QualitiesNearView
+import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowActions
 import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
+import com.skullpluggery.casaamp.ui.common.badgeOf
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewLine
 import com.skullpluggery.casaamp.ui.common.previewSources
-import com.skullpluggery.casaamp.ui.common.qualityOf
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -297,7 +297,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUr
                 }
             }
             val media = remember(items) { items.map { it.mediaItem } }
-            QualitiesNearView(media, keyOf = { items[it].queueItemId }, visibleKeys = { listState.layoutInfo.visibleItemsInfo.map { it.key } })
+            QualitiesInView(media, keyOf = { items[it].queueItemId }, visibleKeys = { listState.layoutInfo.visibleItemsInfo.map { it.key } })
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -446,13 +446,12 @@ private fun QueueRow(
             )
         },
     ) { focused ->
-        val line = qualityOf(item.mediaItem.takeIf { focused }, plays = placement == Placement.Current)
-        QueueRowContent(item = item, artUrl = artUrl, mark = mark, placement = placement, focused = focused, line = line)
+        QueueRowContent(item = item, artUrl = artUrl, mark = mark, placement = placement, focused = focused, tier = badgeOf(item.mediaItem, plays = placement == Placement.Current))
     }
 }
 
 @Composable
-private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, placement: Placement, focused: Boolean, line: QualityLine?) {
+private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, placement: Placement, focused: Boolean, tier: QualityTier?) {
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
@@ -460,7 +459,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, 
     ) {
         Artwork(url = artUrl, modifier = Modifier.size(artSize), shape = CasaTheme.shapes.thumb)
         RowText(
-            line = line,
+            tier = tier,
             focused = focused,
             title = item.title,
             details = item.subtitle,
@@ -471,7 +470,6 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, 
                 Placement.Upcoming -> CasaTheme.colors.text
             },
             detailsColor = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
-            compact = true,
             mark = mark?.let { { PartyLabel(it) } },
         )
         /* The narrow panel has room for one of them: the duration, or under focus the sign that Right opens actions. */
@@ -543,7 +541,7 @@ private fun QueueRowSourcesPreview() {
         Column(modifier = Modifier.width(panelPreviewWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
             previewSources.forEachIndexed { index, source ->
                 Box(modifier = Modifier.height(rowPreviewHeight).background(CasaTheme.colors.fillFocused, CasaTheme.shapes.card)) {
-                    QueueRowContent(item = previewItems[index], artUrl = null, mark = PartyMark.entries.getOrNull(index), placement = Placement.Upcoming, focused = true, line = previewLine(source))
+                    QueueRowContent(item = previewItems[index], artUrl = null, mark = PartyMark.entries.getOrNull(index), placement = Placement.Upcoming, focused = true, tier = previewLine(source).tier)
                 }
             }
         }

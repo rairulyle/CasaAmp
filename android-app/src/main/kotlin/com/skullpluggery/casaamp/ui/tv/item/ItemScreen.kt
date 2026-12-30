@@ -99,7 +99,7 @@ import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.PlayBlock
-import com.skullpluggery.casaamp.ui.common.QualitiesNearView
+import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -309,7 +309,7 @@ fun ItemScreen(
     }
 
     (tracks as? Loadable.Ready)?.let { ready ->
-        QualitiesNearView(ready.value, ::trackKey, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
+        QualitiesInView(ready.value, ::trackKey, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     }
 
     val motion = LocalEffects.current.motion

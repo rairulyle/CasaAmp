@@ -288,7 +288,6 @@ private fun StatsShelf(shelf: RankedShelf, period: StatsPeriod, baseUrl: String,
             listOfNotNull(shelf.ranked[item]?.let(measured), note.ifEmpty { null }).joinToString(DETAIL_SEPARATOR)
         },
         order = period.key,
-        showsFocusedQuality = shelf.key == TRACKS_KEY,
         modifier = modifier,
     )
 }

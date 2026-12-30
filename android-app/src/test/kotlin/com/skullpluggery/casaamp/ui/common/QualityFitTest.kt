@@ -57,10 +57,4 @@ class QualityFitTest {
         assertNull(chooseForm(widths, free = 260, room = 260))
         assertNull(chooseForm(emptyList(), free = 900, room = 900))
     }
-
-    @Test fun onlyTheFocusedRowShowsItsQuality() {
-        assertEquals(true, rowQualityShown(hiRes, focused = true))
-        assertEquals(false, rowQualityShown(hiRes, focused = false))
-        assertEquals(false, rowQualityShown(null, focused = true))
-    }
 }

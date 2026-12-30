@@ -345,36 +345,65 @@ class ItemQualitiesTest {
     private fun TestScope.follow(qualities: ItemQualities, items: List<MediaItem?>, inView: Flow<IntRange>) =
         backgroundScope.launch { qualities.follow(items, inView) }
 
-    @Test fun placesNearTheViewLeadTheWayTheListMoves() {
-        assertEquals((0..4).toList(), placesNear(IntRange.EMPTY, IntRange.EMPTY))
-        assertEquals((3..12).toList(), placesNear(3..7, IntRange.EMPTY))
-        assertEquals((4..13).toList(), placesNear(4..8, before = 3..7))
-        assertEquals(listOf(3, 4, 5, 6, 7, 2, 1, 0, -1, -2), placesNear(3..7, before = 4..8))
-        assertEquals(emptyList(), placesNear(IntRange.EMPTY, before = 3..7))
-    }
-
     @Test fun tracksInViewAreLookedUpBeforeFocusAndThenAnswerAtOnce() = runTest {
         val qualities = qualities()
         libraryItemIs(libraryTrack(AudioFixtures.format("flac", 88200, 24)))
         follow(qualities, many(50), flowOf(0..3))
         advanceTimeBy(VIEW_REST * 2)
-        assertEquals((0..3 + LOOK_AHEAD).map { "$it" }, asked.toList())
+        assertEquals((0..3).map { "$it" }, asked.toList())
         assertEquals(QualityTier.HI_RES, qualities.known(spotifyTrack("2"))?.tier)
         val before = testScheduler.currentTime
         assertEquals("My Music", qualities.predict(spotifyTrack("2"))?.source?.name)
         assertEquals(before, testScheduler.currentTime)
         assertNull(qualities.known(spotifyTrack("40")))
-        assertEquals(4 + LOOK_AHEAD, asked.size)
+        assertEquals(4, asked.size)
     }
 
-    @Test fun libraryTracksAlbumsAndKnownTracksInViewAreNotAskedFor() = runTest {
+    @Test fun whatTheListingTellsAndWhatIsKnownIsNotAskedFor() = runTest {
         val qualities = qualities()
         libraryItemIs(Reply.Ok(null))
         qualities.predict(spotifyTrack("known"))
         val inLibrary = spotifyTrack("1").copy(provider = "library", uri = "library://track/1")
-        follow(qualities, listOf(inLibrary, album("2"), null, spotifyTrack("known"), spotifyTrack("3"), spotifyTrack("3")), flowOf(0..5))
+        val listed = album("2", AudioFormat("flac", 96000, 24))
+        follow(qualities, listOf(inLibrary, listed, null, spotifyTrack("known"), spotifyTrack("3"), spotifyTrack("3")), flowOf(0..5))
+        assertEquals(QualityTier.HI_RES, qualities.badge(listed))
         advanceTimeBy(VIEW_REST * 2)
         assertEquals(listOf("known", "3"), asked.toList())
+    }
+
+    @Test fun anAlbumInViewThatListsNoFormatIsAskedForItsTracksOnce() = runTest {
+        val qualities = qualities()
+        val albums = List(50) { album("$it") }
+        val inView = MutableStateFlow(0..5)
+        follow(qualities, albums, inView)
+        val badges = mutableListOf<QualityTier?>()
+        backgroundScope.launch { qualities.badges(albums[2]).collect { badges += it } }
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals((0..5).map { "$it" }, asked.toList())
+        assertEquals(listOf(null, QualityTier.HI_RES), badges.toList())
+        inView.value = 6..11
+        advanceTimeBy(VIEW_REST * 2)
+        inView.value = 0..5
+        advanceTimeBy(VIEW_REST * 2)
+        assertEquals((0..11).map { "$it" }, asked.toList())
+    }
+
+    @Test fun aRowThatOnlyShowsItsBadgeAsksNothingItself() = runTest {
+        val qualities = qualities()
+        libraryItemIs(Reply.Ok(null))
+        many(100).forEach { row -> backgroundScope.launch { qualities.badges(row).collect {} } }
+        advanceTimeBy(LOOKUP_REST * 10)
+        assertEquals(0, asked.size)
+    }
+
+    @Test fun aLossyItemHasNoBadge() = runTest {
+        val qualities = qualities()
+        val lossy = album("1", AudioFormat("mp3", 44100, 16, bitRate = 64))
+        assertEquals("MP3", qualities.now(lossy)?.format?.codec)
+        assertNull(qualities.badge(lossy))
+        val lossless = album("2", AudioFormat("flac", 44100, 16))
+        assertEquals(QualityTier.LOSSLESS, qualities.badge(lossless))
+        assertNull(qualities.badge(lossless.copy(mediaType = MediaType.RADIO)), "its page shows none")
     }
 
     @Test fun onlyAFewLookupsRunAtOnceAndLeavingTheViewGivesThemUp() = runTest {

@@ -124,7 +124,7 @@ private fun SourceIconsPreview() {
                     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                         Box(modifier = Modifier.width(720.dp).background(CasaTheme.colors.fillFocused, CasaTheme.shapes.card).padding(CasaSpace.control)) {
                             RowText(
-                                line = line,
+                                tier = line.tier,
                                 focused = true,
                                 title = "Paper Boats",
                                 details = "The Example Band",

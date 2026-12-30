@@ -14,21 +14,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.core.audio.QualityLine
+import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.QualityIcon
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /* The server's provider names, for the source a release is listed at. */
@@ -36,26 +38,43 @@ val LocalProviderNames = compositionLocalOf { ProviderNames.NONE }
 
 val LocalItemQualities = staticCompositionLocalOf<ItemQualities?> { null }
 
-/* What is known at once, then what is found out while it is shown. `plays` is for the row of what plays now. */
+/* What is known at once, then what is found out while it is shown. */
 @Composable
-fun qualityOf(item: MediaItem?, plays: Boolean = false): QualityLine? {
+fun qualityOf(item: MediaItem): QualityLine? {
     val qualities = LocalItemQualities.current ?: return null
-    val line = remember(qualities, item, plays) { mutableStateOf(item?.let { qualities.now(it, plays) }) }
-    LaunchedEffect(line) { item?.let { shown -> qualities.of(shown, plays).collect { line.value = it } } }
-    return line.value
+    return followed(qualities, item, now = { qualities.now(item) }, later = { qualities.of(item) })
 }
 
-/* Looks up the qualities of the tracks near the view before one of them takes focus. `keyOf` gives the list's key for
-   the item at a place. */
+/* The badge of a row or card in a list, with focus or without; none for what is lossy. What it takes to know it is looked
+   up by `QualitiesInView`. `plays` is for the row of what plays now. */
 @Composable
-fun QualitiesNearView(items: List<MediaItem?>, keyOf: (Int) -> Any, visibleKeys: () -> List<Any>) {
+fun badgeOf(item: MediaItem?, plays: Boolean = false): QualityTier? {
+    val qualities = LocalItemQualities.current ?: return null
+    if (item == null) return null
+    return followed(qualities, item to plays, now = { qualities.badge(item, plays) }, later = { qualities.badges(item, plays) })
+}
+
+@Composable
+private fun <T> followed(qualities: ItemQualities, key: Any, now: () -> T?, later: () -> Flow<T?>): T? {
+    val shown = remember(qualities, key) { mutableStateOf(now()) }
+    LaunchedEffect(shown) { later().collect { shown.value = it } }
+    return shown.value
+}
+
+/* Every list with badges has one: it looks up the qualities of the items on screen, however they came there. `keyOf` gives
+   the list's key for the item at a place. A connection that came back asks again for what was cut off. */
+@Composable
+fun QualitiesInView(items: List<MediaItem?>, keyOf: (Int) -> Any, visibleKeys: () -> List<Any>) {
     val qualities = LocalItemQualities.current ?: return
-    LaunchedEffect(qualities, items) {
+    LaunchedEffect(qualities, items, LocalConnection.current) {
         val places = items.indices.associateBy(keyOf)
         val inView = snapshotFlow { visibleKeys().mapNotNull(places::get) }
         qualities.follow(items, inView.map { if (it.isEmpty()) IntRange.EMPTY else it.first()..it.last() })
     }
 }
+
+@Composable
+fun ListBadge(tier: QualityTier, modifier: Modifier = Modifier) = QualityIcon(tier = tier, label = stringResource(tierLabel(tier)), modifier = modifier)
 
 @Composable
 fun QualityMark(
@@ -81,9 +100,6 @@ fun QualityMark(
     }
 }
 
-/* A row shows its quality only under focus, so a list stays calm. */
-fun rowQualityShown(line: QualityLine?, focused: Boolean): Boolean = line != null && focused
-
 /* The fullest form of the mark that fits the width it is given, down to the tier's glyph; where not even that fits, nothing. */
 @Composable
 fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = FormatLevel.FULL) {
@@ -96,61 +112,27 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
     }
 }
 
-/*
- * A list row's title and details with, under focus, the row's quality centred at their right. Neither line moves when
- * focus comes: a line that reaches the quality is only cut shorter, and a title too long for its room scrolls once. The
- * quality takes the fullest form that fits beside both lines; where none does, the shortest. `compact`, for a narrow
- * list, shows the tier's glyph alone. `mark` stands before the details.
- */
+/* A list row's title and details, with its badge centered at their right. A line that reaches the badge is cut shorter, and
+   under focus a title too long for its room scrolls once. `mark` stands before the details. */
 @Composable
 fun RowText(
-    line: QualityLine?,
+    tier: QualityTier?,
     focused: Boolean,
     title: String,
     details: String,
     modifier: Modifier = Modifier,
     titleColor: Color = CasaTheme.colors.text,
     detailsColor: Color = CasaTheme.colors.textSecondary,
-    compact: Boolean = false,
     mark: (@Composable () -> Unit)? = null,
 ) {
-    val marquee = rememberMarqueeGroup(round = title.takeIf { focused })
-    val gap = with(LocalDensity.current) { CasaSpace.medium.roundToPx() }
-    Layout(
-        modifier = modifier,
-        content = {
-            Column {
-                MarqueeText(text = title, style = CasaType.body, group = marquee, color = titleColor)
-                val line: @Composable () -> Unit = {
-                    if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (mark == null) {
-                    line()
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                        mark()
-                        line()
-                    }
-                }
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            MarqueeText(text = title, style = CasaType.body, group = rememberMarqueeGroup(round = title.takeIf { focused }), color = titleColor)
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                mark?.invoke()
+                if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            line?.takeIf { rowQualityShown(it, focused) }?.let { shown ->
-                if (compact) {
-                    shown.tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
-                } else {
-                    qualityForms(shown, FormatLevel.SHORT).forEach { QualityMark(shown, form = MarkForm(it)) }
-                }
-            }
-        },
-    ) { measurables, constraints ->
-        val natural = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
-        val marks = measurables.drop(1).map { it.measure(Constraints()) }
-        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else natural
-        val mark = chooseForm(marks.map { it.width }, free = width - natural - gap, room = width)?.let(marks::get)
-        val lines = measurables[0].measure(Constraints(maxWidth = (width - (mark?.let { it.width + gap } ?: 0)).coerceAtLeast(0)))
-        val height = maxOf(lines.height, constraints.minHeight)
-        layout(width, height) {
-            lines.place(0, (height - lines.height) / 2)
-            mark?.place(width - mark.width, (height - mark.height) / 2)
         }
+        tier?.let { ListBadge(it) }
     }
 }

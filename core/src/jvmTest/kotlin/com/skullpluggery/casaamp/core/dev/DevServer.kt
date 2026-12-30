@@ -65,7 +65,7 @@ private const val RELEASES_PAGE = 100
 private const val LIBRARY_ROW_LIMIT = 10
 private const val SLOW_MUSIC_MILLIS = 1_500L
 
-private class Connection {
+private class Connection(val host: String) {
     val outgoing = Channel<String>(Channel.UNLIMITED)
 
     @Volatile var token: String? = null
@@ -85,11 +85,16 @@ class DevServer(
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
     bufferSeconds: Double = 0.0,
+    passwords: Boolean = true,
+    homeAssistant: Boolean = !passwords,
+    approvalSeconds: Int = DEV_APPROVAL_SECONDS,
     private val beforePlayback: (suspend (String) -> Unit)? = null,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val wait: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val is210 = serverVersion.startsWith("2.10")
+    private val schema = if (is210) 65 else if (serverVersion.startsWith("2.11")) 133 else DEV_SCHEMA
+    private val signIns = DevSignIn(schema, passwords, homeAssistant, approvalSeconds, now, ::session)
     private val tokenPrefix = TOKEN_PREFIX + tokenEpoch.let { if (it.isEmpty()) it else "$it-" }
 
     private val subscribers = ConcurrentHashMap.newKeySet<Connection>()
@@ -344,7 +349,7 @@ class DevServer(
     private val playbackCommands = setOf("players/cmd/play", "players/cmd/play_pause") +
         listOf("play_media", "play_index", "play_pause", "resume", "next", "previous", "seek", "skip", "transfer").map { "player_queues/$it" }
     private val readCommands =
-        sessionCommands + setOf("auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "config/providers/get_value", "party/url", "party/player", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/providers", "auth/signin_methods", "auth/authorization_url", "auth/exchange", "auth/device/start", "auth/device/poll", "auth/device/get", "auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "config/providers/get_value", "party/url", "party/player", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)
@@ -369,7 +374,7 @@ class DevServer(
     private fun hello() = buildJsonObject {
         put("server_id", serverId)
         put("server_version", serverVersion)
-        put("schema_version", if (is210) 65 else 133)
+        put("schema_version", schema)
         put("min_supported_schema_version", 28)
         put("base_url", url)
         put("homeassistant_addon", false)
@@ -395,6 +400,7 @@ class DevServer(
                 call.response.header("Access-Control-Max-Age", "86400")
                 call.respond(HttpStatusCode.OK, "")
             }
+            with(signIns) { pages() }
             webSocket("/ws") { converse(this) }
         }
     }
@@ -439,7 +445,7 @@ class DevServer(
     }
 
     private suspend fun converse(socket: DefaultWebSocketServerSession) {
-        val connection = Connection()
+        val connection = Connection(socket.call.request.headers["Host"] ?: "127.0.0.1:$boundPort")
         val writer = socket.launch {
             for (text in connection.outgoing) socket.send(Frame.Text(text))
             socket.close()
@@ -579,7 +585,8 @@ class DevServer(
     }
 
     private fun execute(connection: Connection, command: String, args: JsonObject): JsonElement? {
-        if (command !in sessionCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211 || command.startsWith("$PARTY/") && PARTY in unloaded) throw DevError(12, "Invalid command: $command")
+        if (command in signIns.openCommands) return signIns.answer(command, args, connection.host, connection.user)
+        if (command !in sessionCommands && command !in signIns.userCommands && command !in commands && command !in userCommands && command !in statisticsCommands || is210 && command in from211 || command.startsWith("$PARTY/") && PARTY in unloaded) throw DevError(12, "Invalid command: $command")
         return when (command) {
             "time" -> JsonPrimitive(now())
             "auth/login" -> login(args)
@@ -591,6 +598,8 @@ class DevServer(
                     null
                 } else if (command == "auth/me") {
                     shownUser(connection.user!!)
+                } else if (command in signIns.userCommands) {
+                    signIns.answer(command, args, connection.host, connection.user)
                 } else {
                     if (!connection.user!!.mayRun(command, is210)) throw DevError(22, "This command requires another scope")
                     val user = connection.user!!
@@ -609,18 +618,24 @@ class DevServer(
 
     private fun shownUser(user: DevUser) = homeLayouts[user.username]?.let { user.json(url, it) } ?: user.json(url)
 
-    private fun login(args: JsonObject): JsonObject = buildJsonObject {
+    private fun login(args: JsonObject): JsonObject {
         val username = (args["username"] as? JsonPrimitive)?.content
         val password = (args["password"] as? JsonPrimitive)?.content
         val user = devUsers.firstOrNull { it.accepts(username, password) }
-        if (user == null) {
-            put("success", false)
-            put("error", "Invalid username or password")
+        return if (user == null || signIns.refusesPasswordOf(user)) {
+            buildJsonObject {
+                put("success", false)
+                put("error", if (user == null) "Invalid username or password" else "Password sign-in is disabled")
+            }
         } else {
-            put("success", true)
-            put("access_token", user.newToken(tokenPrefix))
-            put("user", JsonObject(shownUser(user) - "avatar_url"))
+            session(user)
         }
+    }
+
+    private fun session(user: DevUser): JsonObject = buildJsonObject {
+        put("success", true)
+        put("access_token", user.newToken(tokenPrefix))
+        put("user", JsonObject(shownUser(user) - "avatar_url"))
     }
 
     private fun authenticate(connection: Connection, args: JsonObject): JsonObject {
@@ -705,6 +720,9 @@ fun main() {
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
         serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,
         bufferSeconds = (System.getenv("CASAAMP_DEV_BUFFER_MS")?.toLongOrNull() ?: 0) / 1_000.0,
+        passwords = System.getenv("CASAAMP_DEV_NO_PASSWORD") != "1",
+        homeAssistant = System.getenv("CASAAMP_DEV_HOME_ASSISTANT") == "1" || System.getenv("CASAAMP_DEV_NO_PASSWORD") == "1",
+        approvalSeconds = System.getenv("CASAAMP_DEV_APPROVAL_SECONDS")?.toIntOrNull() ?: DEV_APPROVAL_SECONDS,
     )
     server.start()
     Runtime.getRuntime().addShutdownHook(Thread(server::stop))

@@ -58,6 +58,8 @@ internal class DevUser(
     private val discoverRows: JsonObject? = null,
 ) {
     val userId = "casaamp-dev-$username"
+    val isAdmin get() = role == ADMIN_ROLE
+    val isGuest get() = role == GUEST_ROLE
 
     fun accepts(username: String?, password: String?) = username == this.username && password == this.password
 

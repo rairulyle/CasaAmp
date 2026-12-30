@@ -30,7 +30,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
       # --continue, so a lint error does not hide a failing test.
-      - name: Test and lint
+      - name: Test, lint and build the bundle
         run: |
           ./gradlew --continue \
-            :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest :android-app:lintDebug
+            :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest :android-app:lintDebug \
+            :android-app:bundleRelease

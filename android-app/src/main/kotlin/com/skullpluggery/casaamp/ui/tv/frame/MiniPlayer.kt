@@ -78,6 +78,12 @@ private val lineMargin = CasaSpace.small / 2
 internal val MiniPlayerWidth = 228.dp
 internal val MiniPlayerMostWidth = 360.dp
 private val artSize = 40.dp
+
+/* The line keeps clear of the rounded corners. It lies on the lower edge, where large text just leaves it room, and with a
+   remote inside the focus ring, which would cover it there. */
+private val lineEnds = CasaSpace.medium
+private val lineRise = CasaSpace.hairline
+private val lineRiseInRing = CasaSpace.focusRingWidth
 private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
@@ -107,7 +113,7 @@ internal fun miniPlayerFit(layout: WindowLayout): MiniPlayerFit {
    again when it takes focus, then rest. OK opens now playing; the glyph only shows the state. On a browse screen the
    remote's play/pause key pauses and resumes, as everywhere in the app; by touch the glyph does. */
 @Composable
-fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, onPlayPause: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, silentHere: Boolean, onOpen: () -> Unit, onPlayPause: () -> Unit, modifier: Modifier = Modifier) {
     val touch = showsPointerControls()
     val fit = miniPlayerFit(LocalWindowLayout.current)
     var timesFocused by remember { mutableIntStateOf(0) }
@@ -153,6 +159,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
                 )
             }
         }
+        PlayedLine(track, position, Modifier.align(Alignment.BottomCenter).padding(start = lineEnds, end = lineEnds, bottom = if (touch) lineRise else lineRiseInRing))
     }
 }
 
@@ -280,11 +287,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, tier = QualityTier.HI_RES, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewNowPlaying, position = { 55.0 }, tier = QualityTier.HI_RES, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), tier = null, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewNowPlaying.copy(isPlaying = false), position = { 55.0 }, tier = null, silentHere = false, onOpen = {}, onPlayPause = {}, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable

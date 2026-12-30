@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.SuggestedItemEffect
 import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import com.skullpluggery.casaamp.ui.tv.frame.playerRoom
 import com.skullpluggery.casaamp.ui.tv.frame.roomUnderPlayer
+import com.skullpluggery.casaamp.ui.tv.item.Playing
 
 private const val SKELETON_SHELVES = 3
 private const val TOP_ARTISTS_KEY = "top_artists"
@@ -85,8 +86,8 @@ private class Shelf(val key: String, val title: String, val items: Loadable<List
 private val awaitedShelves = List(SKELETON_SHELVES) { Shelf("awaited$it", "", Loadable.Loading, onTitle = null) }
 
 /* Home's own hero on a device used by touch: what it shows (null for no hero), whether it has to say that the music is not
-   heard here, and what draws and does it. */
-class TouchedHero(val shows: HomeHero?, val silentHere: Boolean, val focused: FocusedItem, val actions: HomeHeroActions)
+   heard here, where the music is (null where the compact player beside it shows that), and what draws and does it. */
+class TouchedHero(val shows: HomeHero?, val silentHere: Boolean, val playing: Playing?, val focused: FocusedItem, val actions: HomeHeroActions)
 
 /* Without a `hero` the focused item's stands at the top. */
 @Composable
@@ -169,7 +170,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                     verticalArrangement = Arrangement.spacedBy(shelfSpacing),
                 ) {
                     own?.shows?.let { shows ->
-                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, own.silentHere, place, own.actions) }
+                        item(key = HERO_KEY, contentType = HERO_KEY) { HomeHeroItem(shows, own.silentHere, own.playing, place, own.actions) }
                     }
                     if (shelves.isEmpty()) {
                         item(key = EMPTY_KEY) { Text(text = stringResource(R.string.home_empty), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(CasaSpace.control)) }

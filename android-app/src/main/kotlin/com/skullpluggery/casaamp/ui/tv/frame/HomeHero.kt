@@ -70,6 +70,7 @@ import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.tv.item.Playing
 import kotlinx.coroutines.flow.filterNotNull
 
 /* The hero's own spaces; its height is WindowLayout's. */
@@ -150,7 +151,7 @@ private fun shown(hero: HomeHero, silentHere: Boolean, actions: HomeHeroActions)
 /* Home's own hero on a device used by touch, as the first item of its list: the artwork is behind the list (see
    HomeHeroBackground), this is the text and the one button on it. Touching it anywhere else opens what it shows. */
 @Composable
-fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, place: HomeHeroPlace, actions: HomeHeroActions) {
+fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing?, place: HomeHeroPlace, actions: HomeHeroActions) {
     val height = LocalWindowLayout.current.homeHeroItemHeight(above = LocalFrame.current.barHeight + ScrollRoom)
     val text = shown(hero, silentHere, actions)
     Box(
@@ -162,12 +163,12 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, place: HomeHeroPlace, acti
             .graphicsLayer { alpha = place.textAlpha },
         contentAlignment = Alignment.BottomStart,
     ) {
-        if (text != null) HeroWords(text, Modifier.onSizeChanged { place.textSize = it })
+        if (text != null) HeroWords(text, playing.takeIf { hero is HomeHero.Track }, Modifier.onSizeChanged { place.textSize = it })
     }
 }
 
 @Composable
-private fun HeroWords(text: Shown, modifier: Modifier) {
+private fun HeroWords(text: Shown, playing: Playing?, modifier: Modifier) {
     val layout = LocalWindowLayout.current
     val motion = LocalEffects.current.motion
     val colors = CasaTheme.colors
@@ -194,6 +195,7 @@ private fun HeroWords(text: Shown, modifier: Modifier) {
                 }
             }
         }
+        playing?.now?.let { PlayedLine(it, playing.position, Modifier.padding(top = CasaSpace.small, end = layout.edges.end)) }
         PlayButton(text.playing, text.starting, text.onButton)
     }
 }

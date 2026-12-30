@@ -36,16 +36,8 @@ class CardEaseTest {
         assertTrue(cover > vinyl, "$cover $vinyl")
     }
 
-    @Test fun theColumnStartsWhereItStoodAndEndsInItsPlace() {
-        assertEquals(lyricsCardTakes, columnLift(taken = 0f, card = lyricsCardTakes))
-        assertEquals(0.dp, columnLift(taken = 1f, card = lyricsCardTakes))
-        assertEquals(-lyricsCardTakes, columnLift(taken = 1f, card = 0.dp))
-        assertEquals(0.dp, columnLift(taken = 0f, card = 0.dp))
-    }
-
     @Test fun aTurntableBesideTheTextKeepsItsSizeWithTheCard() {
         val sideways = phone.copy(width = 914.dp, height = 411.dp)
-        assertEquals(sideways.vinylPlace.modifier, sideways.withLyricsCard().vinylPlace.modifier)
-        assertEquals(sideways.vinylPlace.fit, sideways.withLyricsCard().vinylPlace.fit)
+        assertEquals(sideways.vinylPlace, sideways.withLyricsCard().vinylPlace)
     }
 }

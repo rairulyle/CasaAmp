@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -38,9 +39,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.util.lerp
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.playback.ArmPlace
 import com.skullpluggery.casaamp.core.theme.Themes
-import com.skullpluggery.casaamp.core.image.Placeholder
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -77,9 +79,6 @@ internal fun fadeTo(text: Float): ClosedFloatingPointRange<Float> {
 }
 private const val FADE_STOPS = 16
 
-/* How much of the plinth is drawn past the window's edges, for a turntable that is drawn smaller on its way to its size. */
-private const val SPARE_PAST_WINDOW = 0.3f
-
 private const val GRAIN_ROW_HEIGHT = 0.003f
 
 internal val metalLit = Color(0xFFD6D8DB)
@@ -100,11 +99,13 @@ internal class TurntableLook(colors: CasaColors) {
 }
 
 /* How the turntable fills a section, one with the text under it or at its end. What the arm stays clear of at the section's
-   edges is `top` to `bottom`. Text that stands on the section itself begins at `text`. */
+   edges is `top` to `bottom`. Text that stands on the section itself begins at `text`. One that may be `larger` than what fills
+   the section's width goes on past its left edge. */
 @Immutable
-data class TurntableFit(val textBelow: Boolean, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp, val text: Dp = 0.dp)
+data class TurntableFit(val textBelow: Boolean, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp, val text: Dp = 0.dp, val larger: Float = 1f)
 
 /* Where the turntable stands in its section, in the section's pixels. */
+@Immutable
 class TurntablePlace internal constructor(internal val corner: Offset, internal val height: Float) {
     val label: Rect get() = circle(LABEL_RADIUS * RECORD_RADIUS)
     val record: Rect get() = circle(RECORD_RADIUS)
@@ -115,16 +116,17 @@ class TurntablePlace internal constructor(internal val corner: Offset, internal 
     private fun circle(radius: Float) = Rect(corner + spindle * height, radius * height)
 }
 
+/* On the way from one place to another, still as one object. */
+fun lerp(from: TurntablePlace, to: TurntablePlace, t: Float): TurntablePlace =
+    TurntablePlace(lerp(from.corner, to.corner, t), lerp(from.height, to.height, t))
+
 /* As large as leaves the arm whole: with the section's width from the platter's cut to the arm, or, in a low section, with
    its height for the arm. The record is larger than either and runs off, away from the arm. A section higher than that has
    the turntable at its top over the text, and in its middle beside it; in a much wider one the spindle is in the middle. */
 fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace = with(density) {
-    placeAt(minOf((area.width - end.toPx()) / PLINTH_RIGHT, area.height - top.toPx() - bottom.toPx()).coerceAtLeast(0f), area, density)
-}
-
-private fun TurntableFit.placeAt(height: Float, area: Size, density: Density): TurntablePlace = with(density) {
     val right = area.width - end.toPx()
     val room = area.height - top.toPx() - bottom.toPx()
+    val height = minOf(right / PLINTH_RIGHT * larger, room).coerceAtLeast(0f)
     TurntablePlace(Offset(minOf(right - PLINTH_RIGHT * height, area.width / 2 - spindle.x * height), top.toPx() + if (textBelow) 0f else (room - height) / 2), height)
 }
 
@@ -134,10 +136,14 @@ val ArmEnds: Float get() = armReach.bottom
 /* The least height in which a section of this width has the largest turntable. */
 fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
-/* While the room for it changes, `drawnHeight` is the turntable's own height on the way, in pixels. With a `drag` the arm
-   can be taken and laid on another place in the track. The record's label is empty, without the spindle through it, while
-   `labelShows` says so, for a cover on its way there, and `turned` tells how far the record has turned. `missing` stands on
-   the label of a track without artwork; without a track it is null. */
+/* The least width in which a section of this height has the largest turntable. */
+fun TurntableFit.widthFor(height: Dp): Dp = end + (height - top - bottom) * PLINTH_RIGHT
+
+/* It is laid out and drawn into its images once, as `fit` says. While it has another size, `drawn` is its place then, one
+   between those of `reaches`, and only its layer changes. With a `drag` the arm can be taken and laid on another place in
+   the track. The record's label is empty, without the spindle through it, while `labelShows` says so, for a cover on its way
+   there, and `turned` tells how far the record has turned. `missing` stands on the label of a track without artwork; without
+   a track it is null. */
 @Composable
 fun Turntable(
     artUrl: String?,
@@ -147,7 +153,8 @@ fun Turntable(
     progress: () -> Float,
     fit: TurntableFit,
     modifier: Modifier = Modifier,
-    drawnHeight: (() -> Float)? = null,
+    drawn: (() -> TurntablePlace)? = null,
+    reaches: List<TurntablePlace> = emptyList(),
     drag: ArmDrag? = null,
     turned: MutableFloatState = remember { mutableFloatStateOf(0f) },
     labelShows: () -> Boolean = { true },
@@ -158,12 +165,11 @@ fun Turntable(
     val place = remember(area, fit, density) { fit.placeIn(area, density) }
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
-    val spare = if (drawnHeight == null) 0f else SPARE_PAST_WINDOW
     val fade = remember(place, fit, density) { if (fit.textBelow) fadeTo((with(density) { fit.text.toPx() } - place.corner.y) / place.height.coerceAtLeast(1f)) else fadeBeside }
-    val surface = remember(area, place, fit, fade, spare) { surfaceOf(area, place, fit.textBelow, fade, spare) }
+    val surface = remember(area, place, fit, fade, reaches) { surfaceOf(area, place, reaches, fit.textBelow, fade) }
     val region = remember(surface) { { _: Size -> surface } }
-    val moved = if (drawnHeight == null) Modifier else Modifier.graphicsLayer {
-        val from = fit.placeAt(drawnHeight(), area, density)
+    val moved = if (drawn == null) Modifier else Modifier.graphicsLayer {
+        val from = drawn()
         val scale = if (place.height > 0f) from.height / place.height else 1f
         transformOrigin = TransformOrigin(0f, 0f)
         scaleX = scale
@@ -179,15 +185,16 @@ fun Turntable(
     }
 }
 
-/* All that is drawn of the plinth, from the turntable's own corner: the section, and past its end as far as the fade goes. */
-private fun surfaceOf(area: Size, place: TurntablePlace, textBelow: Boolean, fade: ClosedFloatingPointRange<Float>, spare: Float): Rect {
+/* All that is drawn of the plinth, from the turntable's own corner: the section, wherever in it the turntable is drawn, and
+   past its end as far as the fade goes. */
+internal fun surfaceOf(area: Size, place: TurntablePlace, reaches: List<TurntablePlace>, textBelow: Boolean, fade: ClosedFloatingPointRange<Float>): Rect {
     val h = place.height
-    val section = Rect(-place.corner, area)
+    val sections = (reaches + place).filter { it.height > 0f }.map { from -> Rect(-from.corner / from.height * h, area * (h / from.height)) }.ifEmpty { listOf(Rect(-place.corner, area)) }
     return Rect(
-        left = section.left - spare * h,
-        top = section.top - spare * h,
-        right = if (textBelow) section.right else fade.endInclusive * h,
-        bottom = if (textBelow) fade.endInclusive * h else section.bottom,
+        left = sections.minOf { it.left },
+        top = sections.minOf { it.top },
+        right = if (textBelow) sections.maxOf { it.right } else fade.endInclusive * h,
+        bottom = if (textBelow) fade.endInclusive * h else sections.maxOf { it.bottom },
     )
 }
 

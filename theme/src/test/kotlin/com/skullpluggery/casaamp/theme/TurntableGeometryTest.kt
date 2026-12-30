@@ -71,6 +71,46 @@ class TurntableGeometryTest {
     }
 
     @Test
+    fun aLargerOneGoesOnPastTheLeftEdgeWithItsArmWhole() {
+        val size = Size(360f, 700f)
+        val fills = fits[0].placeIn(size, density)
+        val larger = fits[0].copy(larger = 1.12f).placeIn(size, density)
+        assertEquals(1.12f, larger.record.width / fills.record.width, 1e-3f)
+        assertEquals(1.12f, larger.arm.height / fills.arm.height, 1e-3f)
+        assertTrue(size.clearOf(fits[0]).inflate(ROUNDING).holds(larger.arm) && larger.record.center.x > 0f, "$larger")
+    }
+
+    @Test
+    fun onTheWayBetweenTwoPlacesItIsOneObjectAndItsArmStaysWhole() {
+        val size = Size(360f, 700f)
+        val (from, to) = listOf(1f, 1.12f).map { fits[0].copy(larger = it).placeIn(size, density) }
+        listOf(0f, 0.3f, 0.7f, 1f).map { lerp(from, to, it) }.forEach {
+            assertEquals(from.record.width / from.arm.height, it.record.width / it.arm.height, 1e-3f)
+            assertTrue(size.clearOf(fits[0]).inflate(ROUNDING).holds(it.arm), "$it")
+        }
+    }
+
+    @Test
+    fun thePlinthReachesTheSectionsEdgesWhereverItIsDrawn() {
+        val size = Size(480f, 540f)
+        val small = TurntableFit(textBelow = false, top = 40.dp).placeIn(size, density)
+        val large = TurntableFit(textBelow = false, top = 8.dp).placeIn(size, density)
+        val surface = surfaceOf(size, large, listOf(small, large), textBelow = false, fade = fadeBeside)
+        listOf(small, large).forEach { drawn ->
+            val scale = drawn.height / large.height
+            val seen = Rect(surface.topLeft * scale + drawn.corner, surface.bottomRight * scale + drawn.corner)
+            assertTrue(seen.left <= ROUNDING && seen.top <= ROUNDING && seen.bottom >= size.height - ROUNDING, "$seen for $drawn")
+        }
+    }
+
+    @Test
+    fun theWidthForAHeightIsTheLeastWithTheLargestTurntable() {
+        val least = fits[1].widthFor(500.dp).value
+        assertEquals(460f, fits[1].placeIn(Size(least, 500f), density).height, ROUNDING)
+        assertTrue(fits[1].placeIn(Size(least - 10f, 500f), density).height < 455f)
+    }
+
+    @Test
     fun theFadeSparesWhatTheTurntableNeedsAndEndsBeforeTheText() {
         assertTrue(fadeBeside.start > spindle.x + RECORD_RADIUS && fadeBeside.endInclusive <= 518f / 540f, "the record beside the text is whole")
         assertTrue(fadeAbove.start > spindle.y + LETTERING_OUTER * RECORD_RADIUS, "what turns is not faded")

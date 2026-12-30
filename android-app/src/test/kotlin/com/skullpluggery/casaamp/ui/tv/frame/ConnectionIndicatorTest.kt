@@ -22,9 +22,8 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.library.tabsHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PrimaryPlace
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
-import com.skullpluggery.casaamp.ui.tv.nowplaying.barHeight
+import com.skullpluggery.casaamp.ui.tv.nowplaying.blockHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.columnPlan
-import com.skullpluggery.casaamp.ui.tv.nowplaying.pillsAndWords
 import com.skullpluggery.casaamp.ui.tv.nowplaying.handleBottom
 import com.skullpluggery.casaamp.ui.tv.nowplaying.holdsLyricsCard
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
@@ -73,7 +72,7 @@ class ConnectionIndicatorTest {
     private fun controlsTop(look: NowPlayingLook, layout: WindowLayout): Dp {
         val plan = columnPlan(look, music, layout)
         val row = if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
-        return layout.height - layout.edges.bottom - row - layout.barHeight(plan.words, plan.speaker) - layout.pillsAndWords(plan.place, plan.words, plan.qualityBelow)
+        return layout.height - layout.edges.bottom - row - layout.blockHeight(plan.place, plan.words, plan.speaker, plan.qualityBelow)
     }
 
     @Test fun whileTheNoticeShowsTheSpeakerControlSaysNothingOfItsOwn() =

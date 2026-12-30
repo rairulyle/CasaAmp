@@ -44,8 +44,8 @@ internal enum class ColumnWords(val title: List<TextFit>, val lines: Int, val na
 /* The line with the times: `gap` above it, and whether what it says stands in the middle, over the speaker. */
 internal data class ColumnTimes(val gap: Dp, val centred: Boolean)
 
-/* `qualityBelow` is for a stack beside words that are too narrow for the quality: it then has the column's width under both.
-   Without the `speaker` the line with the times is only that. */
+/* `qualityBelow` is for a stack over the bar beside words that are too narrow for the quality: it then has the column's width
+   under both. Without the `speaker` the line with the times is only that. */
 internal data class ColumnPlan(val place: PrimaryPlace, val words: ColumnWords, val source: Boolean, val transport: Dp, val qualityBelow: Boolean, val times: ColumnTimes, val speaker: Boolean = true) {
     val gap: Dp get() = gapOf(words)
 }
@@ -62,16 +62,17 @@ internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layou
     val words = over?.words ?: when (place) {
         PrimaryPlace.Row, PrimaryPlace.PillRow -> inRow.firstOrNull { layout.rowColumnHeight(it) <= layout.columnRoom + slack } ?: ColumnWords.TitleOnly
         PrimaryPlace.Stack -> ColumnWords.Full
-        PrimaryPlace.StackBeside -> inRow.first { layout.heightOf(it) <= layout.roomAboveBar + slack }
+        PrimaryPlace.StackBeside -> inRow.firstOrNull { layout.blockHeight(place, it) <= layout.columnRoom + slack } ?: ColumnWords.TitleOnly
     }
-    val qualityBelow = place == PrimaryPlace.StackBeside && layout.wordsBesidePillsNarrow && (over != null || layout.stackOverQuality <= layout.roomAboveBar + slack)
+    val column = layout.columnIn(place)
+    val qualityBelow = place == PrimaryPlace.StackBeside && layout.artAbove && layout.wordsBesidePillsNarrow && (over != null || layout.stackOverQuality <= layout.roomAboveBar + slack)
     return ColumnPlan(
         place = place,
         words = words,
         source = if (over == null) layout.columnHoldsSource else place == PrimaryPlace.StackBeside && layout.heightOf(words) - (if (qualityBelow) layout.qualityUnder else 0.dp) + layout.sourceLine <= stackHeight(MOST_PILLS),
         transport = (layout.columnRoom - layout.heightOf(words) - layout.barHeight(words) - gapOf(words)).coerceIn(TouchTarget, layout.transportButton),
         qualityBelow = qualityBelow,
-        times = if (timed) ColumnTimes(gap = 0.dp, centred = false) else ColumnTimes(gap = CasaSpace.small, centred = layout.speakerBelowTimes && over?.speaker != false),
+        times = if (timed) ColumnTimes(gap = 0.dp, centred = false) else ColumnTimes(gap = CasaSpace.small, centred = column.speakerBelowTimes && over?.speaker != false),
         speaker = over?.speaker != false,
     )
 }
@@ -85,16 +86,21 @@ internal fun WindowLayout.holdsLyricsCard(look: NowPlayingLook): Boolean = withL
     else it.rowColumnHeight(ColumnWords.Tight) <= it.columnRoom + slack && (it.artShown || !withoutLyricsCard.artShown)
 }
 
-private val WindowLayout.qualityUnder get() = CasaSpace.small + qualityHeight
+internal val WindowLayout.qualityUnder get() = CasaSpace.small + qualityHeight
 
-/* What the pills and the words take above the bar. */
-internal fun WindowLayout.pillsAndWords(place: PrimaryPlace, words: ColumnWords, qualityBelow: Boolean = wordsBesidePillsNarrow): Dp = when (place) {
-    PrimaryPlace.Row -> heightOf(words)
-    PrimaryPlace.PillRow -> pillSize.height + pillRowGap + heightOf(words)
-    PrimaryPlace.Stack -> stackHeight(MOST_PILLS) + stackGap + heightOf(words)
-    PrimaryPlace.StackBeside -> {
+/* What the pills, the words and the bar with the line under it take, for a title and names of any length. */
+internal fun WindowLayout.blockHeight(place: PrimaryPlace, words: ColumnWords, speaker: Boolean = true, qualityBelow: Boolean = artAbove && wordsBesidePillsNarrow): Dp =
+    columnIn(place).run { blockHeight(place, heightOf(words), barHeight(words, speaker), qualityBelow) }
+
+internal fun WindowLayout.blockHeight(place: PrimaryPlace, words: Dp, bar: Dp, qualityBelow: Boolean): Dp = when (place) {
+    PrimaryPlace.Row -> words + bar
+    PrimaryPlace.PillRow -> pillSize.height + pillRowGap + words + bar
+    PrimaryPlace.Stack -> stackHeight(MOST_PILLS) + stackGap + words + bar
+    PrimaryPlace.StackBeside -> if (artAbove) {
         val under = if (qualityBelow) qualityUnder else 0.dp
-        maxOf(stackHeight(MOST_PILLS), heightOf(words) - under) + under
+        maxOf(stackHeight(MOST_PILLS), words - under) + under + bar
+    } else {
+        maxOf(stackHeight(MOST_PILLS), words + bar)
     }
 }
 

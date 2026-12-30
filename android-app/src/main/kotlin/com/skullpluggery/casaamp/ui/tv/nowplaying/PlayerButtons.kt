@@ -104,7 +104,11 @@ internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, lay
 internal val WindowLayout.wordsFitBesidePills: Boolean get() = besidePillsWidth >= emsOf(CasaType.rowTitle, NAME_EMS)
 
 /* What the pills leave to the words beside them. */
-internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - PillsWidth - BesideGap
+internal val WindowLayout.besidePillsWidth: Dp get() = copy(pillsTake = PillsWidth + BesideGap).columnWidth
+
+/* The window as the words and the bar have it. Beside the artwork a stack of pills stands beside both, so that no hole is left
+   under the words; above the text, where every line under the stack is one less for the artwork, the bar runs under it. */
+internal fun WindowLayout.columnIn(place: PrimaryPlace): WindowLayout = if (place == PrimaryPlace.StackBeside && !artAbove) copy(pillsTake = PillsWidth + BesideGap) else this
 
 internal fun stackHeight(count: Int): Dp = pillSize.height * count + pillGap * (count - 1)
 

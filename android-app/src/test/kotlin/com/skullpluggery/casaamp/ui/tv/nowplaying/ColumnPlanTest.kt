@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.playback.PlayerAction
@@ -49,8 +50,8 @@ class ColumnPlanTest {
 
     private val every = (known + split).flatMap { window -> scales.map { window.at(it) } }
 
-    private fun heightUnderTheWords(plan: ColumnPlan, layout: WindowLayout): Dp =
-        layout.barHeight(plan.words, plan.speaker) + if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
+    private fun heightUnderTheBar(plan: ColumnPlan): Dp =
+        if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
 
     @Test fun playAndItsNeighborsStandWholeInEveryWindowAtEverySizeOfTheFont() {
         every.forEach { window ->
@@ -59,9 +60,9 @@ class ColumnPlanTest {
                     val plan = columnPlan(look, actions, layout)
                     val said = "$plan $look ${actions.size} in $layout"
                     assertTrue(plan.transport >= TouchTarget, said)
-                    val high = layout.pillsAndWords(plan.place, plan.words, plan.qualityBelow) + heightUnderTheWords(plan, layout)
+                    val high = layout.blockHeight(plan.place, plan.words, plan.speaker, plan.qualityBelow) + heightUnderTheBar(plan)
                     if (look == NowPlayingLook.VINYL && layout.vinylAbove) {
-                        assertTrue(layout.vinylArm().bottom.dp + high + layout.edges.bottom <= layout.height + 1.dp, said)
+                        assertTrue(layout.vinylPlace.turntable(Density(1f)).arm.bottom.dp + high + layout.edges.bottom <= layout.height + 1.dp, said)
                     } else {
                         assertTrue(high <= layout.columnRoom + 1.dp, said)
                     }
@@ -153,11 +154,17 @@ class ColumnPlanTest {
         assertTrue(book.at(2f).speakerBelowTimes)
     }
 
-    @Test fun besidePillsTheQualityTakesTheColumnsWidthWhereTheWordsAreNarrow() {
-        assertTrue(columnPlan(NowPlayingLook.VINYL, music, unfoldedSideways).qualityBelow)
-        assertTrue(columnPlan(NowPlayingLook.VINYL, music, book).qualityBelow)
-        assertFalse(columnPlan(NowPlayingLook.VINYL, music, touched(1280.dp, 800.dp)).qualityBelow)
-        assertFalse(columnPlan(NowPlayingLook.COVER, music, book).qualityBelow)
+    @Test fun overTheBarTheQualityTakesTheColumnsWidthWhereTheWordsBesideThePillsAreNarrow() {
+        assertTrue(columnPlan(NowPlayingLook.VINYL, music, laptop).qualityBelow == (laptop.besidePillsWidth < 330.dp))
+        assertTrue(columnPlan(NowPlayingLook.VINYL, music, phone).run { place != PrimaryPlace.StackBeside || qualityBelow })
+        listOf(unfoldedSideways, book, television).forEach { assertFalse(columnPlan(NowPlayingLook.VINYL, music, it).qualityBelow, "the bar is beside them too") }
+    }
+
+    @Test fun besidePillsTheWordsAndTheBarHaveTheColumnWithoutThem() = listOf(unfoldedSideways, book, television).forEach { layout ->
+        assertEquals(PrimaryPlace.StackBeside, columnPlan(NowPlayingLook.VINYL, music, layout).place)
+        val column = layout.columnIn(PrimaryPlace.StackBeside)
+        assertEquals(layout.columnWidth - PillsWidth - BesideGap, column.columnWidth)
+        assertEquals(maxOf(stackHeight(MOST_PILLS), column.heightOf(ColumnWords.Full) + column.barHeight(ColumnWords.Full)), layout.blockHeight(PrimaryPlace.StackBeside, ColumnWords.Full))
     }
 
     /* The record fills the width first: the buttons go in a row, then the card, the speaker's line, the quality's file info and

@@ -2,30 +2,22 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
-import com.skullpluggery.casaamp.core.audio.FormatParts
-import com.skullpluggery.casaamp.core.audio.QualityLine
-import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
-import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 private fun image(path: String) = MediaImage(type = "thumb", path = path, provider = "library", remotelyAccessible = true)
 
@@ -44,8 +36,6 @@ private fun item(type: MediaType, name: String, art: String? = name, artists: St
 private val artUrl = { image: MediaImage, size: ArtSize -> "${image.path}@${size.px}" }
 
 private val playingHero = Hero(name = "Now", details = HeroDetails(null, listOf("Band")), largeArt = "now@1024", smallArt = "now@80")
-
-private val line = QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), ProviderSource("Dev Files", null))
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusedItemTest {
@@ -85,136 +75,11 @@ class FocusedItemTest {
         assertEquals("Quiet Hours", hero.shownAfterReady()?.name)
     }
 
-    @Test fun theHeroCarriesTheFocusedItemsListedQuality() = runTest {
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { line })
-        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
-        settle()
-        assertEquals(line, hero.target.value?.quality)
-        hero.focused(item(MediaType.ARTIST, "The Example Band"))
-        settle()
-        assertNull(hero.target.value?.quality)
-    }
-
-    @Test fun aQualityFoundLateJoinsTheHeroAndChangesNothingElse() = runTest {
-        val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { flow { emit(found.await()) } })
-        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
-        settle()
-        val before = hero.shownAfterReady()!!
-        assertNull(before.quality)
-        found.complete(line)
-        runCurrent()
-        assertEquals(before.copy(quality = line), hero.shown.value)
-        assertEquals(hero.shown.value, hero.target.value)
-    }
-
-    @Test fun theHeroFollowsAQualityThatChangesWhileItShows() = runTest {
-        val quality = MutableStateFlow<QualityLine?>(line)
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { quality.value }, betterQuality = { quality })
-        hero.focused(item(MediaType.TRACK, "Song"))
-        settle()
-        assertEquals(line, hero.shownAfterReady()?.quality)
-        quality.value = line.copy(source = null)
-        runCurrent()
-        assertEquals(line.copy(source = null), hero.shown.value?.quality)
-    }
-
-    @Test fun theListedQualityShowsUntilABetterOneIsFound() = runTest {
-        val found = CompletableDeferred<QualityLine?>()
-        val listed = line.copy(source = null)
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { listed }, betterQuality = { flow { emit(found.await()) } })
-        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
-        settle()
-        val before = hero.shownAfterReady()!!
-        assertEquals(listed, before.quality)
-        found.complete(line)
-        runCurrent()
-        assertEquals(before.copy(quality = line), hero.shown.value)
-    }
-
-    @Test fun aQualityFoundBeforeTheColoursDoesNotHoldTheHeroUp() = runTest {
-        val found = CompletableDeferred<QualityLine?>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { flow { emit(found.await()) } })
-        hero.focused(item(MediaType.ALBUM, "Quiet Hours"))
-        settle()
-        hero.ready("Quiet Hours@1024")
-        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds / 2)
-        found.complete(line)
-        runCurrent()
-        assertNull(hero.shown.value)
-        advanceTimeBy(COLOURS_WAIT.inWholeMilliseconds / 2 + 1)
-        runCurrent()
-        assertEquals(line, hero.shown.value?.quality)
-    }
-
-    @Test fun theQualityIsLookedUpOnlyForTheFocusedCardOfAHeroScreen() = runTest {
-        val looked = mutableListOf<String>()
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = {
-            flow {
-                delay(HERO_SETTLE)
-                looked += it.name
-                emit(line)
-            }
-        })
-        hero.focused(item(MediaType.ALBUM, "A"))
-        advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)
-        hero.focused(item(MediaType.ALBUM, "B"))
-        settle()
-        assertEquals(listOf("B"), looked)
-        hero.opened(item(MediaType.ALBUM, "Page"))
-        settle()
-        hero.closed("library://album/Page")
-        hero.setHeroOnTop(false)
-        settle()
-        hero.focused(item(MediaType.ALBUM, "Search result"))
-        settle()
-        assertEquals(listOf("B"), looked)
-    }
-
-    private val qualities = listOf("A", "B", "C", "D", "E").mapIndexed { i, name -> name to line.copy(format = line.format.copy(sampleRate = 44_100 + i)) }.toMap()
-
     /* The app's scope runs on Main.immediate, where a cancelled wait goes on inside the call that cancels it. */
     private fun TestScope.immediate() = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
 
-    private fun TestScope.passingOverAlbums(scope: CoroutineScope, answersAfter: Long) {
-        val hero = FocusedItem(scope, artUrl, { null }, quality = { qualities[it.name] }, betterQuality = {
-            flow {
-                delay(answersAfter)
-                emit(qualities[it.name])
-            }
-        })
-        val seen = mutableListOf<Hero?>()
-        scope.launch { hero.shown.collect { seen += it } }
-        scope.launch { hero.target.collect { seen += it } }
-        hero.focused(item(MediaType.ALBUM, "A"))
-        settle()
-        hero.shownAfterReady()
-        listOf("B", "C", "D", "E").forEach {
-            hero.focused(item(MediaType.ALBUM, it))
-            advanceTimeBy(HERO_SETTLE.inWholeMilliseconds / 2)
-            runCurrent()
-            assertEquals("A", hero.shown.value?.name)
-        }
-        settle()
-        advanceTimeBy(answersAfter)
-        runCurrent()
-        assertEquals("E", hero.shownAfterReady()?.name)
-        assertEquals(emptyList(), seen.filterNotNull().filter { it.quality != null && it.quality != qualities[it.name] })
-        assertEquals(qualities["E"], hero.shown.value?.quality)
-    }
-
-    private val answerTimes = listOf(0L, HERO_SETTLE.inWholeMilliseconds / 4, HERO_SETTLE.inWholeMilliseconds * 3)
-
-    @Test fun passingOverAlbumsNeverShowsTheirQualityUnderAnothersName() = runTest {
-        answerTimes.forEach { passingOverAlbums(immediate(), it) }
-    }
-
-    @Test fun norWhereACancelledWaitEndsLater() = runTest {
-        answerTimes.forEach { passingOverAlbums(backgroundScope, it) }
-    }
-
     @Test fun passingOverAnAlbumLeavesThePlayingTracksHeroAlone() = runTest {
-        val hero = FocusedItem(immediate(), artUrl, { null }, betterQuality = { flow { emit(qualities[it.name]) } })
+        val hero = FocusedItem(immediate(), artUrl, { null })
         hero.playing(playingHero)
         listOf("A", "B").forEach { hero.focused(item(MediaType.ALBUM, it)) }
         assertEquals(playingHero, hero.target.value)
@@ -270,7 +135,7 @@ class FocusedItemTest {
         hero.shownAfterReady()
         hero.focused(item(MediaType.ALBUM, "Bare", art = null, artists = "The Example Band", year = 1984))
         settle()
-        assertEquals(Hero("Bare", HeroDetails(null, listOf("The Example Band", "1984")), largeArt = null, smallArt = null, uri = "library://album/Bare"), hero.shown.value)
+        assertEquals(Hero("Bare", HeroDetails(null, listOf("The Example Band", "1984")), largeArt = null, smallArt = null), hero.shown.value)
         assertNull(hero.colours.value)
         hero.focused(item(MediaType.ALBUM, "B"))
         settle()

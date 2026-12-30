@@ -7,8 +7,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.navigation3.runtime.NavKey
-import com.skullpluggery.casaamp.core.audio.QualityLine
-import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -21,12 +19,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 val HERO_SETTLE: Duration = 350.milliseconds
@@ -37,14 +32,11 @@ val COLOURS_WAIT: Duration = 600.milliseconds
 /* `kind` leads the line as a word; `parts` follow it, each only when the item carries it. */
 data class HeroDetails(@get:StringRes val kind: Int?, val parts: List<String>)
 
-/* `uri` is the item it stands for, null for the playing track: a quality found late joins only its own item's hero. */
 data class Hero(
     val name: String,
     val details: HeroDetails,
     val largeArt: String?,
     val smallArt: String?,
-    val quality: QualityLine? = null,
-    val uri: String? = null,
 )
 
 /* The picture is drawn from the large image and the colours come from the small one, so a hero has both or neither. */
@@ -87,21 +79,17 @@ fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
     if (followsTheItemInView(top)) colours ?: playing else playing
 
 /* Decides the colours of Library and Search from the card or row under focus, those of Home from the page its hero is on,
-   and the colours
-   of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving along
-   a shelf loads nothing. `target` is the hero to load; `shown` follows it once both its image and its palette are
+   and those of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving
+   along a shelf loads nothing. `target` is the hero to load; `shown` follows it once both its image and its palette are
    ready (or COLOURS_WAIT after the image), so its name, its colours and its picture change together, and the previous
    hero stays until then. An item without a picture, or whose picture fails, shows its name at once, in the playing
    track's colours. With no card under focus the hero is the playing track, or nothing. While no hero screen is on
    top no large image is loaded: `colours` follows the palette alone, and `shown` is kept only as long as it is still
-   the target, so coming back never shows an old hero. What else is found out
-   about its quality joins its hero late, which waits for nothing and moves nothing. */
+   the target, so coming back never shows an old hero. */
 class FocusedItem(
     private val scope: CoroutineScope,
     private val artUrl: (MediaImage, ArtSize) -> String?,
     private val firstTrackArt: suspend (playlist: MediaItem) -> MediaImage?,
-    private val quality: (MediaItem) -> QualityLine? = { null },
-    private val betterQuality: (MediaItem) -> Flow<QualityLine?> = { emptyFlow() },
 ) : FocusReporter {
     private val _target = MutableStateFlow<Hero?>(null)
     val target: StateFlow<Hero?> = _target.asStateFlow()
@@ -117,7 +105,6 @@ class FocusedItem(
     private var page: Page? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
-    private var lookingUpQuality: Job? = null
     private var followsPlaying = true
     private var imageLoaded: String? = null
     private var coloursLoaded: String? = null
@@ -145,7 +132,6 @@ class FocusedItem(
         if (_heroOnTop.value == onTop) return
         _heroOnTop.value = onTop
         if (!onTop) {
-            lookingUpQuality?.cancel()
             dropOldHero()
             advance()
             return
@@ -172,7 +158,7 @@ class FocusedItem(
 
     /* The top bar opened a screen and keeps focus, so there is no card to wait for: not the open page's item either. */
     fun openedFromBar() {
-        stopSettling()
+        settling?.cancel()
         focusedItem = null
         focusOwner = null
         page = null
@@ -230,7 +216,7 @@ class FocusedItem(
 
     /* After signing out nothing of the last session is shown or remembered. */
     fun forget() {
-        stopSettling()
+        settling?.cancel()
         waitingForColours?.cancel()
         focusedItem = null
         focusOwner = null
@@ -242,37 +228,15 @@ class FocusedItem(
         show(null)
     }
 
-    private fun stopSettling() {
-        settling?.cancel()
-        lookingUpQuality?.cancel()
-    }
-
     private fun settle(after: Duration = HERO_SETTLE) {
-        stopSettling()
-        val settled = scope.launch {
+        settling?.cancel()
+        settling = scope.launch {
             delay(after)
-            val open = page?.item
-            val item = open ?: focusedItem
-            val hero = item?.let { heroOf(it, withQuality = it.hasFormat) }
+            val item = page?.item ?: focusedItem
+            val hero = item?.let { heroOf(it) }
             followsPlaying = item == null
             show(hero ?: playingHero)
         }
-        settling = settled
-        val item = focusedItem?.takeIf { it.hasFormat && page == null && _heroOnTop.value } ?: return
-        lookingUpQuality = scope.launch {
-            betterQuality(item).filterNotNull().collect { found ->
-                settled.join()
-                addQuality(item, found)
-            }
-        }
-    }
-
-    /* Cancelling `settling` can let a lookup that waits for it go on, while the hero is still the one before. */
-    private fun addQuality(item: MediaItem, quality: QualityLine) {
-        val hero = _target.value?.takeIf { it.uri == item.uri } ?: return
-        val complete = hero.copy(quality = quality)
-        _target.value = complete
-        if (_shown.value == hero) _shown.value = complete
     }
 
     private fun show(hero: Hero?) {
@@ -292,15 +256,13 @@ class FocusedItem(
         }
     }
 
-    private suspend fun heroOf(item: MediaItem, withQuality: Boolean): Hero {
+    private suspend fun heroOf(item: MediaItem): Hero {
         val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
         return Hero(
             name = item.name,
             details = heroDetails(item),
             largeArt = art?.let { artUrl(it, ArtSize.S1024) },
             smallArt = art?.let { artUrl(it, ArtSize.S80) },
-            quality = if (withQuality) quality(item) else null,
-            uri = item.uri,
         )
     }
 

@@ -1,0 +1,104 @@
+package com.skullpluggery.casaamp.core.diagnostics
+
+import com.skullpluggery.casaamp.core.api.CallOutcome
+import com.skullpluggery.casaamp.core.api.ConnectionFailure
+import com.skullpluggery.casaamp.core.api.ConnectionState
+import com.skullpluggery.casaamp.core.api.ConnectionTrouble
+import com.skullpluggery.casaamp.core.api.FakeMaServer
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.model.PlaybackState
+import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.model.PlayerMedia
+import com.skullpluggery.casaamp.core.server.ServerAddress
+import com.skullpluggery.casaamp.core.session.SessionState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DiagnosticsWatchTest {
+    private val server = ServerInfo("srv", "2.11.1", 140, "Quillfield House")
+    private val connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    private val den = Player("ma-den", name = "Zoë's Den", currentMedia = PlayerMedia(title = "Harbour Song"))
+    private val players = MutableStateFlow(listOf(den))
+    private fun TestScope.ring() = LogRing { currentTime }
+    private fun LogRing.text() = lines.value.map { "${it.tag}: ${it.message}" }
+
+    private fun TestScope.watch(ring: LogRing) = DiagnosticsWatch(ring, Aliases()) { currentTime }.also {
+        it.follow(backgroundScope, connection, flowOf(SessionState.SignedOut()), players.map { it.first() }, players, flowOf(emptyMap()))
+        runCurrent()
+    }
+
+    @Test
+    fun theConnectionIsRemembered() = runTest {
+        val ring = ring()
+        val watch = watch(ring)
+        connection.value = ConnectionState.Connected(server, 1, "https://music.example.com"); runCurrent()
+        assertEquals(ConnectionHistory(connectedAt = 0, connections = 1), watch.connection)
+        watch.failed(ConnectionFailure(ConnectionTrouble.DROPPED, error = "SocketException"), errand = false)
+        connection.value = ConnectionState.Connecting(1); runCurrent()
+        assertEquals(1, watch.connection.drops)
+        watch.failed(ConnectionFailure(ConnectionTrouble.REFUSED), errand = false)
+        watch.failed(ConnectionFailure(ConnectionTrouble.TLS), errand = true)
+        assertEquals(ConnectionHistory(null, 1, 1, ConnectionFailure(ConnectionTrouble.REFUSED), 0), watch.connection)
+        assertEquals(
+            listOf("connected, server 2.11.1, schema 140", "failed, DROPPED, SocketException", "connecting, attempt 2", "failed, REFUSED", "a second connection failed, TLS"),
+            ring.lines.value.filter { it.tag == "Connection" }.drop(1).map { it.message },
+        )
+    }
+
+    @Test
+    fun whatPlaysIsToldWithoutNamesAndTimed() = runTest {
+        val ring = ring()
+        val watch = watch(ring)
+        watch.calling("players/cmd/play")
+        advanceTimeBy(1_500)
+        watch.called("players/cmd/play", CallOutcome.Answered, 700.milliseconds)
+        players.value = listOf(den.copy(playbackState = PlaybackState.PLAYING)); runCurrent()
+        assertEquals(1_500.milliseconds, watch.lastStart?.heardAfter)
+        assertEquals(
+            listOf("Command: players/cmd/play answered after 700 ms", "Playing: heard 1500 ms after it was asked for", "Playing: speaker#1, playing, item#1"),
+            ring.text().takeLast(3),
+        )
+        assertTrue(ring.text().none { "Den" in it || "Harbour" in it })
+    }
+
+    @Test
+    fun readsAreKeptOnlyWhenTheyFailOrTakeLong() {
+        val kept = { command: String, outcome: CallOutcome, ms: Int -> isTelling(command, outcome, ms.milliseconds) }
+        assertEquals(
+            listOf(false, true, true, true, false, false),
+            listOf(
+                kept("music/albums/get", CallOutcome.Answered, 40), kept("music/albums/get", CallOutcome.Answered, 1_200), kept("music/albums/get", CallOutcome.Refused(1), 40),
+                kept("players/cmd/pause", CallOutcome.Answered, 40), kept("time", CallOutcome.Answered, 4), kept("players/cmd/play", CallOutcome.GivenUp, 40),
+            ),
+        )
+    }
+
+    @Test
+    fun theClientTellsOfItsCallsWithoutTheirArguments() = runTest {
+        val fake = FakeMaServer()
+        fake.on("players/cmd/pause") { Reply.Fail(5, "Zoë's Den is off") }
+        val ring = ring()
+        val client = MaClient(fake, backgroundScope, watcher = DiagnosticsWatch(ring, Aliases()) { currentTime })
+        client.connect(checkNotNull(ServerAddress.parse("https://music.example.com")))
+        client.state.first { it is ConnectionState.Connected }
+        assertFailsWith<MaException> { client.call("players/cmd/pause") }
+        assertTrue(ring.text().single().startsWith("Command: players/cmd/pause refused with error 5 after "))
+    }
+}

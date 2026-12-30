@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,8 +96,11 @@ fun PointerUse(content: @Composable () -> Unit) {
     }
 }
 
+/* What is on its way out and only shows until it is gone: a key would else go into it, and lose the focus with it. */
+val LocalLeaves = compositionLocalOf { false }
+
 @Composable
-fun Modifier.focusedByKeysOnly(): Modifier = if (byTouch()) focusProperties { canFocus = false } else this
+fun Modifier.focusedByKeysOnly(): Modifier = if (byTouch() || LocalLeaves.current) focusProperties { canFocus = false } else this
 
 /* A TV Material Surface that a finger can press as well: that library's own answers only the OK key. `onHold` is for
    the finger alone; a held OK is `clickOrHold`'s. Without `pressable` a finger goes through it to what is behind. */

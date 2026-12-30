@@ -51,6 +51,7 @@ import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
@@ -273,7 +274,7 @@ fun SettingEditRow(
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open = editing) },
         )
-        if (editing) {
+        ComingRow(visible = editing) {
             Column(
                 modifier = Modifier.padding(CasaSpace.small),
                 verticalArrangement = Arrangement.spacedBy(CasaSpace.small),

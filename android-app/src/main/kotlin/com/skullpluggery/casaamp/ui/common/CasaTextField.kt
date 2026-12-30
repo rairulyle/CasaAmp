@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -119,7 +120,8 @@ fun CasaTextField(
     }
     val reportFocus = LocalTextFieldFocus.current
     DisposableEffect(reportFocus) { onDispose { reportFocus(false) } }
-    val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged {
+    val leaves = LocalLeaves.current
+    val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).then(if (leaves) Modifier.focusProperties { canFocus = false } else Modifier).onFocusChanged {
         reportFocus(it.isFocused)
         if (!it.isFocused) typing = false
     }.onPreviewKeyEvent { event ->

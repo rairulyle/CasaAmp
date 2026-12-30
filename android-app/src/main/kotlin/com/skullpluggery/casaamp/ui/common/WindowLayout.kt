@@ -63,6 +63,7 @@ private const val TRANSPORT_WIDTH = 0.21f
 /* Over and under a name, which is a link, and between the title and the names. */
 val LinkRoom = CasaSpace.focusRingWidth * 2
 val TitleGap = CasaSpace.small / 2
+private val namesApartBelow = 480.dp
 private val qualityLineLeast = 36.dp
 
 /* Between the times the speaker has its icon and its ends besides its name, of a dozen letters for a common room. The
@@ -242,12 +243,15 @@ data class WindowLayout(
     val transportButton: Dp
         get() = if (compact || artAbove) ((width - textEdges.start - textEdges.end) * TRANSPORT_WIDTH).coerceIn(transportLeast, transportMost) else transportLeast
 
-    /* Whatever the title: a line of its own over two of names, or all the lines of a long one over one of them,
-       which may reach into the gap above. */
+    /* A wide column mostly holds the artist and the album on one line; a narrow one keeps a row for each. */
+    val nameRows get() = if (columnWidth < namesApartBelow) 2 else 1
+
+    /* All the lines of a long title over the names, or in a wide column a line of its own over two of names. The first may reach
+       into the gap above. Whatever the title needs of it, what stands under it keeps its place. */
     val wordsInFull: Dp
         get() {
             val title = TrackTitleFits.maxOf { lineOf(it.style) * it.lines }
-            return maxOf(titleLine + namesLine * 2, title + namesLine - CasaSpace.small) + CasaSpace.small + qualityHeight
+            return maxOf(titleLine + namesLine * 2, title + namesLine * nameRows - CasaSpace.small) + CasaSpace.small + qualityHeight
         }
     val roomAboveTitle get() = height - edges.top - edges.bottom - wordsInFull - barAndTimes
     val roomAboveBar get() = columnRoom - barAndTimes

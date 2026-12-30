@@ -4,10 +4,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.LinkRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
+import com.skullpluggery.casaamp.ui.common.TitleGap
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
@@ -33,6 +36,10 @@ class ColumnPlanTest {
         listOf(220.dp, 260.dp, 300.dp, 345.dp, 400.dp, 500.dp, 640.dp, 800.dp).map { WindowLayout(width, it, television = false, insets = Edges(top = 24.dp)) }
     }
 
+    /* Small phones, and the cover screens of foldables: the lowest is as wide as a large phone and little over 650 dp high. */
+    private val shortPhones = listOf(320 to 568, 344 to 800, 360 to 640, 360 to 780, 360 to 840, 411 to 891, 416 to 657)
+        .flatMap { (width, height) -> listOf(1f, 1.3f).map { touched(width.dp, height.dp).at(it) } }
+
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
 
     private fun WindowLayout.at(scale: Float) = copy(fontScale = scale, textScale = SystemText(scale))
@@ -54,10 +61,10 @@ class ColumnPlanTest {
                     val words = layout.heightOf(plan.words)
                     when (plan.place) {
                         PrimaryPlace.Row -> assertTrue(words + heightUnderTheWords(plan, layout) <= layout.columnRoom + (if (look == NowPlayingLook.VINYL) layout.turntableLeaves else 0.dp) + 1.dp, said)
-                        PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(4) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
+                        PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(MOST_PILLS) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
                         PrimaryPlace.StackBeside -> {
                             val quality = if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
-                            assertTrue(maxOf(words - quality, stackHeight(4)) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
+                            assertTrue(maxOf(words - quality, layout.lowerStack - 8.dp) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
                         }
                     }
                 }
@@ -86,6 +93,29 @@ class ColumnPlanTest {
             assertTrue(words.quality && words.names, "$layout")
         }
         assertFalse(touched(823.dp, 260.dp).holdsLyricsCard)
+    }
+
+    @Test fun theArtistAndTheAlbumShareALineOnlyWhereBothFitThereWhole() {
+        assertFalse(namesInRows(listOf(100, 80), separator = 20, room = 200, free = 2))
+        assertTrue(namesInRows(listOf(100, 81), separator = 20, room = 200, free = 2))
+        assertFalse(namesInRows(listOf(100, 81), separator = 20, room = 200, free = 1), "no row is left for the second")
+        assertFalse(namesInRows(listOf(300), separator = 20, room = 200, free = 3), "one name has its row anyway")
+    }
+
+    @Test fun aSmallPhoneKeepsThreeRowsUnderAnyTitle() = shortPhones.forEach { layout ->
+        NowPlayingLook.entries.forEach { look ->
+            val plan = columnPlan(look, music, layout.withCard())
+            assertTrue(plan.words.quality && plan.words.names, "$plan $look $layout")
+            assertEquals(ColumnWords.Full, plan.words, "$look $layout")
+            assertEquals(2, layout.nameRows, "$layout")
+        }
+        val rows = (layout.lineOf(CasaType.rowTitle) + LinkRoom) * 2 + TitleGap
+        ColumnWords.Full.title.forEach { assertTrue(layout.lineOf(it.style) * it.lines + rows + layout.qualityHeight <= layout.wordsInFull + 0.5.dp, "$layout") }
+    }
+
+    @Test fun onASmallPhoneTheLyricsCardGoesBeforeTheArtwork() {
+        assertFalse(touched(320.dp, 568.dp).at(1f).holdsLyricsCard)
+        shortPhones.filter { it.artShown }.forEach { assertTrue(it.withCard().artShown, "$it") }
     }
 
     @Test fun theWordsInFullHoldALongTitleTheNamesAndTheQuality() {

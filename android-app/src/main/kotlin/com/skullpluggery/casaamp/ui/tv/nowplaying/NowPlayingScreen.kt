@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -221,9 +222,9 @@ fun NowPlayingScreen(
             /* Beside a turntable in the window's half, under the words and not over its edge. */
             val besideArt = if (look == NowPlayingLook.VINYL && layout.deckInHalf) layout.width / 2 + besideDeck else 0.dp
             speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true)
-            MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
+            MoreButton(more, DpSize(MoreSize, MoreSize), Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
-        if (lyricsStage != null && layout.lyricsCard > 0.dp) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
+        if (lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
         SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop))
         val back = listOf(more.focus)
         MoreActions(
@@ -293,9 +294,6 @@ private class TrackView(
     val volume: VolumeTarget?,
 ) {
     val seekable: Boolean = track.seekable
-
-    /* With a row under the bar the like and "more" stand beside the words, and nothing beside the quality. */
-    fun besideWords(plan: ColumnPlan): FocusRequester? = (if (buttons.like != null) buttons.likeFocus else more.focus).takeIf { plan.place == PrimaryPlace.Row }
 
     fun qualityFocus(plan: ColumnPlan): FocusRequester? = quality.focus.takeIf { plan.words.quality && quality.focusable(track) }
 
@@ -379,26 +377,29 @@ private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
                 Column(modifier = Modifier.reachingUp()) {
                     if (plan.source) Source(plan)
-                    TitleAndButtons(plan)
+                    TitleAndQuality(plan)
                 }
             }
             PrimaryPlace.Stack -> {
                 Box(modifier = free) {
                     ColumnMessage(Modifier.padding(end = PillsWidth + BesideGap))
-                    buttons.Pills(Modifier.restsWhenUnused().align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
+                    buttons.Pills(more, Modifier.restsWhenUnused().align(Alignment.BottomEnd).wrapContentHeight(Alignment.Bottom, unbounded = true))
                 }
                 Spacer(modifier = Modifier.height(stackGap))
-                MoreAndTitle(plan)
+                TitleAndQuality(plan)
             }
             PrimaryPlace.StackBeside -> {
                 Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) { ColumnMessage() }
-                        MoreAndTitle(plan, Modifier.reachingUp())
+                        Column(modifier = Modifier.reachingUp()) {
+                            if (plan.source) Source(plan)
+                            TitleAndQuality(plan)
+                        }
                     }
-                    buttons.Pills(Modifier.restsWhenUnused())
+                    buttons.Pills(more, Modifier.restsWhenUnused().reachingUp())
                 }
-                if (plan.qualityBelow) Box(modifier = Modifier.padding(start = MoreSize + BesideGap)) { ColumnQuality(plan) }
+                if (plan.qualityBelow) ColumnQuality(plan)
             }
         }
         Column(modifier = Modifier.restsWhenUnused()) { ColumnPlayback(plan) }
@@ -413,31 +414,16 @@ private fun TrackView.ColumnMessage(modifier: Modifier = Modifier) =
 private fun Modifier.reachingUp() = wrapContentHeight(Alignment.Bottom, unbounded = true)
 
 @Composable
-private fun TrackView.TitleAndButtons(plan: ColumnPlan) {
-    Row(horizontalArrangement = Arrangement.spacedBy(BesideGap)) {
-        Box(modifier = Modifier.weight(1f)) { ColumnTitle(plan) }
-        buttons.LikeAndMore(more, Modifier.restsWhenUnused().focusProperties { down = belowWords(plan) })
-    }
-    if (plan.words.quality) ColumnQuality(plan)
+private fun TrackView.TitleAndQuality(plan: ColumnPlan) {
+    ColumnTitle(plan)
+    if (plan.words.quality && !plan.qualityBelow) ColumnQuality(plan)
 }
 
 @Composable
-private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = plan.words.lines, withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, beside = besideWords(plan), below = belowWords(plan))
+private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan))
 
 @Composable
 private fun TrackView.ColumnQuality(plan: ColumnPlan) = Quality(below = barFocus.takeIf { seekable } ?: speakerFocus, alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
-
-@Composable
-private fun TrackView.MoreAndTitle(plan: ColumnPlan, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.CenterVertically) {
-        MoreButton(more, MoreSize, Modifier.restsWhenUnused().focusProperties { up = playPauseFocus })
-        Column(modifier = Modifier.weight(1f)) {
-            if (plan.source) Source(plan)
-            ColumnTitle(plan)
-            if (plan.words.quality && !plan.qualityBelow) ColumnQuality(plan)
-        }
-    }
-}
 
 @Composable
 private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
@@ -484,7 +470,7 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
             }
         },
     )
-    if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, most = plan.transport)
+    if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, more, most = plan.transport)
 }
 
 /* The speaker in the middle of the line with the times, with all that the wider of the two leaves it, or under them. */
@@ -524,9 +510,8 @@ private fun TrackView.Source(plan: ColumnPlan) {
     )
 }
 
-/* The title and the names under it share three lines. The artist and the album stand on one line; when they do not
-   fit there and the title leaves two, each takes its own, else they share the one, cut short. In a low column the
-   title keeps to one line and so do the names. */
+/* The title and, under it, the artist and the album, on one line where both fit there whole, else each on its own. In a low
+   column the title keeps to one line, and in a lower one the names share one, cut short. */
 @Composable
 private fun TrackView.Title(
     fits: List<TextFit>,
@@ -534,7 +519,6 @@ private fun TrackView.Title(
     withNames: Boolean,
     nameStyle: TextStyle,
     titleGap: Dp,
-    beside: FocusRequester?,
     below: FocusRequester,
 ) {
     /* Written while measuring and read only when Down is pressed. */
@@ -557,10 +541,7 @@ private fun TrackView.Title(
                     onClick = page?.let { { actions.openPage(it) } },
                     modifier = Modifier
                         .then(if (page == null) Modifier else Modifier.okOrLooks { actions.openPage(page) })
-                        .focusProperties {
-                            if (!(stackedNames.get() && linkBelow)) down = below
-                            if (stackedNames.get() || !linkBelow) beside?.let { right = it }
-                        },
+                        .focusProperties { if (!(stackedNames.get() && linkBelow)) down = below },
                 )
             }
         },
@@ -573,7 +554,7 @@ private fun TrackView.Title(
         val dot = measurables[1].measure(loose)
         val links = measurables.drop(2)
         val widths = links.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val stacked = widths.sum() + dot.width > lineRoom && blockLines - titleLines >= links.size
+        val stacked = namesInRows(widths, dot.width, lineRoom, free = blockLines - titleLines)
         stackedNames.set(stacked)
         val shares = if (links.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
         val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }

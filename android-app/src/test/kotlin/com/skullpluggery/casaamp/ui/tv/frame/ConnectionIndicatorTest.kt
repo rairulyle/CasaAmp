@@ -77,8 +77,8 @@ class ConnectionIndicatorTest {
         val words = layout.heightOf(plan.words)
         val high = when (plan.place) {
             PrimaryPlace.Row -> words
-            PrimaryPlace.Stack -> words + stackGap + stackHeight(music.size + 1)
-            PrimaryPlace.StackBeside -> maxOf(words, stackHeight(music.size + 1) + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp)
+            PrimaryPlace.Stack -> words + stackGap + stackHeight(music.size + 2)
+            PrimaryPlace.StackBeside -> maxOf(words, stackHeight(music.size + 2) + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp)
         }
         return layout.height - layout.edges.bottom - underWords - high
     }

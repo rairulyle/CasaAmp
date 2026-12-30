@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /* How everything in the app moves, the same on every screen and device: plain springs, times and parts of the way, which any
@@ -90,6 +91,10 @@ object CasaMotion {
     const val PAGE_TRAVEL = 0.125f
     val pageSlides: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.95f, stiffness = 246.7f, visibilityThreshold = IntOffset.VisibilityThreshold)
     val pageFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 304.6f)
+
+    /* A row that opens in its place, or comes into a list or leaves it, taking its room and giving it back in 0.36 s. It fades as
+       a page does. */
+    val rowMakesRoom: FiniteAnimationSpec<IntSize> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = IntSize.VisibilityThreshold)
 
     /* A page while effects are reduced. */
     val pageOnlyComes: FiniteAnimationSpec<Float> = tween(220, easing = LinearOutSlowInEasing)

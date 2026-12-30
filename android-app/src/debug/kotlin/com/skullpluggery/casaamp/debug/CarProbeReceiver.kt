@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.debug
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -15,6 +16,7 @@ private val log = playbackLog("CarProbe")
 
 /* Browses, searches and plays through the media session as Android Auto does, with the platform's own browser, and logs what
    comes back (docs/android-auto.md). */
+@SuppressLint("StaticFieldLeak") // It keeps the application's own context.
 class CarProbeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext

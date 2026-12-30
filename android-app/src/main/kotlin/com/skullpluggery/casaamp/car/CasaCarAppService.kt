@@ -6,6 +6,7 @@
  */
 package com.skullpluggery.casaamp.car
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -28,6 +29,7 @@ import org.koin.android.ext.android.get
 /* CasaAmp's own screens in a car whose Android Auto knows the media templates; any other lists the browse tree of the media
    session instead. */
 class CasaCarAppService : CarAppService() {
+    @SuppressLint("PrivateResource") // Google's own list of hosts, for apps to use as it is.
     override fun createHostValidator(): HostValidator =
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             HostValidator.ALLOW_ALL_HOSTS_VALIDATOR

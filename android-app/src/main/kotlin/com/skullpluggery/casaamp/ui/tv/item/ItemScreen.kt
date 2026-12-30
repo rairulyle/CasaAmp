@@ -593,7 +593,7 @@ private fun Header(
                 modifier = Modifier.heightIn(min = with(LocalDensity.current) { CasaType.badge.lineHeight.toDp() }),
             )
             Spacer(modifier = Modifier.height(CasaSpace.small))
-            FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text)
+            FittedText(text = header.name, fits = HeroNameFits, color = CasaTheme.colors.text, explicit = header.isExplicit)
             /* As tall as the artist's name with its ring, so the title does not move when the line comes. */
             val lineHeight = with(LocalDensity.current) { CasaType.body.lineHeight.toDp() } + CasaSpace.focusRingWidth * 2
             Row(modifier = Modifier.padding(top = CasaSpace.small).heightIn(min = lineHeight), verticalAlignment = Alignment.CenterVertically) {

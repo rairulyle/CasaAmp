@@ -454,6 +454,7 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, 
                 Placement.Upcoming -> CasaTheme.colors.text
             },
             detailsColor = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
+            explicit = item.mediaItem?.isExplicit == true,
             mark = mark?.let { { PartyLabel(it) } },
         )
         if (placement == Placement.Current) {

@@ -89,6 +89,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
             details = secondLine,
             modifier = Modifier.weight(1f),
             titleColor = if (playing) CasaTheme.colors.accent else CasaTheme.colors.text,
+            explicit = track.isExplicit,
         )
         if (playing) PlayingMark()
         if (track.duration > 0) {

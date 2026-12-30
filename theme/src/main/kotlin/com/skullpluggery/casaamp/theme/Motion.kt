@@ -34,6 +34,18 @@ object CasaMotion {
     fun <T> markLeads(): AnimationSpec<T> = spring(dampingRatio = 0.93f, stiffness = 560f)
     fun <T> markTrails(): AnimationSpec<T> = spring(dampingRatio = 0.95f, stiffness = 270f)
 
+    /* Now playing opens out of the compact player and goes back into it in 0.46 s. Let go by a finger it is as quick as the
+       finger was, within these bounds, in radians a second. It opens or closes once pulled this far, or let go this fast. */
+    const val SHEET_PACE = 13.66f
+    const val SHEET_FASTEST_PACE = 42f
+    val sheetTravel = 36.dp
+    val sheetFling = 300.dp
+    fun sheetSettles(pace: Float): AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = pace * pace, visibilityThreshold = 0.0005f)
+
+    /* How far open now playing is when the compact player's words are gone, and when now playing has come in whole. */
+    const val COMPACT_GONE_BY = 0.15f
+    const val PLAYER_THERE_BY = 0.35f
+
     const val PRESSED_SCALE = 0.86f
     fun <T> press(): AnimationSpec<T> = spring(dampingRatio = 0.54f, stiffness = 720f)
 

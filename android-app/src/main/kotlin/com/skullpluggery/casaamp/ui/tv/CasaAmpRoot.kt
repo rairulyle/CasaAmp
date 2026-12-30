@@ -356,6 +356,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     /* The page in front, or right under now playing. */
     val page = pages.lastOrNull()
     val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying)
+    frame.playerSheet = sheet
     val touch = byTouch()
     LaunchedEffect(top, page) {
         onTop(top)
@@ -516,7 +517,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
-            PlayerSheetHost(sheet, panelOpen = { panel != null }, player)
+            PlayerSheetHost(sheet, panelOpen = { panel != null }, look = preferences.nowPlayingLook.collectAsStateWithLifecycle().value, player)
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,

@@ -78,10 +78,10 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the turntable's arm | moved across the record it seeks, once, when it is let go; pulled along, held or tapped it is as the rest of the artwork |
 | the volume beside the speaker's name | drags the level as in the speakers' panel, at most 15 up in one drag; its glyph mutes |
 | Home's hero | swiped, turns its pages; opens now playing, or the item it shows; its button plays and pauses |
-| the compact player | opens now playing, also pulled up; pulled to a side, it goes to the next or the previous song; its buttons play, pause and go to the next song |
+| the compact player | opens now playing, which grows out of it; pulled up from the bottom of the window, that follows the finger; pulled to a side, it goes to the next or the previous song; its buttons play, pause and go to the next song |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
-| now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
+| now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes, into the compact player where the page shows one at the bottom, else down the window; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 

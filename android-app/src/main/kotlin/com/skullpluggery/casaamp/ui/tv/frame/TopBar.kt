@@ -99,6 +99,8 @@ class FrameState {
     /* Whether the lyrics cover now playing. */
     var lyricsOpen by mutableStateOf(false)
         internal set
+    /* Set by the root, for the compact player to grow into. */
+    internal var playerSheet: PlayerSheet? = null
     internal var risingPlayer by mutableStateOf<State<Float>?>(null)
 
     /* How far the compact player at the bottom is in its place, from 0 to 1. */

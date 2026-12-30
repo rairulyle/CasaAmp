@@ -24,15 +24,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -96,15 +100,17 @@ private val artSize = 44.dp
 private val artInset = (BarItemHeight - artSize) / 2
 
 /* The cover's corner runs parallel to the player's. */
-private val playerShape = RoundedCornerShape(22.dp)
-private val artShape = RoundedCornerShape(22.dp - artInset)
+internal val compactCorner = 22.dp
+internal val coverCorner = compactCorner - artInset
+private val playerShape = RoundedCornerShape(compactCorner)
+private val artShape = RoundedCornerShape(coverCorner)
 
 /* A finger needs more of a button than a focus ring does, and a TV's player has less room. */
 private val WindowLayout.playerButton: Dp get() = if (television) 40.dp else TouchTarget
 
 /* The line keeps clear of the rounded corners. It lies on the lower edge, where large text just leaves it room, and with a
    remote inside the focus ring, which would cover it there. */
-private val lineEnds = 22.dp
+private val lineEnds = compactCorner
 private val lineRise = CasaSpace.hairline
 private val lineRiseInRing = CasaSpace.focusRingWidth
 private val stateIconSize = 24.dp
@@ -142,8 +148,10 @@ fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, si
     val fit = miniPlayerFit(layout)
     val songs = rememberSongPull(track, onNext = { onPress(BarItem.Next) }, onPrevious = onPrevious)
     var timesFocused by remember { mutableIntStateOf(0) }
+    val sheet = LocalFrame.current.playerSheet
+    var cover by remember { mutableStateOf(Rect.Zero) }
     ArtworkColors(track.artUrl(ArtSize.S80)) {
-        Box(modifier = modifier.height(fit.height).pulledBy(songs, onOpen = { onPress(BarItem.Player) })) {
+        Box(modifier = modifier.height(fit.height).growsIntoPlayer(sheet, track, CasaTheme.colors.overArtCurrent, cover).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
             CasaSurface(
                 onClick = { onPress(BarItem.Player) },
                 modifier = wiring(BarItem.Player).onFocusChanged { if (it.isFocused) timesFocused++ }.matchParentSize().testTag(MINI_PLAYER_TAG),
@@ -166,7 +174,7 @@ fun MiniPlayer(track: NowPlaying, position: () -> Double, tier: QualityTier?, si
                     horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize), shape = artShape)
+                    Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = artShape)
                     Column(modifier = Modifier.weight(1f)) {
                         MarqueeText(text = track.title, style = CasaType.body, group = marquee)
                         if (fit.details) Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {

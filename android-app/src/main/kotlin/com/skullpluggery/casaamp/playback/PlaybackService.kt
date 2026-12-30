@@ -128,6 +128,7 @@ class PlaybackService : MediaLibraryService() {
         val player = MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked)
         val callback = CarSessionCallback(this, car, CarTree(this) { maSession.state.value.baseUrl }, carConnected.connected, { toggleLike(like) }, mainScope)
         val built = MediaLibrarySession.Builder(this, player, callback)
+            .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )

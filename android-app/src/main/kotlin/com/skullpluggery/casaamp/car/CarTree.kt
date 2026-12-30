@@ -73,14 +73,16 @@ internal class CarTree(private val context: Context, private val baseUrl: () -> 
 
     fun itemOf(node: CarNode): MediaItem = item(node, context.nameOf(node), iconOf(node)?.let(::resource))
 
-    fun itemOf(item: CarItem): MediaItem = item(
+    fun itemsOf(items: List<CarItem>): List<MediaItem> = context.blocksOf(items).flatMap { block -> block.items.map { itemOf(it, block.heading, block.tiles) } }
+
+    private fun itemOf(item: CarItem, heading: String?, tile: Boolean): MediaItem = item(
         node = item.node,
         title = context.nameOf(item),
         art = iconOf(item.node)?.let(::resource) ?: artworkUrl(baseUrl(), item.image, ArtSize.S512)?.let { CarArtProvider.uriOf(context, it) },
         subtitle = item.subtitle,
         extras = Bundle().apply {
-            item.section?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, context.nameOf(it)) }
-            putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, styleOf(item))
+            if (heading != null) putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, heading)
+            putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, styleOf(item, tile))
         },
     )
 
@@ -88,8 +90,8 @@ internal class CarTree(private val context: Context, private val baseUrl: () -> 
     fun retryItem(node: CarNode, trouble: CarTrouble): MediaItem =
         item(node, context.getString(trouble.message), resource(R.drawable.ic_car_alert), context.getString(R.string.car_try_again))
 
-    private fun styleOf(item: CarItem) = when {
-        item.isTile -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
+    private fun styleOf(item: CarItem, tile: Boolean) = when {
+        tile -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
         iconOf(item.node) != null -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_CATEGORY_LIST_ITEM
         else -> MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
     }

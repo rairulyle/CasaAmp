@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -88,9 +90,11 @@ import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -839,11 +843,12 @@ internal fun Modifier.dragsLevel(level: Int?, wholeRange: Dp = Dp.Unspecified, o
 
 @Composable
 internal fun LevelBar(level: Int?, muted: Boolean, modifier: Modifier = Modifier, height: Dp = levelTrackHeight) {
+    val filled by animateFloatAsState(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f), if (LocalEffects.current.motion) CasaMotion.switchMoves else snap(), label = "level")
     Box(modifier = modifier.height(height).background(CasaTheme.colors.track, CasaTheme.shapes.pill)) {
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(((level ?: 0) / MAX_VOLUME).coerceIn(0f, 1f))
+                .fillMaxWidth(filled)
                 .background(if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.text, CasaTheme.shapes.pill),
         )
     }

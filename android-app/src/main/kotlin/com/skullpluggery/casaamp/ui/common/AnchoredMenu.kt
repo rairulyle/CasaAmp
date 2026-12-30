@@ -6,7 +6,9 @@ import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -326,11 +328,12 @@ fun <T> ChoiceRows(options: List<T>, current: T, label: @Composable (T) -> Strin
 
 @Composable
 fun ChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, endIcon: @Composable () -> Unit = {}) {
-    MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, chosen = chosen, endIcon = endIcon) {
+    val lit by animateFloatAsState(if (chosen) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "choice")
+    MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, lit = lit, endIcon = endIcon) {
         CasaIcon(
             icon = AppIcons.Check,
             contentDescription = null,
-            modifier = Modifier.size(checkSize).alpha(if (chosen) 1f else 0f),
+            modifier = Modifier.size(checkSize).alpha(lit),
         )
     }
 }
@@ -358,13 +361,13 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 )
 
 @Composable
-fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, textColor: Color = Color.Unspecified, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
+fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, lit: Float = 0f, textColor: Color = Color.Unspecified, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
     val height = LocalWindowLayout.current.menuRowHeight
     CasaSurface(
         onClick = onClick,
         modifier = modifier.settles().fillMaxWidth().height(height),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-        colors = CasaFocus.colors(container = if (chosen) CasaTheme.colors.fill else Color.Transparent),
+        colors = CasaFocus.colors(container = CasaTheme.colors.fill.let { it.copy(alpha = it.alpha * lit) }),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {

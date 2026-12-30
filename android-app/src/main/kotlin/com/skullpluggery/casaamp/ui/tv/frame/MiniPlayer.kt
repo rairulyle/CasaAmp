@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +66,7 @@ import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.session.speakerAwaited
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.BarInset
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -100,9 +100,7 @@ private val lineMargin = 10.dp
 internal val MiniPlayerWidth = 240.dp
 internal val MiniPlayerMostWidth = 340.dp
 private val playerStops = setOf(BarItem.Player, BarItem.PlayPause, BarItem.Next)
-private val artSize = BarHeight - barInset * 2
-internal val coverCorner = 8.75.dp
-private val artShape = RoundedCornerShape(coverCorner)
+private val artSize = BarHeight - BarInset * 2
 private val wordsAfterCover = 12.dp
 private val wordsBeforeButtons = 10.dp
 
@@ -170,9 +168,9 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
         CasaSurface(
             onClick = { onPress(BarItem.Player) },
             modifier = wiring(BarItem.Player).onFocusChanged { if (it.isFocused) timesFocused++ }.matchParentSize().testTag(MINI_PLAYER_TAG),
-            shape = ClickableSurfaceDefaults.shape(CircleShape),
+            shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.bar),
             colors = CasaFocus.overArt(Color.Transparent),
-            border = CasaFocus.border(CircleShape),
+            border = CasaFocus.border(CasaTheme.shapes.bar),
             /* It would grow away from the buttons that lie on it. */
             scale = CasaFocus.still,
         ) {
@@ -180,7 +178,7 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
             Row(
                 modifier = Modifier
                     .height(fit.height)
-                    .padding(start = barInset, end = barInset + buttons + wordsBeforeButtons)
+                    .padding(start = BarInset, end = BarInset + buttons + wordsBeforeButtons)
                     .clipToBounds()
                     .graphicsLayer {
                         translationX = songs.shift
@@ -189,7 +187,7 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
                 horizontalArrangement = Arrangement.spacedBy(wordsAfterCover),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = artShape)
+                Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = CasaTheme.shapes.inBar)
                 Column(modifier = Modifier.weight(1f)) {
                     MarqueeText(text = track.title, style = titleStyle, group = marquee)
                     if (fit.details) {
@@ -197,10 +195,10 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
                     }
                 }
             }
-            PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = barInset + artSize + wordsAfterCover, end = barInset + buttons + wordsBeforeButtons, bottom = barInset))
+            PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = BarInset + artSize + wordsAfterCover, end = BarInset + buttons + wordsBeforeButtons, bottom = BarInset))
         }
         /* A surface with focus comes before what lies on it. */
-        Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = barInset).width(buttons)) {
+        Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = BarInset).width(buttons)) {
             val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
             if (showsPrevious) PlayerButton(AppIcons.Previous, skipIconSize, stringResource(R.string.action_previous), facts.onPrevious, Modifier.focusProperties { canFocus = false })
             PlayerButton(icon, playIconSize, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
@@ -230,9 +228,9 @@ private fun PlayerButton(icon: AppIcon, iconSize: Dp, label: String, onClick: ()
         onClick = onClick,
         interactions = interactions,
         modifier = modifier.size(playerButton),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.inBar),
         colors = CasaFocus.colors(container = Color.Transparent),
-        border = CasaFocus.border(CircleShape),
+        border = CasaFocus.border(CasaTheme.shapes.inBar),
         scale = CasaFocus.still,
     ) {
         CasaIcon(

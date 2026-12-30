@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -40,6 +40,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.BarInset
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -68,10 +69,10 @@ internal fun titleOf(section: Destination): Int = places.firstOrNull { it.destin
 internal val DestinationGap = CasaSpace.small / 2
 private val iconSize = 24.dp
 internal val DestinationWidth = 60.dp
-private val destinationHeight = BarHeight - barInset * 2
+private val destinationHeight = BarHeight - BarInset * 2
 
 /* Of all of them in the one bar, with what the bar leaves around them. */
-internal val DestinationsWidth = DestinationWidth * places.size + DestinationGap * (places.size - 1) + barInset * 2
+internal val DestinationsWidth = DestinationWidth * places.size + DestinationGap * (places.size - 1) + BarInset * 2
 
 /* How strong the icon of a destination is that is not the current one. */
 private const val UNLIT = 0.7f
@@ -89,7 +90,8 @@ fun Destinations(section: Destination, items: List<BarItem>, onPress: (BarItem) 
     val place = mark.places[current]
     LaunchedEffect(current, place, motion) { mark.goTo(current, place, motion) }
     val color = CasaTheme.colors.barMark
-    Row(modifier = modifier.drawBehind { mark.draw(this, color) }, horizontalArrangement = Arrangement.spacedBy(DestinationGap)) {
+    val shape = CasaTheme.shapes.inBar
+    Row(modifier = modifier.drawBehind { mark.draw(this, color, shape) }, horizontalArrangement = Arrangement.spacedBy(DestinationGap)) {
         places.filter { it.item in items }.forEach { place ->
             DestinationItem(
                 place = place,
@@ -115,9 +117,9 @@ private fun DestinationItem(place: Place, current: Boolean, onClick: () -> Unit,
             selected = current
             contentDescription = label
         },
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.inBar),
         colors = CasaFocus.overArt(resting = Color.Transparent),
-        border = CasaFocus.border(CircleShape),
+        border = CasaFocus.border(CasaTheme.shapes.inBar),
         scale = CasaFocus.still,
     ) {
         CasaIcon(place.icon, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer { alpha = UNLIT * (1f - lit) })
@@ -151,8 +153,9 @@ private class CurrentMark {
         }
     }
 
-    fun draw(scope: DrawScope, color: Color) {
+    fun draw(scope: DrawScope, color: Color, shape: RoundedCornerShape) {
         val at = row ?: return
-        with(scope) { drawRoundRect(color, Offset(start.value, at.top), Size(end.value - start.value, at.height), CornerRadius(at.height / 2)) }
+        val size = Size(end.value - start.value, at.height)
+        with(scope) { drawRoundRect(color, Offset(start.value, at.top), size, CornerRadius(shape.topStart.toPx(size, this))) }
     }
 }

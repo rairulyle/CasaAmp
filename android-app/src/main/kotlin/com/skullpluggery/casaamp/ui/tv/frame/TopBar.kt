@@ -65,6 +65,7 @@ import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.BarInset
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -252,7 +253,7 @@ private fun JoinedBar(facts: BarFacts, frame: FrameState, wiring: (BarItem) -> M
     Layout(
         modifier = Modifier.barSurface(),
         content = {
-            Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.padding(barInset))
+            Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.padding(BarInset))
             if (track != null && player) {
                 MiniPlayer(facts, track, frame, wiring, Modifier.graphicsLayer { alpha = ((joined - CasaMotion.JOINS_FROM) / (1f - CasaMotion.JOINS_FROM)).coerceIn(0f, 1f) })
             }
@@ -367,7 +368,7 @@ internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.tra
                 MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = (layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp)).fillMaxWidth().barSurface())
             }
         }
-        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().barSurface().padding(barInset))
+        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().barSurface().padding(BarInset))
     }
 }
 

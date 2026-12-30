@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.theme.BarInset
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.SystemText
@@ -28,7 +29,7 @@ class BarFontTest {
 
     @Test fun theLineUnderTheWordsIsClearOfThem() = listOf(phone, television).flatMap { window -> scales.map { window.at(it) } }.forEach { layout ->
         val fit = miniPlayerFit(layout)
-        val line = fit.height - barInset - PlayedLineHeight
+        val line = fit.height - BarInset - PlayedLineHeight
         assertTrue((fit.height + wordsHeight(layout, fit.details)) / 2 <= line + 0.01f.dp, "$fit at ${layout.fontScale}")
     }
 

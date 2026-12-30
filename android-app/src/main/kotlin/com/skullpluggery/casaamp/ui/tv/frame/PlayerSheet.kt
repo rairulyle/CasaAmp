@@ -211,6 +211,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, look: NowPlayi
     if (sheet.gone) return
     val cover = playersCover(look)
     val outline = CasaTheme.colors.outline
+    val bar = CasaTheme.shapes.bar
     CompositionLocalProvider(LocalPlayerSheet provides sheet) {
         Box(
             modifier = Modifier
@@ -218,7 +219,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, look: NowPlayi
                 .graphicsLayer {
                     sheet.from?.let { from ->
                         if (sheet.offset > 0f) {
-                            shape = grownShape(from, size, 1f - sheet.offset, from.height / 2)
+                            shape = grownShape(from, size, 1f - sheet.offset, bar.topStart.toPx(from.size, this))
                             clip = true
                         }
                         return@graphicsLayer

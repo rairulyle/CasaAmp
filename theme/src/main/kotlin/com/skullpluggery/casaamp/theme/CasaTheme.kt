@@ -9,6 +9,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.ThemeColors
@@ -23,16 +24,27 @@ class CasaShapes internal constructor(
     val art: RoundedCornerShape,
     val panel: RoundedCornerShape,
     val pill: RoundedCornerShape,
+    val bar: RoundedCornerShape,
+    val inBar: RoundedCornerShape,
 )
 
+/* What the bars keep free around what stands in them. */
+val BarInset = CasaSpace.small
+
+/* The corner of what stands `inset` inside a corner of `outer`, so that the two curves run parallel. */
+internal fun nestedCorner(outer: Dp, inset: Dp): Dp = (outer - inset).coerceAtLeast(0.dp)
+
 /* `thumb` is for the small artwork inside a row or the compact player: half the row's corner, so the two curves run
-   parallel, and a cover that small keeps its corners. */
+   parallel, and a cover that small keeps its corners. The bars have the corner of every card and panel row; `inBar` is for
+   what stands in them, the cover too, whose corner is never larger than a row's. */
 internal fun casaShapes(shapes: ThemeShapes) = CasaShapes(
     card = RoundedCornerShape(shapes.cardDp.dp),
     thumb = RoundedCornerShape((shapes.cardDp / 2).dp),
     art = RoundedCornerShape(shapes.artDp.dp),
     panel = RoundedCornerShape(topStart = shapes.panelDp.dp, bottomStart = shapes.panelDp.dp),
     pill = CircleShape,
+    bar = RoundedCornerShape(shapes.cardDp.dp),
+    inBar = RoundedCornerShape(minOf(nestedCorner(shapes.cardDp.dp, BarInset), (shapes.cardDp / 2).dp)),
 )
 
 @Immutable

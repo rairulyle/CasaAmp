@@ -21,9 +21,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.VolumeKey
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.di.speakerSettings
@@ -31,7 +33,6 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
-import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
 import com.skullpluggery.casaamp.ui.tv.nowplaying.asksForNowPlaying
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
     private val searches: SearchRequests by inject()
     private val nowPlayingRequests: NowPlayingRequests by inject()
     private val volumeKeys: VolumeKeys by inject()
+    private val controlsRest: ControlsRest by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -121,6 +123,8 @@ class MainActivity : ComponentActivity() {
     /* A public method of Activity; only androidx's own override of it is marked as restricted. */
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        /* These keys never reach the player's own handling, and are a use of it all the same. */
+        if (event.action == KeyEvent.ACTION_DOWN && (event.keyCode in volumeKeyOf || event.keyCode in mediaSessionKeys)) controlsRest.used()
         if (volumeKeyOf[event.keyCode]?.let { takes(it, event) } == true) return true
         if (event.keyCode !in mediaSessionKeys) return super.dispatchKeyEvent(event)
         val action = mediaActions[event.keyCode]

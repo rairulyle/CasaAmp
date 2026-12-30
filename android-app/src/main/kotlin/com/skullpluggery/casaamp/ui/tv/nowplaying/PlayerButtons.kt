@@ -193,13 +193,7 @@ private fun PlayerButtonState.ActionButton(action: PlayerAction, size: DpSize, i
     TouchButton(
         icon = icon,
         label = stringResource(label),
-        onClick = when (action) {
-            PlayerAction.PREVIOUS -> actions.previous
-            PlayerAction.SKIP_BACK -> ({ actions.skip(-track.skipSeconds) })
-            PlayerAction.PLAY_PAUSE -> actions.playPause
-            PlayerAction.SKIP_FORWARD -> ({ actions.skip(track.skipSeconds) })
-            PlayerAction.NEXT -> actions.next
-        },
+        onClick = { actions.act(action, track) },
         size = size,
         iconSize = iconSize,
         container = container,

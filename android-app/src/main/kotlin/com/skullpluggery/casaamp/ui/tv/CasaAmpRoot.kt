@@ -1086,7 +1086,13 @@ private fun NowPlayingRoute(
         LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
     }
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
-    RestingControls(playing = nowPlaying?.showsPlaying == true, panelOpen = panelOpen) { LookPicker(
+    RestingControls(
+        rest = koinInject(),
+        playing = nowPlaying?.showsPlaying == true,
+        canSeek = nowPlaying?.seekable == true,
+        panelOpen = panelOpen,
+        onKey = { actions.act(it, nowPlaying) },
+    ) { LookPicker(
         look = look,
         hasTrack = nowPlaying?.hasTrack == true,
         panelOpen = panelOpen,

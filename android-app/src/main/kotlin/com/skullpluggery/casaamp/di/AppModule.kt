@@ -8,6 +8,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
@@ -23,6 +24,7 @@ import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.lyrics.LyricsRepository
 import com.skullpluggery.casaamp.core.party.PartyRepository
+import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.Glances
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
@@ -31,10 +33,10 @@ import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.server.confirmServer
 import com.skullpluggery.casaamp.core.server.discoveryHttpClient
 import com.skullpluggery.casaamp.core.server.serverInfo
-import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SessionStore
@@ -42,28 +44,27 @@ import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
+import com.skullpluggery.casaamp.core.tags.TagTaps
 import com.skullpluggery.casaamp.core.tls.ServerTls
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
+import com.skullpluggery.casaamp.playback.DefaultNetworkCost
+import com.skullpluggery.casaamp.playback.GainVolumeControl
+import com.skullpluggery.casaamp.playback.LocalSpeaker
+import com.skullpluggery.casaamp.playback.OutputDetector
+import com.skullpluggery.casaamp.playback.OwnPlayback
+import com.skullpluggery.casaamp.playback.PlaybackService
+import com.skullpluggery.casaamp.playback.PresenceDriver
+import com.skullpluggery.casaamp.playback.QualityProbe
+import com.skullpluggery.casaamp.playback.outputDetector
+import com.skullpluggery.casaamp.playback.playbackLog
+import com.skullpluggery.casaamp.playback.saveSpeakerName
+import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
+import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.signin.AndroidClientKeys
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.DeviceSignInServer
 import com.skullpluggery.casaamp.signin.DeviceSignInTexts
 import com.skullpluggery.casaamp.signin.lanAddress
-import com.skullpluggery.casaamp.playback.GainVolumeControl
-import com.skullpluggery.casaamp.core.tags.TagTaps
-import com.skullpluggery.casaamp.playback.LocalSpeaker
-import com.skullpluggery.casaamp.playback.DefaultNetworkCost
-import com.skullpluggery.casaamp.playback.OutputDetector
-import com.skullpluggery.casaamp.playback.outputDetector
-import com.skullpluggery.casaamp.playback.OwnPlayback
-import com.skullpluggery.casaamp.playback.PlaybackService
-import com.skullpluggery.casaamp.playback.PresenceDriver
-import com.skullpluggery.casaamp.playback.QualityProbe
-import com.skullpluggery.casaamp.playback.playbackLog
-import com.skullpluggery.casaamp.playback.saveSpeakerName
-import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
-import com.skullpluggery.casaamp.playback.speakerName
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.BrowseViewModel
@@ -88,6 +89,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
 import io.music_assistant.sendspin.android.AndroidDecoderFactory
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -104,8 +107,6 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
-import java.util.TimeZone
-import java.util.concurrent.TimeUnit
 
 private val sendspinHttp = named("sendspin")
 private val discoveryHttp = named("discovery")
@@ -267,6 +268,7 @@ val appModule = module {
     single { Glances(get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
     single { PlaybackWidgets(androidContext(), get<Glances>().current, get()) }
     single { NowPlayingRequests() }
+    single { ControlsRest() }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }
     single(discoveryHttp) {

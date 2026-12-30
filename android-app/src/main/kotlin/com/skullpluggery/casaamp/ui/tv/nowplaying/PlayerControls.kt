@@ -38,9 +38,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.skullpluggery.casaamp.core.playback.ControlsRest
+import com.skullpluggery.casaamp.core.playback.PlayerAction
+import com.skullpluggery.casaamp.core.playback.RemoteKey
+import com.skullpluggery.casaamp.core.playback.actionWhileResting
 import com.skullpluggery.casaamp.core.playback.controlsMayRest
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import kotlinx.coroutines.flow.first
 
@@ -51,24 +55,26 @@ private const val GO_MILLIS = 600
 private const val FRAMES_BEFORE_FOCUS = 2
 private const val FRAMES_FOR_FOCUS = 60
 
-private val revealOnlyKeys = setOf(
-    Key.DirectionUp,
-    Key.DirectionDown,
-    Key.DirectionLeft,
-    Key.DirectionRight,
-    Key.DirectionCenter,
-    Key.Enter,
-    Key.NumPadEnter,
+private const val HELD_SKIP_MILLIS = 300L
+
+private val remoteKeys = mapOf(
+    Key.DirectionUp to RemoteKey.UP,
+    Key.DirectionDown to RemoteKey.DOWN,
+    Key.DirectionLeft to RemoteKey.LEFT,
+    Key.DirectionRight to RemoteKey.RIGHT,
+    Key.DirectionCenter to RemoteKey.CENTER,
+    Key.Enter to RemoteKey.CENTER,
+    Key.NumPadEnter to RemoteKey.CENTER,
 )
 
 /* Now playing's controls, which rest while no one uses them (`ControlsRest`). The key or the finger that brings them back
-   does nothing else to them. */
+   does nothing else to them; what the key does to the music is `actionWhileResting`'s. */
 @Stable
 internal class PlayerControls(private val rest: ControlsRest, shown: State<Boolean>) {
     val shown by shown
     private var uses by mutableIntStateOf(0)
     val inUse: Boolean get() = uses > 0
-    private val swallowed = mutableSetOf<Key>()
+    private val held = mutableMapOf<Key, PlayerAction?>()
 
     /* The finger that brought them back is still down. */
     var bringsBack = false
@@ -83,11 +89,19 @@ internal class PlayerControls(private val rest: ControlsRest, shown: State<Boole
         if (rest.used()) bringsBack = down else if (!down) bringsBack = false
     }
 
-    /* Whether the key only brought them back. Back and a remote's play key always do what they say. */
-    fun takes(key: Key, down: Boolean): Boolean {
-        if (!down) return swallowed.remove(key)
+    /* Whether the key is not for what has the focus, up to its release. Held, it goes on seeking each time `again` says so.
+       Back is always for the layers. */
+    fun takes(key: Key, down: Boolean, again: Boolean, canSeek: Boolean, act: (PlayerAction) -> Unit): Boolean {
+        val remote = remoteKeys[key]
+        if (!down) return (key in held).also { held -= key }
         val gone = rest.used()
-        return key in swallowed || gone && key in revealOnlyKeys && swallowed.add(key)
+        if (key in held) {
+            held[key]?.takeIf { again && it != PlayerAction.PLAY_PAUSE }?.let(act)
+            return true
+        }
+        if (!gone || remote == null) return false
+        held[key] = actionWhileResting(remote, canSeek).also { it?.let(act) }
+        return true
     }
 }
 
@@ -96,12 +110,12 @@ internal val LocalPlayerControls = staticCompositionLocalOf<PlayerControls?> { n
 
 /* Around now playing and all that opens over it: notes every use, and lets the controls rest. */
 @Composable
-fun RestingControls(playing: Boolean, panelOpen: Boolean, content: @Composable () -> Unit) {
-    val rest = remember { ControlsRest() }
+fun RestingControls(rest: ControlsRest, playing: Boolean, canSeek: Boolean, panelOpen: Boolean, onKey: (PlayerAction) -> Unit, content: @Composable () -> Unit) {
     val shown = rest.shown.collectAsState()
     val controls = remember { PlayerControls(rest, shown) }
     val plays by rememberUpdatedState(playing)
     val panel by rememberUpdatedState(panelOpen)
+    val throttle = rememberKeyThrottle(HELD_SKIP_MILLIS)
     val explored by rememberExploredByTouch()
     LaunchedEffect(rest) { rest.watch(snapshotFlow { controlsMayRest(plays, inUse = panel || controls.inUse, exploredByTouch = explored) }) }
     CompositionLocalProvider(LocalPlayerControls provides controls) {
@@ -113,7 +127,7 @@ fun RestingControls(playing: Boolean, panelOpen: Boolean, content: @Composable (
                         while (true) controls.touched(down = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed })
                     }
                 }
-                .onPreviewKeyEvent { controls.takes(it.key, down = it.type == KeyEventType.KeyDown) },
+                .onPreviewKeyEvent { controls.takes(it.key, down = it.type == KeyEventType.KeyDown, again = throttle.accepts(it), canSeek, onKey) },
         ) { content() }
     }
 }

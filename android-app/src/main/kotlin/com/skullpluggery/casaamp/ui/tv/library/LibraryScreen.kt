@@ -182,7 +182,7 @@ fun LibraryScreen(
     onSort: (SortOrder) -> Unit,
     onSource: (String?) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
-    onJump: (LetterStart) -> Int?,
+    onJump: (LetterStart) -> MediaItem?,
     onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: MediaActions,
@@ -278,14 +278,14 @@ fun LibraryScreen(
                         leavesList = null
                         val item = onJump(start)
                         picked = LetterPicked(item, tab.load)
-                        if (item != null) scope.launch { indexed.shown?.show(item) }
+                        if (item != null) scope.launch { indexed.shown?.show(item.uri) }
                     },
                     onOpen = {
                         val last = picked
                         when {
                             last == null -> contentFocus.tryRequestFocus()
                             last.item == null -> leavesList = last.load
-                            else -> indexed.shown?.focus(last.item)
+                            indexed.shown?.focus(last.item.uri) != true -> contentFocus.tryRequestFocus()
                         }
                     },
                     modifier = Modifier
@@ -310,19 +310,19 @@ fun LibraryScreen(
 }
 
 /* The item a picked letter led to, or null where the list numbered `load` gives way to one that opens there. */
-private class LetterPicked(val item: Int?, val load: Int)
+private class LetterPicked(val item: MediaItem?, val load: Int)
 
 /* What the index bar does with the list beside it, which is another one after a letter that was not loaded. */
 @Stable
 internal class IndexedList {
     var shown by mutableStateOf<Shown?>(null)
 
-    /* `first` are the places in the whole list of the first row on screen; `show` and `focus` take a loaded item's index. */
-    class Shown(val first: () -> IntRange, val show: suspend (Int) -> Unit, val focus: (Int) -> Unit)
+    /* `first` are the places in the whole list of the first row on screen; `show` and `focus` take a loaded item's uri. */
+    class Shown(val first: () -> IntRange, val show: suspend (String) -> Unit, val focus: (String) -> Boolean)
 }
 
 @Composable
-private fun ReportIndexed(to: IndexedList?, first: () -> IntRange, show: suspend (Int) -> Unit, focus: (Int) -> Unit) {
+private fun ReportIndexed(to: IndexedList?, first: () -> IntRange, show: suspend (String) -> Unit, focus: (String) -> Boolean) {
     if (to == null) return
     val latest by rememberUpdatedState(Triple(first, show, focus))
     DisposableEffect(to) {
@@ -484,6 +484,10 @@ internal class PagedItems(
 
     fun focus(index: Int) = focusOf(page.items[index]).tryRequestFocus()
 
+    fun focus(uri: String): Boolean = page.items.firstOrNull { it.uri == uri }?.let { focusOf(it).tryRequestFocus() } == true
+
+    fun indexOf(uri: String): Int = page.items.indexOfFirst { it.uri == uri }.coerceAtLeast(0)
+
     /* Whether focus stays where it is past the loaded rows: it leaves at the list's real first row, and goes to a Retry. */
     fun stopsAtEnd(up: Boolean): Boolean {
         if (!up && page.failed) retryMoreFocus.tryRequestFocus()
@@ -622,8 +626,8 @@ internal fun CardGrid(
     ReportIndexed(
         to = indexed,
         first = { (page.start + (state.firstVisibleItemIndex - inFront).coerceAtLeast(0)).let { it..<it + columns } },
-        show = { state.scrollToItem((it - shownFrom).coerceAtLeast(0) + inFront) },
-        focus = { paged.focus((it - shownFrom).coerceAtLeast(0)) },
+        show = { state.scrollToItem(paged.indexOf(it) + inFront) },
+        focus = paged::focus,
     )
     AlignedScrolling(state, pinned = true) { room ->
         LazyVerticalGrid(
@@ -692,7 +696,7 @@ private fun TrackList(
     ReportIndexed(
         to = indexed,
         first = { (page.start + (state.firstVisibleItemIndex - inFront).coerceAtLeast(0)).let { it..it } },
-        show = { state.scrollToItem(it + inFront) },
+        show = { state.scrollToItem(paged.indexOf(it) + inFront) },
         focus = paged::focus,
     )
     AlignedScrolling(state, pinned = true) { room ->

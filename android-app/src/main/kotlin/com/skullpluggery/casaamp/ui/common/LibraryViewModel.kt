@@ -234,7 +234,7 @@ class LibraryViewModel(
 
     /* Which loaded item to go to; null where the letter is not loaded, and the list opens there. The index is then asked for
        again, as the library may have changed since the list was loaded. */
-    fun jumpTo(start: LetterStart): Int? {
+    fun jumpTo(start: LetterStart): MediaItem? {
         val kind = selectedKind.value
         val list = selected()
         pendingLoad?.cancel()

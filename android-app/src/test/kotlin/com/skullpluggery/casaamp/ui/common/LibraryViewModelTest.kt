@@ -47,6 +47,8 @@ private fun itemsOf(kind: LibraryKind, offset: Int, count: Int) = (offset until 
     MediaItem(itemId = "$it", provider = "library", name = "${kind.path} $it", uri = "library://${kind.path}/$it", mediaType = MediaType.ALBUM)
 }
 
+private fun track(place: Int) = itemsOf(LibraryKind.TRACKS, place, 1).single()
+
 private class FakeLibraryPages {
     val sizes = mutableMapOf(LibraryKind.ARTISTS to 24, LibraryKind.ALBUMS to 60, LibraryKind.TRACKS to 250)
     val calls = mutableListOf<Triple<LibraryKind, Int, Int>>()
@@ -419,8 +421,8 @@ class LibraryViewModelTest {
     fun aLoadedLetterIsShownInTheListThatIsThere() = runTest(dispatcher) {
         val viewModel = tracksWithLetters()
         val calls = library.calls.size
-        assertEquals(0, viewModel.jumpTo(LetterStart("A", 0)))
-        assertEquals(40, viewModel.jumpTo(LetterStart("D", 40)))
+        assertEquals(track(0), viewModel.jumpTo(LetterStart("A", 0)))
+        assertEquals(track(40), viewModel.jumpTo(LetterStart("D", 40)))
         advanceTimeBy(LETTER_REST)
         assertEquals(calls to 0, library.calls.size to viewModel.tab.value.load)
     }
@@ -435,7 +437,7 @@ class LibraryViewModelTest {
         assertEquals(calls + 1 to 200, library.calls.size to viewModel.tab.value.from)
 
         assertNull(viewModel.jumpTo(LetterStart("A", 0)))
-        assertEquals(24, viewModel.jumpTo(R))
+        assertEquals(track(200), viewModel.jumpTo(R))
         advanceTimeBy(LETTER_REST)
         assertEquals(200, viewModel.tab.value.from)
     }
@@ -454,6 +456,18 @@ class LibraryViewModelTest {
             }
             assertEquals(itemsOf(LibraryKind.TRACKS, 0, 250), shown().items)
         }
+    }
+
+    @Test
+    fun aPickedLetterStaysOnItsItemWhenMoreIsLoadedInFront() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        viewModel.jumpTo(R)
+        advanceTimeBy(LETTER_REST)
+        val picked = viewModel.jumpTo(R)
+        viewModel.loadBefore()
+        runCurrent()
+        assertEquals(track(200), picked)
+        assertEquals(120, viewModel.tab.value.page.items.indexOf(picked), "96 came in front of it")
     }
 
     @Test

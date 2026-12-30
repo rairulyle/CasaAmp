@@ -69,6 +69,14 @@ class PagedListTest {
         assertEquals(PagedList.State((3..11).toList(), offset = 12, start = 3), paged.state.value)
     }
 
+    @Test fun anItemPickedByItsPlaceIsStillTheSameOnceMoreIsLoadedInFront() = runTest {
+        val paged = startingAt(start = 5, total = 10)
+        paged.loadMore()
+        val picked = paged.state.value.loadedAt(6)
+        paged.loadBefore()
+        assertEquals(listOf<Int?>(6, 6), listOf(picked, paged.state.value.loadedAt(6)))
+    }
+
     @Test fun aFailureBeforeTheStartIsRetriedAndLeavesTheRest() = runTest {
         var failing = true
         val paged = PagedList(3, start = 4) { offset, limit ->

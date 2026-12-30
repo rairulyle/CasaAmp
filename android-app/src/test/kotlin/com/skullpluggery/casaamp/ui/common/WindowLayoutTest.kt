@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlin.test.Test
@@ -25,7 +26,7 @@ class WindowLayoutTest {
 
     @Test fun aShortPhonesPageHasASmallerCover() {
         val sizes = listOf(416 to 657, 360 to 640, 360 to 840, 616 to 816, 914 to 411).map { (width, height) -> WindowLayout(width.dp, height.dp, television = false).itemArtSize }
-        assertEquals(listOf(112.dp, 112.dp, 160.dp, 256.dp, 160.dp), sizes)
+        assertEquals(listOf(100.dp, 100.dp, 160.dp, 216.dp, 160.dp), sizes)
     }
 
     @Test fun aNarrowShelfHasItsChipsUnderItsTitleOnceTheyDoNotFitBesideIt() {
@@ -175,4 +176,31 @@ class WindowLayoutTest {
         assertTrue(laptop.artAbove && laptop.artShown)
         assertEquals(unfoldedPortrait.panelWidth, laptop.panelWidth)
     }
+
+    @Test fun anItemPageOpensWithItsButtonsInViewOnALowCoverDisplay() {
+        val barsTop = Folds.cover.height - Folds.cover.edges.bottom - 136.dp
+        assertTrue(Folds.cover.edges.top + ITEM_PAGE_AROUND_ART + Folds.cover.itemArtSize <= barsTop - CasaSpace.medium)
+        assertEquals(160.dp, Folds.ultraCover.itemArtSize)
+        assertEquals(160.dp, cover.itemArtSize)
+    }
+
+    @Test fun anItemsButtonsStandInOneRowBesideItsArtwork() {
+        (Folds.fold8 + Folds.ultra).filter { !it.compact }.forEach {
+            assertTrue(it.width - it.edges.start - it.edges.end - CasaSpace.control * 2 - CasaSpace.large - it.itemArtSize >= 315.dp, "$it")
+        }
+        listOf(Folds.wide, Folds.ultraUpright, Folds.ultraUprightSmaller, Folds.ultraWide).forEach { assertEquals(256.dp, it.itemArtSize, "$it") }
+    }
+
+    @Test fun aFold8HasTheArrangementOfAPhoneClosedAndOfATabletOpen() {
+        assertEquals(
+            listOf(BarArrangement.TWO_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.TWO_BESIDE_FOLD, BarArrangement.ONE_AT_BOTTOM),
+            Folds.fold8.map { it.bars },
+        )
+        assertEquals(listOf(true, false, false, true, false, true), Folds.fold8.map { it.artAbove })
+        assertEquals(listOf(false, false, true, false, true, false), Folds.fold8.map { it.settingsPanes })
+        assertTrue((Folds.fold8 + Folds.ultra).all { it.artShown })
+    }
 }
+
+/* What an album's page has above and under its artwork, down to the end of its buttons. */
+private val ITEM_PAGE_AROUND_ART = 301.dp

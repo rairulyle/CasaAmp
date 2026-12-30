@@ -518,7 +518,7 @@ private fun PlainWords(stage: LyricsStage, text: String, playFocus: FocusRequest
             .fadedEnds(PLAIN_FADE_TOP, PLAIN_FADE_BOTTOM_FROM)
             .focusProperties {
                 left = playFocus
-                canFocus = !touch
+                canFocus = !touch && (list.canScrollForward || list.canScrollBackward)
             }
             .scrolledByKeys(list),
     ) {

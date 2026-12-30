@@ -65,9 +65,10 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.NowPlaying
-import com.skullpluggery.casaamp.core.playback.armPlace
+import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.armPlace
 import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.transportActions
@@ -81,8 +82,8 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.NowPlayingArt
 import com.skullpluggery.casaamp.theme.RunsOff
-import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -96,6 +97,7 @@ import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextFit
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
+import com.skullpluggery.casaamp.ui.common.besideDeck
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
@@ -126,7 +128,15 @@ class NowPlayingActions(
     val toggleLike: (PlayingLike) -> Unit,
     val playlists: PlaylistChoice,
     val browse: () -> Unit,
-)
+) {
+    fun act(action: PlayerAction, track: NowPlaying?) = when (action) {
+        PlayerAction.PREVIOUS -> previous()
+        PlayerAction.SKIP_BACK -> skip(-track.skipSeconds)
+        PlayerAction.PLAY_PAUSE -> playPause()
+        PlayerAction.SKIP_FORWARD -> skip(track.skipSeconds)
+        PlayerAction.NEXT -> next()
+    }
+}
 
 @Composable
 fun NowPlayingScreen(
@@ -170,7 +180,7 @@ fun NowPlayingScreen(
     /* The next track can have no page behind the name that had focus, another look has its own controls, and the end of the
        queue takes the transport away: all of them leave the focus nowhere. */
     var focused by remember { mutableStateOf(false) }
-    KeepsFocus(focused, elsewhere = covered || more.open, target = lyricsStage?.takeIf { it.intoCard }?.cardFocus ?: if (track == null) browseFocus else playFocus)
+    KeepsFocus(focused, elsewhere = covered || more.open, target = lyricsStage?.takeIf { it.focusToCard && it.cardStands }?.cardFocus ?: if (track == null) browseFocus else playFocus)
 
     CompositionLocalProvider(LocalLookHold provides onHold.takeUnless { covered || more.open }) { Box(
         modifier = Modifier
@@ -178,7 +188,10 @@ fun NowPlayingScreen(
             .pulledDown { layers?.close(PlayerLayer.Sheet) == true }
             .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
             .then(if (onHold == null || more.open) Modifier else Modifier.heldStill(onHold))
-            .onFocusChanged { focused = it.hasFocus }
+            .onFocusChanged {
+                focused = it.hasFocus
+                if (it.hasFocus) lyricsStage?.focusToCard = false
+            }
             .focusGroup(),
     ) {
         if (track == null) {
@@ -197,7 +210,9 @@ fun NowPlayingScreen(
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
             TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine).ColumnLayout(look, cardEase)
         } else {
-            speakerLine(Modifier.align(Alignment.BottomCenter).padding(bottom = layout.edges.bottom).focusProperties { up = browseFocus })
+            /* Beside a turntable in the window's half, under the words and not over its edge. */
+            val besideArt = if (look == NowPlayingLook.VINYL && layout.deckInHalf) layout.width / 2 + besideDeck else 0.dp
+            speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus })
             MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
         if (lyricsStage != null && layout.lyricsCard > 0.dp) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
@@ -268,7 +283,7 @@ private class TrackView(
     val more: MoreMenu,
     val speakerLine: @Composable (Modifier) -> Unit,
 ) {
-    val seekable: Boolean = track.canSeek && (track.duration ?: 0) > 0
+    val seekable: Boolean = track.seekable
 
     /* With a row under the bar the like and "more" stand beside the words, and nothing beside the quality. */
     fun besideWords(plan: ColumnPlan): FocusRequester? = (if (buttons.like != null) buttons.likeFocus else more.focus).takeIf { plan.place == PrimaryPlace.Row }

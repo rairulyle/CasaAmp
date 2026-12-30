@@ -77,6 +77,7 @@ data class NowPlaying(
 
     /* A live station never ends and has no order: skipping needs something else in the queue. */
     val canSkip: Boolean get() = hasQueue && !(isRadio && queueItemCount <= 1)
+    val seekable: Boolean get() = canSeek && (duration ?: 0) > 0
     val canReorder: Boolean get() = hasQueue && !ordersItself && !isRadio && !isSpoken
     val canHaveLyrics: Boolean get() = !isRadio && !isSpoken
 

@@ -105,8 +105,8 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     val progress: Float get() = held ?: settled.value
     val shown: Boolean by derivedStateOf { this.open || readying || held != null || settled.value > 0f }
 
-    /* The lyrics are on their way back into the card, which had the focus or gets it. */
-    internal val intoCard: Boolean get() = !open && shown && cardStands
+    /* Closed, they hand the focus to the card they went into, once. */
+    internal var focusToCard by mutableStateOf(false)
 
     /* While a finger holds the card, the player under it must stay for the card to follow the finger. */
     internal val playerGone: Boolean by derivedStateOf { held == null && settled.value >= PLAYER_GONE_BY }
@@ -124,7 +124,9 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     fun show() = goTo(true)
 
     fun hide() {
-        if (shown) goTo(false)
+        if (!shown) return
+        focusToCard = true
+        goTo(false)
     }
 
     fun take() {

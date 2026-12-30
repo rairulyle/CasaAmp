@@ -226,6 +226,8 @@ fun WithLyrics(
     val choice = rememberLyricsChoice(startsOpen)
     val stage = rememberLyricsStage(open = offered && choice.open)
     val carded = offered && layout.holdsLyricsCard
+    val room = remember { CardRoom() }
+    val keepsRoom = room.kept(carded, canStand = lyrics.on && layout.holdsLyricsCard)
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(offered) {
         if (!offered) stage.hide() else if (choice.open && !stage.open) stage.show()
@@ -235,7 +237,7 @@ fun WithLyrics(
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(
             LocalLyricsStage provides stage,
-            LocalWindowLayout provides if (carded) layout.withLyricsCard() else layout,
+            LocalWindowLayout provides if (keepsRoom) layout.withLyricsCard() else layout,
         ) { player(stage.open) }
         if (track != null) LyricsFullScreen(stage, look, track, lyrics, position, scrub, actions, panelOpen)
     }

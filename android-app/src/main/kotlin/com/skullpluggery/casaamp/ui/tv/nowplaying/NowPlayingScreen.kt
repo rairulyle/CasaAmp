@@ -69,6 +69,7 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.core.playback.armPlace
 import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
@@ -112,6 +113,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.pulledDown
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
+private const val SECONDS_AN_HOUR = 3_600
 private const val TITLE_MAX_LINES = 2
 private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
@@ -129,6 +131,8 @@ class NowPlayingActions(
     val toggleLike: (PlayingLike) -> Unit,
     val playlists: PlaylistChoice,
     val browse: () -> Unit,
+    val moveVolume: (VolumeTarget, by: Int) -> Unit,
+    val toggleMuted: (VolumeTarget) -> Unit,
 ) {
     fun act(action: PlayerAction, track: NowPlaying?) = when (action) {
         PlayerAction.PREVIOUS -> previous()
@@ -150,6 +154,7 @@ fun NowPlayingScreen(
     lyrics: LyricsShown,
     sleepTimer: SleepTimer,
     like: PlayingLike?,
+    volume: VolumeTarget?,
     actions: NowPlayingActions,
     covered: Boolean,
     onOpenQueue: (returnFocus: List<FocusRequester>) -> Unit,
@@ -206,14 +211,14 @@ fun NowPlayingScreen(
         val speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers)
         val speakerAvailable = state?.speakerAvailable != false
         val openSpeakers = { onOpenSpeakers(listOf(speakerFocus)) }
-        val speakerLine: @Composable (Modifier) -> Unit = { SpeakerLine(speakerName, speakerAvailable, openSpeakers, it.focusRequester(speakerFocus)) }
+        val speakerLine: @Composable (Modifier, Boolean) -> Unit = { placed, glyph -> SpeakerLine(speakerName, speakerAvailable, openSpeakers, placed.focusRequester(speakerFocus), glyph) }
         if (track != null) {
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
-            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine).ColumnLayout(look, cardEase)
+            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume).ColumnLayout(look, cardEase)
         } else {
             /* Beside a turntable in the window's half, under the words and not over its edge. */
             val besideArt = if (look == NowPlayingLook.VINYL && layout.deckInHalf) layout.width / 2 + besideDeck else 0.dp
-            speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus })
+            speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true)
             MoreButton(more, MoreSize, Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
         if (lyricsStage != null && layout.lyricsCard > 0.dp) Box(modifier = Modifier.fillMaxSize().cardComesIn(cardEase)) { LyricsCard(lyricsStage, lyrics.lyrics, lyrics.shiftMs, position) }
@@ -282,7 +287,8 @@ private class TrackView(
     val scrub: Scrub,
     val buttons: PlayerButtonState,
     val more: MoreMenu,
-    val speakerLine: @Composable (Modifier) -> Unit,
+    val speakerLine: @Composable (Modifier, glyph: Boolean) -> Unit,
+    val volume: VolumeTarget?,
 ) {
     val seekable: Boolean = track.seekable
 
@@ -460,12 +466,19 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
         },
         end = { if (duration != null) Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary) },
         speaker = {
-            speakerLine(
-                (if (row) Modifier else Modifier.aboveLyricsCard()).focusProperties {
-                    if (seekable) up = barFocus
-                    if (row) down = playPauseFocus
-                },
-            )
+            val placed = (if (row) Modifier else Modifier.aboveLyricsCard()).focusProperties {
+                if (seekable) up = barFocus
+                if (row) down = playPauseFocus
+            }
+            val bar = LocalWindowLayout.current.volumeBar(short = duration != null && duration < SECONDS_AN_HOUR)
+            if (volume == null || bar == null) {
+                speakerLine(placed, true)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f, fill = false)) { speakerLine(placed, false) }
+                    VolumeSlider(volume, bar, onMove = { actions.moveVolume(volume, it) }, onMute = { actions.toggleMuted(volume) }, modifier = placed)
+                }
+            }
         },
     )
     if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, most = plan.transport)
@@ -658,7 +671,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,
@@ -692,6 +705,7 @@ private fun NowPlayingPreview(state: NowPlaying?, look: NowPlayingLook = NowPlay
                         lyrics = shown,
                         sleepTimer = SleepTimer.Minutes(27),
                         like = state?.playingItem?.let { PlayingLike(state.speakerId, it) },
+                        volume = VolumeTarget("living", "Living Room", followers = 0, grouped = false, level = 38, muted = false, canMute = true),
                         actions = previewActions,
                         covered = false,
                         onOpenQueue = {},

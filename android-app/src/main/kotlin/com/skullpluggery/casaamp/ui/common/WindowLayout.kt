@@ -67,6 +67,13 @@ private val speakerEnds = 38.dp
 private const val FONT_HEIGHT = 1.172f
 private const val ROOM_NAME_EMS = 6.2f
 private const val TIME_EMS = 3.9f
+private const val SHORT_TIME_EMS = 2.8f
+private val volumeBarLeast = 56.dp
+private val volumeBarMost = 96.dp
+
+/* The volume's glyph, which mutes, and the end of its ring after the bar. */
+internal val VolumeGlyph = 40.dp
+private val aroundVolumeBar = VolumeGlyph + CasaSpace.control
 internal val transportLeast = 64.dp
 private val transportMost = 96.dp
 
@@ -212,6 +219,15 @@ data class WindowLayout(
             val room = halfRoom - titleLine - namesLine - CasaSpace.small - qualityHeight - ProgressBarHeight - TouchTarget - transportLeast
             return between < emsOf(CasaType.caption, ROOM_NAME_EMS) && room >= timesLine
         }
+
+    /* How long the volume's bar beside the speaker's name is, or null where the name would lose its room to it. `short` is
+       for an item of less than an hour, whose times are narrower. */
+    fun volumeBar(short: Boolean): Dp? {
+        val times = if (speakerBelowTimes) 0.dp else emsOf(CasaType.timecode, if (short) SHORT_TIME_EMS else TIME_EMS) * 2
+        return (columnWidth - times - emsOf(CasaType.caption, ROOM_NAME_EMS) - CasaSpace.small * 2 - aroundVolumeBar)
+            .coerceAtMost(volumeBarMost)
+            .takeIf { it >= volumeBarLeast }
+    }
 
     fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
 

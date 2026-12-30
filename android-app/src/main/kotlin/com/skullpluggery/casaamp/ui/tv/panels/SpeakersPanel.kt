@@ -125,8 +125,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 
-private const val VOLUME_STEP = 5
-private const val VOLUME_REPEAT_MILLIS = 150L
+internal const val VOLUME_STEP = 5
+internal const val VOLUME_REPEAT_MILLIS = 150L
 private const val MAX_VOLUME = 100f
 private const val GROUP_VOLUME = "group-volume"
 private val speakerIconSize = 28.dp
@@ -789,7 +789,7 @@ private fun VolumeControls(
    changes nothing. How much a drag can raise it is `LevelDrag`'s to say. A quick swipe to the right is not for the bar:
    it closes the panel. */
 @Composable
-private fun Modifier.dragsLevel(level: Int?, onChange: ((by: Int) -> Unit)?): Modifier {
+internal fun Modifier.dragsLevel(level: Int?, wholeRange: Dp = Dp.Unspecified, onChange: ((by: Int) -> Unit)?): Modifier {
     if (level == null || onChange == null || LocalWindowLayout.current.television) return this
     val latest by rememberUpdatedState(level)
     val change by rememberUpdatedState(onChange)
@@ -802,11 +802,12 @@ private fun Modifier.dragsLevel(level: Int?, onChange: ((by: Int) -> Unit)?): Mo
                 if (speed < swipe) moved.consume()
             } ?: return@awaitEachGesture
             val drag = LevelDrag(latest)
+            val length = if (wholeRange == Dp.Unspecified) size.width.toFloat() else wholeRange.toPx()
             horizontalDrag(start.id) { moved ->
                 /* Read before it is consumed: a consumed change has none. */
                 val by = moved.positionChange().x
                 moved.consume()
-                drag.move(by / size.width, moved.uptimeMillis)?.let(change)
+                drag.move(by / length, moved.uptimeMillis)?.let(change)
             }
             drag.end()?.let(change)
         }
@@ -833,7 +834,7 @@ private fun VolumeLevel(level: Int?, muted: Boolean, onChange: ((by: Int) -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val trackHeight = if (LocalWindowLayout.current.television || onChange == null) levelTrackHeight else levelTrackHeightDragged
-        Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange).heightIn(min = volumeButtonSize(LocalWindowLayout.current)), contentAlignment = Alignment.CenterStart) {
+        Box(modifier = Modifier.weight(1f).dragsLevel(level, onChange = onChange).heightIn(min = volumeButtonSize(LocalWindowLayout.current)), contentAlignment = Alignment.CenterStart) {
             LevelBar(level, muted, Modifier.fillMaxWidth(), trackHeight)
         }
         Text(

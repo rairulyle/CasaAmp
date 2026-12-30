@@ -26,7 +26,7 @@ class SettingsLayoutTest {
         assertEquals(
             mapOf(
                 SettingsCategory.Playback to listOf(
-                    "Now playing" to listOf(Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle),
+                    "Now playing" to listOf(Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.VolumeInPlayer),
                     "Lyrics" to listOf(Setting.ShowLyrics),
                 ),
                 SettingsCategory.Appearance to listOf(

@@ -961,6 +961,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val libraryLook by viewModel.libraryLook.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
+    val volumeInPlayer by viewModel.showVolumeInPlayer.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
     val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
@@ -985,6 +986,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setLibraryLook = viewModel::setLibraryLook,
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
+            setShowVolumeInPlayer = viewModel::setShowVolumeInPlayer,
             setShowLyrics = viewModel::setShowLyrics,
             setReduceEffects = viewModel::setReduceEffects,
             setUseAsSpeaker = viewModel::setUseAsSpeaker,
@@ -1015,6 +1017,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             libraryLook = libraryLook,
             openNowPlayingOnPlay = openOnPlay,
             showNowPlayingWhenIdle = whenIdle,
+            showVolumeInPlayer = volumeInPlayer,
             showLyrics = showLyrics,
             reduceEffects = reduceEffects,
             useAsSpeaker = useAsSpeaker,
@@ -1073,6 +1076,8 @@ private fun NowPlayingRoute(
             toggleLike = playback::togglePlayingLike,
             playlists = playback.playlists,
             browse = { onNavigate(Destination.Home) },
+            moveVolume = { target, by -> playback.act { moveVolume(target, by) } },
+            toggleMuted = { target -> playback.act { toggleMuted(target) } },
         )
     }
     val like by playback.playingLike.collectAsStateWithLifecycle()
@@ -1085,6 +1090,8 @@ private fun NowPlayingRoute(
     val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift) {
         LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
     }
+    val volumeTarget by playback.volumeTarget.collectAsStateWithLifecycle()
+    val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()
     val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
     RestingControls(
         rest = koinInject(),
@@ -1125,6 +1132,7 @@ private fun NowPlayingRoute(
                 lyrics = lyricsShown,
                 sleepTimer = sleepTimer,
                 like = like,
+                volume = volumeTarget.takeIf { showVolume },
                 actions = actions,
                 covered = panelOpen || shown.picking || lyricsOpen,
                 onOpenQueue = onOpenQueue,

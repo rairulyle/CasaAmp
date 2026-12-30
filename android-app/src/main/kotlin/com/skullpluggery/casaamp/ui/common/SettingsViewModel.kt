@@ -125,8 +125,10 @@ class SettingsViewModel(
     fun setOpenNowPlayingOnPlay(on: Boolean) = preferences.setOpenNowPlayingOnPlay(on)
 
     val showNowPlayingWhenIdle: StateFlow<Boolean> = preferences.showNowPlayingWhenIdle
+    val showVolumeInPlayer: StateFlow<Boolean> = preferences.showVolumeInPlayer
 
     fun setShowNowPlayingWhenIdle(on: Boolean) = preferences.setShowNowPlayingWhenIdle(on)
+    fun setShowVolumeInPlayer(on: Boolean) = preferences.setShowVolumeInPlayer(on)
 
     val showLyrics: StateFlow<Boolean> = preferences.showLyrics
 

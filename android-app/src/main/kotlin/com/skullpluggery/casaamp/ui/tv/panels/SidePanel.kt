@@ -92,6 +92,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private const val SLIDE_MILLIS = 240
@@ -166,7 +167,8 @@ fun SidePanel(
                     }
                     .draggable(
                         orientation = Orientation.Horizontal,
-                        state = rememberDraggableState { by -> scope.launch { swiped.snapTo((swiped.value + by).coerceAtLeast(0f)) } },
+                        /* At once: a pull that waits its turn comes after the finger has let go, and stops the panel on its way back. */
+                        state = rememberDraggableState { by -> scope.launch(start = CoroutineStart.UNDISPATCHED) { swiped.snapTo((swiped.value + by).coerceAtLeast(0f)) } },
                         enabled = visible && !layout.television,
                         onDragStopped = { speed ->
                             val away = swiped.value > farEnough || speed > fastEnough

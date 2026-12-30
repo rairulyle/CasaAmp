@@ -1350,6 +1350,9 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
             closeSettings = playback::closeSpeakerSettings,
             rename = playback::renameSpeaker,
             setChannels = playback::setOutputChannels,
+            setNormalization = playback::setNormalization,
+            setCrossfade = playback::setCrossfade,
+            stepCrossfadeLength = playback::stepCrossfadeLength,
             showParty = { if (!it && openedAtParty) close() else partyOpen = it },
             writeTag = openTag?.let { open -> { open(TagSubject(it.name, speakerId = it.playerId)) } },
         )

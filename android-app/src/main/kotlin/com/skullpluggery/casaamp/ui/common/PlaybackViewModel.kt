@@ -49,7 +49,9 @@ import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.providers.PlaylistMaker
 import com.skullpluggery.casaamp.core.queues.START_GRACE_SECONDS
@@ -60,6 +62,7 @@ import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.playbackLog
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,6 +84,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private val messageDuration = 4.seconds
+private val stepsOver = 500.milliseconds
 
 enum class MessageTone { Error, Info }
 
@@ -229,7 +233,12 @@ internal fun SpeakerGroup.withSilence(silentHere: Boolean): SpeakerGroup =
     if (silentHere) copy(choices = choices.map { if (it.isOwn) it.copy(status = SpeakerStatus.SilentHere) else it }) else this
 
 /* The speaker whose settings are open. `channels` is null until they are read, and where the server offers no choice. */
-data class OpenSpeakerSettings(val playerId: String, val channels: ChannelSetting? = null)
+data class OpenSpeakerSettings(
+    val playerId: String,
+    val channels: ChannelSetting? = null,
+    val sound: SoundSettings? = null,
+    val crossfades: Boolean? = null,
+)
 
 data class SpeakersView(val rows: List<SpeakerRow>, val thisTv: ThisTvRow?)
 
@@ -340,12 +349,18 @@ class PlaybackViewModel(
 
     val speakerSettingsOffered: StateFlow<Boolean> = speakerSettings.offered
     private val _openSpeakerSettings = MutableStateFlow<OpenSpeakerSettings?>(null)
-    val openSpeakerSettings: StateFlow<OpenSpeakerSettings?> = _openSpeakerSettings.asStateFlow()
+    val openSpeakerSettings: StateFlow<OpenSpeakerSettings?> =
+        combine(_openSpeakerSettings, speakerSettings.crossfades) { open, crossfades -> open?.copy(crossfades = crossfades[open.playerId]) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private var lengthSaving: Job? = null
 
     fun openSpeakerSettings(playerId: String) {
         _openSpeakerSettings.value = OpenSpeakerSettings(playerId)
         attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.outputChannels(playerId)) }
+        readSound(playerId)
     }
+
+    private fun readSound(playerId: String) = attempt(::fixFailureMessage) { showSound(playerId, speakerSettings.sound(playerId)) }
 
     fun closeSpeakerSettings() {
         _openSpeakerSettings.value = null
@@ -360,6 +375,26 @@ class PlaybackViewModel(
 
     fun setOutputChannels(playerId: String, channels: OutputChannels) =
         attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.setOutputChannels(playerId, channels)) }
+
+    fun setNormalization(playerId: String, on: Boolean) =
+        attempt(::fixFailureMessage) { showSound(playerId, speakerSettings.setNormalization(playerId, on)) }
+
+    fun setCrossfade(playerId: String, on: Boolean) = attempt(::fixFailureMessage) { speakerSettings.setCrossfade(playerId, on) }
+
+    /* Shown at once, and sent once the steps are over. */
+    fun stepCrossfadeLength(playerId: String, longer: Boolean) {
+        val sound = _openSpeakerSettings.value?.takeIf { it.playerId == playerId }?.sound ?: return
+        val length = (sound.crossfade as? CrossfadeLength.Fixed)?.stepped(longer) ?: return
+        showSound(playerId, sound.copy(crossfade = length))
+        lengthSaving?.cancel()
+        lengthSaving = attempt({ error -> fixFailureMessage(error).also { readSound(playerId) } }) {
+            delay(stepsOver)
+            speakerSettings.setCrossfadeSeconds(length.seconds)
+        }
+    }
+
+    private fun showSound(playerId: String, sound: SoundSettings?) =
+        _openSpeakerSettings.update { if (it?.playerId == playerId) it.copy(sound = sound) else it }
 
     private fun showChannels(playerId: String, channels: ChannelSetting?) =
         _openSpeakerSettings.update { if (it?.playerId == playerId) it.copy(channels = channels) else it }

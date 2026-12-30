@@ -98,7 +98,9 @@ import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -156,6 +158,9 @@ class SpeakerActions(
     val closeSettings: () -> Unit,
     val rename: (String, String) -> Boolean,
     val setChannels: (String, OutputChannels) -> Unit,
+    val setNormalization: (String, Boolean) -> Unit,
+    val setCrossfade: (String, Boolean) -> Unit,
+    val stepCrossfadeLength: (String, longer: Boolean) -> Unit,
     val showParty: (Boolean) -> Unit,
     /* Null where no tag can be written. */
     val writeTag: ((Player) -> Unit)? = null,
@@ -249,6 +254,14 @@ fun SpeakersPanel(
             SpeakerSettingsContent(
                 name = configured.player.name,
                 channels = openSettings?.channels,
+                sound = SoundRows(
+                    settings = openSettings?.sound,
+                    crossfades = openSettings?.crossfades,
+                    leader = (configured.status as? SpeakerStatus.Grouped)?.leaderName,
+                    normalize = { actions.setNormalization(id, it) },
+                    crossfade = { actions.setCrossfade(id, it) },
+                    stepLength = { actions.stepCrossfadeLength(id, it) },
+                ),
                 onRename = { actions.rename(id, it) },
                 onChannels = { actions.setChannels(id, it) },
                 onBack = actions.closeSettings,
@@ -927,7 +940,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null, openSettings: OpenSpeakerSettings? = null) {
@@ -952,7 +965,7 @@ private fun SpeakersPanelGroupedPreview() = SpeakersPanelPreview(
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SpeakersPanelSettingsPreview() =
-    SpeakersPanelPreview(previewSpeakers, openSettings = OpenSpeakerSettings("living", ChannelSetting(OutputChannels.LEFT)))
+    SpeakersPanelPreview(previewSpeakers, openSettings = OpenSpeakerSettings("living", ChannelSetting(OutputChannels.LEFT), SoundSettings(normalizes = true, CrossfadeLength.Fixed(8, 1..15)), crossfades = true))
 
 @Preview(device = "id:tv_1080p")
 @Composable

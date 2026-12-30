@@ -31,26 +31,16 @@ class LyricsStageTest {
     }
 
     @Test
-    fun aTelevisionStartsWithTheLyricsOpenAndTheChoiceStaysFromTrackToTrack() {
-        val choice = LyricsChoice(startsOpen = true)
-        assertTrue(choice.open)
-        choice.lyricsEnded()
-        assertTrue(choice.open, "a track without lyrics changes nothing")
-        choice.chosen(open = false)
-        choice.lyricsEnded()
-        assertFalse(choice.open, "closed stays closed")
-        choice.chosen(open = true)
-        assertTrue(choice.open)
-    }
-
-    @Test
-    fun elsewhereTheyStartAsTheCardAndATrackWithoutLyricsClosesThem() {
-        val choice = LyricsChoice(startsOpen = false)
-        assertFalse(choice.open)
-        choice.chosen(open = true)
-        assertTrue(choice.open)
-        choice.lyricsEnded()
-        assertFalse(choice.open)
+    fun theChoiceHoldsPastATrackWithoutLyrics() = listOf(true, false).forEach { startsOpen ->
+        val choice = LyricsChoice(startsOpen)
+        assertEquals(startsOpen, choice.open)
+        choice.moved(open = false, offered = false)
+        assertEquals(startsOpen, choice.open, "the track ended them, not the listener")
+        listOf(false, true).forEach { chosen ->
+            choice.moved(open = chosen, offered = true)
+            choice.moved(open = false, offered = false)
+            assertEquals(chosen, choice.open)
+        }
     }
 
     @Test

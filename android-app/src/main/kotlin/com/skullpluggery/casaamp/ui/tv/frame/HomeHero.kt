@@ -391,7 +391,7 @@ private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit,
         contentAlignment = Alignment.Center,
     ) {
         CasaPill(
-            text = stringResource(if (starting) R.string.library_loading else label),
+            text = stringResource(if (starting) R.string.playback_starting else label),
             icon = icon.takeUnless { starting },
             onClick = onClick,
             colors = CasaFocus.colors(container = colors.text.copy(alpha = BUTTON_ALPHA), content = colors.background),

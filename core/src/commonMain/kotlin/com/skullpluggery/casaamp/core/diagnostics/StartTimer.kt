@@ -35,6 +35,6 @@ internal data class StartTimer(val last: MusicStart? = null, private val item: S
         val changed = changed || !heard || item != this.item
         val waits = last != null && last.heardAfter == null
         val ends = waits && changed && heard
-        return copy(last = if (ends) last?.copy(heardAfter = (now - last.atMillis).milliseconds) else last, item = item, heard = heard, changed = changed && !ends)
+        return copy(last = if (ends) last.copy(heardAfter = (now - last.atMillis).milliseconds) else last, item = item, heard = heard, changed = changed && !ends)
     }
 }

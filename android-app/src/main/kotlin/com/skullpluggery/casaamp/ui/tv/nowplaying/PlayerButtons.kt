@@ -62,8 +62,8 @@ import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* A finger gets 48 dp of each: Compose widens what is smaller, and the gaps leave it the room. */
-private val pillSize = DpSize(59.dp, 42.dp)
-private val pillGap = 11.dp
+private val pillSize = DpSize(59.dp, 40.dp)
+private val pillGap = 8.dp
 private val pillIconSize = 30.dp
 private val chevronIconSize = 24.dp
 private val smallIconSize = 20.dp
@@ -99,7 +99,7 @@ internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, lay
     NowPlayingLook.VINYL -> when {
         PlayerAction.SKIP_BACK in actions -> PrimaryPlace.Row
         layout.vinylOverPills != null -> PrimaryPlace.Stack
-        layout.roomAboveBar >= layout.lowerStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
+        layout.roomAboveBar >= tallestStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
         else -> PrimaryPlace.Row
     }
 }
@@ -119,10 +119,8 @@ internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - PillsWidth 
 
 internal fun stackHeight(count: Int): Dp = pillSize.height * count + pillGap * (count - 1)
 
-/* What the pills need over the bar, with the gap to it. Under a turntable the highest one may stand over the platter's edge, at
-   whose other side the arm ends. */
-internal val WindowLayout.lowerStack: Dp
-    get() = stackHeight(if (artAbove && artShown && laptop == null) MOST_PILLS - 1 else MOST_PILLS) + CasaSpace.small
+/* With the gap to the bar under it. */
+internal val tallestStack = stackHeight(MOST_PILLS) + CasaSpace.small
 
 internal class RowSizes(val button: Dp, val gap: Dp)
 

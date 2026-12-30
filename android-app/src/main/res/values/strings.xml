@@ -611,4 +611,6 @@
     <string name="settings_check_up_to_date">You\'re up to date</string>
     <string name="settings_check_failed">Couldn\'t check. Try again later.</string>
     <string name="item_explicit">Explicit</string>
+    <string name="action_mark_played">Mark as played</string>
+    <string name="action_mark_unplayed">Mark as unplayed</string>
 </resources>

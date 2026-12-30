@@ -89,6 +89,7 @@ import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
+import com.skullpluggery.casaamp.ui.common.ItemStanding
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
@@ -133,6 +134,8 @@ import com.skullpluggery.casaamp.ui.common.rememberOffer
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.showWhole
+import com.skullpluggery.casaamp.ui.common.standingActions
+import com.skullpluggery.casaamp.ui.common.standingOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
@@ -657,7 +660,7 @@ private fun Header(
                 }
                 if (waiting) return@FlowRow
                 val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)
-                val offered = headerActions(header, playable, actions)
+                val offered = headerActions(header, playable, actions, standingOf(header))
                 offered.inRow.forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
                 LikeButton(header, toggleLike, likeFocus)
                 if (offered.inMenu.isNotEmpty()) {
@@ -673,9 +676,10 @@ private fun Header(
 internal class HeaderActions(val inRow: List<RowAction>, val inMenu: List<RowAction>)
 
 /* Beside Play and the like a page has room for Shuffle; everything else is in its menu. */
-internal fun headerActions(item: MediaItem, playable: Boolean, actions: ItemActions): HeaderActions {
+internal fun headerActions(item: MediaItem, playable: Boolean, actions: ItemActions, standing: ItemStanding = ItemStanding()): HeaderActions {
     val offered = playActions(item, playable, actions.playNext, actions.addToQueue, actions.shuffle) +
-        listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(item.mediaType) })
+        listOfNotNull(mixAction(actions.startMix).takeIf { playable && hasEndlessMix(item.mediaType) }) +
+        standingActions(item, standing, actions.track)
     val (inRow, inMenu) = offered.partition { it.label == R.string.action_shuffle }
     return HeaderActions(inRow, inMenu)
 }

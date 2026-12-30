@@ -20,9 +20,12 @@ import com.skullpluggery.casaamp.core.audio.ServerSetting
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
+import com.skullpluggery.casaamp.core.library.KnownListened
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.ListenedLog
+import com.skullpluggery.casaamp.core.library.PlayedMark
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -236,6 +239,7 @@ class PlaybackViewModel(
     private val tags: TagTaps,
     private val asked: CarPlayback,
     private val car: CarConnected,
+    private val listenedLog: ListenedLog,
 ) : ViewModel() {
     val knownLikes: StateFlow<KnownLikes> = likes.known
     val playingLike: StateFlow<PlayingLike?> = playingLikes.current
@@ -367,6 +371,10 @@ class PlaybackViewModel(
             is LikeOutcome.WouldDislike -> show(PlaybackMessage(R.string.playback_would_dislike, MessageTone.Info, outcome.service))
         }
     }
+
+    val knownListened: StateFlow<KnownListened> = listenedLog.known
+
+    fun mark(item: MediaItem, mark: PlayedMark) = attempt(::libraryFailureMessage) { listenedLog.mark(item, mark) }
 
     val emptyItems: StateFlow<EmptyItems> = library.emptyItems.stateIn(viewModelScope, SharingStarted.Eagerly, EmptyItems())
 

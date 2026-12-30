@@ -208,7 +208,13 @@ class ItemViewModel(
         if (isArtist) loadAlbums()
         if (hasExtras) loadExtras()
         if (destination.mediaType == MediaType.GENRE) loadGenre()
-        viewModelScope.launch { sessionState.newConnections().collect { retry() } }
+        viewModelScope.launch { 
+            /* What was listened to meanwhile was not heard of. */
+            sessionState.newConnections().collect {
+                retry()
+                readProgress()
+            }
+        }
     }
 
     fun sort(section: SortSection, order: SortOrder) = storeOrder(section, order)

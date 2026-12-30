@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.ui.tv.item
 
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.library.PlayedMark
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.ui.common.ItemStanding
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.MediaActions
@@ -59,6 +61,11 @@ class ItemActionsTest {
         }
         assertEquals(emptyList<Int>() to queueing + R.string.action_endless_mix, labels(MediaType.TRACK))
         listOf(MediaType.AUDIOBOOK, MediaType.PODCAST).forEach { assertEquals(emptyList<Int>() to queueing, labels(it), "$it") }
+    }
+
+    @Test fun aBookIsMarkedInItsPagesMenu() {
+        val book = MediaItem(itemId = "1", provider = "library", mediaType = MediaType.AUDIOBOOK)
+        assertEquals(R.string.action_mark_unplayed, headerActions(book, playable = true, actions, ItemStanding(marks = listOf(PlayedMark.UNPLAYED))).inMenu.last().label)
     }
 
     @Test fun aPageWithNothingToPlayOffersNeither() = assertEquals(emptyList<Int>() to emptyList(), labels(MediaType.ALBUM, playable = false))

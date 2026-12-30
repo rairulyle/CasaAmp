@@ -23,12 +23,12 @@ private val stores = mapOf(
     "com.android.vending" to "Google Play",
     "com.android.packageinstaller" to "a downloaded file",
     "com.google.android.packageinstaller" to "a downloaded file",
-    "com.android.shell" to "the Android tools",
+    "com.android.shell" to "adb",
     "org.fdroid.fdroid" to "F-Droid",
     "dev.imranr.obtainium" to "Obtainium",
 )
 
-internal fun installerText(installer: String?): String = if (installer == null) "not known, as from the Android tools" else stores[installer] ?: "another app"
+internal fun installerText(installer: String?): String = if (installer == null) "not known, as with adb" else stores[installer] ?: "another app"
 
 internal fun Context.installedBy(): String = installerText(
     runCatching {

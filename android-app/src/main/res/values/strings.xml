@@ -643,7 +643,7 @@
     <string name="diagnostics_copied">Copied</string>
     <string name="report_continue">Continue to GitHub</string>
     <string name="report_include_titles">Include titles</string>
-    <string name="report_what_happens">Your browser opens a form on GitHub with this version, this device and your Music Assistant version filled in. The report below is copied: paste it into Diagnostics and say what happened. Nothing is sent until you submit the form.</string>
-    <string name="report_what_happens_scan">Continue shows a code to scan. It opens a form on GitHub, on the other device, with this version, this device and your Music Assistant version filled in. The report below stays here: a photo of the part that matters helps. You can also go to %1$s.</string>
-    <string name="report_private">It has no address, account or speaker name. Titles stay out unless you include them.</string>
+    <string name="report_what_happens">Your browser opens a form on GitHub with your versions and device filled in. The report below is copied: paste it into Diagnostics and say what happened. Nothing is sent until you submit the form.</string>
+    <string name="report_what_happens_scan">Scan a code to open a form on GitHub on another device, with your versions and device filled in. The report below stays here: a photo of what matters helps. You can also go to %1$s.</string>
+    <string name="report_private">The report has no address, account or speaker name. Titles stay out unless you include them.</string>
 </resources>

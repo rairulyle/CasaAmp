@@ -359,7 +359,6 @@ private fun ShelfTitle(title: String) {
 /* Its text stands where a plain title's does and is as tall. */
 @Composable
 private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boolean) {
-    var focused by remember { mutableStateOf(false) }
     CasaSurface(
         onClick = link.open,
         modifier = Modifier
@@ -369,8 +368,7 @@ private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boo
                 this.canFocus = canFocus()
                 start = FocusRequester.Cancel
                 end = FocusRequester.Cancel
-            }
-            .onFocusChanged { focused = it.isFocused },
+            },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.pill, outside = true),

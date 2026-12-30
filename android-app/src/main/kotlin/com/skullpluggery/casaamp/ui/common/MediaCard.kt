@@ -147,22 +147,25 @@ fun MediaCard(
             }
         }
         Spacer(modifier = Modifier.height(CasaSpace.control))
-        CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, focused)
+        CardName(item.name, if (playing) CasaTheme.colors.accent else CasaTheme.colors.text, centred, item.isExplicit, focused)
         CardDetails(secondLine ?: secondLineOf(item), source, badgeOf(item), centred)
     }
 }
 
 /* Reads the focus itself, so moving along a shelf recomposes only names. */
 @Composable
-private fun CardName(name: String, color: Color, centred: Boolean, focused: State<Boolean>) {
-    MarqueeText(
-        text = name,
-        style = CasaType.body,
-        group = rememberMarqueeGroup(round = name.takeIf { focused.value }),
-        color = color,
-        textAlign = if (centred) TextAlign.Center else TextAlign.Start,
-        modifier = Modifier.fillMaxWidth(),
-    )
+private fun CardName(name: String, color: Color, centred: Boolean, explicit: Boolean, focused: State<Boolean>) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+        MarqueeText(
+            text = name,
+            style = CasaType.body,
+            group = rememberMarqueeGroup(round = name.takeIf { focused.value }),
+            color = color,
+            textAlign = if (centred) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier.weight(1f, fill = centred),
+        )
+        if (explicit) ExplicitMark()
+    }
 }
 
 @Composable

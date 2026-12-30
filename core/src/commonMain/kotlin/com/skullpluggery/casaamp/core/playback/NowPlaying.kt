@@ -61,6 +61,7 @@ data class NowPlaying(
     val isStarting: Boolean = false,
     /* That has lasted long enough for words, icons and buttons to say so. */
     val showsStarting: Boolean = false,
+    val isExplicit: Boolean = false,
 ) {
     /* For what moves with the music. */
     val isHeard: Boolean get() = isPlaying && !isStarting
@@ -179,6 +180,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
         chapter = source.chapters.at(position),
         isStarting = source.isStarting,
         showsStarting = source.showsStarting,
+        isExplicit = item?.mediaItem?.isExplicit == true,
     )
 }
 

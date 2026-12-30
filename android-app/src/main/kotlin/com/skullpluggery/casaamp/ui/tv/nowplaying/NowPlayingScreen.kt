@@ -543,6 +543,7 @@ private fun TrackView.Title(
                 text = track.title,
                 fits = fits,
                 color = CasaTheme.colors.text,
+                explicit = track.isExplicit,
             )
             LinkSeparator(nameStyle)
             names.forEachIndexed { index, (name, page) ->

@@ -113,7 +113,8 @@ fun FittedQualityMark(line: QualityLine, style: TextStyle, from: FormatLevel = F
 }
 
 /* A list row's title and details, with its badge centered at their right. A line that reaches the badge is cut shorter, and
-   under focus a title too long for its room scrolls once. `mark` stands before the details. */
+   under focus a title too long for its room scrolls once. The mark of an `explicit` item stands after the title, `mark` before
+   the details. */
 @Composable
 fun RowText(
     tier: QualityTier?,
@@ -123,11 +124,21 @@ fun RowText(
     modifier: Modifier = Modifier,
     titleColor: Color = CasaTheme.colors.text,
     detailsColor: Color = CasaTheme.colors.textSecondary,
+    explicit: Boolean = false,
     mark: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
-            MarqueeText(text = title, style = CasaType.body, group = rememberMarqueeGroup(round = title.takeIf { focused }), color = titleColor)
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+                MarqueeText(
+                    text = title,
+                    style = CasaType.body,
+                    group = rememberMarqueeGroup(round = title.takeIf { focused }),
+                    color = titleColor,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (explicit) ExplicitMark()
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                 mark?.invoke()
                 if (details.isNotEmpty()) Text(text = details, style = CasaType.caption, color = detailsColor, maxLines = 1, overflow = TextOverflow.Ellipsis)

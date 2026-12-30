@@ -14,7 +14,7 @@ class RedactionTest {
         "no answer from music.example.com:8095" to "no answer from <server>",
         "no answer from Music.Example.Com." to "no answer from <server>.",
         "no answer from music.local" to "no answer from <server>",
-        "failed to connect to musicbox/192.0.2.7 (port 8095)" to "failed to connect to <server> (port 8095)",
+        "failed to connect to musicbox/192.0.2.7 (port 8095)" to "failed to connect to <server> (port <removed>)",
         "failed to connect to 192.0.2.7:8095" to "failed to connect to <server>",
         "failed to connect to [2001:db8::7]:8095" to "failed to connect to <server>",
         "failed to connect to fe80::1%wlan0" to "failed to connect to <server>",
@@ -48,4 +48,17 @@ class RedactionTest {
         "server 2.10.16 schema 65",
         "pausing this device: unprotected (try 1)",
     ).let { lines -> assertEquals(lines, lines.map(::redacted)) }
+
+    @Test fun aPortAloneGoesToo() = assertRedacted("listening on port 8095, try 2" to "listening on port <removed>, try 2", "port=443" to "port <removed>")
+
+    @Test fun knownNamesBecomeWhatStandsForThem() {
+        val redactor = Redactor(mapOf("Den" to "speaker#1", "Den (left)" to "speaker#2", "Zoë's Room" to "speaker#3", "musicbox" to "<server>", "7" to "no", "" to "no"))
+        assertEquals(
+            listOf("speaker#2 follows speaker#1", "SPEAKER#3 off, speaker#3 on".lowercase(), "Denmark after 7 ms", "no answer from <server>"),
+            listOf("Den (left) follows den", "zoë's room off, Zoë's Room on", "Denmark after 7 ms", "no answer from musicbox").map(redactor::clean),
+        )
+    }
+
+    @Test fun onlyPlainWordsPassAsCodes() =
+        assertEquals(listOf("filesystem_smb", "other", "other", "other"), listOf("filesystem_smb", "music.example.com", "Zoë's Tidal", "").map(::codeOf))
 }

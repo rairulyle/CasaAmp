@@ -127,7 +127,7 @@ data class WindowLayout(
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
-    /* Where a TV's Home shelves and Library's tabs begin; null where the hero would take the room they need, and where it would
+    /* Where a TV's Home shelves begin; null where the hero would take the room they need, and where it would
        only repeat the compact player at the bottom. */
     val heroBottom: Dp? = (height * HERO_CONTENT_TOP).coerceAtMost(heroMaxBottom).takeUnless { short || sectionsBelow }
 

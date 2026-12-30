@@ -43,7 +43,7 @@ The button and the dots stay in place while the pages turn. The hero is as tall 
 
 The compact player is away while the hero shows the same track: `compactPlayerShown` in `core`. It is there as soon as the hero is on another page or out of view. Its place over the destinations stays empty meanwhile; the one bar closes around the destinations and opens again.
 
-Which bars a window has is decided by `barArrangement` in `core`. The parts are the same in both: the compact player in the music's colors with play and next, and the destinations, an icon over its name with a mark that slides to the current one.
+Which bars a window has is decided by `barArrangement` in `core`. The parts are the same in both: the compact player with play and next, and the destinations, an icon each with a mark that slides to the current one. All stand on one surface (`Modifier.barSurface`), dark, in the music's colors and without an outline: each of two bars on its own, the one bar's parts together on the bar's. The one bar at the bottom or in a low window adds the previous song where it has its full 340 dp for the compact player.
 
 Now playing is one design on every device, a TV included. What follows from the window's shape:
 

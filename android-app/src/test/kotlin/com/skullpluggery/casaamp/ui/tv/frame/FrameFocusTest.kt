@@ -10,9 +10,9 @@ import kotlin.test.assertFalse
 private val album = Destination.Item(MediaType.ALBUM, "21", "library", "Quiet Hours", "library://album/21", null)
 
 class FrameFocusTest {
-    private val withPlayer = barItems(Destination.Home, hasPlayer = true, offersStats = true)
-    private val withoutPlayer = barItems(Destination.Home, hasPlayer = false, offersStats = true)
-    private val withoutStats = barItems(Destination.Home, hasPlayer = true, offersStats = false)
+    private val withPlayer = barItems(Destination.Home, hasPlayer = true, canSkip = true, offersStats = true)
+    private val withoutPlayer = barItems(Destination.Home, hasPlayer = false, canSkip = true, offersStats = true)
+    private val withoutStats = barItems(Destination.Home, hasPlayer = true, canSkip = true, offersStats = false)
 
     @Test fun upFromTheFirstRowGoesToTheCurrentDestination() {
         assertEquals(BarItem.Home, barEntry(Destination.Home))
@@ -29,7 +29,9 @@ class FrameFocusTest {
 
     @Test fun leftAndRightMoveAlongTheBarAndStopAtItsEnds() {
         assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Player, BarKey.Left))
-        assertEquals(BarMove.To(BarItem.Home), barMove(withPlayer, BarItem.Player, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.PlayPause), barMove(withPlayer, BarItem.Player, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Next), barMove(withPlayer, BarItem.PlayPause, BarKey.Right))
+        assertEquals(BarMove.To(BarItem.Home), barMove(withPlayer, BarItem.Next, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Search), barMove(withPlayer, BarItem.Home, BarKey.Right))
         assertEquals(BarMove.To(BarItem.Player), barMove(withPlayer, BarItem.Home, BarKey.Left))
         assertEquals(BarMove.To(BarItem.Stats), barMove(withPlayer, BarItem.Library, BarKey.Right))
@@ -38,12 +40,26 @@ class FrameFocusTest {
         assertEquals(BarMove.Stay, barMove(withPlayer, BarItem.Profile, BarKey.Right))
     }
 
+    @Test fun leftComesToThePlayerPastItsControlsAndGoesBackThroughThem() {
+        assertEquals(BarMove.To(BarItem.PlayPause), barMove(withPlayer, BarItem.Next, BarKey.Left))
+        assertEquals(BarMove.To(BarItem.Player), barMove(withPlayer, BarItem.PlayPause, BarKey.Left))
+    }
+
+    @Test fun aStationAloneHasNoNext() {
+        val station = barItems(Destination.Home, hasPlayer = true, canSkip = false, offersStats = true)
+        assertEquals(withPlayer - BarItem.Next, station)
+        assertEquals(BarMove.To(BarItem.Home), barMove(station, BarItem.PlayPause, BarKey.Right))
+        assertEquals(BarItem.Player, focusWhenItemGoes(focused = BarItem.Next, station, Destination.Home))
+    }
+
     @Test fun okOnADestinationKeepsFocusOnTheBar() {
         assertEquals(BarAction.Navigate(Destination.Home), barPress(BarItem.Home))
         assertEquals(BarAction.Navigate(Destination.Search), barPress(BarItem.Search))
         assertEquals(BarAction.Navigate(Destination.Library), barPress(BarItem.Library))
         assertEquals(BarAction.Navigate(Destination.Stats), barPress(BarItem.Stats))
         assertEquals(BarAction.OpenNowPlaying, barPress(BarItem.Player))
+        assertEquals(BarAction.PlayPause, barPress(BarItem.PlayPause))
+        assertEquals(BarAction.Next, barPress(BarItem.Next))
         assertEquals(BarAction.OpenSpeakers, barPress(BarItem.Speakers))
     }
 
@@ -51,7 +67,7 @@ class FrameFocusTest {
 
     @Test fun thePlayerIsSkippedWhenNothingIsQueued() {
         assertEquals(listOf(BarItem.Home, BarItem.Search, BarItem.Library, BarItem.Stats, BarItem.Speakers, BarItem.Profile), withoutPlayer)
-        assertEquals(listOf(BarItem.Player) + withoutPlayer, withPlayer)
+        assertEquals(listOf(BarItem.Player, BarItem.PlayPause, BarItem.Next) + withoutPlayer, withPlayer)
         assertEquals(BarMove.Stay, barMove(withoutPlayer, BarItem.Home, BarKey.Left))
     }
 
@@ -81,7 +97,7 @@ class FrameFocusTest {
     }
 
     @Test fun aPlayerThatGoesWhileFocusedHandsFocusToItsNeighbour() {
-        assertEquals(BarItem.Home, focusWhenItemGoes(focused = BarItem.Player, withoutPlayer, Destination.Library))
+        listOf(BarItem.Player, BarItem.PlayPause, BarItem.Next).forEach { assertEquals(BarItem.Home, focusWhenItemGoes(focused = it, withoutPlayer, Destination.Library)) }
         assertEquals(null, focusWhenItemGoes(focused = BarItem.Player, withPlayer, Destination.Library))
         assertEquals(null, focusWhenItemGoes(focused = BarItem.Search, withoutPlayer, Destination.Library))
         assertEquals(null, focusWhenItemGoes(focused = null, withoutPlayer, Destination.Library))
@@ -94,7 +110,7 @@ class FrameFocusTest {
     }
 
     @Test fun statsStayOnTheBarWhileTheirPageIsOpen() =
-        assertEquals(withPlayer, barItems(Destination.Stats, hasPlayer = true, offersStats = false))
+        assertEquals(withPlayer, barItems(Destination.Stats, hasPlayer = true, canSkip = true, offersStats = false))
 
     @Test fun statsThatGoWhileFocusedHandFocusToTheCurrentDestination() =
         assertEquals(BarItem.Library, focusWhenItemGoes(focused = BarItem.Stats, withoutStats, Destination.Library))

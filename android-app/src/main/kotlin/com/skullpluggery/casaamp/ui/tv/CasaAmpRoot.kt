@@ -433,7 +433,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val pointer = showsPointerControls()
     val motion = LocalEffects.current.motion
     val scope = rememberCoroutineScope()
-    val onPress = { item: BarItem ->
+    val onPress: (BarItem) -> Unit = { item ->
         when (val action = barPress(item)) {
             is BarAction.Navigate -> if (backStack.navigate(action.destination)) {
                 frame.pendingBarFocus = item
@@ -444,6 +444,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 scope.launch { frame.content?.target?.toTop(animated = motion) }
             }
             BarAction.OpenNowPlaying -> openNowPlaying()
+            BarAction.PlayPause -> playback.act { playPause() }
+            BarAction.Next -> playback.act { next() }
             BarAction.OpenSpeakers -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Speakers)))
         }
     }
@@ -578,7 +580,7 @@ private fun BarArea(
     /* Another one for another track only: the server tells of the position all the time, which must not lay out the bar again. */
     val position = remember(playback, track) { { playback.position(playingNow) } }
     val account = accounts.firstOrNull { it.active }
-    val playPause = remember(playback) { { playback.act { playPause() }; Unit } }
+    val previous = remember(playback) { { playback.act { previous() }; Unit } }
     val playerShown = compactPlayerShown(onHome = section == Destination.Home && !subpage, hero = homeHeroOf(track, shelves = null), page = frame.heroPage, heroInView = frame.heroInView)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
@@ -598,14 +600,14 @@ private fun BarArea(
                     offersStats = offersStats,
                     frame = frame,
                     onPress = onPress,
-                    onPlayPause = playPause,
+                    onPrevious = previous,
                 )
             }
         }
         if (layout.sectionsBelow) {
             Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
                 DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
-                BottomBar(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
+                BottomBar(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPrevious = previous)
             }
         }
     }

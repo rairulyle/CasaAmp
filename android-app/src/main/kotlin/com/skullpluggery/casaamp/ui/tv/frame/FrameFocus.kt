@@ -3,8 +3,8 @@ package com.skullpluggery.casaamp.ui.tv.frame
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 /* The top bar, left to right. The compact player shows only while something is queued; the speaker button
-   stays so a speaker can be chosen before anything plays. */
-enum class BarItem { Player, Home, Search, Library, Stats, Speakers, Profile }
+   stays so a speaker can be chosen before anything plays. `PlayPause` and `Next` are on the compact player. */
+enum class BarItem { Player, PlayPause, Next, Home, Search, Library, Stats, Speakers, Profile }
 
 enum class BarKey { Up, Down, Left, Right }
 
@@ -19,13 +19,16 @@ sealed interface BarAction {
     /* Focus stays on the bar; Down then enters the new screen's content. */
     data class Navigate(val destination: Destination) : BarAction
     data object OpenNowPlaying : BarAction
+    data object PlayPause : BarAction
+    data object Next : BarAction
     data object OpenSpeakers : BarAction
 }
 
 /* A server without statistics has no Stats, except on its page while that is open: focus and Back still need the way out. */
-fun barItems(section: Destination, hasPlayer: Boolean, offersStats: Boolean): List<BarItem> = BarItem.entries.filter {
+fun barItems(section: Destination, hasPlayer: Boolean, canSkip: Boolean, offersStats: Boolean): List<BarItem> = BarItem.entries.filter {
     when (it) {
-        BarItem.Player -> hasPlayer
+        BarItem.Player, BarItem.PlayPause -> hasPlayer
+        BarItem.Next -> hasPlayer && canSkip
         BarItem.Stats -> offersStats || section == Destination.Stats
         else -> true
     }
@@ -40,12 +43,16 @@ fun barEntry(section: Destination): BarItem = when (section) {
     else -> BarItem.Home
 }
 
+private val playerControls = setOf(BarItem.PlayPause, BarItem.Next)
+
+/* Left into the compact player comes to the player itself, which opens now playing: its controls stand between it and the
+   destinations, and are passed on the way out only. */
 fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
     val at = items.indexOf(from)
     return when (key) {
         BarKey.Up -> BarMove.Stay
         BarKey.Down -> BarMove.Content
-        BarKey.Left -> items.getOrNull(at - 1)?.let { BarMove.To(it) } ?: BarMove.Stay
+        BarKey.Left -> items.take(at).lastOrNull { from in playerControls || it !in playerControls }?.let { BarMove.To(it) } ?: BarMove.Stay
         BarKey.Right -> items.getOrNull(at + 1)?.let { BarMove.To(it) } ?: BarMove.Stay
     }
 }
@@ -55,12 +62,14 @@ fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
    none, and hand focus to the current destination. */
 fun focusWhenItemGoes(focused: BarItem?, items: List<BarItem>, section: Destination): BarItem? = when (focused) {
     null, in items -> null
-    BarItem.Player -> items.first()
+    BarItem.Player, BarItem.PlayPause, BarItem.Next -> items.first()
     else -> barEntry(section)
 }
 
 fun barPress(item: BarItem): BarAction = when (item) {
     BarItem.Player -> BarAction.OpenNowPlaying
+    BarItem.PlayPause -> BarAction.PlayPause
+    BarItem.Next -> BarAction.Next
     BarItem.Speakers -> BarAction.OpenSpeakers
     BarItem.Home -> BarAction.Navigate(Destination.Home)
     BarItem.Search -> BarAction.Navigate(Destination.Search)

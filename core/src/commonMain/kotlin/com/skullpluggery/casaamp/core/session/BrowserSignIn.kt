@@ -19,7 +19,7 @@ internal val browserSignInLifetime = 10.minutes
 
 /** A token for [server], got by a sign-in that is not this app's own password form. */
 class Handover(val server: CheckedServer, val token: String) {
-    override fun toString() = "Handover(${server.baseUrl}, …)"
+    override fun toString() = "Handover(…)"
 }
 
 /** Why a sign-in ended without one. */
@@ -27,8 +27,9 @@ enum class SignInStop { REFUSED, EXPIRED, FAILED }
 
 /** Where a browser on this device comes back to: an address at which nobody but this app answers. */
 interface ReturnDoor {
-    /** The address, or null if there can be none. `onReturn` gets what follows it, and says whether that was the sign-in's own. */
-    suspend fun open(onReturn: (secret: String, query: String) -> Boolean): String?
+    /** The address, or null if there can be none. `onReturn` gets what follows it, and gives back what to do once the browser
+     *  has its answer: null for a return that is not the sign-in's own. */
+    suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String?
 
     fun close()
 }
@@ -39,8 +40,9 @@ class BrowserSignIn(private val calls: SignInCalls, private val door: ReturnDoor
         data object Off : State
         data class Starting(val method: BrowserMethod) : State
 
-        /** [url] is for the browser; the state is the same for as long as the browser has not come back. */
-        class Waiting(val method: BrowserMethod, val url: String) : State {
+        /** [url] is for the browser. `bringsToken` when the browser is to come back with the token itself in its address, as with
+         *  every server before one-time codes: what it keeps of the visit should then not be kept. */
+        class Waiting(val method: BrowserMethod, val url: String, val bringsToken: Boolean) : State {
             override fun toString() = "Waiting(${method.id})"
         }
 
@@ -78,11 +80,13 @@ class BrowserSignIn(private val calls: SignInCalls, private val door: ReturnDoor
     private suspend fun run(server: CheckedServer, method: BrowserMethod): State {
         val returned = CompletableDeferred<BrowserReturn>()
         val attempt = MutableStateFlow<BrowserAttempt?>(null)
-        val address = door.open { secret, query -> attempt.value?.read(secret, query)?.let(returned::complete) ?: false }
+        val address = door.open { secret, query ->
+            attempt.value?.takeUnless { returned.isCompleted }?.read(secret, query)?.let { answer -> { returned.complete(answer) } }
+        }
             ?: return State.Stopped(SignInStop.FAILED)
         val started = calls.begin(server, method, address) ?: return State.Stopped(SignInStop.FAILED)
         attempt.value = started
-        _state.value = State.Waiting(method, started.authorizationUrl)
+        _state.value = State.Waiting(method, started.authorizationUrl, started.bringsToken)
         val answer = withTimeoutOrNull(browserSignInLifetime) { returned.await() } ?: return State.Stopped(SignInStop.EXPIRED)
         if (answer == BrowserReturn.Refused) return State.Stopped(SignInStop.REFUSED)
         val token = calls.finish(server, answer) ?: return State.Stopped(SignInStop.FAILED)

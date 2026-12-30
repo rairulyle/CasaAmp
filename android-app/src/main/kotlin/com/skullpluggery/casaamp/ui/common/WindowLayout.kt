@@ -203,6 +203,9 @@ data class WindowLayout(
         else -> (width - edges.start - edges.end - CasaSpace.control * 2 - CasaSpace.large - itemButtonsWidth).coerceIn(itemArtSmall, itemArtLarge)
     }
 
+    /* In a book the words begin past the fold. */
+    val itemArtGap = book?.let { (it.end + CasaSpace.medium - edges.start - CasaSpace.control - itemArtSize).coerceAtLeast(CasaSpace.large) } ?: CasaSpace.large
+
     /* What a shelf is sorted by stands under the shelf's title where one row does not hold both and a chip for the source. */
     val shelfActionsBelow = compact && width - edges.start - edges.end < emsOf(CasaType.rowTitle, SHELF_TITLE_EMS) + emsOf(CasaType.body, SORT_EMS) + aroundShelfActions
 

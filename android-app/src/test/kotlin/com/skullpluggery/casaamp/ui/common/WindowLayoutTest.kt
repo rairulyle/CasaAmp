@@ -201,6 +201,15 @@ class WindowLayoutTest {
         }
     }
 
+    @Test fun anItemsWordsBeginPastTheFoldOfABookWithTheirButtonsInOneRow() {
+        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
+            val wordsStart = it.edges.start + CasaSpace.control + it.itemArtSize + it.itemArtGap
+            assertTrue(wordsStart > it.book!!.end, "$it")
+            assertTrue(it.width - it.edges.end - CasaSpace.control - wordsStart >= 315.dp, "$it")
+        }
+        listOf(Folds.wide, Folds.upright, tv).forEach { assertEquals(CasaSpace.large, it.itemArtGap, "$it") }
+    }
+
     @Test fun signingInAsABookHasTheFormInOneHalfAndTheOtherWaysInTheOther() {
         (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
             val formEnd = it.textEdges.start + it.connectFormWidth!!

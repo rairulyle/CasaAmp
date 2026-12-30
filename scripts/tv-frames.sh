@@ -152,6 +152,15 @@ run() {
 leg() { name=$1; shift; run "$name" "$SETTLE" "$@"; }
 load() { name=$1; shift; run "$name" "$LOAD" "$@"; }
 
+# The route takes longer than what is left of a queue that has played for a while, and a player at the queue's end keeps
+# its controls: some songs back, there is enough.
+in_front
+for key in PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS PLAY; do
+    shell input keyevent "KEYCODE_MEDIA_$key"
+    sleep "$KEY_PAUSE"
+done
+sleep "$LOAD"
+
 header
 expect_shown "Recently played"
 expect_focus_tag "hero-button"
@@ -175,16 +184,24 @@ load now-playing DPAD_CENTER
 expect_gone "Library"
 # Paused, or a next track without lyrics could close them first.
 leg np-pause MEDIA_PAUSE
-# Lyrics open by themselves. Closed they stay closed, and the player opened again has focus on play.
-if is_shown "Close lyrics"; then
-    leg lyrics-close BACK
-    leg np-close BACK
-    expect_focus_tag "mini-player"
-    load np-again DPAD_CENTER
-    expect_gone "Close lyrics"
-fi
+# Lyrics open by themselves, and stay closed only while the player is open. A song without any would leave that to the
+# next one, in the middle of a later leg, so the route goes back to one that has them.
+for back in 1 2 3 4 5 6 7 8; do
+    if is_shown "Close lyrics"; then break; fi
+    shell input keyevent KEYCODE_MEDIA_PREVIOUS
+    sleep "$SETTLE"
+    shell input keyevent KEYCODE_MEDIA_PAUSE
+    sleep "$SETTLE"
+done
+expect_shown "Close lyrics"
+leg lyrics-close BACK
+expect_gone "Close lyrics"
+expect_focus "Lyrics"
+leg to-play DPAD_UP
+expect_focus "Play"
 # The controls go after 30 s without a key; the first one after that only brings them back.
 leg np-play MEDIA_PLAY
+expect_shown "Pause"
 run np-rest "$CONTROLS_REST"
 expect_gone "Next"
 leg controls DPAD_UP DPAD_RIGHT DPAD_LEFT

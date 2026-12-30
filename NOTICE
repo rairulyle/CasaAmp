@@ -108,6 +108,11 @@ Mochy Music
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
   SheetHandle.kt
     the handle at the top of the player and of the lyrics, from PlayerHandle.kt.
+  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
+  PlayerMotion.kt
+    (at 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) the values of a pressed
+    button's motion, from TurntableControls.kt, and of the list behind
+    the chevron, from PlayerExpandMenuOverlay.kt.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
     (the same commit) the corner and the hairline of the player's sheet, from
     app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.

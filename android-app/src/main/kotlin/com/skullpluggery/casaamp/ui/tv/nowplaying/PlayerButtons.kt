@@ -8,6 +8,7 @@
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,7 +53,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.PlayerAction
-import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -252,13 +253,15 @@ internal fun TouchButton(
     container: Color = buttonFill(),
     tint: Color? = null,
     iconModifier: Modifier = Modifier,
+    interactions: MutableInteractionSource = remember { MutableInteractionSource() },
 ) = CasaSurface(
     onClick = onClick,
+    interactions = interactions,
     modifier = modifier.okOrLooks(onClick).size(size),
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
     colors = CasaFocus.colors(container = container),
     border = CasaFocus.border(CasaTheme.shapes.pill),
     scale = CasaFocus.scale,
 ) {
-    Icon(imageVector = icon, contentDescription = label, tint = tint ?: LocalContentColor.current, modifier = iconModifier.size(iconSize).align(Alignment.Center))
+    Icon(imageVector = icon, contentDescription = label, tint = tint ?: LocalContentColor.current, modifier = iconModifier.givesWay(interactions).size(iconSize).align(Alignment.Center))
 }

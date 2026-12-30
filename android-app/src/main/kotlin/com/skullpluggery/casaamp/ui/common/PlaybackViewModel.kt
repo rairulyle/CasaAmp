@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.AskedMusic
@@ -379,7 +380,8 @@ class PlaybackViewModel(
     fun playMedia(uris: List<String>, option: PlayOption, startItem: String? = null, shuffled: Boolean = false, @StringRes done: Int? = null) =
         start(option, done) { playMedia(uris, option, startItem, shuffled) }
 
-    fun playFrom(uris: List<String>, start: String) = start(PlayOption.REPLACE) { playFrom(uris, start) }
+    fun playOnPage(page: MediaType, pageUri: String, start: String, listed: () -> List<String> = { emptyList() }) =
+        start(PlayOption.REPLACE) { playOnPage(page, pageUri, start) { listed() } }
 
     private fun start(option: PlayOption, @StringRes done: Int? = null, play: suspend SelectedSpeaker.() -> Boolean) = act {
         startPlay(

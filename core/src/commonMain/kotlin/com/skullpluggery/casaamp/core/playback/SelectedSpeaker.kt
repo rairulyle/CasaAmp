@@ -69,6 +69,8 @@ private val stopWait = 3.seconds
    while another one takes over the lead. */
 private val aloneAfter = 2.seconds
 
+private val aloneWait = 5.seconds
+
 private const val END_OF_TRACK_VERSION = "2.11.0"
 
 /* The next chapter is waited for by the position of now, which the server can move without a word, by another speed for
@@ -449,6 +451,21 @@ class SelectedSpeaker(
 
     suspend fun seekOwn(position: Int) = onOwn { transport.seek(it, position) }
 
+    suspend fun toggleShuffleOwn() = onOwn { transport.toggleShuffle(it) }
+
+    suspend fun cycleRepeatOwn() = onOwn { transport.cycleRepeat(it) }
+
+    /** Takes this device out of the group it follows, or the others out of the group it leads. Returns once it is alone;
+     *  false when that does not show in time. */
+    suspend fun leaveOthers(): Boolean {
+        val source = ownSource() ?: return false
+        val ownId = source.player.playerId
+        if (!isTogether(ownId, players.players.value)) return true
+        val leaving = if (source.playsAlong) listOf(ownId) else followersOf(source.player)
+        players.setMembers(source.leader.playerId, remove = leaving)
+        return withTimeoutOrNull(aloneWait) { players.players.first { !isTogether(ownId, it) } } != null
+    }
+
     suspend fun toggleShuffle() {
         selectedSource()?.let { transport.toggleShuffle(it) }
     }
@@ -492,13 +509,18 @@ class SelectedSpeaker(
     /* A list no server item stands for, played as the server plays a playlist from one of its tracks: what comes before
        the track is left out, unless the queue shuffles, where it joins the rest. The server ignores `start_item` in a
        list of tracks except to keep the first one first when it shuffles. An endless mix takes its shuffle with it. */
-    suspend fun playFrom(uris: List<String>, start: String): Boolean {
-        val queue = selected.value?.let { queues.queues.value[groupLeaderOf(it, players.players.value).playerId] }
+    suspend fun playFrom(uris: List<String>, start: String, on: String? = null): Boolean {
+        val queue = (if (on == null) selected.value else player(on))?.let { queues.queues.value[groupLeaderOf(it, players.players.value).playerId] }
         val before = uris.takeWhile { it != start }
         val onwards = uris.drop(before.size)
         val shuffles = queue != null && queue.shuffleEnabled && !queue.isDynamic
-        return playMedia(if (shuffles) onwards + before else onwards, PlayOption.REPLACE, startItem = start)
+        return playMedia(if (shuffles) onwards + before else onwards, PlayOption.REPLACE, startItem = start, on = on)
     }
+
+    /* A track, episode or chapter chosen on the page of an item: the rest of that page plays after it. The tracks of an
+       artist's page are no list the server knows, so they are sent as `listed` has them. */
+    suspend fun playOnPage(page: MediaType, pageUri: String, start: String, on: String? = null, listed: suspend () -> List<String>): Boolean =
+        if (page == MediaType.ARTIST) playFrom(listed(), start, on) else playMedia(listOf(pageUri), PlayOption.REPLACE, startItem = start, on = on)
 
     suspend fun play(queueItemId: String) {
         val queueId = activeQueueId() ?: return

@@ -103,6 +103,7 @@ import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
@@ -138,6 +139,7 @@ private const val THIS_DEVICE = "this-device"
 /* A speaker stands in the list and again among the choices. */
 private fun choiceKey(choice: GroupChoice) = "choice:${choice.player.playerId}"
 private val rowGap = CasaSpace.small
+private val partGap = CasaSpace.small
 private val speakerIconSize = 28.dp
 private val controlSize = 40.dp
 private val controlIconSize = 20.dp
@@ -554,16 +556,18 @@ private class RowControls(val row: FocusRequester) {
 private fun RowControl(shown: Boolean, icon: AppIcon, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(shown) { if (!shown && focused) rowFocus.requestFocus() }
-    if (!shown && !focused) return
-    CasaSurface(
-        onClick = { if (shown) onClick() },
-        modifier = modifier.onFocusChanged { focused = it.isFocused }.size(volumeButtonSize(LocalWindowLayout.current)),
-        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-        colors = CasaFocus.colors(container = Color.Transparent),
-        border = CasaFocus.border(CasaTheme.shapes.pill),
-        scale = CasaFocus.scale,
-    ) {
-        CasaIcon(icon = icon, contentDescription = label, modifier = Modifier.size(touchIconSize).align(Alignment.Center))
+    val face = lastOf(icon.takeIf { shown }) ?: icon
+    ComingBeside(visible = shown || focused, gap = partGap) {
+        CasaSurface(
+            onClick = { if (shown) onClick() },
+            modifier = modifier.onFocusChanged { focused = it.isFocused }.size(volumeButtonSize(LocalWindowLayout.current)),
+            shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+            colors = CasaFocus.colors(container = Color.Transparent),
+            border = CasaFocus.border(CasaTheme.shapes.pill),
+            scale = CasaFocus.scale,
+        ) {
+            CasaIcon(icon = face, contentDescription = label, modifier = Modifier.size(touchIconSize).align(Alignment.Center))
+        }
     }
 }
 
@@ -695,9 +699,9 @@ private fun SpeakerIcon(group: Boolean, selected: Boolean, tint: Color) {
 }
 
 @Composable
-private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, focused: Boolean, statusLines: Int = 1, followerCount: Int = 0) {
+private fun RowScope.SpeakerLabels(name: String, status: String, available: Boolean, isOwn: Boolean, focused: Boolean, modifier: Modifier = Modifier, statusLines: Int = 1, followerCount: Int = 0) {
     val marquee = rememberMarqueeGroup(round = name.takeIf { focused })
-    Column(modifier = Modifier.weight(1f)) {
+    Column(modifier = modifier.weight(1f)) {
         MarqueeText(
             text = name,
             style = CasaType.body,
@@ -754,11 +758,7 @@ private fun SpeakerRowContent(
     onExpand: () -> Unit,
 ) {
     val player = entry.player
-    Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
         SpeakerIcon(
             group = entry.followerCount > 0,
             selected = entry.selected,
@@ -768,10 +768,10 @@ private fun SpeakerRowContent(
                 else -> LocalContentColor.current
             },
         )
-        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, focused = focused, followerCount = entry.followerCount)
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+        SpeakerLabels(name = player.name, status = speakerStatus(entry.status), available = player.available, isOwn = entry.isOwn, focused = focused, followerCount = entry.followerCount, modifier = Modifier.padding(start = CasaSpace.control, end = CasaSpace.control - partGap))
+        Row(verticalAlignment = Alignment.CenterVertically) {
             /* First, so that it takes room from this row's name alone and the levels stay under each other. */
-            if (entry.selected) {
+            ComingBeside(visible = entry.selected, gap = partGap) {
                 CasaIcon(
                     icon = AppIcons.Check,
                     contentDescription = stringResource(R.string.speaker_selected),
@@ -790,7 +790,7 @@ private fun SpeakerRowContent(
                     right = if (player.available) controls.expand else FocusRequester.Cancel
                 },
             )
-            if (player.available && !expanded && rowsShowLevel(LocalWindowLayout.current)) {
+            ComingBeside(visible = player.available && !expanded && rowsShowLevel(LocalWindowLayout.current), gap = partGap) {
                 CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
             }
             RowControl(

@@ -225,9 +225,6 @@ data class WindowLayout(
             .takeIf { it >= volumeBarLeast }
     }
 
-    /* How much wider the smallest text is than at the font's usual size. */
-    val textGrowth: Float get() = (scaled(CasaType.caption.fontSize).value / CasaType.caption.fontSize.value).coerceAtLeast(1f)
-
     fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
 
     /* The system enlarges a line's height by less than its text, and a line is never lower than the text's font. */

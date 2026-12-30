@@ -3,8 +3,10 @@ package com.skullpluggery.casaamp.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private val seeds = listOf(0xFFE53935, 0xFF1E88E5, 0xFFFDD835, 0xFF43A047, 0xFF8E24AA, 0xFF000000, 0xFFFFFFFF, 0xFF808080).map { it.toInt() }
@@ -30,6 +32,26 @@ class BarOverHeroTest {
                 assertTrue(contrast(colors.text, colors.overArtFocused.compositeOver(art)) >= 4.5f, "$name: text on the focused item")
             }
         }
+    }
+
+    @Test
+    fun theBarsWordsAndIconsReadOverAnyPage() {
+        palettes.forEach { (name, colors) ->
+            listOf(Color.Black, Color.White).forEach { page ->
+                val bar = colors.barSurface.compositeOver(page)
+                assertTrue(contrast(colors.text, bar) >= 4.5f, "$name over $page")
+                assertTrue(contrast(colors.textSecondary, bar) >= 4.5f, "$name: the compact player's second line over $page")
+                assertTrue(contrast(colors.text.copy(alpha = 0.7f).compositeOver(bar), bar) >= 3f, "$name: a destination over $page")
+                assertTrue(contrast(colors.text, colors.barMark.compositeOver(bar)) >= 4.5f, "$name: the current destination over $page")
+            }
+        }
+    }
+
+    @Test
+    fun theBarsTakeTheMusicsColorsAndAreBlackOnlyWhereTheUserWantsBlack() {
+        val music = listOf(0xFFE53935, 0xFF1E88E5, 0xFF43A047).map { artworkPalette(it.toInt()) }
+        assertEquals(music.size, music.map { themeColors(Themes.dynamic, it).barSurface }.toSet().size)
+        music.forEach { assertEquals(Color.Black, themeColors(Themes.dynamic, it, ColorSource.OLED_BLACK).barSurface) }
     }
 
     @Test

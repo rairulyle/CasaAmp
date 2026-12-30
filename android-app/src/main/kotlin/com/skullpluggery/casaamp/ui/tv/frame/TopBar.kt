@@ -3,7 +3,6 @@ package com.skullpluggery.casaamp.ui.tv.frame
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Home
@@ -64,7 +62,6 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -78,6 +75,7 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
+import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
@@ -99,7 +97,7 @@ class FrameState {
     val requesters: Map<BarItem, FocusRequester> = BarItem.entries.associateWith { FocusRequester() }
     var focusedBarItem by mutableStateOf<BarItem?>(null)
         internal set
-    var barHeight by mutableStateOf(CasaSpace.edgeVertical + BarItemHeight + BarGap)
+    var barHeight by mutableStateOf(CasaSpace.edgeVertical + BarHeight + BarGap)
         internal set
     /* The room the bottom bar takes, where the window has one. */
     var bottomBarHeight by mutableStateOf(0.dp)
@@ -144,16 +142,23 @@ class FrameState {
 
 val LocalFrame = staticCompositionLocalOf { FrameState() }
 
-internal val besideBar = CasaSpace.medium
-
-/* Between the bar and the content under it: room for a focused item's ring and growth. */
-val BarGap = CasaSpace.small
 private val profileSize = BarItemHeight
 private val backIconSize = 24.dp
 
 /* What the bars at the bottom take with the destinations alone, and what a compact player over them adds to that. */
-internal fun destinationsRoom(layout: WindowLayout): Dp = destinationHeight(layout) + barInset * 2 + layout.edges.bottom + BarGap
+internal fun destinationsRoom(layout: WindowLayout): Dp = BarHeight + layout.edges.bottom + BarGap
 internal fun playerRoom(layout: WindowLayout): Dp = miniPlayerFit(layout).height + CasaSpace.small
+
+/* The one bar, as high as the compact player in it needs. */
+internal fun barHeight(layout: WindowLayout): Dp = maxOf(BarHeight, miniPlayerFit(layout).height)
+
+/* What the bars at the bottom take in all, from the window's edge to the gap over them; nothing where the bar is at the top. The
+   pills stand on that. */
+internal fun barsRoom(layout: WindowLayout, hasPlayer: Boolean): Dp = when (layout.bars) {
+    BarArrangement.ONE_AT_TOP -> 0.dp
+    BarArrangement.ONE_AT_BOTTOM -> (if (hasPlayer) barHeight(layout) else BarHeight) + layout.edges.bottom + BarGap
+    BarArrangement.TWO_AT_BOTTOM -> destinationsRoom(layout) + if (hasPlayer) playerRoom(layout) else 0.dp
+}
 
 /* How much of the page is under the compact player's place, with a bar at the bottom as high as `bottomBar`. */
 internal fun roomUnderPlayer(layout: WindowLayout, bottomBar: Dp): Dp = (bottomBar - destinationsRoom(layout)).coerceAtLeast(0.dp)
@@ -165,7 +170,6 @@ internal class BarFacts(
     val track: NowPlaying?,
     val position: () -> Double,
     val playerShown: Boolean,
-    val tier: QualityTier?,
     val silentHere: Boolean,
     val offersStats: Boolean,
     val onPress: (BarItem) -> Unit,
@@ -189,7 +193,7 @@ private fun HandFocusOn(facts: BarFacts, frame: FrameState) {
    the middle when there is room; a speaker label too long for the room beside it pushes it left, and is cut only when it can
    go no further. */
 @Composable
-internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, frame: FrameState, modifier: Modifier = Modifier) {
+internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, frame: FrameState, modifier: Modifier = Modifier) = BarColors(facts.track) {
     val entry = barEntry(facts.section)
     val edges = LocalWindowLayout.current.edges
     HandFocusOn(facts, frame)
@@ -231,14 +235,7 @@ internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, fr
 
 internal fun barStart(width: Int, bar: Int, right: Int, gap: Int): Int = ((width - bar) / 2).coerceAtMost(width - right - gap - bar).coerceAtLeast(0)
 
-internal val barInset = CasaSpace.small / 2
-private val barShape = RoundedCornerShape(compactCorner + barInset)
-
-/* What a bar stands on: over Home's artwork as over a page's end. */
-@Composable
-private fun Modifier.barBacking(): Modifier = background(CasaTheme.colors.overArt, barShape).border(CasaSpace.hairline, CasaTheme.colors.outline, barShape)
-
-/* The one bar: the compact player and the destinations beside each other. While there is no compact player it is as wide as
+/* The one bar: the compact player and the destinations beside each other on one surface, without a line between them. While there is no compact player it is as wide as
    the destinations. */
 @Composable
 private fun JoinedBar(facts: BarFacts, frame: FrameState, wiring: (BarItem) -> Modifier) {
@@ -250,9 +247,9 @@ private fun JoinedBar(facts: BarFacts, frame: FrameState, wiring: (BarItem) -> M
     if (track != null && !shown) MiniPlayerArtEffect(track)
     val policy = remember { JoinedBarPolicy { joining.value.coerceIn(0f, 1f) } }
     Layout(
-        modifier = Modifier.barBacking(),
+        modifier = Modifier.barSurface(),
         content = {
-            Destinations(facts.section, facts.items, facts.onPress, wiring)
+            Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.padding(barInset))
             if (track != null && player) {
                 MiniPlayer(facts, track, frame, wiring, Modifier.graphicsLayer { alpha = ((joined - CasaMotion.JOINS_FROM) / (1f - CasaMotion.JOINS_FROM)).coerceIn(0f, 1f) })
             }
@@ -266,24 +263,21 @@ internal fun joinedPlayerWidth(room: Int, least: Int, most: Int): Int = room.coe
 
 private class JoinedBarPolicy(private val joined: () -> Float) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val inset = barInset.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val places = measurables[0].measure(loose)
-        val room = constraints.maxWidth - places.width - inset * 3
-        val width = joinedPlayerWidth(room, MiniPlayerWidth.roundToPx(), MiniPlayerMostWidth.roundToPx())
+        val width = joinedPlayerWidth(constraints.maxWidth - places.width, MiniPlayerWidth.roundToPx(), MiniPlayerMostWidth.roundToPx())
         val player = measurables.getOrNull(1)?.measure(loose.copy(minWidth = width, maxWidth = width))
-        val alone = places.width + inset * 2
-        val bar = if (player == null) alone else alone + ((width + inset) * joined()).roundToInt()
-        val height = maxOf(places.height, player?.height ?: 0) + inset * 2
+        val bar = if (player == null) places.width else places.width + (width * joined()).roundToInt()
+        val height = maxOf(places.height, player?.height ?: 0)
         return layout(bar, height) {
-            player?.place(inset, (height - player.height) / 2)
-            places.place(bar - inset - places.width, (height - places.height) / 2)
+            player?.place(0, (height - player.height) / 2)
+            places.place(bar - places.width, (height - places.height) / 2)
         }
     }
 
     /* The least it can be with the compact player, so that what stands beside it does not change with that. */
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
-        measurables[0].minIntrinsicWidth(height) + MiniPlayerWidth.roundToPx() + barInset.roundToPx() * 3
+        measurables[0].minIntrinsicWidth(height) + MiniPlayerWidth.roundToPx()
 }
 
 @Composable
@@ -324,6 +318,7 @@ internal fun TopCorner(
     account: Account?,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
+    track: NowPlaying?,
 ) {
     val edges = LocalWindowLayout.current.edges
     val title = frame.innerPage ?: titleOf(section).takeIf { onBack == null }
@@ -347,30 +342,29 @@ internal fun TopCorner(
                 )
             }
         }
-        SpeakerAndProfile(speaker, playing, account, section, onPress, wiring = { frame.follows(it) })
+        BarColors(track) { SpeakerAndProfile(speaker, playing, account, section, onPress, wiring = { frame.follows(it) }) }
     }
 }
 
 /* The bars at the bottom. Two of them where the window is narrow: the compact player, while there is one, over the
    destinations; its place is kept while it is away, so that nothing moves with it. */
 @Composable
-internal fun BottomBar(facts: BarFacts, frame: FrameState) {
+internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.track) {
     val layout = LocalWindowLayout.current
     val edges = layout.edges
     HandFocusOn(facts, frame)
     val wiring = { item: BarItem -> frame.follows(item) }
     val sides = Modifier.fillMaxWidth().padding(start = edges.start, end = edges.end, bottom = edges.bottom)
     if (layout.bars != BarArrangement.TWO_AT_BOTTOM) {
-        return Box(modifier = sides, contentAlignment = Alignment.BottomCenter) { JoinedBar(facts, frame, wiring) }
-    }
-    Column(modifier = sides.padding(horizontal = twoBarsMargin), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        Box(modifier = sides, contentAlignment = Alignment.BottomCenter) { JoinedBar(facts, frame, wiring) }
+    } else Column(modifier = sides.padding(horizontal = twoBarsMargin), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         facts.track?.let { track ->
             if (!facts.playerShown) MiniPlayerArtEffect(track)
             RisingPlayer(facts.playerShown, frame) {
-                MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = (layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp)).fillMaxWidth())
+                MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = (layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp)).fillMaxWidth().barSurface())
             }
         }
-        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().barBacking().padding(barInset))
+        Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().barSurface().padding(barInset))
     }
 }
 
@@ -412,7 +406,7 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
             selected = current
         },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = if (current) CasaFocus.overArt(CasaTheme.colors.overArtCurrent) else CasaFocus.overArt(),
+        colors = if (current) CasaFocus.overArt(CasaTheme.colors.overArtCurrent) else CasaFocus.overArt(CasaTheme.colors.barSurface),
         border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else Border.None, aroundPicture = true),
         scale = CasaFocus.pictureScale(),
     ) {
@@ -433,7 +427,7 @@ private fun TopBarPreview(
             Box(modifier = Modifier.fillMaxWidth().height(previewHeight)) {
                 ThemedBackdrop()
                 TopBar(
-                    facts = BarFacts(section, track, position = { 55.0 }, playerShown = true, tier = QualityTier.LOSSLESS.takeIf { track != null }, silentHere = false, offersStats = true, onPress = {}, onPrevious = {}),
+                    facts = BarFacts(section, track, position = { 55.0 }, playerShown = true, silentHere = false, offersStats = true, onPress = {}, onPrevious = {}),
                     speaker = speakerFace(notice, speaker, noSpeaker),
                     account = previewAccount,
                     frame = FrameState(),

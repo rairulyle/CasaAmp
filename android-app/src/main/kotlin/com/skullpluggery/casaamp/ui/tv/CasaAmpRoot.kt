@@ -152,6 +152,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
+import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
 import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
@@ -584,19 +585,23 @@ private fun BarArea(
     val account = accounts.firstOrNull { it.active }
     val previous = remember(playback) { { playback.act { previous() }; Unit } }
     val playerShown = compactPlayerShown(onHome = section == Destination.Home && !subpage, hero = homeHeroOf(track, shelves = null), page = frame.heroPage, heroInView = frame.heroInView)
-    val facts = BarFacts(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, onPress = onPress, onPrevious = previous)
+    val facts = BarFacts(section, track, position, playerShown, silentHere = silentHere, offersStats = offersStats, onPress = onPress, onPrevious = previous)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
             if (layout.sectionsBelow) {
                 val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, account = account, frame = frame, onPress = onPress)
+                TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, account = account, frame = frame, onPress = onPress, track = track)
             } else {
                 TopBar(facts, speaker = speaker, account = account, frame = frame)
             }
         }
         if (layout.sectionsBelow) {
-            Box(modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { frame.bottomBarHeight = with(density) { it.height.toDp() } + BarGap }) {
-                DisposableEffect(frame) { onDispose { frame.bottomBarHeight = 0.dp } }
+            Box(modifier = Modifier.align(Alignment.BottomStart)) {
+                val room = barsRoom(layout, hasPlayer = track != null)
+                DisposableEffect(frame, room) {
+                    frame.bottomBarHeight = room
+                    onDispose { frame.bottomBarHeight = 0.dp }
+                }
                 BottomBar(facts, frame)
             }
         }

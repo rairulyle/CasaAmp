@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -19,7 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -47,10 +50,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -58,30 +65,27 @@ import androidx.tv.material3.Text
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.session.speakerAwaited
-import com.skullpluggery.casaamp.theme.ArtworkColors
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.QualityBadgeHeight
-import com.skullpluggery.casaamp.theme.QualityIcon
-import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.MarqueeGroup
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
@@ -89,35 +93,30 @@ import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.tierLabel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 
 /* What the emulator frame route (scripts/tv-frames.sh) looks for before it presses OK. */
 const val MINI_PLAYER_TAG = "mini-player"
-val BarItemHeight = 56.dp
-private val barItemMostHeight = 72.dp
-private val lineMargin = CasaSpace.small / 2
+private val barMostHeight = 80.dp
+
+/* Over and under the words: under them lies the line. */
+private val lineMargin = 10.dp
 internal val MiniPlayerWidth = 240.dp
 internal val MiniPlayerMostWidth = 340.dp
 private val playerStops = setOf(BarItem.Player, BarItem.PlayPause, BarItem.Next)
-private val artSize = 44.dp
-private val artInset = (BarItemHeight - artSize) / 2
-
-/* The cover's corner runs parallel to the player's. */
-internal val compactCorner = 22.dp
-internal val coverCorner = compactCorner - artInset
-private val playerShape = RoundedCornerShape(compactCorner)
+private val artSize = BarHeight - barInset * 2
+internal val coverCorner = 8.75.dp
 private val artShape = RoundedCornerShape(coverCorner)
+private val wordsAfterCover = 12.dp
+private val wordsBeforeButtons = 10.dp
 
-/* A finger needs more of a button than a focus ring does, and a TV's player has less room. */
-private val WindowLayout.playerButton: Dp get() = if (television) 40.dp else TouchTarget
+/* Its buttons stand side by side without a gap: the icons are smaller than what a finger may touch. */
+private val playerButton = DpSize(44.dp, 48.dp)
+private val playIconSize = 32.dp
+private val skipIconSize = 28.dp
+private val titleStyle = CasaType.body.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+private val lineStyle = CasaType.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
-/* The line keeps clear of the rounded corners. It lies on the lower edge, where large text just leaves it room, and with a
-   remote inside the focus ring, which would cover it there. */
-private val lineEnds = compactCorner
-private val lineRise = CasaSpace.hairline
-private val lineRiseInRing = CasaSpace.focusRingWidth
-private val stateIconSize = 24.dp
 private val speakerIconSize = 22.dp
 private val stateDotSize = 8.dp
 internal val speakerTextMaxWidth = 140.dp
@@ -133,16 +132,25 @@ internal data class MiniPlayerFit(val height: Dp, val details: Boolean)
 /* With a large font the compact player grows until it holds both its lines, and where that would be too much of a small
    window, the second one goes. Neither is ever cut. */
 internal fun miniPlayerFit(layout: WindowLayout): MiniPlayerFit {
-    val title = layout.lineOf(CasaType.body) + lineMargin * 2
-    val both = title + maxOf(layout.lineOf(CasaType.caption), QualityBadgeHeight)
+    val title = layout.lineOf(titleStyle) + lineMargin * 2
+    val both = title + layout.lineOf(lineStyle)
     return when {
-        both <= barItemMostHeight -> MiniPlayerFit(maxOf(both, BarItemHeight), details = true)
-        else -> MiniPlayerFit(maxOf(title, BarItemHeight), details = false)
+        both <= barMostHeight -> MiniPlayerFit(maxOf(both, BarHeight), details = true)
+        else -> MiniPlayerFit(maxOf(title, BarHeight), details = false)
     }
 }
 
-/* The compact player, in the music's own colors, over the destinations or beside them in one bar: what plays, where it is,
-   play or pause, and the next song. Names too long for it scroll once for each track and again when it takes focus, then rest.
+/* Whether the compact player has room for the previous song's button as well: at its full width in the one bar. With a remote
+   it would be one more stop on the way to the destinations. */
+internal fun holdsPrevious(layout: WindowLayout): Boolean {
+    val beside = if (layout.bars == BarArrangement.ONE_AT_TOP) (BarItemHeight + besideBar) * 2 else 0.dp
+    val room = layout.width - layout.edges.start - layout.edges.end - beside
+    return !layout.television && layout.bars != BarArrangement.TWO_AT_BOTTOM && room >= MiniPlayerMostWidth + DestinationsWidth
+}
+
+/* The compact player, over the destinations or beside them in one bar, on whose surface it stands: what plays, where it is, the
+   previous song where there is room, play or pause, and the next song. Names too long for it scroll once for each track and
+   again when it takes focus, then rest.
    It opens now playing. With a remote its two buttons are stops of their own (see `barMove`), and the next song shows only
    while one of the three has focus. A finger pulls the cover and the words along: far enough to a side it goes to the next or
    the previous song, and up it opens now playing. Its height never follows what plays. */
@@ -156,66 +164,75 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
     var timesFocused by remember { mutableIntStateOf(0) }
     val sheet = frame.playerSheet
     val showsNext = track.canSkip && (pointer || frame.focusedBarItem in playerStops)
-    val buttons by animateDpAsState(layout.playerButton * if (showsNext) 2 else 1, if (LocalEffects.current.motion) CasaMotion.barJoins() else snap(), label = "playerButtons")
+    val showsPrevious = showsNext && holdsPrevious(layout)
+    val shown = 1 + listOf(showsNext, showsPrevious).count { it }
+    val buttons by animateDpAsState(playerButton.width * shown, if (LocalEffects.current.motion) CasaMotion.barJoins() else snap(), label = "playerButtons")
     var cover by remember { mutableStateOf(Rect.Zero) }
-    ArtworkColors(track.artUrl(ArtSize.S80)) {
-        Box(modifier = modifier.height(fit.height).growsIntoPlayer(sheet, track, CasaTheme.colors.overArtCurrent, cover).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
-            CasaSurface(
-                onClick = { onPress(BarItem.Player) },
-                modifier = wiring(BarItem.Player).onFocusChanged { if (it.isFocused) timesFocused++ }.matchParentSize().testTag(MINI_PLAYER_TAG),
-                shape = ClickableSurfaceDefaults.shape(playerShape),
-                colors = CasaFocus.overArt(CasaTheme.colors.overArtCurrent),
-                border = CasaFocus.border(playerShape, resting = CasaFocus.edge(playerShape)),
-                /* It would grow away from the buttons that lie on it. */
-                scale = CasaFocus.still,
+    val color = CasaTheme.colors.barSurface.copy(alpha = 1f)
+    Box(modifier = modifier.height(fit.height).growsIntoPlayer(sheet, track, color, cover).pulledBy(songs).pulledOut(sheet, enter = { onPress(BarItem.Player) })) {
+        CasaSurface(
+            onClick = { onPress(BarItem.Player) },
+            modifier = wiring(BarItem.Player).onFocusChanged { if (it.isFocused) timesFocused++ }.matchParentSize().testTag(MINI_PLAYER_TAG),
+            shape = ClickableSurfaceDefaults.shape(CircleShape),
+            colors = CasaFocus.overArt(Color.Transparent),
+            border = CasaFocus.border(CircleShape),
+            /* It would grow away from the buttons that lie on it. */
+            scale = CasaFocus.still,
+        ) {
+            val marquee = rememberMarqueeGroup(round = Triple(track.title, track.subtitle, timesFocused))
+            Row(
+                modifier = Modifier
+                    .height(fit.height)
+                    .padding(start = barInset, end = barInset + buttons + wordsBeforeButtons)
+                    .clipToBounds()
+                    .graphicsLayer {
+                        translationX = songs.shift
+                        alpha = songs.alpha
+                    },
+                horizontalArrangement = Arrangement.spacedBy(wordsAfterCover),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val marquee = rememberMarqueeGroup(round = Triple(track.title, track.subtitle, timesFocused))
-                Row(
-                    modifier = Modifier
-                        .height(fit.height)
-                        .padding(start = artInset, end = artInset + buttons)
-                        .clipToBounds()
-                        .graphicsLayer {
-                            translationX = songs.shift
-                            alpha = songs.alpha
-                        },
-                    horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = artShape)
-                    Column(modifier = Modifier.weight(1f)) {
-                        MarqueeText(text = track.title, style = CasaType.body, group = marquee)
-                        if (fit.details) Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
-                            facts.tier?.let { QualityIcon(tier = it, label = stringResource(tierLabel(it))) }
-                            val line = if (facts.silentHere) stringResource(R.string.speaker_silent_here) else track.subtitle
-                            if (line.isNotEmpty()) {
-                                MarqueeText(text = line, style = CasaType.caption, group = marquee, color = CasaTheme.colors.textSecondary)
-                            }
-                        }
+                Artwork(url = track.artUrl(ArtSize.S160), modifier = Modifier.size(artSize).onGloballyPositioned { cover = it.boundsInRoot() }, shape = artShape)
+                Column(modifier = Modifier.weight(1f)) {
+                    MarqueeText(text = track.title, style = titleStyle, group = marquee)
+                    if (fit.details) {
+                        if (facts.silentHere) MarqueeText(stringResource(R.string.speaker_silent_here), lineStyle, marquee, color = CasaTheme.colors.textSecondary) else Byline(track, marquee)
                     }
                 }
-                PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = lineEnds, end = lineEnds, bottom = if (pointer) lineRise else lineRiseInRing))
             }
-            /* A surface with focus comes before what lies on it. */
-            Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = artInset).width(buttons)) {
-                val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
-                PlayerButton(icon, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
-                if (showsNext) PlayerButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
-            }
+            PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = barInset + artSize + wordsAfterCover, end = barInset + buttons + wordsBeforeButtons, bottom = barInset))
+        }
+        /* A surface with focus comes before what lies on it. */
+        Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = barInset).width(buttons)) {
+            val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
+            if (showsPrevious) PlayerButton(Icons.Rounded.FastRewind, skipIconSize, stringResource(R.string.action_previous), facts.onPrevious, Modifier.focusProperties { canFocus = false })
+            PlayerButton(icon, playIconSize, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
+            if (showsNext) PlayerButton(Icons.Rounded.FastForward, skipIconSize, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))
         }
     }
 }
 
+/* The album only where all of it fits: cut short, or scrolling by, it would only make the line restless. */
+@Composable
+private fun Byline(track: NowPlaying, marquee: MarqueeGroup) = BoxWithConstraints {
+    val measurer = rememberTextMeasurer()
+    val room = constraints.maxWidth
+    val line = remember(track.subtitle, track.shortSubtitle, room, measurer) {
+        if (measurer.measure(track.subtitle, lineStyle, maxLines = 1).size.width <= room) track.subtitle else track.shortSubtitle
+    }
+    if (line.isNotEmpty()) MarqueeText(text = line, style = lineStyle, group = marquee, color = CasaTheme.colors.textSecondary)
+}
+
 /* Without a backing: it stands on the player. Under a finger its icon goes in and springs back. */
 @Composable
-private fun PlayerButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier) {
+private fun PlayerButton(icon: ImageVector, iconSize: Dp, label: String, onClick: () -> Unit, modifier: Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) CasaMotion.PRESSED_SCALE else 1f, if (LocalEffects.current.motion) CasaMotion.press() else snap(), label = "playerButton")
     CasaSurface(
         onClick = onClick,
         interactions = interactions,
-        modifier = modifier.size(LocalWindowLayout.current.playerButton),
+        modifier = modifier.size(playerButton),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CircleShape),
@@ -224,7 +241,7 @@ private fun PlayerButton(icon: ImageVector, label: String, onClick: () -> Unit, 
         Icon(
             imageVector = icon,
             contentDescription = label,
-            modifier = Modifier.align(Alignment.Center).size(stateIconSize).graphicsLayer {
+            modifier = Modifier.align(Alignment.Center).size(iconSize).graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
@@ -275,7 +292,7 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
             if (awaited) disabled()
         },
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors = CasaFocus.overArt(),
+        colors = CasaFocus.overArt(CasaTheme.colors.barSurface),
         border = CasaFocus.border(shape),
         scale = CasaFocus.scale,
     ) {
@@ -347,8 +364,8 @@ internal val previewNowPlaying = NowPlaying(
     albumPage = null,
 )
 
-private fun previewFacts(tier: QualityTier?) =
-    BarFacts(Destination.Home, previewNowPlaying, position = { 55.0 }, playerShown = true, tier = tier, silentHere = false, offersStats = true, onPress = {}, onPrevious = {})
+private val previewFacts get() =
+    BarFacts(Destination.Home, previewNowPlaying, position = { 55.0 }, playerShown = true, silentHere = false, offersStats = true, onPress = {}, onPrevious = {})
 
 @Composable
 private fun PlayerPreview(content: @Composable () -> Unit) {
@@ -359,11 +376,11 @@ private fun PlayerPreview(content: @Composable () -> Unit) {
 
 @Preview
 @Composable
-private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewFacts(tier = QualityTier.HI_RES), previewNowPlaying, FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPlayingPreview() = PlayerPreview { MiniPlayer(previewFacts, previewNowPlaying, FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable
-private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewFacts(tier = null), previewNowPlaying.copy(isPlaying = false), FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
+private fun MiniPlayerPausedPreview() = PlayerPreview { MiniPlayer(previewFacts, previewNowPlaying.copy(isPlaying = false), FrameState(), wiring = { Modifier }, modifier = Modifier.width(MiniPlayerWidth)) }
 
 @Preview
 @Composable

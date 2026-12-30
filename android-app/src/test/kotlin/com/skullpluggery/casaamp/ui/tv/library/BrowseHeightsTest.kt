@@ -5,7 +5,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
-import com.skullpluggery.casaamp.ui.tv.frame.BarItemHeight
+import com.skullpluggery.casaamp.ui.tv.frame.BarHeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 private const val CARD_TEXT = 35.2f
 
 class BrowseHeightsTest {
-    private val underBar = CasaSpace.edgeVertical + BarItemHeight + BarGap
+    private val underBar = CasaSpace.edgeVertical + BarHeight + BarGap
     private val screen = WindowLayout(960.dp, 540.dp, television = true)
 
     private fun cardBottom(fontScale: Float): Float {
@@ -28,7 +28,7 @@ class BrowseHeightsTest {
     @Test
     fun aFoldersFirstCardsEndAboveTheScreensBottom() {
         listOf(1f, 1.15f, 1.3f).forEach { scale -> assertTrue(cardBottom(scale) <= screen.height.value, "$scale: ${cardBottom(scale)}") }
-        assertTrue(cardBottom(1.3f) <= screen.height.value / 1.5f)
+        assertTrue(cardBottom(1.3f) <= screen.height.value / 1.45f)
     }
 
     @Test

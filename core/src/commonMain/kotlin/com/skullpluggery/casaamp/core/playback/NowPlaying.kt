@@ -1,7 +1,9 @@
 package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.image.serverImageUrl
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
@@ -101,6 +103,7 @@ data class NowPlaying(
     val shortSubtitle: String get() = detailsLine(chapter?.name, artist).ifEmpty { album }
 
     fun artUrl(size: ArtSize): String? = artworkUrl(baseUrl, image, size) ?: serverImageUrl(baseUrl, imageUrl)
+    val placeholder: Placeholder get() = playingItem.placeholder
 }
 
 /* How far a skip forward or back goes. */

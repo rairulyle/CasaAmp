@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.playback
 
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.awaitWorking
@@ -33,6 +34,7 @@ sealed interface Glance {
         val isPlaying: Boolean,
         val canSkip: Boolean,
         val artUrl: String?,
+        val placeholder: Placeholder,
         val showsStarting: Boolean = false,
     ) : Glance
 }
@@ -56,6 +58,7 @@ fun glanceOf(nowPlaying: NowPlaying?): Glance =
             isPlaying = nowPlaying.isPlaying,
             canSkip = nowPlaying.canSkip,
             artUrl = nowPlaying.artUrl(ArtSize.S512),
+            placeholder = nowPlaying.placeholder,
             showsStarting = nowPlaying.showsStarting,
         )
     }

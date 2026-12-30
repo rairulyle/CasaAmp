@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.car
 
+import com.skullpluggery.casaamp.core.image.Placeholder
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.model.MediaType
 import kotlin.test.Test
@@ -20,6 +21,12 @@ class CarNodeTest {
 
     @Test fun anotherAppsIdIsNoPlace() {
         listOf("", "/", "library://track/1", "{}", "{\"at\":\"elsewhere\"}").forEach { assertNull(CarNode.of(it), it) }
+    }
+
+    @Test fun whatHasNoPictureTellsItsKind() {
+        assertEquals(Placeholder.PLAYLIST, CarItem(page).placeholder)
+        assertEquals(Placeholder.RADIO, CarItem(CarNode.Play("library://radio/1", MediaType.RADIO, "Quillfield FM")).placeholder)
+        assertEquals(Placeholder.MUSIC, CarItem(CarNode.Home).placeholder)
     }
 
     @Test fun aCarHasRoomForFourTabsThatOnlyOpen() {

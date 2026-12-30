@@ -112,7 +112,8 @@ internal class CarSessionCallback(
 
     override fun onPlayerCommandRequest(session: MediaSession, controller: ControllerInfo, playerCommand: Int): Int {
         val act = actOf(playerCommand, session.player.playWhenReady) ?: return SessionResult.RESULT_SUCCESS
-        if (!inCar.value || car.moveFor(act) == CarMove.GO) return SessionResult.RESULT_SUCCESS
+        val givesUp = act == CarAct.PAUSE && car.asked.value
+        if (!givesUp && (!inCar.value || car.moveFor(act) == CarMove.GO)) return SessionResult.RESULT_SUCCESS
         if (act == CarAct.PAUSE) car.pause() else car.change {}
         return SessionResult.RESULT_INFO_SKIPPED
     }

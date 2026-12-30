@@ -65,9 +65,9 @@ fun CasaIconButton(
     }
 }
 
-/* The face of every play and pause button, and what it is called. While nothing is heard yet it says so. */
-internal fun playPauseFace(isPlaying: Boolean, isStarting: Boolean): Pair<ImageVector, Int> = when {
-    isStarting -> Icons.Rounded.HourglassEmpty to R.string.playback_starting
+/* The face of every play and pause button, and what it is called. It says so once music takes long to be heard. */
+internal fun playPauseFace(isPlaying: Boolean, showsStarting: Boolean): Pair<ImageVector, Int> = when {
+    showsStarting -> Icons.Rounded.HourglassEmpty to R.string.playback_starting
     isPlaying -> Icons.Rounded.Pause to R.string.action_pause
     else -> Icons.Rounded.PlayArrow to R.string.action_play
 }

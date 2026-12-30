@@ -1395,12 +1395,15 @@ class SelectedSpeakerTest {
         val press = async { runCatching { speaker.playPlaylist() } }
         runCurrent()
         val now = speaker.nowPlaying.value!!
-        assertTrue(now.isStarting && !now.isPlaying)
-        assertEquals(SpeakerStatus.Starting, speaker.speakerRows.value.first { it.player.playerId == "living" }.status)
+        assertTrue(now.isStarting && !now.isPlaying && !now.showsStarting)
+        assertEquals(playlist, speaker.askedMusic.value)
         speaker.playPause()
         speaker.playPauseSpeaker("living")
         speaker.playSelected()
         assertEquals(listOf("player_queues/play_media"), commands())
+        advanceTimeBy(2_100)
+        assertTrue(speaker.nowPlaying.value!!.showsStarting)
+        assertEquals(SpeakerStatus.Starting, speaker.speakerRows.value.first { it.player.playerId == "living" }.status)
         advanceTimeBy(76_000)
         assertIs<NoReplyException>(press.await().exceptionOrNull())
         runCurrent()
@@ -1415,10 +1418,21 @@ class SelectedSpeakerTest {
             .replace(Regex("\"elapsed_time_last_updated\":[0-9.]+"), "\"elapsed_time_last_updated\":$SERVER_TIME")
         event("queue_updated", "living", named)
         assertTrue(speaker.nowPlaying.value!!.isStarting)
+        advanceTimeBy(2_100)
+        assertTrue(speaker.nowPlaying.value!!.showsStarting)
         speaker.playPause()
         assertEquals(emptyList(), commands())
         advanceTimeBy(5_000)
         assertTrue(speaker.nowPlaying.value!!.isHeard)
+        speaker.playPause()
+        assertEquals(listOf("player_queues/play_pause"), commands())
+    }
+
+    @Test fun aPauseRightAfterASkipIsStillSent() = runTest {
+        val speaker = speaker()
+        event("queue_updated", "living", Fixtures.PLAYING_QUEUE.replace("\"elapsed_time\":40.0,\"elapsed_time_last_updated\":1700000000.5", "\"elapsed_time\":0,\"elapsed_time_last_updated\":$SERVER_TIME"))
+        val now = speaker.nowPlaying.value!!
+        assertTrue(now.isStarting && now.showsPlaying)
         speaker.playPause()
         assertEquals(listOf("player_queues/play_pause"), commands())
     }

@@ -456,9 +456,9 @@ private fun SpeakerCard(
 }
 
 @StringRes
-private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlaying, entry.isStarting).second
+private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlaying, entry.showsStarting).second
 
-private fun playPauseIcon(entry: SpeakerRow): ImageVector = playPauseFace(entry.isPlaying, entry.isStarting).first
+private fun playPauseIcon(entry: SpeakerRow): ImageVector = playPauseFace(entry.isPlaying, entry.showsStarting).first
 
 @Composable
 private fun SpeakerAction(@StringRes label: Int, icon: ImageVector, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(

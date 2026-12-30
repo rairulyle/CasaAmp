@@ -31,7 +31,7 @@ private val playIconSize = 36.dp
 @Composable
 fun Transport(
     isPlaying: Boolean,
-    isStarting: Boolean,
+    showsStarting: Boolean,
     canSkip: Boolean,
     skipSeconds: Int?,
     playPauseFocus: FocusRequester,
@@ -43,7 +43,7 @@ fun Transport(
     onSkip: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (playPause, playPauseLabel) = playPauseFace(isPlaying, isStarting)
+    val (playPause, playPauseLabel) = playPauseFace(isPlaying, showsStarting)
     Row(
         modifier = modifier.focusProperties {
             this.up = up

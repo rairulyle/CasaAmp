@@ -270,9 +270,8 @@ class SelectedSpeaker(
         if (player != null && playTogether(player.playerId, ownPlayerId.value, players.players.value)) _playsAskedHere.update { it + 1 }
     }
 
-    /* While music is on its way a second press would start it over once it plays, or stop it. */
     private suspend fun toggle(source: PlaybackSource) {
-        if (source.isStarting) return
+        if (source.ignoresPlayPause) return
         if (!source.isPlaying) asked(source.player)
         transport.playPause(source)
     }
@@ -382,7 +381,7 @@ class SelectedSpeaker(
 
     /** For the button on a speaker's own row, which leaves the selection as it is. */
     suspend fun playPauseSpeaker(playerId: String) {
-        val source = sourceOf(playerId)?.takeIf { it.player.available && !it.isStarting } ?: return
+        val source = sourceOf(playerId)?.takeIf { it.player.available && !it.ignoresPlayPause } ?: return
         if (source.isPlaying) players.pause(playerId) else playSpeaker(playerId)
     }
 

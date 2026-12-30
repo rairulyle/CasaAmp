@@ -136,7 +136,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
                     }
                 }
             }
-            val (icon, action) = playPauseFace(track.isPlaying, track.isStarting)
+            val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
             if (touch) {
                 Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onPlayPause), contentAlignment = Alignment.Center) {
                     Icon(
@@ -148,7 +148,7 @@ fun MiniPlayer(track: NowPlaying, tier: QualityTier?, silentHere: Boolean, onOpe
             } else {
                 Icon(
                     imageVector = icon,
-                    contentDescription = stringResource(if (track.isStarting) action else if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
+                    contentDescription = stringResource(if (track.showsStarting) action else if (track.isPlaying) R.string.speaker_playing else R.string.speaker_paused),
                     modifier = Modifier.size(stateIconSize),
                 )
             }

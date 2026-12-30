@@ -147,4 +147,53 @@ class TrackStartTest {
 
     @Test
     fun whileAnotherTrackIsStillHeardNothingIsStarting() = assertFalse(playing.copy(asked = 1, extras = QueueExtras(starting = true)).isStarting)
+
+    private fun timed(vararg updates: Pair<Double, PlayerQueue>) =
+        updates.map { it.second }.zip(updates.map { it.first }).drop(1).fold(updates.first().second) { before, (next, at) -> next.heldUntilStarted(before).timedStart(before, at) }
+
+    private fun PlayerQueue.later(at: Double) = timedStart(this, at)
+
+    @Test
+    fun anOrdinarySkipStopsWhatMovesButSaysNothing() {
+        val skipped = timed(100.0 to playing, 150.0 to named, 151.4 to beingStarted[1])
+        assertTrue(skipped.isStarting)
+        assertFalse(skipped.later(151.9).showsStarting)
+        assertFalse(timed(100.0 to playing, 150.0 to named, 151.4 to beingStarted[1], 151.9 to told("b", elapsed = 0.2, at = 151.9)).later(160.0).showsStarting)
+    }
+
+    @Test
+    fun aSlowStartIsSaidAfterTheGraceUntilItIsHeard() {
+        val slow = timed(100.0 to playing, 150.0 to named, 151.4 to beingStarted[1])
+        assertEquals(150.0 + START_GRACE_SECONDS, slow.startChangesAt)
+        val said = slow.later(152.0)
+        assertTrue(said.showsStarting)
+        assertTrue(beingStarted[1].heldUntilStarted(said).timedStart(said, 152.1).showsStarting)
+        val heard = told("b", elapsed = 0.2, at = 154.0)
+        assertFalse(heard.heldUntilStarted(said).timedStart(said, 154.0).showsStarting)
+    }
+
+    @Test
+    fun skippingOnBeginsTheGraceAnewWithEachTrack() {
+        val on = timed(100.0 to playing, 150.0 to named, 151.5 to told("c", elapsed = 0.0, at = 151.5))
+        assertFalse(on.later(153.4).showsStarting)
+        assertTrue(on.later(153.5).showsStarting)
+    }
+
+    @Test
+    fun aStoppedQueueCountsFromThePressThroughTheNewTracksName() {
+        val stopped = playing.copy(state = PlaybackState.IDLE)
+        val named = timed(140.0 to stopped, 150.0 to stopped.copy(asked = 1), 151.5 to told("b", elapsed = 0.0, at = 151.5, starting = true))
+        assertFalse(named.later(151.9).showsStarting)
+        assertTrue(named.later(152.0).showsStarting)
+    }
+
+    @Test
+    fun givingUpAndARefusalEndWhatIsSaid() {
+        val said = timed(100.0 to playing, 150.0 to named).later(152.5)
+        assertEquals(150.0 + NAMED_SECONDS, said.startChangesAt)
+        assertFalse(said.copy(gaveUpWaiting = true).timedStart(said, 153.0).showsStarting)
+        val asked = playing.copy(state = PlaybackState.IDLE, asked = 1).timedStart(null, 150.0).later(153.0)
+        assertTrue(asked.showsStarting)
+        assertFalse(asked.copy(asked = 0).timedStart(asked, 153.1).showsStarting)
+    }
 }

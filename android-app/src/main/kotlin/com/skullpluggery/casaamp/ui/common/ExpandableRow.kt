@@ -169,7 +169,7 @@ fun RowChevron(visible: Boolean) {
     }
 }
 
-/* Whether the track that lists mark was named but is not heard yet. */
+/* Whether the track that lists mark was named but takes long to be heard. */
 val LocalTrackStarts = compositionLocalOf { false }
 
 /* What marks the playing track in a list. */

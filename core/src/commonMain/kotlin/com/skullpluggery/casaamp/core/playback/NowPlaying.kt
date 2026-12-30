@@ -59,9 +59,14 @@ data class NowPlaying(
     val chapter: Chapter? = null,
     /* Nothing is heard yet: the server may already say that it plays. */
     val isStarting: Boolean = false,
+    /* That has lasted long enough for words, icons and buttons to say so. */
+    val showsStarting: Boolean = false,
 ) {
     /* For what moves with the music. */
     val isHeard: Boolean get() = isPlaying && !isStarting
+
+    /* For what tells in words or signs that music plays. */
+    val showsPlaying: Boolean get() = isPlaying && !showsStarting
 
     val hasTrack: Boolean get() = title.isNotBlank()
     val isRadio: Boolean get() = playingItem?.mediaType == MediaType.RADIO
@@ -114,6 +119,11 @@ internal class PlaybackSource(val player: Player, val leader: Player, queue: Pla
     val state: PlaybackState = transportQueue?.state ?: leader.playbackState
     val isPlaying: Boolean = player.available && state == PlaybackState.PLAYING
     val isStarting: Boolean = player.available && activeQueue?.isStarting == true
+    val showsStarting: Boolean = isStarting && activeQueue?.showsStarting == true
+
+    /* A second press while music is on its way would start it over once it plays. Until the wait shows, the button of a
+       speaker that plays still offers a pause, and gives it. */
+    val ignoresPlayPause: Boolean = isStarting && (showsStarting || !isPlaying)
     val isSpoken: Boolean = transportQueue?.currentItem?.mediaItem?.mediaType?.isSpoken == true
     val chapters: List<Chapter> = transportQueue?.currentItem?.mediaItem?.takeIf { isSpoken }?.chapters.orEmpty()
 }
@@ -155,6 +165,7 @@ internal fun nowPlayingOf(source: PlaybackSource, baseUrl: String, position: Dou
         stationSong = media?.takeIf { item?.mediaItem?.mediaType == MediaType.RADIO }?.let(::stationSongOf),
         chapter = source.chapters.at(position),
         isStarting = source.isStarting,
+        showsStarting = source.showsStarting,
     )
 }
 

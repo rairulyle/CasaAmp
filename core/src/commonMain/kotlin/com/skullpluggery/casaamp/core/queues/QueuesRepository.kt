@@ -74,23 +74,28 @@ class QueuesRepository(
                     is SessionState.Ready -> follow(state.seq)
                     is SessionState.SignedOut -> _queues.value = emptyMap()
                     /* The end of a start is then not heard of. */
-                    is SessionState.Connecting -> _queues.update { all -> all.mapValues { (_, queue) -> queue.copy(extras = QueueExtras()) } }
+                    is SessionState.Connecting -> change { all -> all.mapValues { (_, queue) -> queue.copy(extras = QueueExtras()) } }
                 }
             }
         }
         scope.launch {
-            _queues.map { all -> all.values.filter { it.isWaited }.minOfOrNull { it.startsBy!! } }.distinctUntilChanged().collectLatest { end ->
-                if (end != null) giveUpAt(end)
+            _queues.map { all -> all.values.mapNotNull { it.startChangesAt }.minOrNull() }.distinctUntilChanged().collectLatest { at ->
+                if (at != null) passTime(at)
             }
         }
     }
 
-    private val PlayerQueue.isWaited: Boolean get() = startsBy != null && !gaveUpWaiting
-
     /* In steps, as the clock can still be set right. */
-    private suspend fun giveUpAt(end: Double) {
-        while (clock.now() < end) delay((end - clock.now()).coerceAtMost(1.0).seconds + 1.milliseconds)
-        _queues.update { all -> all.mapValues { (_, queue) -> if (queue.isWaited && queue.startsBy!! <= end) queue.copy(gaveUpWaiting = true) else queue } }
+    private suspend fun passTime(at: Double) {
+        while (clock.now() < at) delay((at - clock.now()).coerceAtMost(1.0).seconds + 1.milliseconds)
+        change { all ->
+            all.mapValues { (_, queue) -> if (queue.isStarting && queue.state == PlaybackState.PLAYING && queue.startsBy!! <= at) queue.copy(gaveUpWaiting = true) else queue }
+        }
+    }
+
+    private fun change(next: (Map<String, PlayerQueue>) -> Map<String, PlayerQueue>) = _queues.update { before ->
+        val now = clock.now()
+        next(before).mapValues { (queueId, queue) -> queue.timedStart(before[queueId], now) }
     }
 
     suspend fun items(queueId: String, offset: Int, limit: Int = 500): List<QueueItem> =
@@ -196,16 +201,16 @@ class QueuesRepository(
         }
     }
 
-    private fun asked(queueId: String, change: Int) = _queues.update { all ->
-        val queue = all[queueId] ?: return@update all
-        all + (queueId to queue.copy(asked = (queue.asked + change).coerceAtLeast(0)))
+    private fun asked(queueId: String, more: Int) = change { all ->
+        val queue = all[queueId] ?: return@change all
+        all + (queueId to queue.copy(asked = (queue.asked + more).coerceAtLeast(0)))
     }
 
     private suspend fun follow(connection: Int) = client.followSnapshot(
         "player_queues/all",
         onSnapshot = { reply ->
             val read = decodeList<PlayerQueue>(reply)
-            _queues.update { before -> read.associate { it.queueId to it.copy(asked = before[it.queueId]?.asked ?: 0) } }
+            change { before -> read.associate { it.queueId to it.copy(asked = before[it.queueId]?.asked ?: 0) } }
             _readOn.value = connection
         },
         onEvent = ::apply,
@@ -228,8 +233,8 @@ class QueuesRepository(
                 val stamp = clock.now()
                 if (_queues.value[queueId]?.let { !it.startedBy(elapsed) || isOfAnotherTrack(elapsed, it, stamp) } == true) return true
                 begunAfter.remove(queueId)
-                _queues.update { queues ->
-                    val queue = queues[queueId] ?: return@update queues
+                change { queues ->
+                    val queue = queues[queueId] ?: return@change queues
                     queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null, gaveUpWaiting = false))
                 }
             }
@@ -248,7 +253,7 @@ class QueuesRepository(
         return justBegan && begunAfter.put(queue.queueId, itemId) != itemId
     }
 
-    private fun put(queue: PlayerQueue) = _queues.update { all ->
+    private fun put(queue: PlayerQueue) = change { all ->
         val before = all[queue.queueId]
         all + (queue.queueId to queue.heldUntilStarted(before).copy(asked = before?.asked ?: 0))
     }

@@ -10,6 +10,11 @@ internal const val NAMED_SECONDS = 3.0
 /* While the server says that it works on the start: it looks the stream up and fills the speaker's buffer. */
 internal const val STARTING_SECONDS = 10.0
 
+/* How long a start may take before words, icons and buttons tell of it. The server starts a skipped-to track a second after
+   it named it, and the speaker needs a moment more: an ordinary skip ends before this. What moves with the music stops at
+   once instead. */
+const val START_GRACE_SECONDS = 2.0
+
 /* A time further than this from where a track waits to start is of the one that still sounds. */
 private const val START_NEAR_SECONDS = 5.0
 
@@ -46,6 +51,23 @@ internal val PlayerQueue.isStarting: Boolean
         PlaybackState.PAUSED -> asked > 0
         else -> asked > 0 || extras.starting
     }
+
+/* The same queue with how long its start has taken by `now`. Going on from track to track begins anew with each, unless the
+   wait already shows. */
+internal fun PlayerQueue.timedStart(before: PlayerQueue?, now: Double): PlayerQueue {
+    if (!isStarting) return copy(startingSince = null, showsStarting = false)
+    val goesOn = before != null && before.isStarting
+    val skippedOn = goesOn && !before.showsStarting && before.state == PlaybackState.PLAYING && before.currentItem?.queueItemId != currentItem?.queueItemId
+    val since = before?.startingSince?.takeIf { goesOn && !skippedOn } ?: now
+    return copy(startingSince = since, showsStarting = goesOn && before.showsStarting || now >= since + START_GRACE_SECONDS)
+}
+
+/* When `timedStart` or the wait itself next comes out differently though nothing is heard from the server. */
+internal val PlayerQueue.startChangesAt: Double?
+    get() = if (!isStarting) null else listOfNotNull(
+        startsBy?.takeIf { state == PlaybackState.PLAYING },
+        startingSince?.takeUnless { showsStarting }?.plus(START_GRACE_SECONDS),
+    ).minOrNull()
 
 /* Whether a bare time tells that the track which waits has started. While the server still works on that it does not: the
    speaker may be emptying what it held, and the server speaks up once it plays. */

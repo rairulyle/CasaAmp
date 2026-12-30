@@ -71,6 +71,6 @@ Which key decides what a build can be installed over. A build signed with the ke
 
 ## Checking a download
 
-- The checksum: `sha256sum -c casaamp-<version>.apk.sha256`, with both files in one folder.
-- That this repository's workflow built it: `gh attestation verify casaamp-<version>.apk --repo rairulyle/CasaAmp`.
-- The signing certificate: `apksigner verify --print-certs casaamp-<version>.apk`. The SHA-256 digest is the same for every release.
+- The checksum: `sha256sum -c CasaAmp-<version>.apk.sha256`, with both files in one folder.
+- That this repository's workflow built it: `gh attestation verify CasaAmp-<version>.apk --repo rairulyle/CasaAmp`.
+- The signing certificate: `apksigner verify --print-certs CasaAmp-<version>.apk`. The SHA-256 digest is the same for every release.

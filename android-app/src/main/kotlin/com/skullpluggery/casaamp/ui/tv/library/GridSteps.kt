@@ -9,9 +9,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 
 /* The card above or below in the same column, or the nearest where that row is shorter; null where no row is loaded. */
-internal fun cardBeside(index: Int, up: Boolean, lead: Int, count: Int, columns: Int): Int? {
-    val row = (lead + index) / columns
-    val lastRow = (lead + count - 1) / columns
+internal fun cardBeside(index: Int, up: Boolean, count: Int, columns: Int): Int? {
+    val row = index / columns
+    val lastRow = (count - 1) / columns
     return when {
         up -> (index - columns).coerceAtLeast(0).takeIf { row > 0 }
         else -> (index + columns).coerceAtMost(count - 1).takeIf { row < lastRow }

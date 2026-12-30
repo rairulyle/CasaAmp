@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.inWholeRows
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.providers.ProviderSource
@@ -400,12 +401,12 @@ class LibraryViewModelTest {
         assertNull(viewModel.jumpTo(R))
         advanceTimeBy(LETTER_REST)
         val tab = viewModel.tab.value
-        assertEquals(Triple(1, 200, 198), Triple(tab.load, tab.from, tab.page.start))
-        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 198, 52), tab)
+        assertEquals(Triple(1, 200, 176), Triple(tab.load, tab.from, tab.page.start))
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 176, 74), tab)
 
         viewModel.loadBefore()
         runCurrent()
-        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 102, 148), viewModel.tab.value)
+        assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 80, 170), viewModel.tab.value)
 
         viewModel.toTop()
         runCurrent()
@@ -434,9 +435,41 @@ class LibraryViewModelTest {
         assertEquals(calls + 1 to 200, library.calls.size to viewModel.tab.value.from)
 
         assertNull(viewModel.jumpTo(LetterStart("A", 0)))
-        assertEquals(2, viewModel.jumpTo(R))
+        assertEquals(24, viewModel.jumpTo(R))
         advanceTimeBy(LETTER_REST)
         assertEquals(200, viewModel.tab.value.from)
+    }
+
+    @Test
+    fun aListOpenedAtALetterHasNoGapsInAnyWindow() = runTest(dispatcher) {
+        (2..12).forEach { columns ->
+            val viewModel = tracksWithLetters()
+            fun shown() = viewModel.tab.value.page.inWholeRows(columns)
+            assertNull(viewModel.jumpTo(R))
+            advanceTimeBy(LETTER_REST)
+            assertTrue(shown().start <= 200 - 200 % columns, "the letter's row is whole in $columns columns")
+            repeat(3) {
+                viewModel.loadBefore()
+                runCurrent()
+            }
+            assertEquals(itemsOf(LibraryKind.TRACKS, 0, 250), shown().items)
+        }
+    }
+
+    @Test
+    fun aListThatGivesWayToALetterKeepsItsPlaceMeanwhile() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        viewModel.jumpTo(R)
+        advanceTimeBy(LETTER_REST)
+        library.hold = CompletableDeferred()
+        viewModel.jumpTo(LetterStart("A", 0))
+        advanceTimeBy(LETTER_REST)
+        val calls = library.calls.size
+        val tab = viewModel.tab.value
+        assertEquals(true to 176, tab.reloading to tab.page.start)
+        viewModel.loadBefore()
+        runCurrent()
+        assertEquals(calls, library.calls.size)
     }
 
     @Test

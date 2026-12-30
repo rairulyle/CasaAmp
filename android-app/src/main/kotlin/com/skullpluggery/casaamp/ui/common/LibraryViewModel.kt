@@ -49,7 +49,6 @@ import kotlinx.coroutines.launch
 
 const val LIBRARY_COLUMNS = 6
 
-/* Whole rows of the grid, so what is loaded above them moves no card to another column. */
 internal const val LIBRARY_PAGE_SIZE = 16 * LIBRARY_COLUMNS
 private const val TAB_REST_MILLIS = 250L
 
@@ -58,6 +57,9 @@ private const val LETTER_REST_MILLIS = 80L
 
 /* What stands under a letter's first item, so that it can be the first one shown. */
 private const val LETTER_AHEAD = LIBRARY_PAGE_SIZE / 2
+
+/* What a list opened at a letter has before it: more than a row in the widest window, so that the letter's own row is whole. */
+private const val LETTER_BEHIND = LIBRARY_PAGE_SIZE / 4
 
 /* `load` counts the lists a tab has started: a new one is shown from its top. While `reloading`, `page` still holds
    the items of the order before. `from` is the item a list opens at, by its place in the whole list; `letters` are where
@@ -83,7 +85,7 @@ private val PagedList.State<MediaItem>.isLong: Boolean get() = items.isNotEmpty(
 private class SortedList(
     val order: SortOrder,
     val load: Int,
-    val before: List<MediaItem>,
+    val before: PagedList.State<MediaItem>,
     val from: Int,
     letters: LetterIndex,
     val likedOnly: Boolean,
@@ -96,9 +98,9 @@ private class SortedList(
         val source = sourceChoiceOf(sources, sourceKey)
         val orders = kind.sorts.optionsOn(server)
         val indexed = !letters.isEmpty || (page.isLong && hasLetterIndex(kind, order, server))
-        val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.isNotEmpty()
+        val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.items.isNotEmpty()
         return if (waits) {
-            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, indexed = indexed, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
+            LibraryTab(kind, PagedList.State(before.items, endReached = true, offset = before.offset, start = before.start), order, load - 1, reloading = true, letters = letters, indexed = indexed, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         } else {
             LibraryTab(kind, page, order, load, from = from, letters = letters, indexed = indexed, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         }
@@ -236,7 +238,7 @@ class LibraryViewModel(
         val kind = selectedKind.value
         val list = selected()
         pendingLoad?.cancel()
-        list.pages.state.value.loadedAt(start.offset, LETTER_AHEAD)?.let { return it }
+        list.pages.state.value.loadedAt(start.offset, LETTER_AHEAD, LETTER_BEHIND)?.let { return it }
         pendingLoad = viewModelScope.launch {
             delay(LETTER_REST_MILLIS)
             val letters = lettersOf(kind, list)?.takeIf { it.offers(start.letter) } ?: list.letters.value
@@ -284,7 +286,7 @@ class LibraryViewModel(
         likedOnly: Boolean = lists.value.getValue(kind).likedOnly,
     ) = lists.update {
         val current = it.getValue(kind)
-        val shown = current.pages.state.value.items.ifEmpty { current.before }
+        val shown = current.pages.state.value.takeIf { page -> page.items.isNotEmpty() } ?: current.before
         it + (kind to newList(kind, order, current.load + 1, shown, from, letters, likedOnly))
     }
 
@@ -301,6 +303,7 @@ class LibraryViewModel(
     }
 
     fun loadBefore() {
+        if (tab.value.reloading) return
         val pages = selected().pages
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { pages.loadBefore() }
     }
@@ -317,7 +320,7 @@ class LibraryViewModel(
         kind: LibraryKind,
         order: SortOrder,
         load: Int = 0,
-        before: List<MediaItem> = emptyList(),
+        before: PagedList.State<MediaItem> = PagedList.State(),
         from: Int = 0,
         letters: LetterIndex = LetterIndex(),
         likedOnly: Boolean = false,
@@ -331,6 +334,6 @@ class LibraryViewModel(
         letters,
         likedOnly,
         source,
-        PagedList(LIBRARY_PAGE_SIZE, MediaItem::uri, start = from - from % LIBRARY_COLUMNS) { offset, limit -> fetch(kind, offset, limit, order, likedOnly, sourceOf(kind, source), seed) },
+        PagedList(LIBRARY_PAGE_SIZE, MediaItem::uri, start = (from - LETTER_BEHIND).coerceAtLeast(0)) { offset, limit -> fetch(kind, offset, limit, order, likedOnly, sourceOf(kind, source), seed) },
     )
 }

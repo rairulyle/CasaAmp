@@ -18,8 +18,7 @@ class PagedList<T>(
     start: Int = 0,
     private val fetch: suspend (offset: Int, limit: Int) -> Page<T>,
 ) {
-    /* `items` are the server's from `start` up to `offset`; the first `addedBefore` came in front of those the list opened
-       with, which can be fewer than was asked for. */
+    /* `items` are the server's from `start` up to `offset`, which can be fewer than was asked for. */
     data class State<T>(
         val items: List<T> = emptyList(),
         val loading: Boolean = false,
@@ -28,7 +27,6 @@ class PagedList<T>(
         val offset: Int = 0,
         val start: Int = 0,
         val failedBefore: Boolean = false,
-        val addedBefore: Int = 0,
     )
 
     private val _state = MutableStateFlow(State<T>(offset = start, start = start))
@@ -81,10 +79,7 @@ class PagedList<T>(
                 _state.update { it.copy(failedBefore = true) }
                 return
             }
-            _state.update {
-                val added = it.newOf(page)
-                it.copy(items = added + it.items, start = start, addedBefore = it.addedBefore + added.size)
-            }
+            _state.update { it.copy(items = it.newOf(page) + it.items, start = start) }
         } finally {
             loadingBefore.unlock()
         }
@@ -93,12 +88,18 @@ class PagedList<T>(
     /* Of an item that the server's list no longer has. */
     fun remove(gone: (T) -> Boolean) = _state.update { state ->
         val left = state.items.filterNot(gone)
-        val before = state.items.take(state.addedBefore).count(gone)
-        state.copy(items = left, offset = state.offset - (state.items.size - left.size), addedBefore = state.addedBefore - before)
+        state.copy(items = left, offset = state.offset - (state.items.size - left.size))
     }
 
     private fun State<T>.newOf(page: Page<T>): List<T> {
         val seen = items.mapTo(mutableSetOf(), keyOf)
         return page.items.filter { seen.add(keyOf(it)) }
     }
+}
+
+/* For a grid of `columns`: without the items of a first row that is not loaded whole, until what comes before them is there.
+   Each item then has the column of its place in the whole list, so none moves to another when more is loaded in front. */
+fun <T> PagedList.State<T>.inWholeRows(columns: Int): PagedList.State<T> {
+    val cut = ((columns - start % columns) % columns).coerceAtMost(items.lastIndex)
+    return if (cut > 0) copy(items = items.drop(cut), start = start + cut) else this
 }

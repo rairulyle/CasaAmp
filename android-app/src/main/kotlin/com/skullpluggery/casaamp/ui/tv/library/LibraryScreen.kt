@@ -74,6 +74,7 @@ import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.inWholeRows
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -125,7 +126,6 @@ private const val LOAD_MORE_ROWS = 6
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * LIBRARY_COLUMNS
 private const val HEADER_KEY = "header"
 private const val CARD_TYPE = "card"
-private const val LEAD_KEY = "lead"
 private const val FOOTER_KEY = "footer"
 private const val JUMP_FOCUS_FRAMES = 30
 private const val SKELETON_GRID_ROWS = 2
@@ -566,10 +566,6 @@ internal fun rememberPagedItems(
     return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }
 
-/* Pages in front come in whole rows of LIBRARY_COLUMNS, unless one lost an item that repeats or cannot be read: the first row then starts
-   further right, so no card below changes its column. */
-internal fun leadOf(addedBefore: Int, columns: Int): Int = (columns - addedBefore % columns) % columns
-
 private val LibraryTab.openAt: Int get() = (from - page.start).coerceIn(page.items.indices)
 
 /* A list opened at a letter has no top to scroll to until all before it is loaded. */
@@ -591,7 +587,7 @@ private fun Modifier.leadsOn(to: FocusRequester?): Modifier = if (to != null) fo
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CardGrid(
-    page: PagedList.State<MediaItem>,
+    loaded: PagedList.State<MediaItem>,
     openAt: Int,
     baseUrl: String,
     paging: Paging,
@@ -600,32 +596,34 @@ internal fun CardGrid(
     sortFocus: FocusRequester? = null,
     indexed: IndexedList? = null,
 ) {
-    val state = rememberLazyGridState(initialFirstVisibleItemIndex = openAt)
+    val columns = LocalWindowLayout.current.libraryColumns
+    val page = remember(loaded, columns) { loaded.inWholeRows(columns) }
+    val shownFrom = page.start - loaded.start
+    val opensAt = (openAt - shownFrom).coerceAtLeast(0)
+    val state = rememberLazyGridState(initialFirstVisibleItemIndex = opensAt)
     val paged = rememberPagedItems(
         page = page,
-        openAt = openAt,
+        openAt = opensAt,
         visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } },
         lastVisible = { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 },
         onItem = onItem,
         paging = paging,
     )
     QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
-    val columns = LocalWindowLayout.current.libraryColumns
-    val lead = leadOf(page.addedBefore, columns)
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     val step = { index: Int, up: Boolean ->
-        val row = (lead + index) / columns + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
+        val row = index / columns + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
         if (row >= 0) state.layOutRow(row, CARD_TYPE)
-        val next = cardBeside(index, up, lead, page.items.size, columns)
+        val next = cardBeside(index, up, page.items.size, columns)
         if (next == null) paged.stopsAtEnd(up) else true.also { paged.focus(next) }
     }
     ReportTop(page, paging) { ReportScroll(state) }
-    val inFront = (if (page.failedBefore) 1 else 0) + (if (lead > 0) 1 else 0)
+    val inFront = if (page.failedBefore) 1 else 0
     ReportIndexed(
         to = indexed,
         first = { (page.start + (state.firstVisibleItemIndex - inFront).coerceAtLeast(0)).let { it..<it + columns } },
-        show = { state.scrollToItem(it + inFront) },
-        focus = paged::focus,
+        show = { state.scrollToItem((it - shownFrom).coerceAtLeast(0) + inFront) },
+        focus = { paged.focus((it - shownFrom).coerceAtLeast(0)) },
     )
     AlignedScrolling(state, pinned = true) { room ->
         LazyVerticalGrid(
@@ -647,15 +645,11 @@ internal fun CardGrid(
             if (page.failedBefore) {
                 item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }, contentType = HEADER_KEY) { paged.Header() }
             }
-            if (lead > 0) {
-                item(key = LEAD_KEY, span = { GridItemSpan(lead) }, contentType = LEAD_KEY) { Spacer(modifier = Modifier) }
-            }
             itemsIndexed(page.items, key = { _, item -> item.uri }, contentType = { _, _ -> CARD_TYPE }) { index, item ->
-                val place = lead + index
                 val modifier = Modifier
                     .fillMaxWidth()
                     .then(paged.item(item))
-                    .leadsUp(if (place < columns) paged.above(if (place < columns / 2 && index < page.items.lastIndex) tabsFocus else sortFocus) else null)
+                    .leadsUp(if (index < columns) paged.above(if (index < columns / 2 && index < page.items.lastIndex) tabsFocus else sortFocus) else null)
                     .stepsRows { up -> step(index, up) }
                 if (item.mediaType == MediaType.GENRE) {
                     GenreTile(item, onClick = { paged.open(item) }, modifier = modifier)

@@ -65,9 +65,11 @@ data class LetterIndex(private val starts: List<LetterStart> = emptyList()) {
 }
 
 /* Which of the loaded items stands at a place of the whole list. Null where it is not loaded, or where the list would end
-   less than `ahead` items after it while there are more. */
-fun PagedList.State<*>.loadedAt(place: Int, ahead: Int = 0): Int? =
-    (place - start).takeIf { items.isNotEmpty() && place in start..<offset && (endReached || place + ahead <= offset) }?.coerceAtMost(items.lastIndex)
+   less than `ahead` items after it, or begin less than `behind` before it, while there are more. */
+fun PagedList.State<*>.loadedAt(place: Int, ahead: Int = 0, behind: Int = 0): Int? =
+    (place - start)
+        .takeIf { items.isNotEmpty() && place in start..<offset && (endReached || place + ahead <= offset) && (start == 0 || place - behind >= start) }
+        ?.coerceAtMost(items.lastIndex)
 
 /* The bar of an index's letters, as long as `room` allows. No letter is lower than `least`: where that leaves no place for
    all, dots stand for those between, and a finger still finds each one. */

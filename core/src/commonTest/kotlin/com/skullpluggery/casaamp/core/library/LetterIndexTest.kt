@@ -79,6 +79,12 @@ class LetterIndexTest {
         assertNull(PagedList.State<Int>().loadedAt(0))
     }
 
+    @Test fun aPlaceNearTheStartIsLoadedOnlyWithEnoughBeforeIt() {
+        val page = PagedList.State((0..<96).toList(), start = 96, offset = 192)
+        assertEquals(listOf(null, null, 24), listOf(96, 119, 120).map { page.loadedAt(it, behind = 24) })
+        assertEquals(3, page.copy(start = 0, offset = 96).loadedAt(3, behind = 24), "nothing more to load")
+    }
+
     @Test fun everyLetterStandsWhereAFingerFindsIt() {
         val strip = IndexStrip(27, room = 600f, least = 15f, most = 20f)
         assertEquals((0..<27).toList(), strip.marks)

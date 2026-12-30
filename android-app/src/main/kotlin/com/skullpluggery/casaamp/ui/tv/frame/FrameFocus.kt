@@ -48,7 +48,9 @@ private val playerControls = setOf(BarItem.PlayPause, BarItem.Next)
 /* Left into the compact player comes to the player itself, which opens now playing: its controls stand between it and the
    destinations, and are passed on the way out only. */
 fun barMove(items: List<BarItem>, from: BarItem, key: BarKey): BarMove {
+    /* The compact player still asks while it leaves. */
     val at = items.indexOf(from)
+    if (at < 0) return BarMove.Stay
     return when (key) {
         BarKey.Up -> BarMove.Stay
         BarKey.Down -> BarMove.Content

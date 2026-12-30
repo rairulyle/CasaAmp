@@ -45,6 +45,10 @@ class FrameFocusTest {
         assertEquals(BarMove.To(BarItem.Player), barMove(withPlayer, BarItem.PlayPause, BarKey.Left))
     }
 
+    @Test fun aPlayerThatIsLeavingLeadsNowhere() = listOf(BarItem.Player, BarItem.PlayPause, BarItem.Next).forEach { gone ->
+        BarKey.entries.forEach { assertEquals(BarMove.Stay, barMove(withoutPlayer, gone, it), "$gone, $it") }
+    }
+
     @Test fun aStationAloneHasNoNext() {
         val station = barItems(Destination.Home, hasPlayer = true, canSkip = false, offersStats = true)
         assertEquals(withPlayer - BarItem.Next, station)

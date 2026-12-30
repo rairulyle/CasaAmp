@@ -111,7 +111,7 @@ internal class Queue(val queueId: String, val items: MutableList<Item> = mutable
     var shuffle = false
     var repeat = "off"
     var dynamic = false
-    var normalisation = true
+    var normalisation = "global"
     var crossfade = true
     var ambientSound = false
     var autoplay = false
@@ -616,9 +616,25 @@ class DevWorld(
     /* Nothing plays here, so what restarts the music on the real server only shows the new state. */
     fun queueConfigSave(queueId: String, values: JsonObject) = synchronized(lock) {
         val queue = controllable(queueId)
-        (values["volume_normalization"] as? JsonPrimitive)?.let { queue.normalisation = it.content != "disabled" }
+        (values["volume_normalization"] as? JsonPrimitive)?.let { queue.normalisation = it.content }
         queueUpdated(queue)
     }
+
+    fun queueConfig(queueId: String): JsonObject = synchronized(lock) { queueConfigJson(queueId, controllable(queueId).normalisation) }
+
+    fun coreConfig(domain: String): JsonObject = synchronized(lock) {
+        if (domain != "player_queues") throw DevError(999, "No config here for $domain")
+        coreQueuesConfigJson(crossfadeSeconds)
+    }
+
+    fun coreConfigSave(domain: String, values: JsonObject): JsonObject = synchronized(lock) {
+        (values["crossfade_duration"] as? JsonPrimitive)?.let {
+            crossfadeSeconds = it.intOrNull?.takeIf { seconds -> seconds in 1..15 } ?: throw DevError(3, "crossfade_duration must be between 1 and 15")
+        }
+        coreConfig(domain)
+    }
+
+    private var crossfadeSeconds = 8
 
     fun dspConfig(playerId: String): JsonObject = synchronized(lock) { usable(playerId).dsp }
 
@@ -1033,7 +1049,7 @@ class DevWorld(
     private fun queueJson(queue: Queue) = queueJson(queue, speakers.getValue(queue.queueId), processingOf(queue), is210)
 
     private fun processingOf(queue: Queue) = Processing(
-        normalisation = queue.normalisation,
+        normalisation = queue.normalisation != "disabled",
         crossfade = queue.current?.crossfades ?: queue.crossfade,
         speed = queue.current?.speed ?: 1.0,
         ambientSound = queue.ambientSound,

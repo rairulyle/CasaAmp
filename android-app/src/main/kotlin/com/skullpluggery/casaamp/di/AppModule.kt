@@ -189,7 +189,7 @@ val appModule = module {
     single { PlayersRepository(get(), get(), get()) }
     single { QueuesRepository(get(), get(), get(), get()) }
     single { PathFixes(get(), get(), get(), get(), get()) }
-    single { SpeakerSettings(get(), get<PathFixes>().scopes, get(), get()) }
+    single { SpeakerSettings(get(), get(), get<PathFixes>().scopes, get(), get()) }
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
     single { ListenedLog(get(), get(), get()) }

@@ -47,6 +47,10 @@ internal val playbackStartTimeout = 75.seconds
 /* How near its end a track counts as over. */
 private const val TRACK_END_SECONDS = 3.0
 
+private const val QUEUES_DOMAIN = "player_queues"
+internal const val VOLUME_NORMALIZATION = "volume_normalization"
+internal const val CROSSFADE_DURATION = "crossfade_duration"
+
 class QueuesRepository(
     private val client: MaClient,
     session: MaSession,
@@ -179,12 +183,28 @@ class QueuesRepository(
     }
 
     /* A setting of the queue itself, over the server's default for every queue; music that plays restarts where it was. */
-    suspend fun turnOffNormalisation(queueId: String) {
-        client.call("config/player_queues/save", queueArgs(queueId) { putJsonObject("values") { put("volume_normalization", "disabled") } })
+    suspend fun setNormalisation(queueId: String, on: Boolean) {
+        client.call("config/player_queues/save", queueArgs(queueId) { putJsonObject("values") { put(VOLUME_NORMALIZATION, if (on) "enabled" else "disabled") } })
+    }
+
+    internal suspend fun config(queueId: String): JsonObject? = client.call("config/player_queues/get", queueArgs(queueId)) as? JsonObject
+
+    /* What a queue follows wherever its own setting is "global". */
+    internal suspend fun defaults(): JsonObject? = client.call("config/core/get", buildJsonObject { put("domain", QUEUES_DOMAIN) }) as? JsonObject
+
+    /* The server has one length for every queue. */
+    suspend fun setCrossfadeSeconds(seconds: Int) {
+        client.call(
+            "config/core/save",
+            buildJsonObject {
+                put("domain", QUEUES_DOMAIN)
+                putJsonObject("values") { put(CROSSFADE_DURATION, seconds) }
+            },
+        )
     }
 
     /* The item that plays keeps the crossfade it started with. */
-    suspend fun turnOffCrossfade(queueId: String) = command("crossfade", queueId) { put("crossfade_enabled", false) }
+    suspend fun setCrossfade(queueId: String, on: Boolean) = command("crossfade", queueId) { put("crossfade_enabled", on) }
 
     /* Of the item that plays: the server remembers it, and the next spoken item takes it over. What plays starts again where it was. */
     suspend fun setSpeed(queueId: String, speed: Double) = start("set_playback_speed", queueId, Ask.NOTHING) { put("speed", speed) }

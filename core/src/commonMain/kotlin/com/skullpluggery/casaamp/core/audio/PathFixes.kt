@@ -42,9 +42,9 @@ class PathFixes(
     }
 
     suspend fun apply(fix: PathFix.Server) = when (fix.setting) {
-        ServerSetting.NORMALISATION -> queues.turnOffNormalisation(fix.playerId)
+        ServerSetting.NORMALISATION -> queues.setNormalisation(fix.playerId, on = false)
         ServerSetting.DSP -> players.turnOffDsp(fix.playerId)
-        ServerSetting.CROSSFADE -> queues.turnOffCrossfade(fix.playerId)
+        ServerSetting.CROSSFADE -> queues.setCrossfade(fix.playerId, on = false)
         ServerSetting.SPEED -> queues.setSpeed(fix.playerId, NORMAL_SPEED)
         ServerSetting.AMBIENT_SOUND -> queues.turnOffAmbientSound(fix.playerId)
     }

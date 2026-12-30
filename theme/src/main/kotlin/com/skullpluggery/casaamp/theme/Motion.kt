@@ -2,11 +2,14 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
-/* How Home's hero, the compact player and the bars move, the same on every screen and device. The numbers are those that
+/* How Home's hero, the compact player, the bars and the pages move, the same on every screen and device. The numbers are those that
    Mochy Music (commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) moves its own with, except where a comment says so. */
 object CasaMotion {
     private val pageEasing = CubicBezierEasing(0.32f, 0f, 0.15f, 1f)
@@ -62,4 +65,17 @@ object CasaMotion {
     const val SONG_EDGE_GIVE = 0.3f
     val songFling = 500.dp
     fun <T> songSettles(): AnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 324f)
+
+    /* A page comes in from one side as the one before it leaves by the other, each this part of the width, in 0.40 s. They
+       fade in 0.36 s, so nothing is see-through as they land. */
+    const val PAGE_TRAVEL = 0.125f
+    val pageSlides: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.95f, stiffness = 246.7f, visibilityThreshold = IntOffset.VisibilityThreshold)
+    val pageFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 304.6f)
+
+    /* A page carried back by a finger shrinks toward this size, most of the way within this part of the window's short side,
+       and goes home like this when the finger thinks better of it. */
+    const val CARRIED_SMALLEST = 0.42f
+    const val CARRIED_REACH = 0.7f
+    val carriedCorner = 25.dp
+    val pageGoesHome: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.001f)
 }

@@ -30,6 +30,10 @@ object CasaMotion {
     /* The compact player as it comes and goes. */
     fun <T> barRise(): AnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 300f)
 
+    /* The one bar growing out of its destinations as the compact player comes into it, which shows for the last part of that. */
+    fun <T> barJoins(): AnimationSpec<T> = spring(dampingRatio = 0.86f, stiffness = 380f)
+    const val JOINS_FROM = 0.4f
+
     /* The mark of the current destination stretches toward the next one: its front edge is ahead of its back edge. */
     fun <T> markLeads(): AnimationSpec<T> = spring(dampingRatio = 0.93f, stiffness = 560f)
     fun <T> markTrails(): AnimationSpec<T> = spring(dampingRatio = 0.95f, stiffness = 270f)

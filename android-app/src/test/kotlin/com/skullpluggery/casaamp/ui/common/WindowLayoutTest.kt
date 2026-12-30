@@ -46,10 +46,6 @@ class WindowLayoutTest {
 
     @Test fun theDestinationsStandAtTheTopOnlyWhereTheyFit() {
         assertEquals(listOf(true, true, true, false, true, false), phones.map { it.sectionsBelow })
-        assertEquals(DestinationsPlace.Below, touched(999.dp, 700.dp).destinations)
-        assertEquals(DestinationsPlace.Below, touched(700.dp, 360.dp).destinations, "too narrow for a bar at the top")
-        assertEquals(DestinationsPlace.Top, touched(1000.dp, 700.dp).destinations)
-        assertEquals(DestinationsPlace.Top, tv.destinations)
     }
 
     @Test fun columnsFollowTheWidth() {
@@ -73,25 +69,13 @@ class WindowLayoutTest {
         phones.forEach { assertTrue(it.height - it.homeHeroHeight >= 130.dp, "$it") }
         assertEquals(listOf(false, false, false, true, false, true), phones.map { it.homeHeroLow })
         assertTrue(tv.homeHeroLow)
-        assertEquals(274.dp, tv.homeHeroHeight, "the first shelf stands whole under it")
+        assertEquals(282.dp, tv.homeHeroHeight, "the first shelf stands whole under it")
     }
 
     @Test fun homesShelvesStartInOnePlaceBeforeAnythingOfTheHeroIsKnown() {
         (phones + tv).forEach { layout ->
             listOf(64.dp, 80.dp, 112.dp).forEach { above -> assertEquals(layout.homeHeroHeight, above + layout.homeHeroItemHeight(above), "$layout") }
         }
-    }
-
-    @Test fun onlyInALowWindowDoTheDestinationsStandAtTheTopWithoutTheirNames() {
-        assertEquals(DestinationsPlace.TopAsIcons, coverSideways.destinations)
-        assertEquals(DestinationsPlace.Top, touched(1000.dp, 369.dp).destinations)
-        assertTrue((phones - coverSideways - halfBelow).none { it.destinations == DestinationsPlace.TopAsIcons })
-    }
-
-    @Test fun aBarAtTheBottomReachesFromEndToEndOnlyWhereAThumbDoes() {
-        listOf(cover, halfBeside).forEach { assertTrue(it.width <= it.bottomBarMostWidth, "$it") }
-        assertTrue(touched(999.dp, 700.dp).let { it.bottomBarMostWidth < it.width })
-        assertEquals(Dp.Infinity, book.bottomBarMostWidth, "the fold lies between two destinations")
     }
 
     @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {

@@ -28,16 +28,15 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.skullpluggery.casaamp.core.layout.BarArrangement
+import com.skullpluggery.casaamp.core.layout.barArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
 private val compactBelow = 600.dp
 private val roomyFrom = 840.dp
-private val barFitsFrom = 760.dp
-private val allNamesFrom = 1000.dp
 private val shortBelow = 480.dp
-private val bottomBarMost = 640.dp
 private val shelfCard = 126.dp
 private val gridGap = CasaSpace.medium
 private val touchedPanelMinWidth = 400.dp
@@ -50,7 +49,7 @@ internal val besideDeck = 14.dp
 private const val HOME_HERO_HEIGHT = 0.6f
 
 /* A shelf with its title and its cards' names, clear of the window's edge. */
-private val shelfRoom = 266.dp
+private val shelfRoom = 258.dp
 private val homeHeroLowBelow = 600.dp
 private const val PANEL_WIDTH = 0.4f
 private const val ART_HEIGHT_ABOVE = 0.6f
@@ -85,19 +84,6 @@ val TouchTarget = 48.dp
 
 val IndexBarWidth = 32.dp
 private const val ART_WIDTH_BESIDE = 0.44f
-
-/* Where the four destinations stand: in a bar at the bottom, at the top beside the compact player, or there with only the
-   current one named. */
-enum class DestinationsPlace { Below, Top, TopAsIcons }
-
-/* At the top the names need 1000 dp beside a compact player that says what plays; a TV's is narrower. A low window has no height
-   for a bar at the bottom, unless it is too narrow for one at the top. In a book the fold lies between two of them. */
-internal fun destinationsPlace(width: Dp, height: Dp, television: Boolean, book: Boolean): DestinationsPlace = when {
-    book || width < barFitsFrom -> DestinationsPlace.Below
-    television || width >= allNamesFrom -> DestinationsPlace.Top
-    height < shortBelow -> DestinationsPlace.TopAsIcons
-    else -> DestinationsPlace.Below
-}
 
 @Immutable
 data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
@@ -146,11 +132,8 @@ data class WindowLayout(
     /* For text that stands on its own, without a list's room for the focus ring beside it. */
     val textEdges = edges.copy(start = maxOf(edges.start, CasaSpace.large), end = maxOf(edges.end, CasaSpace.large))
 
-    val destinations = destinationsPlace(width, height, television, book = book != null)
-    val sectionsBelow = destinations == DestinationsPlace.Below
-
-    /* A bar at the bottom of a wide window stands in its middle: from one end to the other is too far for a thumb. */
-    val bottomBarMostWidth = if (book == null) bottomBarMost else Dp.Infinity
+    val bars = barArrangement(width.value, height.value, television, book = book != null)
+    val sectionsBelow = bars != BarArrangement.ONE_AT_TOP
 
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
@@ -158,7 +141,7 @@ data class WindowLayout(
     /* Home's own hero runs from the window's top edge to here, and leaves a shelf in view where the window has the height for
        both. In a low one its title keeps to a line. */
     val homeHeroHeight = (height * HOME_HERO_HEIGHT).let { if (short) it else it.coerceAtMost(height - shelfRoom) }
-    val homeHeroLow = height < homeHeroLowBelow && !sectionsBelow
+    val homeHeroLow = height < homeHeroLowBelow && bars != BarArrangement.TWO_AT_BOTTOM
 
     /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is
        the same place whatever it shows and before anything of it is known, so nothing moves under a finger. */
@@ -241,6 +224,9 @@ data class WindowLayout(
             .coerceAtMost(volumeBarMost)
             .takeIf { it >= volumeBarLeast }
     }
+
+    /* How much wider the smallest text is than at the font's usual size. */
+    val textGrowth: Float get() = (scaled(CasaType.caption.fontSize).value / CasaType.caption.fontSize.value).coerceAtLeast(1f)
 
     fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
 

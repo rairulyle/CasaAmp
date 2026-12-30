@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.tls
 
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -139,7 +140,7 @@ private class EndpointTls(val alias: String?, private val keys: ClientKeyStore, 
     private fun isRefusalItself(failure: Throwable): Boolean = when (failure) {
         is SSLPeerUnverifiedException -> false
         is SSLException -> generateSequence<Throwable>(failure) { it.cause }.none { it is CertificateException }
-        is ConnectException, is NoRouteToHostException, is UnknownHostException, is InterruptedIOException -> false
+        is ConnectException, is NoRouteToHostException, is UnknownHostException, is InterruptedIOException, is LocalNetworkDeniedException -> false
         is IOException -> !accepted
         else -> false
     }

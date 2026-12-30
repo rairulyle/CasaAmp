@@ -24,7 +24,6 @@ import com.russhwolf.settings.Settings
 import com.skullpluggery.casaamp.car.spokenAsk
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.playback.ControlsRest
-import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.VolumeKey
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
@@ -80,7 +79,6 @@ class MainActivity : ComponentActivity() {
     private val nowPlayingRequests: NowPlayingRequests by inject()
     private val volumeKeys: VolumeKeys by inject()
     private val controlsRest: ControlsRest by inject()
-    private val car: CarPlayback by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 

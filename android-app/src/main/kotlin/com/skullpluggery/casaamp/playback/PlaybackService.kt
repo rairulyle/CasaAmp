@@ -2,15 +2,19 @@ package com.skullpluggery.casaamp.playback
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.session.MediaSession.Token as MediaSessionToken
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -70,11 +74,21 @@ private const val NOT_IN_FOREGROUND = 0
 
 private val log = playbackLog("Service")
 
+private const val OWN_START = "com.skullpluggery.casaamp.OWN_START"
+private const val FOREIGN_START_NOTIFICATION_ID = 2
+
 private val buttonActions = setOf(Intent.ACTION_MEDIA_BUTTON, "androidx.media3.session.CUSTOM_NOTIFICATION_ACTION")
 
-/* `androidx://media3.session/<id>` is what Media3 1.11.1 puts on every intent of a session. */
-internal fun isOwnStart(action: String?, data: String?, sessionId: String): Boolean =
-    action !in buttonActions || data == "androidx://media3.session/$sessionId"
+/* On every start this app and Media3 make. Nobody else can know it, and it does not outlive the app. */
+private val ownStart = UUID.randomUUID().toString()
+
+/* Any app may start this service, now that a car can bind it, and Media3 believes what a start says: it takes two actions for
+   the buttons of its own notification, and an unknown `intent.uid` as a reason to stop. So only this app's starts reach it,
+   and the buttons, which name the session: `androidx://media3.session/<id>` is what Media3 1.11.1 puts on them. */
+internal fun isOwnStart(action: String?, data: String?, mark: String?, sessionId: String): Boolean =
+    if (action in buttonActions) data == "androidx://media3.session/$sessionId" else mark == ownStart
+
+internal fun Intent.markedAsOwn(): Intent = putExtra(OWN_START, ownStart)
 
 /* Runs while this TV is a wanted speaker. It is started as a plain service while the app is visible;
    media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
@@ -178,10 +192,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        /* Any app may start this service, now that a car can bind it. Media3 takes these two for the buttons of its own
-           notification and asks nobody who sent them, so only those that name this session, which no other app can, go on. */
-        val isOurs = isOwnStart(intent?.action, intent?.dataString, sessionId)
-        if (!isOurs) log.w { "ignored a media button from another app" }
+        val isOurs = isOwnStart(intent?.action, intent?.dataString, intent?.getStringExtra(OWN_START), sessionId)
+        if (!isOurs) answerForeignStart()
         super.onStartCommand(intent.takeIf { isOurs }, flags, startId)
         lastStartId = startId
         log.i { "service start command $startId, wanted=${presence.serviceWanted.value}" }
@@ -219,6 +231,23 @@ class PlaybackService : MediaLibraryService() {
         platformToken.value = null
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()
+    }
+
+    /* Media3 starts this service itself when playback begins. */
+    override fun startForegroundService(service: Intent): ComponentName? = super.startForegroundService(service.markedAsOwn())
+
+    /* Another app may have promised Android that this service comes to the foreground, and Android ends the app that does not:
+       so it does, for a moment. Where it already is there, or was only started, there is no such promise. */
+    private fun answerForeignStart() {
+        log.w { "a start from another app is ignored" }
+        if (isInForeground(inForeground.value)) return
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID).setSmallIcon(R.drawable.ic_notification).setSilent(true).build()
+        try {
+            ServiceCompat.startForeground(this, FOREIGN_START_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (e: IllegalStateException) {
+            log.i { "no foreground for it: ${e::class.simpleName}" }
+        }
     }
 
     private fun stopUnwanted(startId: Int) {
@@ -267,7 +296,7 @@ class PlaybackService : MediaLibraryService() {
 
         fun start(context: Context) {
             try {
-                context.startService(Intent(context, PlaybackService::class.java))
+                context.startService(Intent(context, PlaybackService::class.java).markedAsOwn())
             } catch (e: IllegalStateException) {
                 log.w { "the service could not be started: ${e::class.simpleName}" }
             }

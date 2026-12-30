@@ -3,12 +3,6 @@ package com.skullpluggery.casaamp.ui.tv
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +46,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
@@ -174,9 +169,17 @@ import com.skullpluggery.casaamp.ui.tv.item.Playing
 import com.skullpluggery.casaamp.ui.tv.library.BrowseActions
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.library.RowScreen
+import com.skullpluggery.casaamp.ui.tv.nav.CarriedPage
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
+import com.skullpluggery.casaamp.ui.tv.nav.PageBack
+import com.skullpluggery.casaamp.ui.tv.nav.PagesBack
 import com.skullpluggery.casaamp.ui.tv.nav.opening
 import com.skullpluggery.casaamp.ui.tv.nav.openingOver
+import com.skullpluggery.casaamp.ui.tv.nav.pageChange
+import com.skullpluggery.casaamp.ui.tv.nav.pageWay
+import com.skullpluggery.casaamp.ui.tv.nav.sectionOf
+import com.skullpluggery.casaamp.ui.tv.nav.sections
+import com.skullpluggery.casaamp.ui.tv.nav.transform
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
@@ -220,14 +223,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-
-private const val TRANSITION_MILLIS = 220
-private const val TRANSITION_OUT_MILLIS = 90
-
-/* Screens share one background, so the outgoing one would show through the incoming one's empty
-   areas: it leaves quickly while the incoming one eases in. */
-private fun fade(): ContentTransform =
-    fadeIn(tween(TRANSITION_MILLIS, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(TRANSITION_OUT_MILLIS))
 
 @Composable
 fun CasaAmpRoot() {
@@ -326,14 +321,6 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
 }
 
 private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewPlaylist, NewRelease, ReleasePage }
-
-/* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
-private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
-    val stack = filterIsInstance<Destination>()
-    return stack.take(stack.indexOf(destination) + 1).lastOrNull { it in sections } ?: Destination.Home
-}
-
-private val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings)
 
 /* Screens that fill the whole frame, without the top bar. */
 private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
@@ -581,9 +568,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 )
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
-                    if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
-                }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
+                PagesBack { back ->
+                    SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
+                        if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
+                    }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
+                }
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, panelOpen = { panel != null }, look = preferences.nowPlayingLook.collectAsStateWithLifecycle().value, player)
@@ -699,6 +688,7 @@ private fun BarArea(
 
 @Composable
 private fun SignedInNavigation(
+    back: PageBack?,
     backStack: NavBackStack<NavKey>,
     pages: List<NavKey>,
     playback: PlaybackViewModel,
@@ -716,26 +706,37 @@ private fun SignedInNavigation(
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val cardActions = rememberTrackActions(playback, navigate, openTag = openTag)
+    val motion = LocalEffects.current.motion
+    /* By an entry's key, also of one that has left the back stack and is still on screen. */
+    val pageSections = remember { mutableMapOf<Any, Destination>() }
+    val change = { from: Scene<NavKey>, to: Scene<NavKey>, goesBack: Boolean, byFinger: Boolean ->
+        val way = pageWay(pageSections.of(from), pageSections.of(to), goesBack)
+        pageChange(motion, byFinger).transform(way)
+    }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
-        BrowseFrame(
-            screen = destination,
-            section = section,
-            onGoHome = { backStack.navigate(Destination.Home) },
-            onTop = { backStack.lastOrNull() == destination },
-            covered = panelOpen,
-            underPlayer = underPlayer,
-            content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
-        )
+        CarriedPage(back, inFront = backStack.lastOrNull() == destination) { carried ->
+            Box(modifier = carried.fillMaxSize()) {
+                BrowseFrame(
+                    screen = destination,
+                    section = section,
+                    onGoHome = { backStack.navigate(Destination.Home) },
+                    onTop = { backStack.lastOrNull() == destination },
+                    covered = panelOpen,
+                    underPlayer = underPlayer,
+                    content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
+                )
+            }
+        }
     }
     NavDisplay(
         backStack = pages,
         onBack = { backStack.removeLastOrNull() },
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-        transitionSpec = { fade() },
-        popTransitionSpec = { fade() },
-        predictivePopTransitionSpec = { fade() },
-        entryProvider = entryProvider {
+        transitionSpec = { change(initialState, targetState, false, false) },
+        popTransitionSpec = { change(initialState, targetState, true, false) },
+        predictivePopTransitionSpec = { change(initialState, targetState, true, true) },
+        entryProvider = entryProvider<NavKey> {
             entry<Destination.Home> {
                 framed(Destination.Home) { HomeRoute(playback, heroes, navigate) }
             }
@@ -765,12 +766,18 @@ private fun SignedInNavigation(
                         backStack.removeLastOrNull()
                     }
                 }
-                BackHandler(enabled = open, onBack = close)
-                AccountsRoute(accounts, onClose = close)
+                CarriedPage(back, inFront = open) { carried ->
+                    BackHandler(enabled = open, onBack = close)
+                    Box(modifier = carried.fillMaxSize()) { AccountsRoute(accounts, onClose = close) }
+                }
             }
+        }.let { entryOf ->
+            { key -> entryOf(key).also { if (key is Destination) pageSections[it.contentKey] = backStack.sectionOf(key) } }
         },
     )
 }
+
+private fun Map<Any, Destination>.of(scene: Scene<NavKey>): Destination = this[scene.entries.last().contentKey] ?: Destination.Home
 
 @Composable
 private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {

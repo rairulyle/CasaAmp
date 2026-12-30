@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -128,9 +129,11 @@ class SettingsViewModel(
 
     val showNowPlayingWhenIdle: StateFlow<Boolean> = preferences.showNowPlayingWhenIdle
     val showVolumeInPlayer: StateFlow<Boolean> = preferences.showVolumeInPlayer
+    val controlsStay: StateFlow<ControlsStay> = preferences.controlsStay
 
     fun setShowNowPlayingWhenIdle(on: Boolean) = preferences.setShowNowPlayingWhenIdle(on)
     fun setShowVolumeInPlayer(on: Boolean) = preferences.setShowVolumeInPlayer(on)
+    fun setControlsStay(choice: ControlsStay) = preferences.setControlsStay(choice)
 
     val showLyrics: StateFlow<Boolean> = preferences.showLyrics
 

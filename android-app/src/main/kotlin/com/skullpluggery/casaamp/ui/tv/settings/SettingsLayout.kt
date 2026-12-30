@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.theme.AppIcons
 enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     OpenNowPlayingOnPlay(R.string.settings_open_now_playing_on_play, AppIcons.OpenOnPlay),
     NowPlayingWhenIdle(R.string.settings_now_playing_when_idle, AppIcons.WhenIdle),
+    HideButtons(R.string.settings_hide_buttons, AppIcons.Delay),
     VolumeInPlayer(R.string.settings_volume_in_player, AppIcons.Volume),
     ShowLyrics(R.string.settings_show_lyrics, AppIcons.Lyrics),
     Colors(R.string.settings_colours, AppIcons.Colors),
@@ -58,7 +59,7 @@ enum class SettingsCategory(
         SettingsSection.Main,
         R.string.settings_category_playback,
         AppIcons.Playback,
-        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.VolumeInPlayer),
+        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.HideButtons, Setting.VolumeInPlayer),
         SettingGroup(R.string.settings_group_lyrics, Setting.ShowLyrics),
     ),
     Appearance(

@@ -54,6 +54,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.model.detailsLine
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.Account
@@ -124,6 +125,7 @@ data class SettingsValues(
     val openNowPlayingOnPlay: Boolean,
     val showNowPlayingWhenIdle: Boolean,
     val showVolumeInPlayer: Boolean,
+    val controlsStay: ControlsStay,
     val showLyrics: Boolean,
     val reduceEffects: Boolean,
     val useAsSpeaker: Boolean,
@@ -157,6 +159,7 @@ class SettingsActions(
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
     val setShowVolumeInPlayer: (Boolean) -> Unit,
+    val setControlsStay: (ControlsStay) -> Unit,
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
     val setUseAsSpeaker: (Boolean) -> Unit,
@@ -425,6 +428,10 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             toggle(R.string.settings_open_now_playing_on_play_help, values.openNowPlayingOnPlay, actions.setOpenNowPlayingOnPlay)
         Setting.NowPlayingWhenIdle ->
             toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
+        Setting.HideButtons -> {
+            val tip = stringResource(if (byTouch()) R.string.settings_hide_buttons_help else R.string.settings_hide_buttons_help_keys)
+            LookSetting(icon, label, ControlsStay.entries, values.controlsStay, { it.words }, actions.setControlsStay, modifier, tip)
+        }
         Setting.VolumeInPlayer -> toggle(R.string.settings_volume_in_player_help, values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
@@ -679,6 +686,7 @@ private val previewValues = SettingsValues(
     openNowPlayingOnPlay = true,
     showNowPlayingWhenIdle = false,
     showVolumeInPlayer = true,
+    controlsStay = ControlsStay.SECONDS_3,
     showLyrics = true,
     reduceEffects = false,
     useAsSpeaker = true,
@@ -704,6 +712,7 @@ private val previewActions = SettingsActions(
     setOpenNowPlayingOnPlay = {},
     setShowNowPlayingWhenIdle = {},
     setShowVolumeInPlayer = {},
+    setControlsStay = {},
     setShowLyrics = {},
     setReduceEffects = {},
     setUseAsSpeaker = {},

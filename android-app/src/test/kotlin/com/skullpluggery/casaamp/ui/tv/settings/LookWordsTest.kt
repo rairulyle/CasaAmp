@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -19,6 +20,10 @@ class LookWordsTest {
         assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })
     }
+
+    @Test
+    fun theButtonsTimesAreNamedAsTheyAre() =
+        assertEquals(listOf("3 seconds", "10 seconds", "30 seconds", "Never"), ControlsStay.entries.map { it.words.english().first })
 
     @Test
     fun aStreamFormatSaysWhatItSends() {

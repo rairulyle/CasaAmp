@@ -323,7 +323,7 @@ val appModule = module {
     single { Glances(get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
     single { PlaybackWidgets(androidContext(), get<Glances>().current, get()) }
     single { PageRequests() }
-    single { ControlsRest() }
+    single { ControlsRest(get<Preferences>().controlsStay) }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }
     single(discoveryHttp) {

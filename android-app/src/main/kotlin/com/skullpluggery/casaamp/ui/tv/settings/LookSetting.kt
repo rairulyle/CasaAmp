@@ -40,6 +40,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
@@ -94,6 +95,14 @@ internal val StreamFormat.words: LookWords
         StreamFormat.AUTOMATIC -> LookWords(R.string.stream_format_automatic, R.string.stream_format_automatic_description)
         StreamFormat.LOSSLESS -> LookWords(R.string.stream_format_lossless, R.string.stream_format_lossless_description)
         StreamFormat.SMALLER -> LookWords(R.string.stream_format_smaller, R.string.stream_format_smaller_description)
+    }
+
+internal val ControlsStay.words: LookWords
+    get() = when (this) {
+        ControlsStay.SECONDS_3 -> LookWords(R.string.settings_hide_buttons_3)
+        ControlsStay.SECONDS_10 -> LookWords(R.string.settings_hide_buttons_10)
+        ControlsStay.SECONDS_30 -> LookWords(R.string.settings_hide_buttons_30)
+        ControlsStay.ALWAYS -> LookWords(R.string.settings_hide_buttons_never)
     }
 
 /* Focus on any of the choices shows all of them, clear of the settings' lower edge, where a row that is cut fades out. */

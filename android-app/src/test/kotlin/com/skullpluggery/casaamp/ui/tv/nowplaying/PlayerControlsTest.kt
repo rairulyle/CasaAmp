@@ -22,13 +22,13 @@ class PlayerControlsTest {
 
     private val done = mutableListOf<PlayerAction>()
 
-    private fun down(key: Key, again: Boolean = true) = controls.takes(key, down = true, again, canSeek = true, act = done::add)
+    private fun down(key: Key) = controls.takes(key, down = true, act = done::add)
 
-    private fun up(key: Key) = controls.takes(key, down = false, again = false, canSeek = true, act = done::add)
+    private fun up(key: Key) = controls.takes(key, down = false, act = done::add)
 
     private fun TestScope.rested() {
         backgroundScope.launch { rest.watch(flowOf(true)) }
-        advanceTimeBy(30_001)
+        advanceTimeBy(3_001)
         assertFalse(rest.shown.value)
     }
 
@@ -46,25 +46,32 @@ class PlayerControlsTest {
     }
 
     @Test
-    fun whileTheyRestAHeldArrowGoesOnSeeking() = runTest {
-        rested()
-        assertTrue(down(Key.DirectionRight))
-        assertTrue(down(Key.DirectionRight, again = false))
-        assertTrue(down(Key.DirectionRight))
-        assertTrue(up(Key.DirectionRight))
-        assertEquals(listOf(PlayerAction.SKIP_FORWARD, PlayerAction.SKIP_FORWARD), done)
-        assertFalse(down(Key.DirectionRight))
-    }
-
-    @Test
-    fun upAndDownOnlyBringThemBack() = listOf(Key.DirectionUp, Key.DirectionDown).forEach { key ->
+    fun anArrowOnlyBringsThemBackHoweverLongItIsHeld() = listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight).forEach { key ->
         runTest {
             rested()
             assertTrue(down(key))
             assertTrue(rest.shown.value)
+            assertTrue(down(key), "held")
             assertTrue(up(key))
             assertEquals(emptyList(), done)
+            assertFalse(down(key), "the next one is for what has the focus")
         }
+    }
+
+    @Test
+    fun aMediaKeyDoesWhatItSaysAndBringsThemBack() = runTest {
+        rested()
+        assertFalse(down(Key.MediaPlayPause))
+        assertTrue(rest.shown.value)
+    }
+
+    @Test
+    fun aFingerThatStaysDownKeepsThem() {
+        controls.touched(down = true)
+        controls.touched(down = true)
+        assertTrue(controls.inUse)
+        controls.touched(down = false)
+        assertFalse(controls.inUse)
     }
 
     @Test

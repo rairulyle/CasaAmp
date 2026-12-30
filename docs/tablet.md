@@ -62,7 +62,7 @@ The lyrics are never among these: a card of one line stands at the bottom, under
 
 On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers, with a slider for the volume beside it (what the volume keys change, so none for a speaker they do not change; Settings, Playback switches it off). Where the name would lose its room to the slider, the slider goes. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the arm. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
 
-The controls rest: while music plays and nothing has been touched or pressed for 30 seconds they fade, and the artwork, the words and the lyrics stay (`ControlsRest` in `core`). Any touch or key brings them back, and a finger that does so presses nothing. They never go while the music is paused or starting, while the actions, the looks, a panel or the lyrics' timing are in use, or with touch exploration on.
+The controls rest: while music plays and nothing has been touched or pressed for 3 seconds, or the time chosen in Settings, they fade, and the artwork, the words and the lyrics stay (`ControlsRest` in `core`). Any touch or key brings them back, and a finger that does so presses nothing. They never go while the music is paused or starting, while the actions, the looks, a panel or the lyrics' timing are in use, or with touch exploration on.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
@@ -105,11 +105,11 @@ Back goes back a page, from Search, Library or Stats to Home, and from Home out 
 
 ## What a remote does in now playing
 
-The same parts, each with the focus ring. Something always has the focus: play when the player opens, when a look or a track takes away what had it, and while the controls rest.
+The same parts, each with the focus ring. Something always has the focus: play when the player opens, or when a look or a track takes away what had it. What has it when the controls go has it still when they come back.
 
 | On | Keys |
 |---|---|
-| the player, controls resting | OK pauses and resumes, Left and Right skip back and forward (held: on and on), Up and Down only bring the controls back. Media keys always do what they say, and bring them back too |
+| the player, controls resting | OK pauses and resumes and brings the controls back, an arrow only brings them back. Media keys always do what they say, and bring them back too |
 | the row or the pills | Left and Right, or Up and Down, along them; from the row Up goes to the speaker, then the bar, the quality, the names, the like and "more", and the handle |
 | the bar | Left and Right seek |
 | the volume beside the speaker's name | Right from the name goes to it; Left and Right change it by 5, OK mutes, Up and Down leave it |

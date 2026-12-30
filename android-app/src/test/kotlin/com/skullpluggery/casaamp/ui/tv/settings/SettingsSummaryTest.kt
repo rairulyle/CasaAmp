@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.theme.ColorSource
@@ -33,6 +34,7 @@ class SettingsSummaryTest {
         openNowPlayingOnPlay = true,
         showNowPlayingWhenIdle = false,
         showVolumeInPlayer = true,
+        controlsStay = ControlsStay.SECONDS_3,
         showLyrics = true,
         reduceEffects = false,
         useAsSpeaker = true,

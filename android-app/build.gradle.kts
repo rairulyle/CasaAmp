@@ -212,9 +212,44 @@ private fun Project.runtimeModules(configuration: Configuration): List<String> =
         .distinct()
         .sorted()
 
+/* Google Play takes an app with the media templates of the Car App Library only in its internal and closed tests, so a
+   release has them unless a bundle, which is what goes there, is built in the same run. -Pcasaamp.carTemplates decides
+   otherwise. */
+private val carTemplatesAsked = (findProperty("casaamp.carTemplates") as String?)?.toBooleanStrict()
+private val buildsBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(':').startsWith("bundle") }
+
+/* Fails a build whose manifest does not have what `expected` says of the templates: all of it, or nothing. */
+abstract class CarTemplatesCheck : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:Input
+    abstract val expected: Property<Boolean>
+
+    @TaskAction
+    fun check() {
+        val text = manifest.get().asFile.readText()
+        val marks = listOf("androidx.car.app.MEDIA_TEMPLATES", "androidx.car.app.minCarApiLevel", "androidx.car.app.CarAppService", "CasaCarAppService")
+        val wrong = marks.filter { (it in text) != expected.get() }
+        check(wrong.isEmpty()) { "casaamp.carTemplates is ${expected.get()}, but the manifest says otherwise of $wrong" }
+        check("com.google.android.gms.car.application" in text) { "Android Auto would not list this app" }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
+        val carTemplates = carTemplatesAsked ?: !(variant.name == "release" && buildsBundle)
+        if (carTemplates) {
+            variant.sources.manifests.addStaticManifestFile("src/carTemplates/AndroidManifest.xml")
+            variant.sources.res?.addStaticSourceDirectory("src/carTemplates/res")
+        }
+        val templatesCheck = tasks.register<CarTemplatesCheck>("check${name}CarTemplates") {
+            manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            expected.set(carTemplates)
+        }
+        tasks.configureEach { if (this.name == "assemble$name" || this.name == "bundle$name") dependsOn(templatesCheck) }
         val task = tasks.register<LicencesTask>("generate${name}Licences") {
             notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
             licence.set(rootProject.layout.projectDirectory.file("LICENSE"))

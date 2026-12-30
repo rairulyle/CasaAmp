@@ -142,6 +142,9 @@ class QueuesRepository(
             put("pos_shift", shift)
         }
 
+    /* From 2.11 the end is before the tracks Autoplay added. */
+    suspend fun moveToEnd(queueId: String, queueItemId: String) = command("move_item_end", queueId) { put("queue_item_id", queueItemId) }
+
     /* An item the speaker already holds can no longer be removed: 2.10 ignored the command, 2.11 refuses it. */
     suspend fun deleteItem(queueId: String, queueItemId: String) {
         try {

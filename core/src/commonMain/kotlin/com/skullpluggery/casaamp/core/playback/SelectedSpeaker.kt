@@ -554,6 +554,10 @@ class SelectedSpeaker(
         activeQueueId()?.let { queues.moveItem(it, queueItemId, shift) }
     }
 
+    suspend fun moveToEnd(queueItemId: String) {
+        activeQueueId()?.let { queues.moveToEnd(it, queueItemId) }
+    }
+
     suspend fun remove(queueItemId: String) {
         activeQueueId()?.let { queues.deleteItem(it, queueItemId) }
     }

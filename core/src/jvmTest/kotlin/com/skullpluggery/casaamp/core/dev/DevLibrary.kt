@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 
@@ -100,7 +101,7 @@ internal class Radio(itemId: String, name: String, art: Art?, val song: RadioSon
     override val format: Format = radioFormat
 }
 
-internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true, provider: String = LIBRARY) :
+internal class Playlist(itemId: String, name: String, art: Art?, tracks: List<Track>, val editable: Boolean = true, provider: String = LIBRARY, val madeAt: String = PLAYLISTS) :
     LibraryItem(itemId, name, "playlist", art, provider) {
     val tracks: MutableList<Track> = CopyOnWriteArrayList(tracks)
 }
@@ -124,6 +125,7 @@ private val artistNames = listOf(
     "Lumen Hargreave", "Wrenfield Static", "Quentin Applebarrow", "Small Harbour Radio Club", "Eliza Moonquarry",
     "Fen & Farthing", "Ruben Castellane-Holt", "The Paper Comets",
 )
+private const val JOINED_ID = 9_000
 private const val GUEST_ARTIST = "Tamsin Gale-Ferrow"
 private const val SLEEVELESS_PLAYLIST = "Mixtape Without a Sleeve"
 private const val BARE_PLAYLIST = "Unlabelled Field Recordings"
@@ -253,6 +255,10 @@ private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 class DevLibrary(big: Boolean = false) {
     private val random = Random(SEED)
 
+    /* The uris of what was taken out of the library since the start, and what services have that was put in, by its id there. */
+    private val removed = ConcurrentHashMap.newKeySet<String>()
+    private val joined = ConcurrentHashMap<String, LibraryItem>()
+
     internal val artists: List<Artist> = (artistNames + GUEST_ARTIST).mapIndexed { i, name ->
         val id = "${i + 1}"
         val art = if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png")
@@ -316,7 +322,56 @@ class DevLibrary(big: Boolean = false) {
         uris.flatMap(::resolve).filterIsInstance<Track>().forEach { track -> if (playlist.tracks.none { it.uri == track.uri }) playlist.tracks += track }
     }
 
-    fun createPlaylist(name: String): String = "${playlists.size + 1}".also { playlists += Playlist(it, name, null, emptyList()) }
+    fun createPlaylist(name: String, madeAt: String = PLAYLISTS): String =
+        "${playlists.size + 1}".also { playlists += Playlist(it, name, null, emptyList(), madeAt = madeAt) }
+
+    /* Puts back what was taken out, or gives what a service has an id of the library's. Null when it is there already. */
+    internal fun join(uri: String): JsonObject? {
+        val (provider, mediaType, itemId) = partsOf(uri)
+        val back = allOf("${mediaType}s").firstOrNull { it.uri in removed && provider != LIBRARY && it.isAt(provider, itemId) }
+        if (back != null) {
+            removed -= back.uri
+            return fullJson(back)
+        }
+        if (joinedJson(mediaType, itemId, provider) != null || libraryItemOf(mediaType, itemId, provider) != null) return null
+        if (provider == LIBRARY) throw DevError(2, "Item $uri not found")
+        val id = "${JOINED_ID + joined.size}"
+        joined[id] = find("${mediaType}s", itemId, provider)
+        return joinedJson(mediaType, id)
+    }
+
+    /* As the real server, an artist goes with all albums and tracks, and an album with its tracks. */
+    internal fun leave(mediaType: String, itemId: String) {
+        if (joined.remove(itemId) != null) return
+        val item = find("${mediaType}s", itemId)
+        val dependents = when (item) {
+            is Artist -> albums.filter { it.artist === item } + tracks.filter { it.artist === item }
+            is Album -> item.tracks
+            else -> emptyList()
+        }
+        removed += (dependents + item).map { it.uri }
+    }
+
+    private fun LibraryItem.isAt(provider: String, itemId: String) = mappingsOf(this).any { it.instance == provider && (it.itemId ?: this.itemId) == itemId }
+
+    /* The library's own item for something that a service has, by either id. */
+    internal fun joinedJson(mediaType: String, itemId: String, provider: String = LIBRARY): JsonObject? = joined.entries
+        .firstOrNull { (id, item) -> item.mediaType == mediaType && if (provider == LIBRARY) id == itemId else item.provider == provider && item.itemId == itemId }
+        ?.let { (id, item) -> asJoined(item, fullJson(item), id) }
+
+    private fun asJoined(item: LibraryItem, json: JsonObject, id: String) = JsonObject(
+        json + mapOf(
+            "item_id" to JsonPrimitive(id),
+            "provider" to JsonPrimitive(LIBRARY),
+            "uri" to JsonPrimitive("$LIBRARY://${item.mediaType}/$id"),
+            "provider_mappings" to JsonArray((json["provider_mappings"] as JsonArray).map { JsonObject((it as JsonObject) + ("in_library" to JsonPrimitive(true))) }),
+        ),
+    )
+
+    private fun keptJson(item: LibraryItem): JsonElement {
+        val json = summaryJson(item)
+        return joined.entries.firstOrNull { it.value === item }?.let { asJoined(item, json as JsonObject, it.key) } ?: json
+    }
 
     /* The first plays a track of the library, the second one that only Spotify has, the third one that nobody has; the
        others do not say. */
@@ -426,7 +481,7 @@ class DevLibrary(big: Boolean = false) {
         seed: Int? = null,
         refusesUnknownOrder: Boolean = true,
     ): JsonArray =
-        JsonArray(ordered(kind, orderBy, albumArtistsOnly, shown, providers, seed, refusesUnknownOrder).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::summaryJson))
+        JsonArray(ordered(kind, orderBy, albumArtistsOnly, shown, providers, seed, refusesUnknownOrder).drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0)).map(::keptJson))
 
     /* As 2.11: where each letter begins in the same list, "#" for anything but a letter, and nothing for another order. */
     internal fun letterIndex(kind: String, sortField: String?, descending: Boolean, albumArtistsOnly: Boolean, shown: (LibraryItem) -> Boolean = { true }, providers: List<String> = emptyList()): JsonArray {
@@ -483,7 +538,7 @@ class DevLibrary(big: Boolean = false) {
 
     /* As the real server, a provider's id of an item in the library gets the library item. */
     fun get(kind: String, itemId: String, provider: String = LIBRARY): JsonObject =
-        fullJson(libraryItemOf(kind.removeSuffix("s"), itemId, provider) ?: find(kind, itemId, provider), deep = true)
+        joinedJson(kind.removeSuffix("s"), itemId, provider) ?: fullJson(libraryItemOf(kind.removeSuffix("s"), itemId, provider) ?: find(kind, itemId, provider), deep = true)
 
     internal fun partsOf(uri: String) = uriPattern.matchEntire(uri)?.destructured ?: throw DevError(14, "Invalid uri: $uri")
 
@@ -493,9 +548,9 @@ class DevLibrary(big: Boolean = false) {
     internal fun libraryItemOf(mediaType: String, itemId: String, provider: String): LibraryItem? = when {
         provider == LIBRARY -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
         provider == FILES && mediaType == "track" -> folders.trackAt(itemId)
-        mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId }
-        mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId }
-        mediaType == "track" -> tracks.firstOrNull { it.spotifyId == itemId }
+        mediaType == "artist" -> artists.firstOrNull { it.spotifyId == itemId && it.uri !in removed }
+        mediaType == "album" -> albums.firstOrNull { it.spotifyId == itemId && it.uri !in removed }
+        mediaType == "track" -> tracks.firstOrNull { it.spotifyId == itemId && it.uri !in removed }
         provider == FILES && mediaType in setOf("audiobook", "podcast") -> itemsOf("${mediaType}s").firstOrNull { it.itemId == itemId }
         else -> null
     }
@@ -515,7 +570,7 @@ class DevLibrary(big: Boolean = false) {
        artist albums listing. */
     fun artistAlbums(itemId: String, provider: String = LIBRARY): JsonArray = JsonArray(
         when (provider) {
-            LIBRARY -> artist(itemId).let { artist -> albums.filter { it.artist === artist } }
+            LIBRARY -> artist(itemId).let { artist -> albums.filter { it.artist === artist && it.uri !in removed } }
             SPOTIFY -> artists.firstOrNull { it.spotifyId == itemId }?.let { artist ->
                 (albums.filter { it.artist === artist && it.spotifyId != null }.map(::spotifyCopy) + spotifyAlbums.filter { it.artist === artist })
                     .sortedByDescending { it.year }
@@ -594,7 +649,7 @@ class DevLibrary(big: Boolean = false) {
         val needle = query.trim().lowercase()
         fun group(mediaType: String, items: List<LibraryItem>): JsonArray {
             if (needle.isEmpty() || (mediaTypes != null && mediaType !in mediaTypes)) return JsonArray(emptyList())
-            val found = items.filter { needle in it.name.lowercase() && asked(it.provider) }.groupBy { it.provider }.values
+            val found = items.filter { needle in it.name.lowercase() && asked(it.provider) && it.uri !in removed }.groupBy { it.provider }.values
             val inTurns = (0 until limit).flatMap { turn -> found.mapNotNull { it.getOrNull(turn) } }.take(limit)
             return JsonArray(inTurns.sortedByDescending { it.inLibrary }.map { fullJson(it) })
         }
@@ -665,7 +720,9 @@ class DevLibrary(big: Boolean = false) {
 
     private fun tracksBy(artist: Artist) = tracks.filter { it.artist === artist }
 
-    private fun itemsOf(kind: String): List<LibraryItem> = when (kind) {
+    private fun itemsOf(kind: String): List<LibraryItem> = allOf(kind).filter { it.uri !in removed } + joined.values.filter { "${it.mediaType}s" == kind }
+
+    private fun allOf(kind: String): List<LibraryItem> = when (kind) {
         "artists" -> artists
         "albums" -> albums
         "tracks" -> tracks
@@ -678,6 +735,7 @@ class DevLibrary(big: Boolean = false) {
     }
 
     private fun find(kind: String, itemId: String, provider: String = LIBRARY): LibraryItem {
+        if (provider == LIBRARY) joined[itemId]?.takeIf { "${it.mediaType}s" == kind }?.let { return it }
         val items = when (provider) {
             LIBRARY -> itemsOf(kind)
             SPOTIFY -> when (kind) {
@@ -735,6 +793,12 @@ class DevLibrary(big: Boolean = false) {
 
     private fun podcast(itemId: String, provider: String) =
         libraryItemOf("podcast", itemId, provider) as? Podcast ?: throw DevError(2, "Podcast $itemId not found in $provider")
+
+    internal fun spoken(itemId: String, mediaType: String): Spoken? = when (mediaType) {
+        "audiobook" -> audiobooks.firstOrNull { it.itemId == itemId }
+        "podcast_episode" -> episode(itemId)
+        else -> null
+    }
 
     private fun episode(itemId: String) = episodes.firstOrNull { it.itemId == itemId } ?: throw DevError(2, "Item $itemId not found in episodes")
 

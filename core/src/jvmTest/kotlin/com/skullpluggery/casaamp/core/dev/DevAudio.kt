@@ -26,11 +26,13 @@ private class DevProvider(
     val features: List<String> = emptyList(),
 )
 
+private val editsPlaylists = listOf("playlist_create", "playlist_tracks_edit")
+
 private val providers = listOf(
     DevProvider(FILES, "filesystem_local", "Dev Files", features = listOf("browse", "search")),
-    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("browse", "search", "artist_albums", "artist_toptracks")),
+    DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("browse", "search", "artist_albums", "artist_toptracks") + editsPlaylists),
     DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("search", "artist_albums")),
-    DevProvider(PLAYLISTS, "builtin", "Music Assistant"),
+    DevProvider(PLAYLISTS, "builtin", "Music Assistant", features = editsPlaylists),
     DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("browse", "search")),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
@@ -38,6 +40,9 @@ private val providers = listOf(
 )
 
 internal fun nameOfProvider(instanceId: String): String = providers.first { it.instanceId == instanceId }.name
+
+internal fun playlistMaker(instanceOrDomain: String): String? =
+    providers.firstOrNull { instanceOrDomain in listOf(it.instanceId, it.domain) && it.features.containsAll(editsPlaylists) }?.instanceId
 
 internal fun hasProvider(instanceId: String, unloaded: Set<String>): Boolean = instanceId !in unloaded && providers.any { it.instanceId == instanceId }
 

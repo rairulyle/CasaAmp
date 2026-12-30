@@ -345,7 +345,10 @@ internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
     put("available", true)
     put("favorite", false)
     putJsonArray("provider_mappings") { mappingsJson(item).forEach(::add) }
-    putJsonObject("metadata") { item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } } }
+    putJsonObject("metadata") {
+        item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } }
+        if (item is Track && item.isExplicit) put("explicit", true)
+    }
     putDetails(item, ::relatedMappingJson)
 }.withoutNulls()
 
@@ -427,7 +430,7 @@ internal fun mappingsOf(item: LibraryItem): List<Mapping> {
             listOf(Mapping(item.provider, if (item.provider == SPOTIFY) item.spotifyFormat else MP3_128))
         }
         is Radio -> listOf(Mapping(RADIO, item.format))
-        is Playlist -> listOf(Mapping(PLAYLISTS, Format("?", 44_100, 16)))
+        is Playlist -> listOf(Mapping(item.madeAt, Format("?", 44_100, 16)))
         is Artist -> if (item.inLibrary) {
             listOfNotNull(
                 Mapping(FILES, UNKNOWN_FORMAT),
@@ -458,6 +461,28 @@ private fun mappingsJson(item: LibraryItem): List<JsonObject> =
         }
     }
 
+/* Every ninth track from the fourth on, which Living Room plays, and the album "Hollow Gardens". */
+private const val EXPLICIT_EVERY = 9
+private const val EXPLICIT_FIRST = 4
+private val LibraryItem.isExplicit: Boolean
+    get() = this is Track && itemId.toIntOrNull()?.rem(EXPLICIT_EVERY) == EXPLICIT_FIRST || uri == "$LIBRARY://album/3"
+
+/* In HTML and with links, as services send them. */
+private val devNotes = mapOf(
+    "$LIBRARY://artist/2" to "<p>Hollin Vey grew up above a tram depot in Saltgrave, and has said that every song she wrote before the age of thirty is in the key of the " +
+        "number four line. She recorded <i>Northern Attic</i> in 2005 with a borrowed microphone &amp; a kettle that would not stay quiet.</p>" +
+        "<p>The records that followed grew larger and then, on purpose, smaller again. <b>Weather for Two</b> was made in nine days with the windows open; the rain on " +
+        "it is real. Critics called it her best work, and she called it the wettest.</p><p>She still lives in Saltgrave, where she repairs clocks, teaches a choir of " +
+        "eleven and keeps a list of doors that sound good when they close. The list has two hundred entries. Three of them are on every record she has made since, and " +
+        "nobody has yet named all three.</p><p>On tour she plays with a band of four, who are paid in equal parts and argue in equal parts. The concerts begin at dusk " +
+        "wherever that can be arranged, and end when the last tram does.</p><script>track('vey')</script><a href=\"https://music.example.com/vey\">Read more</a>",
+    "$LIBRARY://artist/5" to "A singer from Ostrel.",
+    "$LIBRARY://album/3" to "<p>Written over one winter in a greenhouse without glass, <i>Hollow Gardens</i> is a record about places that were meant for something else. " +
+        "The harbour in &quot;Harbour Song&quot; is a car park now.</p><p>It was mixed twice: once loud, once properly. This is the second one. The cover shows the only " +
+        "visitor the greenhouse had that winter, who came to read the meter and stayed for the chorus.</p><p>The notes that came with the first pressing listed forty " +
+        "plants by their Latin names, of which thirty-one exist.</p>",
+)
+
 private val emptyMetadataKeys = listOf(
     "artist_entity_type", "chapters", "collections", "copyright", "description", "description_language", "explicit",
     "genres", "grouping", "has_transcript", "label", "languages", "last_refresh", "life_span", "links", "lrc_lyrics",
@@ -467,7 +492,8 @@ private val emptyMetadataKeys = listOf(
 
 private fun metadataJson(item: LibraryItem) = buildJsonObject {
     emptyMetadataKeys.forEach { put(it, JsonNull) }
-    ((item as? Spoken)?.description ?: (item as? Podcast)?.description)?.let { put("description", it) }
+    ((item as? Spoken)?.description ?: (item as? Podcast)?.description ?: devNotes[item.uri])?.let { put("description", it) }
+    if (item.isExplicit) put("explicit", true)
     (item as? Spoken)?.chapters?.takeIf { it.isNotEmpty() }?.let { chapters ->
         putJsonArray("chapters") {
             chapters.forEachIndexed { i, chapter ->

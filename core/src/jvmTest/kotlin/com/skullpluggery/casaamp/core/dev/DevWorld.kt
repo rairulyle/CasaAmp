@@ -316,8 +316,19 @@ class DevWorld(
     private fun left(queue: Queue, stillOn: Boolean = false) {
         val item = queue.current ?: return
         if (queue.state == State.IDLE) return
-        (item.media as? Spoken)?.played(queue.position(now()).toInt(), stillOn)
+        (item.media as? Spoken)?.let { spoken ->
+            spoken.played(queue.position(now()).toInt(), stillOn)
+            if (!stillOn) event("playlog_updated", spoken.uri, playlogJson(spoken))
+        }
         item.startsAt = null
+    }
+
+    private fun playlogJson(spoken: Spoken) = buildJsonObject {
+        put("uri", spoken.uri)
+        put("media_type", spoken.mediaType)
+        put("fully_played", spoken.fullyPlayed == true)
+        put("seconds_played", spoken.playedSeconds ?: 0)
+        put("userid", JsonNull)
     }
 
     private fun startsInside(uri: String) = !uri.startsWith(ENDLESS_MIX) && ("://album/" in uri || "://playlist/" in uri)
@@ -635,6 +646,19 @@ class DevWorld(
         val to = if (shift == 0) firstUpcoming else from + shift
         if (to !in firstUpcoming..queue.items.size) return@synchronized
         queue.items.add(minOf(to, queue.items.size - 1), queue.items.removeAt(from).apply { addedByAutoplay = false })
+        queueItemsUpdated(queue)
+    }
+
+    /* From 2.11 the end is in front of what Autoplay added. */
+    fun queueMoveItemEnd(queueId: String, queueItemId: String) = synchronized(lock) {
+        val queue = controllable(queueId)
+        val from = queue.items.indexOfFirst { it.queueItemId == queueItemId }
+        if (from < 0) throw DevError(3, "Item $queueItemId not found in queue")
+        val firstUpcoming = (queue.currentIndex ?: -1) + 1
+        if (from < firstUpcoming) throw DevError(999, "Cannot move an item that is already played or buffered")
+        val moved = queue.items.removeAt(from)
+        val autoplayAt = (firstUpcoming until queue.items.size).firstOrNull { !is210 && queue.items[it].addedByAutoplay }
+        queue.items.add(autoplayAt ?: queue.items.size, moved.apply { addedByAutoplay = false })
         queueItemsUpdated(queue)
     }
 

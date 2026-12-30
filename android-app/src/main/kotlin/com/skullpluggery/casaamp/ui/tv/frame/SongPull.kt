@@ -18,7 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
@@ -44,7 +43,6 @@ internal fun pulledTo(pulled: Float, canSkip: Boolean): Float = if (canSkip) pul
 
 /* How long the other song may take to be known before the player shows again what it shows. */
 private const val SONG_AWAITED_MILLIS = 1500L
-private val opensAfter = 32.dp
 
 /* The song on the compact player under a finger: it goes along, leaves to that side when it is let go far or fast enough, and
    the other one comes in from the other side once it is known. */
@@ -112,22 +110,9 @@ internal fun rememberSongPull(track: NowPlaying, onNext: () -> Unit, onPrevious:
 }
 
 @Composable
-internal fun Modifier.pulledBy(songs: SongPull, onOpen: () -> Unit): Modifier {
-    val density = LocalDensity.current
-    val fling = with(density) { CasaMotion.songFling.toPx() }
-    val opens = with(density) { opensAfter.toPx() }
-    val open by rememberUpdatedState(onOpen)
-    var up by remember { mutableFloatStateOf(0f) }
+internal fun Modifier.pulledBy(songs: SongPull): Modifier {
+    val fling = with(LocalDensity.current) { CasaMotion.songFling.toPx() }
     return this
         .onSizeChanged { songs.width = it.width.toFloat().coerceAtLeast(1f) }
         .draggable(rememberDraggableState(songs::pull), Orientation.Horizontal, onDragStarted = { songs.start() }, onDragStopped = { songs.letGo(it, fling) })
-        .draggable(
-            state = rememberDraggableState { by ->
-                val before = up
-                up -= by
-                if (before < opens && up >= opens) open()
-            },
-            orientation = Orientation.Vertical,
-            onDragStarted = { up = 0f },
-        )
 }

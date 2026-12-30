@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.awaitWorking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -91,7 +92,7 @@ class Glances(
     /** Waits for the connection and the speaker when the app was not running. Returns in any case, within ten seconds. */
     suspend fun press(command: GlanceCommand) {
         val sent = withTimeoutOrNull(pressWait) {
-            awaitConnection()
+            session.state.awaitWorking(verify)
             combine(speaker.live, speaker.nowPlaying) { live, playing -> live && glanceOf(playing) is Glance.Track }.first { it }
             attempt {
                 send(command)
@@ -99,12 +100,6 @@ class Glances(
             }
         }
         if (sent == null && !speaker.live.value) unreachable.value = true
-    }
-
-    /* The system stops an app in the background without a word, and its connection is then dead on its return. */
-    private suspend fun awaitConnection() {
-        val before = session.state.value as? SessionState.Ready ?: return
-        if (!verify()) session.state.first { it is SessionState.Ready && it.seq != before.seq }
     }
 
     private suspend fun send(command: GlanceCommand) = when (command) {

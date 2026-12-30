@@ -1,12 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, files
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerPageTransition.kt (the springs, when a released drag opens or
- * closes, the card's outline growing into the screen, the rows that rise as it does and the line that flies between the
- * card and its page) and app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerBottomCardStack.kt (the card's
- * corner, fill and outline), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: one page
- * instead of two that switch, the palette's color instead of white, places kept relative to the screen, no motion with
- * "reduce effects", and a page that is open again after the window changes.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

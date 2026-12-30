@@ -1,12 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, file
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (onArm: where the arm can be taken; that it
- * turns by as much as the finger does round the pivot, the ticks, the times of its lift; drawTimeArc and timeLabel: the
- * track as an arc outside the stylus's path with a time at each end), licensed under the GNU General Public License,
- * version 3. Changed for CasaAmp, 2026: only the arm is taken, by a movement across it, so a tap, a hold and a pull along it stay
- * what they are elsewhere on the player; an arm on its rest can be laid on the record; and the arc shows only while the arm
- * is held.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

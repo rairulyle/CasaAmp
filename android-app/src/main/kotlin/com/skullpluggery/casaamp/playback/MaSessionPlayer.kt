@@ -1,7 +1,6 @@
 /*
- * Contains an arrangement adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files CarLyrics.kt and
- * CarLyricsPlayer.kt (the line that is sung in the artist's place, and the artist beside the title), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026; the rest is CasaAmp's own.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.playback
 

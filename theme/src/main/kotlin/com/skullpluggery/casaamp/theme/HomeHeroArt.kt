@@ -1,13 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
- * (HeroScrims: the 36% dim and the stops of the gradient behind the top bar; HeroBlurBand: where the picture turns soft
- * at the top and the bottom; and the duration and easing a card changes with) and file
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PageWipe.kt (the feathered wipe from the right, the ease
- * across its feather and the drift of the pictures), licensed under the GNU General Public License,
- * version 3. Changed for CasaAmp, 2026: the softness and the dim are baked into the picture once per track, the wipe's edge is
- * straight, the picture fades into CasaAmp's backdrop instead of black, and the shade under the text starts where the
- * text does.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

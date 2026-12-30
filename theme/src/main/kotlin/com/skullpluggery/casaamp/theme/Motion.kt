@@ -1,8 +1,6 @@
 /*
- * Contains values adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commits
- * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75 and 7fdce1d79c68f3be92aa0673cb66480d93a27218, licensed under the GNU General
- * Public License, version 3: the durations, easings, springs and distances that its own pages, bars, player and lyrics
- * move with. Changed for CasaAmp, 2026: the values alone, on its own parts.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

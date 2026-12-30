@@ -1,7 +1,6 @@
 /*
- * Contains sizes adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, file app/src/main/kotlin/com/mochyy/mochymusic/car/CarImages.kt (the size of a
- * cover and of its corners), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026; the rest is CasaAmp's own.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.car
 

@@ -1,11 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7d1e6b389e4b89066a95dec6e2b887aba79a8320 (the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218), file
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawArmBase: the
- * diagonal body gradient; and hash, the noise function here named grain), file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt
- * (discGeometryFor: a record larger than its box, its centre left of the middle, running off the edges), licensed under
- * the GNU General Public License, version 3. Changed for CasaAmp, 2026: used for the plinth and its brushed grain, drawn in the
- * theme's colours, fitted into the room each window gives it, and baked into an image.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

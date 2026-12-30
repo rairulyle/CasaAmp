@@ -1,10 +1,6 @@
 /*
- * Contains an arrangement adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerExpandMenuOverlay.kt (a column of named round buttons that
- * rises from the chevron one after the other over the dimmed player, on the side of the screen the chevron is on),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: written anew, with its own actions,
- * placed wherever the window has room for it, and worked by keys as well.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

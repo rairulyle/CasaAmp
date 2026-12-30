@@ -1,15 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7d1e6b389e4b89066a95dec6e2b887aba79a8320 (the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218), files
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (the arm's proportions and parts,
- * drawTonearm, cylinder, box, drawArmBase and their metal finishes) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArm.kt (the stylus reach and
- * tubeDegreesFor, which turns the arm to put the stylus a given distance from the record's centre) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the turntable's record size, which sets
- * the arm's size against the record), licensed under the GNU General Public License, version 3. Changed for
- * CasaAmp, 2026: laid out on a plinth, with a rest beside the platter and a cartridge
- * under the headshell; held and dragged in ArmDrag.kt; the arm follows the track only in visible steps; the arm and its
- * shadow are baked into images that only turn.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

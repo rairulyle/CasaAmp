@@ -105,7 +105,7 @@ import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
-import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
+import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.update.isOnline
 import com.skullpluggery.casaamp.widget.PlaybackWidgets
@@ -301,7 +301,7 @@ val appModule = module {
     }
     single { Glances(get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
     single { PlaybackWidgets(androidContext(), get<Glances>().current, get()) }
-    single { NowPlayingRequests() }
+    single { PageRequests() }
     single { ControlsRest() }
     single { ServerDiscovery(androidContext()) }
     single<ServerSource> { get<ServerDiscovery>() }

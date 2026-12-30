@@ -23,7 +23,7 @@ import coil3.transform.RoundedCornersTransformation
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.Glance
-import com.skullpluggery.casaamp.ui.tv.nowplaying.ACTION_OPEN_NOW_PLAYING
+import com.skullpluggery.casaamp.ui.tv.nav.ACTION_OPEN_NOW_PLAYING
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest

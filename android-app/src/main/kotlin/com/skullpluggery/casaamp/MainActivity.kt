@@ -35,8 +35,8 @@ import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
 import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.CasaAmpRoot
-import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
-import com.skullpluggery.casaamp.ui.tv.nowplaying.asksForNowPlaying
+import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
+import com.skullpluggery.casaamp.ui.tv.nav.pageAskedFor
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
 import com.skullpluggery.casaamp.ui.tv.search.searchRequestOf
 import kotlinx.coroutines.flow.first
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
     private val localSpeaker: LocalSpeaker by inject()
     private val settings: Settings by inject(speakerSettings)
     private val searches: SearchRequests by inject()
-    private val nowPlayingRequests: NowPlayingRequests by inject()
+    private val pageRequests: PageRequests by inject()
     private val volumeKeys: VolumeKeys by inject()
     private val controlsRest: ControlsRest by inject()
     private val playback: PlaybackViewModel by viewModel()
@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
     private fun takeRequest(intent: Intent) {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         searchRequestOf(intent.action, intent.getStringExtra(SearchManager.QUERY), fromHistory)?.let { searches.pending = it }
-        if (asksForNowPlaying(intent.action, fromHistory)) nowPlayingRequests.pending = true
+        pageAskedFor(intent.action, fromHistory)?.let { pageRequests.pending = it }
         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH && !fromHistory) {
             playback.start(spokenAsk(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent::getStringExtra))
         }

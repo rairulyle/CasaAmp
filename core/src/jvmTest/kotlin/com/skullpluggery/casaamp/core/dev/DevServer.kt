@@ -217,11 +217,13 @@ class DevServer(
         "player_queues/move_item" to action { args ->
             world.queueMoveItem(args.text("queue_id"), args.text("queue_item_id"), args.number("pos_shift", 1))
         },
+        "player_queues/move_item_end" to action { args -> world.queueMoveItemEnd(args.text("queue_id"), args.text("queue_item_id")) },
         "player_queues/delete_item" to action { args ->
             world.queueDeleteItem(args.text("queue_id"), args.primitive("item_id_or_index"))
         },
         "player_queues/save_as_playlist" to action { args -> world.queueSave(args.text("queue_id"), args.text("name")) },
         "music/playlists/add_playlist_tracks" to action { args -> library.addToPlaylist(args.text("db_playlist_id"), args.texts("uris")) },
+        "music/playlists/create_playlist" to { args -> createPlaylist(args) },
         "player_queues/clear" to action { args -> world.queueClear(args.text("queue_id")) },
         "player_queues/transfer" to action { args ->
             world.queueTransfer(args.text("source_queue_id"), args.text("target_queue_id"), args.bool("auto_play"))
@@ -279,6 +281,47 @@ class DevServer(
         return { (it.uri in uris) == (favorite || !is210) }
     }
 
+    /* 2.10 refuses a name that is no safe file name. */
+    private fun createPlaylist(args: JsonObject): JsonObject {
+        val name = args.text("name")
+        val maker = playlistMaker(args.optionalText("provider_instance_or_domain") ?: "builtin") ?: throw DevError(3, "Provider does not support creating playlists")
+        if (is210 && listOf("/", "\\", "..").any { it in name }) throw DevError(3, "$name is not a valid Playlist name")
+        if ((args.texts("media_types") - "track").isNotEmpty()) throw DevError(3, "Provider only supports tracks in playlists.")
+        return library.get("playlists", library.createPlaylist(name, maker))
+    }
+
+    private fun addToLibrary(uri: String): JsonObject {
+        val (provider, mediaType, itemId) = library.partsOf(uri)
+        if (mediaType == "podcast_episode") throw DevError(4, "podcast_episode items can not be library items")
+        val item = library.join(uri) ?: return checkNotNull(likes.libraryItem(mediaType, itemId, provider))
+        tellEvent("media_item_added", item.text("uri"), item) { true }
+        return item
+    }
+
+    private fun removeFromLibrary(user: DevUser, mediaType: String, itemId: String): JsonElement? {
+        val item = likes.libraryItem(mediaType, itemId, LIBRARY) ?: throw DevError(2, "$mediaType $itemId not found in library")
+        val uri = item.text("uri")
+        if (uri in likes.of(user)) likes.set(user, uri, null)
+        library.leave(mediaType, itemId)
+        tellEvent("media_item_deleted", uri, item) { true }
+        return null
+    }
+
+    /* Kept for everyone here, while the real server keeps it for the user who asks. */
+    private fun mark(user: DevUser, item: JsonObject, played: Boolean): JsonElement? {
+        val uri = "${item.text("provider")}://${item.text("media_type")}/${item.text("item_id")}"
+        library.spoken(item.text("item_id"), item.text("media_type"))?.mark(played)
+        val data = buildJsonObject {
+            put("uri", uri)
+            put("media_type", item.text("media_type"))
+            put("fully_played", played)
+            put("seconds_played", 0)
+            put("userid", user.userId)
+        }
+        tellEvent("playlog_updated", uri, data) { true }
+        return null
+    }
+
     /* These depend on the user who asks too. */
     private val userCommands: Map<String, (DevUser, JsonObject) -> JsonElement?> = mapOf(
         "music/get_library_item" to { _: DevUser, args: JsonObject -> likes.libraryItem(args.text("media_type"), args.text("item_id"), args.provider()) },
@@ -300,6 +343,10 @@ class DevServer(
             likes.set(user, "$LIBRARY://${args.text("media_type")}/${args.text("library_item_id")}", null)
             null
         },
+        "music/library/add_item" to { _, args -> addToLibrary(args.text("item")) },
+        "music/library/remove_item" to { user, args -> removeFromLibrary(user, args.text("media_type"), args.text("library_item_id")) },
+        "music/mark_played" to { user, args -> mark(user, args.child("media_item"), played = true) },
+        "music/mark_unplayed" to { user, args -> mark(user, args.child("media_item"), played = false) },
     ) + libraryKinds.associate { kind ->
         "music/$kind/library_items" to { user: DevUser, args: JsonObject ->
             library.libraryItems(
@@ -486,7 +533,7 @@ class DevServer(
     }
 
     private fun carryOut(connection: Connection, messageId: String, command: String, args: JsonObject) {
-        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || "add_" in command) && command !in statisticsCommands) println("$command $args")
+        if (command !in readCommands && (!command.startsWith("music/") || command.startsWith("music/favorites/") || listOf("add_", "create_", "remove_", "mark_").any { it in command }) && command !in statisticsCommands) println("$command $args")
         val changed = mutableSetOf<String>()
         val held = if (eventDelayMillis > 0) mutableListOf<JsonObject>() else null
         heldEvents.set(held)

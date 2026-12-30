@@ -24,7 +24,8 @@ internal val GUEST_AVATAR_ID = "a7".repeat(32)
 private val playerCommands = setOf("players/all", "player_queues/all")
 private val playerReads = playerCommands + "player_queues/items"
 private val playerSettings = setOf("config/player_queues/save", "config/players/save", "config/players/dsp/save")
-private val playlistChanges = setOf("music/playlists/add_playlist_tracks", "player_queues/save_as_playlist")
+private val libraryChanges = setOf("music/playlists/add_playlist_tracks", "player_queues/save_as_playlist") +
+    listOf("playlists/create_playlist", "mark_played", "mark_unplayed", "library/add_item", "library/remove_item").map { "music/$it" }
 
 /* The commands that 2.10 refuses for a speaker the user may not see. */
 private val limitedCommands = listOf("play_media", "play_index", "play_pause", "pause", "resume", "next", "previous", "seek", "skip").map { "player_queues/$it" } +
@@ -71,7 +72,7 @@ internal class DevUser(
         val scope = when {
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
-            command.startsWith("music/favorites/") || command in playlistChanges -> "library.write"
+            command.startsWith("music/favorites/") || command in libraryChanges -> "library.write"
             command.startsWith("config/providers/") -> "config.providers.read"
             command.startsWith("players/") -> "players.control"
             command.startsWith("player_queues/") -> "queues.control"

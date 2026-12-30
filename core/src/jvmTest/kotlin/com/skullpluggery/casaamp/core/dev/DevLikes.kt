@@ -9,15 +9,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
 
-private const val ADDED_ID = 9_000
-
 /* Who likes (true) and dislikes (false) what, by the uri of the library's item: each user's own as in 2.11, or one set for everyone as before.
    `tell` gets each change with the user it is for, null for everyone. */
 internal class DevLikes(private val library: DevLibrary, private val perUser: Boolean, private val tell: (JsonObject, DevUser?) -> Unit) {
     private val likes = ConcurrentHashMap<String, Map<String, Boolean>>()
-
-    /* Service items that a like or dislike put in the library; they get an id there but do not show in its lists. */
-    private val added = ConcurrentHashMap<String, String>()
 
     private fun owner(user: DevUser) = if (perUser) user.username else ""
 
@@ -26,19 +21,15 @@ internal class DevLikes(private val library: DevLibrary, private val perUser: Bo
 
     fun of(user: DevUser, liked: Boolean = true): Set<String> = favorites(user).filterValues { it == liked }.keys
 
-    fun libraryItem(mediaType: String, itemId: String, provider: String): JsonObject? {
-        val uri = "$provider://$mediaType/$itemId"
-        added.entries.firstOrNull { (source, id) -> source == uri || (provider == LIBRARY && id == itemId) }
-            ?.let { (source, id) -> return withId(library.fullItem(source), id) }
-        return library.libraryItemOf(mediaType, itemId, provider)?.let { fullJson(it) }
-    }
+    fun libraryItem(mediaType: String, itemId: String, provider: String): JsonObject? =
+        library.joinedJson(mediaType, itemId, provider) ?: library.libraryItemOf(mediaType, itemId, provider)?.let { fullJson(it) }
 
     fun set(user: DevUser, uri: String, favorite: Boolean?) {
         val (provider, mediaType, itemId) = library.partsOf(uri)
         val item = libraryItem(mediaType, itemId, provider) ?: run {
             library.fullItem(uri)
             if (favorite == null) return
-            added[uri] = "${ADDED_ID + added.size}"
+            library.join(uri)
             checkNotNull(libraryItem(mediaType, itemId, provider))
         }
         val libraryUri = (item.getValue("uri") as JsonPrimitive).content
@@ -75,10 +66,5 @@ internal class DevLikes(private val library: DevLibrary, private val perUser: Bo
             },
         )
         else -> json
-    }
-
-    private fun withId(item: JsonObject, id: String): JsonObject {
-        val mediaType = (item.getValue("media_type") as JsonPrimitive).content
-        return JsonObject(item + mapOf("item_id" to JsonPrimitive(id), "provider" to JsonPrimitive(LIBRARY), "uri" to JsonPrimitive("$LIBRARY://$mediaType/$id")))
     }
 }

@@ -35,6 +35,12 @@ import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.trackVersionLine
 import com.skullpluggery.casaamp.core.library.LikeOutcome
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.listened
+import com.skullpluggery.casaamp.core.library.PlayedMark
+import com.skullpluggery.casaamp.core.library.ListenedLog
+import com.skullpluggery.casaamp.core.library.Listened
+import com.skullpluggery.casaamp.core.library.LibraryMembers
+import com.skullpluggery.casaamp.core.library.KnownMembers
 import com.skullpluggery.casaamp.core.library.itemOrNull
 import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
@@ -2360,6 +2366,81 @@ class DevServerTest {
 
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
         assertEquals(22, errorCodeOf { likes.toggle(album) })
+    }
+
+    @Test
+    fun whatIsMarkedPlayedStaysSoAndIsTold() = devTest {
+        signIn()
+        val log = ListenedLog(client, session, scope)
+        val episode = library.podcastEpisodes("1", "library").first { it.listened == Listened.New }
+        val told = scope.async(start = CoroutineStart.UNDISPATCHED) { client.events.first { it.event == "playlog_updated" } }
+        log.mark(episode, PlayedMark.PLAYED)
+        assertEquals(episode.uri, told.await().objectId)
+        suspend fun reread() = library.podcastEpisodes("1", "library").single { it.uri == episode.uri }.listened
+        assertEquals(Listened.Played, reread())
+        log.mark(episode, PlayedMark.UNPLAYED)
+        assertEquals(Listened.New, reread())
+        val book = library.item(MediaType.AUDIOBOOK, "1", "library")
+        log.mark(book, PlayedMark.PLAYED)
+        assertEquals(Listened.Played, library.item(MediaType.AUDIOBOOK, "1", "library").listened)
+    }
+
+    @Test
+    fun aPlaylistIsMadeWhereAProviderCan() = devTest {
+        signIn()
+        val providers = ProvidersRepository(client, session, scope).names.first { it != ProviderNames.NONE }
+        val track = library.library(LibraryKind.TRACKS, 0, 1).items.single()
+        val makers = providers.playlistMakersFor(track)
+        assertEquals(listOf("Music Assistant", "Spotify"), makers.map { it.name })
+        makers.forEach { maker ->
+            val made = assertNotNull(library.createPlaylist("Rain on ${maker.name}", maker))
+            library.addToPlaylist(made, track)
+            assertEquals(listOf(track.uri), library.playlistTracks(made.itemId, "library").map { it.uri })
+            assertEquals(maker.instanceId, made.providerMappings.single().providerInstance)
+            assertTrue(library.editablePlaylists().any { it.uri == made.uri })
+        }
+        assertNull(library.createPlaylist("80s/90s", makers.first()), "2.10 takes no slash")
+        withServer(DevServer(0, serverVersion = "2.11.1")) { other -> assertEquals("80s/90s", LibraryRepository(other).createPlaylist("80s/90s", makers.first())?.name) }
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        assertEquals(22, errorCodeOf { library.createPlaylist("Mine", makers.first()) })
+    }
+
+    @Test
+    fun theLibraryTakesInAndLetsGo() = devTest {
+        signIn()
+        val members = LibraryMembers(client, session, scope)
+        suspend fun albums() = library.library(LibraryKind.ALBUMS, 0, 500).items
+        val album = library.item(MediaType.ALBUM, "3", "library")
+        val tracks = library.library(LibraryKind.TRACKS, 0, 1_000).items.size
+        members.remove(album)
+        assertTrue(albums().none { it.uri == album.uri })
+        assertTrue(library.library(LibraryKind.TRACKS, 0, 1_000).items.run { size < tracks && none { it.album?.uri == album.uri } })
+        members.refresh(album)
+        assertEquals(false, members.known.value.isInLibrary(album))
+        members.add(album)
+        assertTrue(albums().any { it.uri == album.uri })
+
+        val onlyOnSpotify = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).all.first { it.provider != "library" }
+        assertEquals(false, members.known.value.isInLibrary(onlyOnSpotify))
+        members.add(onlyOnSpotify)
+        val stored = albums().single { it.name == onlyOnSpotify.name && it.year == onlyOnSpotify.year }
+        assertEquals("library" to true, stored.provider to KnownMembers().isInLibrary(stored))
+        members.remove(onlyOnSpotify)
+        assertTrue(albums().none { it.uri == stored.uri })
+        session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
+        assertEquals(22, errorCodeOf { members.add(onlyOnSpotify) })
+    }
+
+    @Test
+    fun from211TheEndOfTheQueueIsBeforeWhatAutoplayAdded() = devTest {
+        suspend fun expectPlace(version: String, place: Int) = withServer(DevServer(0, serverVersion = version)) { other ->
+            suspend fun items() = other.call("player_queues/items", buildJsonObject { put("queue_id", DevWorld.BEDROOM) }) as JsonArray
+            val moved = (items()[2] as JsonObject).getValue("queue_item_id")
+            other.call("player_queues/move_item_end", buildJsonObject { put("queue_id", DevWorld.BEDROOM); put("queue_item_id", moved) })
+            assertEquals(place, items().indexOfFirst { (it as JsonObject)["queue_item_id"] == moved })
+        }
+        expectPlace("2.10.16", 5)
+        expectPlace("2.11.1", 3)
     }
 
     @Test

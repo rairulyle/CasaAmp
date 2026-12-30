@@ -37,6 +37,11 @@ internal sealed class Spoken(
 
     fun startOf(seconds: Double): Double = (seconds - RESUMES_EARLY).toInt().coerceAtLeast(0).toDouble()
 
+    fun mark(played: Boolean) {
+        fullyPlayed = true.takeIf { played }
+        playedSeconds = null
+    }
+
     fun played(seconds: Int, stillOn: Boolean) {
         if (seconds < FEWEST_COUNTED) return
         fullyPlayed = seconds >= duration - if (stillOn) PLAYED_WITH_LEFT_ON else PLAYED_WITH_LEFT

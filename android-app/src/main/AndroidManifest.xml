@@ -115,6 +115,10 @@
                 <data android:scheme="casaamp" android:host="tag" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".signin.BrowserWaitService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
         <!-- The app's own id is the scheme, so no other app shares it by chance. -->
         <activity
             android:name=".signin.SignInReturnActivity"

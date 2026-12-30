@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,9 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.theme.overArtFocused
 import kotlinx.coroutines.flow.first
 
+/* Whether what has the focus says so. It does not where OK would go elsewhere: while the player's controls rest. */
+val LocalFocusShows = compositionLocalOf { true }
+
 object CasaFocus {
     const val FOCUSED_SCALE = 1.05f
     const val FOCUSED_SCALE_WIDE = 1.02f
@@ -47,7 +51,7 @@ object CasaFocus {
             outside -> CasaSpace.focusRingWidth / 2
             else -> 0.dp
         }
-        val ring = Border(stroke, inset = inset, shape = shape)
+        val ring = if (LocalFocusShows.current) Border(stroke, inset = inset, shape = shape) else resting
         return ClickableSurfaceDefaults.border(
             border = resting,
             focusedBorder = ring,
@@ -60,7 +64,7 @@ object CasaFocus {
     @Composable
     fun edge(shape: Shape) = Border(BorderStroke(CasaSpace.hairline, CasaTheme.colors.outline), shape = shape)
 
-    val scale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE)
+    val scale: ClickableSurfaceScale @Composable get() = scaleOf(if (LocalFocusShows.current) FOCUSED_SCALE else 1f)
 
     val wideScale: ClickableSurfaceScale = scaleOf(FOCUSED_SCALE_WIDE)
 
@@ -105,11 +109,12 @@ object CasaFocus {
     @Composable
     fun colors(container: Color = CasaTheme.colors.fill, content: Color = CasaTheme.colors.text): ClickableSurfaceColors {
         val colors = CasaTheme.colors
+        val shows = LocalFocusShows.current
         return ClickableSurfaceDefaults.colors(
             containerColor = container,
             contentColor = content,
-            focusedContainerColor = colors.fillFocused,
-            focusedContentColor = colors.text,
+            focusedContainerColor = if (shows) colors.fillFocused else container,
+            focusedContentColor = if (shows) colors.text else content,
             pressedContainerColor = colors.fillFocused,
             pressedContentColor = colors.text,
             disabledContainerColor = container,
@@ -126,10 +131,11 @@ internal fun picturePressedScale(touch: Boolean): Float = if (touch) PICTURE_PRE
 private const val PICTURE_PRESSED_SCALE = 0.96f
 
 fun Modifier.focusRing(shape: Shape, focusedScale: Float = CasaFocus.FOCUSED_SCALE): Modifier = composed {
-    var focused by remember { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
+    val focused = hasFocus && LocalFocusShows.current
     val scale by animateFloatAsState(if (focused) focusedScale else 1f, label = "focusScale")
     this
-        .onFocusChanged { focused = it.hasFocus }
+        .onFocusChanged { hasFocus = it.hasFocus }
         .graphicsLayer {
             scaleX = scale
             scaleY = scale

@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -154,6 +153,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
 import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
+import com.skullpluggery.casaamp.ui.tv.frame.pillsStandOn
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
@@ -541,15 +541,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 },
                 onClose = closePanel,
             )
+            val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
             val pillOver = if (top != Destination.NowPlaying) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
-            val place = pillPlace(layout, pillOver, frame.bottomBarHeight, panelOpen = panel != null)
+            val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelOpen = panel != null)
             /* Now playing shows it among its own parts. */
             val pageMessage = shownMessage(message, noticeShown = notice != null, panelOpen = panel != null).takeUnless { page in fullScreens || top == Destination.NowPlaying }
-            if (place.atTop) {
-                MessageChip(pageMessage, Modifier.align(Alignment.BottomEnd).padding(start = layout.edges.start, end = layout.edges.end, bottom = maxOf(frame.bottomBarHeight, layout.edges.bottom)))
-            }
             MessageArea(place) {
-                if (!place.atTop) MessageChip(pageMessage)
+                MessageChip(pageMessage)
                 /* The account picker tells itself how signing in goes. */
                 ConnectionPill(notice.takeUnless { top == Destination.Accounts || panel != null && layout.compact })
                 VolumeIndicator(hidden = panel != null && panelShowsLevel)

@@ -18,7 +18,6 @@ import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.tv.panels.CompactVolume
 import com.skullpluggery.casaamp.ui.tv.panels.FollowersTag
@@ -40,7 +39,7 @@ fun VolumeIndicator(hidden: Boolean, modifier: Modifier = Modifier) {
 private fun RowScope.VolumeFacts(target: VolumeTarget) {
     Text(
         text = target.name,
-        style = CasaType.caption,
+        style = pillText,
         color = CasaTheme.colors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -48,7 +47,7 @@ private fun RowScope.VolumeFacts(target: VolumeTarget) {
     )
     if (target.followers > 0) FollowersTag(target.followers, available = true)
     LevelBar(target.level, target.muted, Modifier.width(barWidth))
-    CompactVolume(target.level, target.muted)
+    CompactVolume(target.level, target.muted, pillText)
 }
 
 @Preview

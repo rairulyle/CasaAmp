@@ -47,17 +47,9 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsControlsWidth
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsHeaderBottom
 
-private val WindowLayout.marginAbove: Dp get() = edges.top - insets.top
-
-/* Low lines, so that the margin over a television's bar holds one at its largest font. */
 internal val pillText = CasaType.caption.copy(lineHeight = 16.sp)
 
-/* A pill's one line, with a little room that it gives up where the margin above the bar then holds it. */
-internal fun pillHeight(layout: WindowLayout): Dp {
-    val line = layout.lineOf(pillText)
-    val roomy = line + CasaSpace.small
-    return if (line <= layout.marginAbove) minOf(roomy, layout.marginAbove) else roomy
-}
+internal fun pillHeight(layout: WindowLayout): Dp = layout.lineOf(pillText) + CasaSpace.small
 
 internal enum class PillOver { PAGE, PLAYER, LYRICS }
 
@@ -66,21 +58,16 @@ internal enum class PillOver { PAGE, PLAYER, LYRICS }
 internal fun pillsStandOn(layout: WindowLayout, bars: Dp, playerThere: Boolean): Dp =
     if (layout.bars == BarArrangement.TWO_AT_BOTTOM && !playerThere) minOf(bars, destinationsRoom(layout)) else bars
 
-/* `away` is from the window's top edge or its bottom one, `start` and `end` from its sides. The margin above everything
-   holds one line: the pills stand beside each other there. */
-internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp, val inMargin: Boolean = false)
+/* `away` is from the window's top edge or its bottom one, `start` and `end` from its sides. */
+internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp)
 
 /*
- * Where the pills lie, so that they cover no text and no control: over a page in the margin above everything where that holds
- * one, as on a television, else at its bottom, on what scrolls there, above the bar whose height is `bottomBar`; in now playing,
- * whose handle stands in that margin and whose controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
+ * Where the pills lie, so that they cover no text and no control: over a page at its bottom, on what scrolls there, above
+ * the bar whose height is `bottomBar` or clear of what a television may cut off; in now playing, whose controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
  * have faded out there. They keep to one side of a fold and of a panel, and over a panel that fills the window to its bottom.
  */
 internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, panelOpen: Boolean): PillPlace {
     val edges = layout.edges
-    val margin = layout.marginAbove
-    val height = pillHeight(layout)
-    if (over == PillOver.PAGE && height <= margin) return PillPlace(atTop = true, away = layout.insets.top + (margin - height) / 2, start = edges.start, end = edges.end, inMargin = true)
     if (panelOpen && layout.compact) return PillPlace(atTop = false, away = edges.bottom, start = edges.start, end = edges.end)
     val room = when {
         layout.book != null -> layout.book.start
@@ -102,7 +89,7 @@ internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, pane
 internal fun BoxScope.MessageArea(place: PillPlace, messages: @Composable () -> Unit) {
     val sides = Modifier.padding(start = place.start, end = place.end)
     val area = if (place.atTop) sides.align(Alignment.TopCenter).padding(top = place.away) else sides.align(Alignment.BottomCenter).padding(bottom = place.away)
-    if (place.inMargin) Row(modifier = area, horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) { messages() } else Column(
+    Column(
         modifier = area,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),

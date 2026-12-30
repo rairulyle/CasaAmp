@@ -68,8 +68,6 @@ class ConnectionIndicatorTest {
         return DpRect(place.start, top, layout.width - place.end, top + pillHeight(layout))
     }
 
-    private fun inMargin(layout: WindowLayout) = pillHeight(layout) <= layout.edges.top - layout.insets.top
-
     /* The top of the highest thing over the bar: the title, or the pills beside or over it. */
     private fun controlsTop(look: NowPlayingLook, layout: WindowLayout): Dp {
         val plan = columnPlan(look, music, layout)
@@ -108,7 +106,6 @@ class ConnectionIndicatorTest {
     @Test fun onAPageThePillCoversNoBarNoTabsNoFieldAndNoCompactPlayer() = layouts.forEach { layout ->
         val pill = pill(layout, PillOver.PAGE)
         assertTrue(pill.top >= layout.insets.top, "$pill in $layout")
-        if (inMargin(layout)) return@forEach assertTrue(pill.bottom <= layout.edges.top, "$pill in $layout")
         assertTrue(pill.top >= tabsBottom(layout), "$pill in $layout")
         assertTrue(pill.bottom <= layout.height - maxOf(bottomBar(layout), layout.edges.bottom), "$pill in $layout")
     }
@@ -133,12 +130,12 @@ class ConnectionIndicatorTest {
         layouts.forEach { layout ->
             val pill = pill(layout, PillOver.PAGE)
             bars(layout).forEach { bar -> assertTrue(pill.bottom <= bar.top || pill.top >= bar.bottom, "$pill on $bar in $layout") }
-            if (layout.sectionsBelow && !inMargin(layout)) assertEquals(BarGap.value, (bars(layout).minOf { it.top } - pill.bottom).value, 0.01f, "$pill in $layout")
+            if (layout.sectionsBelow) assertEquals(BarGap.value, (bars(layout).minOf { it.top } - pill.bottom).value, 0.01f, "$pill in $layout")
         }
     }
 
     /* Without music there is no compact player, and no place kept for one. */
-    @Test fun withoutMusicThePillComesDownToTheDestinations() = layouts.filter { it.sectionsBelow && !inMargin(it) }.forEach { layout ->
+    @Test fun withoutMusicThePillComesDownToTheDestinations() = layouts.filter { it.sectionsBelow }.forEach { layout ->
         val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false), panelOpen = false)
         assertEquals(BarHeight + BarGap + layout.edges.bottom, place.away, "$layout")
     }
@@ -150,10 +147,13 @@ class ConnectionIndicatorTest {
         assertEquals(0.dp, pillsStandOn(layout, 0.dp, playerThere = false), "a page without bars")
     }
 
-    @Test fun aTelevisionsMarginHoldsThePillsAtItsLargestFont() {
-        val largest = television.copy(fontScale = 1.5f, textScale = SystemText(1.5f))
-        assertTrue(pillPlace(largest, PillOver.PAGE, bottomBar = 0.dp, panelOpen = false).inMargin)
-        assertTrue(pill(largest, PillOver.PAGE).bottom <= largest.edges.top)
+    @Test fun onATelevisionNoPillStandsWhereTheScreenMayCutItOff() {
+        listOf(1f, 1.3f, 1.5f).map { television.copy(fontScale = it, textScale = SystemText(it)) }.forEach { layout ->
+            PillOver.entries.flatMap { over -> listOf(true, false).map { pill(layout, over, panelOpen = it) } }.forEach { pill ->
+                assertTrue(pill.top >= CasaSpace.edgeVertical && pill.bottom <= layout.height - CasaSpace.edgeVertical, "$pill in $layout")
+                assertTrue(pill.left >= CasaSpace.edgeHorizontal && pill.right <= layout.width - CasaSpace.edgeHorizontal, "$pill in $layout")
+            }
+        }
     }
 
     @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = shown.forEach { window ->
@@ -174,7 +174,7 @@ class ConnectionIndicatorTest {
     }
 
     @Test fun thePillKeepsBesideAPanelAndToTheBottomOfOneThatFillsTheWindow() = shown.forEach { layout ->
-        PillOver.entries.filterNot { it == PillOver.PAGE && inMargin(layout) }.forEach { over ->
+        PillOver.entries.forEach { over ->
             val pill = pill(layout, over, panelOpen = true)
             if (layout.compact) assertEquals(layout.height - layout.edges.bottom, pill.bottom, "$over $layout") else assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
             assertTrue(pill.right - pill.left >= TouchTarget * 3, "$over $pill in $layout")
@@ -184,12 +184,6 @@ class ConnectionIndicatorTest {
     @Test fun thePillKeepsToOneSideOfAFold() {
         val book = WindowLayout(841.dp, 701.dp, television = false, insets = Edges(top = 24.dp), hinge = Hinge(upright = true, start = 411.dp, end = 430.dp))
         PillOver.entries.forEach { over -> assertTrue(pill(book, over).right <= 411.dp, "$over") }
-    }
-
-    @Test fun onATelevisionsPagesThePillStandsInTheMarginAboveTheBar() = shown.filter { it.television }.forEach { layout ->
-        val pill = pill(layout, PillOver.PAGE)
-        assertTrue(pill.top >= 0.dp && pill.bottom <= CasaSpace.edgeVertical, "$layout")
-        assertEquals(pill, pill(layout, PillOver.PAGE, panelOpen = true))
     }
 
     /* The words beside the cover begin further right, and the title and the names under it. */

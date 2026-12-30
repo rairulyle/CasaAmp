@@ -31,7 +31,6 @@ import androidx.window.layout.WindowInfoTracker
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.HERO_CONTENT_TOP
-import com.skullpluggery.casaamp.theme.TURNTABLE_ASPECT
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
 private val compactBelow = 600.dp
@@ -174,12 +173,12 @@ data class WindowLayout(
     val letterSize = if (television) 36.dp else 44.dp
 
     /* Now playing. The cover fills the window's side or middle, with the text over it, only on a television; else
-       the artwork stands beside the text or, in an upright window, above it. On a TV the turntable is as
-       high as the window and fills its side; elsewhere it stands on the backdrop in the artwork's place. At a fold the artwork takes one half and the text and the
+       the artwork stands beside the text or, in an upright window, above it. On a TV the turntable has the window's
+       left half; elsewhere it stands in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val coverBehindText = television && hinge == null && !artAbove && width >= coverFrom && height - edges.top - edges.bottom >= sideColumnHeight
-    val deckToEdges = television && hinge == null && !artAbove && width - height * TURNTABLE_ASPECT >= deckTextWidth
+    val deckInHalf = television && hinge == null && !artAbove && width / 2 >= deckTextWidth
     val artMaxHeight: Dp
         get() = (height * ART_HEIGHT_ABOVE).coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
     val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)

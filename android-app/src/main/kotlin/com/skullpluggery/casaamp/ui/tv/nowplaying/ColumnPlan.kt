@@ -21,6 +21,8 @@ import com.skullpluggery.casaamp.ui.common.transportLeast
 /* Heights are worked out from the text's lines, and what is drawn is a little lower. */
 private val slack = 1.dp
 
+private val mostGiven = 24.dp
+
 /* The badge, a format in full and the source's icon, in the format's own letters. */
 private const val QUALITY_EMS = 20.6f
 
@@ -62,9 +64,7 @@ internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layou
         words = words,
         source = layout.columnHoldsSource,
         transport = (layout.columnRoom - layout.heightOf(words) - layout.barHeight(words) - gapOf(words)).coerceIn(TouchTarget, layout.transportButton),
-        qualityBelow = place == PrimaryPlace.StackBeside &&
-            layout.columnWidth - MoreSize - PillsWidth - BesideGap * 2 < layout.emsOf(CasaType.body, QUALITY_EMS) &&
-            layout.roomAboveBar >= tallestStack + CasaSpace.small + layout.qualityHeight,
+        qualityBelow = place == PrimaryPlace.StackBeside && layout.wordsBesidePillsNarrow && layout.stackOverQuality <= layout.roomAboveBar + layout.turntableLeaves + slack,
         times = if (timed) ColumnTimes(gap = 0.dp, centred = false) else ColumnTimes(gap = CasaSpace.small, centred = layout.speakerBelowTimes),
     )
 }
@@ -72,6 +72,14 @@ internal fun columnPlan(look: NowPlayingLook, actions: List<PlayerAction>, layou
 /* The card has its room at the bottom while the column over it keeps its names and its quality. */
 internal val WindowLayout.holdsLyricsCard: Boolean
     get() = withLyricsCard().let { it.rowColumnHeight(ColumnWords.Tight) <= it.columnRoom + slack }
+
+private val WindowLayout.wordsBesidePillsNarrow get() = besidePillsWidth < emsOf(CasaType.body, QUALITY_EMS)
+
+private val WindowLayout.stackOverQuality get() = stackHeight(MOST_PILLS) + CasaSpace.small + qualityHeight
+
+/* What a turntable above the text gives up for the column, where that little gives the quality its own line under the pills. */
+internal val WindowLayout.turntableGives: Dp
+    get() = (stackOverQuality - roomAboveBar).takeIf { artAbove && laptop == null && wordsBesidePillsNarrow && it > 0.dp && it <= mostGiven } ?: 0.dp
 
 private fun gapOf(words: ColumnWords) = if (words.tight) 0.dp else CasaSpace.small
 

@@ -11,14 +11,13 @@ import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlayerButtonsTest {
     private val track = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
     private val spoken = PlayerAction.entries
     private val phone = touched(411.dp, 914.dp)
+    private val narrow = touched(360.dp, 740.dp)
     private val sideways = touched(914.dp, 411.dp)
     private val unfolded = touched(707.dp, 823.dp)
     private val low = touched(823.dp, 345.dp)
@@ -32,21 +31,17 @@ class PlayerButtonsTest {
     }
 
     @Test fun theVinylLookStacksPillsWhereTheyFit() {
-        assertEquals(PrimaryPlace.Stack, vinyl(phone))
+        listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.Stack, vinyl(it), "$it") }
+        listOf(narrow, narrow.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "the same with the card and without") }
         assertEquals(PrimaryPlace.StackBeside, vinyl(unfolded))
         assertEquals(PrimaryPlace.StackBeside, vinyl(sideways))
         assertEquals(PrimaryPlace.StackBeside, vinyl(touched(823.dp, 707.dp).copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))))
+        assertEquals(PrimaryPlace.Row, vinyl(phone.copy(fontScale = 2f)), "the names would be cut after a few letters")
         assertEquals(PrimaryPlace.Row, vinyl(low), "too low for four pills over the bar")
     }
 
-    @Test fun theTurntableMakesRoomForThePillsAndKeepsItsArmClearOfThem() {
-        listOf(phone, phone.withLyricsCard()).flatMap { listOf(it, it.copy(fontScale = 1.3f)) }.forEach { layout ->
-            val art = assertNotNull(layout.artOverPills, "$layout")
-            val pillsTop = layout.roomAboveTitle - stackGap - stackHeight(4)
-            assertTrue(pillsTop >= art * 0.79f, "$art over $pillsTop in $layout")
-            assertEquals(PrimaryPlace.Stack, vinyl(layout))
-        }
-        assertNull(unfolded.artOverPills)
+    @Test fun aStackAboveTheTitleStandsClearOfTheTurntable() = listOf(phone, phone.withLyricsCard()).forEach { layout ->
+        assertTrue(layout.vinylHeight <= layout.edges.top + layout.roomAboveTitle - stackGap - stackHeight(4) - stackGap + 0.5.dp, "$layout")
     }
 
     @Test fun theSkipsOfSpokenItemsStandInARow() {

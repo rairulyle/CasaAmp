@@ -93,6 +93,7 @@ import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.NowPlaying
+import com.skullpluggery.casaamp.core.playback.armPlace
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.moreActions
@@ -107,6 +108,8 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
 import com.skullpluggery.casaamp.theme.NowPlayingArt
+import com.skullpluggery.casaamp.theme.RunsOff
+import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -536,33 +539,34 @@ private fun TrackView.Lyrics(shown: LyricsShown, modifier: Modifier) {
 /* The artwork's place in the column arrangement: at the left, or above in an upright window. A cover is drawn behind the
    whole arrangement and leaves its place empty. */
 @Composable
-private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (VinylPlace?, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
+private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, Modifier) -> Unit, margins: Boolean = true, column: @Composable (Modifier) -> Unit) {
     val layout = LocalWindowLayout.current
     val (start, top, end, bottom) = layout.textEdges
     val vinyl = when (look) {
         NowPlayingLook.COVER -> null
         NowPlayingLook.VINYL -> layout.vinylPlace
     }
+    val fit = vinyl?.fit ?: TurntableFit(RunsOff.START)
     when {
         layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {
-                art(vinyl, vinyl?.modifier ?: Modifier.fillMaxSize())
+                art(fit, vinyl?.modifier ?: Modifier.fillMaxSize())
             }
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = layout.laptop.end - layout.laptop.start + CasaSpace.medium, bottom = bottom))
         }
         layout.book != null -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.width(layout.book.start).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                art(vinyl, vinyl?.modifier ?: Modifier.fillMaxSize())
+                art(fit, vinyl?.modifier ?: Modifier.fillMaxSize())
             }
             column(Modifier.weight(1f).fillMaxHeight().padding(start = layout.book.end - layout.book.start + CasaSpace.large, end = end, top = top, bottom = bottom))
         }
         !layout.artShown -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
         layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            art(vinyl, vinyl?.modifier ?: Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
+            art(fit, vinyl?.modifier ?: Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = CasaSpace.medium, bottom = bottom))
         }
         else -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            art(vinyl, vinyl?.modifier ?: Modifier.fillMaxHeight().widthIn(max = layout.artMaxWidth))
+            art(fit, vinyl?.modifier ?: Modifier.fillMaxHeight().widthIn(max = layout.artMaxWidth))
             column(Modifier.weight(1f).fillMaxHeight().then(if (margins) Modifier.padding(start = CasaSpace.large, end = end, top = top, bottom = bottom) else Modifier))
         }
     }
@@ -577,18 +581,19 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase) {
     if (look == NowPlayingLook.COVER) LocalWindowLayout.current.let { CoverStage(artUrl = artUrl, place = coverPlace(it), statusBar = it.insets.top) }
     ArtAndColumn(
         look = look,
-        art = { vinyl, modifier ->
+        art = { fit, modifier ->
             when (look) {
                 NowPlayingLook.COVER -> Spacer(modifier = modifier.fillMaxSize().lyricsArt())
                 NowPlayingLook.VINYL -> NowPlayingArt(
                     look = look,
                     artUrl = artUrl,
                     playing = track.isHeard,
-                    centred = vinyl?.centred == true,
-                    bare = vinyl?.bare == true,
+                    fit = fit,
+                    arm = track.armPlace,
+                    drawnHeight = easedTurntableHeight(cardEase, LocalWindowLayout.current),
                     progress = { track.duration?.takeIf { it > 0 }?.let { (position() / it).toFloat() } ?: 0f },
                     names = listOf(track.title, track.artist).filter { it.isNotEmpty() },
-                    modifier = modifier.lyricsArt().easedTurntable(cardEase, LocalWindowLayout.current, centred = vinyl?.centred == true),
+                    modifier = modifier.lyricsArt(),
                 )
             }
         },
@@ -1003,7 +1008,7 @@ private fun NothingPlaying(title: String, vinyl: Boolean, onBrowse: () -> Unit, 
     if (vinyl) {
         ArtAndColumn(
             look = NowPlayingLook.VINYL,
-            art = { vinyl, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, centred = vinyl?.centred == true, bare = vinyl?.bare == true, modifier = modifier) },
+            art = { fit, modifier -> NowPlayingArt(look = NowPlayingLook.VINYL, artUrl = null, playing = false, fit = fit, modifier = modifier) },
             margins = false,
         ) { modifier ->
             Column(

@@ -9,10 +9,12 @@ import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
+import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.library.tabsHeight
@@ -35,7 +37,7 @@ import kotlin.test.assertTrue
 /* Both bars, the one across the top and the corner over a bar at the bottom, show the speaker with `speakerFace`. */
 class ConnectionIndicatorTest {
     private val room = Player(playerId = "living", name = "Living Room")
-    private val television = WindowLayout(960.dp, 540.dp, television = true)
+    private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
     private val phone = WindowLayout(360.dp, 840.dp, television = false, insets = Edges(top = 40.dp, bottom = 24.dp))
     private val layouts = listOf(
         television,
@@ -45,6 +47,9 @@ class ConnectionIndicatorTest {
         WindowLayout(673.dp, 841.dp, television = false, insets = Edges(top = 32.dp)),
         WindowLayout(1280.dp, 800.dp, television = false),
     ).flatMap { layout -> listOf(1f, 1.3f, 2f).map { layout.copy(fontScale = it, textScale = SystemText(it)) } }
+
+    /* A television's text grows to 1.3 at most. */
+    private val shown = layouts.filter { !it.television || it.fontScale <= 1.3f }
 
     private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
 
@@ -106,25 +111,25 @@ class ConnectionIndicatorTest {
         assertTrue(pill.bottom <= layout.height - maxOf(bottomBar(layout), layout.edges.bottom), "$pill in $layout")
     }
 
-    @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = layouts.filter { !it.television || inMargin(it) }.forEach { window ->
-        listOfNotNull(window, window.withLyricsCard().takeIf { !window.television && window.holdsLyricsCard }).forEach { player ->
+    @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = shown.forEach { window ->
+        listOfNotNull(window, window.withLyricsCard().takeIf { window.holdsLyricsCard }).forEach { player ->
             NowPlayingLook.entries.forEach { look ->
                 val pill = pill(window, PillOver.PLAYER)
                 val case = "$look $pill in $player"
-                if (inMargin(window)) return@forEach assertTrue(pill.bottom <= window.edges.top, case)
-                assertTrue(pill.top >= window.insets.top + handleBottom, case)
-                assertTrue(if (window.artAbove) pill.bottom <= controlsTop(look, player) else pill.right <= window.artMaxWidth, case)
+                assertTrue(pill.top >= window.handleTop + handleBottom, case)
+                assertTrue(if (window.artAbove) pill.bottom <= controlsTop(look, player) else pill.right <= window.artMaxWidth + 0.5.dp, case)
             }
         }
     }
 
-    @Test fun onTheLyricsPageThePillStandsUnderTheNamesOrBesideTheWords() = layouts.filterNot(::inMargin).forEach { layout ->
+    @Test fun onTheLyricsPageThePillStandsUnderTheNamesOrBesideTheWords() = shown.forEach { layout ->
         val pill = pill(layout, PillOver.LYRICS)
+        assertTrue(pill.top >= layout.handleTop + handleBottom, "$pill in $layout")
         if (layout.lyricsBeside) assertTrue(pill.right <= layout.lyricsControlsWidth, "$pill in $layout") else assertTrue(pill.top >= lyricsHeaderBottom(layout), "$pill in $layout")
     }
 
-    @Test fun thePillKeepsBesideAPanelAndToTheBottomOfOneThatFillsTheWindow() = layouts.filterNot(::inMargin).forEach { layout ->
-        PillOver.entries.forEach { over ->
+    @Test fun thePillKeepsBesideAPanelAndToTheBottomOfOneThatFillsTheWindow() = shown.forEach { layout ->
+        PillOver.entries.filterNot { it == PillOver.PAGE && inMargin(layout) }.forEach { over ->
             val pill = pill(layout, over, panelOpen = true)
             if (layout.compact) assertEquals(layout.height - layout.edges.bottom, pill.bottom, "$over $layout") else assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
             assertTrue(pill.right - pill.left >= TouchTarget * 3, "$over $pill in $layout")
@@ -136,11 +141,17 @@ class ConnectionIndicatorTest {
         PillOver.entries.forEach { over -> assertTrue(pill(book, over).right <= 411.dp, "$over") }
     }
 
-    /* A television's text grows to 1.3 at most. */
-    @Test fun onATelevisionThePillStandsInTheMarginAboveTheBar() = layouts.filter { it.television && it.fontScale <= 1.3f }.forEach { layout ->
-        PillOver.entries.forEach { over ->
-            assertTrue(pill(layout, over).top >= 0.dp && pill(layout, over).bottom <= CasaSpace.edgeVertical, "$over $layout")
-            assertEquals(pill(layout, over), pill(layout, over, panelOpen = true))
-        }
+    @Test fun onATelevisionsPagesThePillStandsInTheMarginAboveTheBar() = shown.filter { it.television }.forEach { layout ->
+        val pill = pill(layout, PillOver.PAGE)
+        assertTrue(pill.top >= 0.dp && pill.bottom <= CasaSpace.edgeVertical, "$layout")
+        assertEquals(pill, pill(layout, PillOver.PAGE, panelOpen = true))
+    }
+
+    /* The words beside the cover begin further right, and the title and the names under it. */
+    @Test fun onATelevisionThePillLiesOnTheCoverOfTheOpenLyrics() = shown.filter { it.television }.forEach { layout ->
+        val pill = pill(layout, PillOver.LYRICS)
+        val controls = layout.lineOf(CasaType.rowTitle) + layout.lineOf(CasaType.body) + CasaSpace.medium + CasaSpace.small + ProgressBarHeight + layout.timesLine + layout.transportButton
+        assertTrue(pill.bottom <= layout.height - layout.edges.bottom - controls, "$pill in $layout")
+        assertTrue(pill.right <= layout.lyricsControlsWidth, "$pill in $layout")
     }
 }

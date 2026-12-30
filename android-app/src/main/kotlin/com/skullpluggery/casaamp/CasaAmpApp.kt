@@ -43,9 +43,12 @@ import okhttp3.OkHttpClient
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.core.module.Module
 import kotlin.random.Random
 
-class CasaAmpApp : Application(), SingletonImageLoader.Factory {
+open class CasaAmpApp : Application(), SingletonImageLoader.Factory {
+    protected open val modules: List<Module> = listOf(appModule)
+
     override fun onCreate() {
         super.onCreate()
         /* kotlin.random.Random initialises lazily, and two threads doing it at once (the audio link's
@@ -54,7 +57,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         onUnreadable = { type, count -> playbackLog("Decoding").w { "$count unreadable $type left out" } }
         startKoin {
             androidContext(this@CasaAmpApp)
-            modules(appModule)
+            modules(this@CasaAmpApp.modules)
         }
         // The audio module can log the server's host when a connection fails: keep it out of release logs.
         Logger.setLogWriters(listOfNotNull(platformLogWriter().takeIf { BuildConfig.APP_LOGS }, RingLogWriter(get())))

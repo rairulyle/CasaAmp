@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -35,6 +34,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Remove
@@ -74,7 +75,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -112,7 +112,6 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.OpenSpeakerSettings
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
-import com.skullpluggery.casaamp.ui.common.RowChevron
 import com.skullpluggery.casaamp.ui.common.ThisTvRow
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -165,9 +164,9 @@ class SpeakerActions(
 internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open: OpenSpeakerSettings?): SpeakerRow? =
     speakers.firstOrNull { offered && it.player.playerId == open?.playerId }
 
-/* Whether closed rows show their level: all of them or none. `buttons`: rows have a button to play and pause, whose room in
-   a narrow panel is the level's; one with nothing to play has no button and still goes without, as its neighbors do. */
-internal fun rowsShowLevel(layout: WindowLayout, buttons: Boolean): Boolean = !buttons || layout.panelWidth >= levelBesideButtonFrom
+/* Whether closed rows show their level: all of them or none. In a narrow panel the button to play and pause has its room; a
+   row with nothing to play has no button and still goes without, as its neighbors do. */
+internal fun rowsShowLevel(layout: WindowLayout): Boolean = layout.panelWidth >= levelBesideButtonFrom
 
 /* Whether a change of the selected speaker's or its group's volume shows in the list itself. */
 internal fun showsSelectedLevel(rowsShowIt: Boolean, expandedId: String?, speakers: List<SpeakerRow>, group: SpeakerGroup?): Boolean =
@@ -277,7 +276,7 @@ private fun ColumnScope.SpeakersContent(
     var expandedId by remember { mutableStateOf<String?>(null) }
     var focusedChoice by remember { mutableStateOf<String?>(null) }
     val empty = speakers.isEmpty() && thisTv == null
-    val levelShown = showsSelectedLevel(rowsShowLevel(LocalWindowLayout.current, buttons = showsPointerControls()), expandedId, speakers, group)
+    val levelShown = showsSelectedLevel(rowsShowLevel(LocalWindowLayout.current), expandedId, speakers, group)
     DisposableEffect(levelShown) {
         onLevelShown(levelShown)
         onDispose { onLevelShown(false) }
@@ -393,8 +392,7 @@ private fun SpeakerCard(
     val player = entry.player
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
-    val buttonInRow = showsPointerControls()
-    val buttonInActions = entry.canPlayPause && !buttonInRow
+    val controls = remember { RowControls(rowFocus) }
     val writeTag = actions.writeTag?.takeIf { encodePlayTag(PlayTag(speaker = id)) != null }
 
     ExpandableRow(
@@ -405,6 +403,7 @@ private fun SpeakerCard(
         rowFocus = rowFocus,
         firstActionFocus = volumeDownFocus,
         modifier = modifier,
+        rowModifier = Modifier.focusProperties { right = controls.first(entry) },
         actions = {
             Column(
                 modifier = Modifier.padding(CasaSpace.small),
@@ -418,14 +417,11 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (buttonInActions || entry.canReceiveQueue || settingsOffered || writeTag != null) {
+                if (entry.canReceiveQueue || settingsOffered || writeTag != null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
                     ) {
-                        if (buttonInActions) {
-                            SpeakerAction(playPauseLabel(entry), playPauseIcon(entry), rowFocus) { actions.playPause(id) }
-                        }
                         if (entry.canReceiveQueue) {
                             SpeakerAction(R.string.speaker_move_here, Icons.AutoMirrored.Rounded.Input, rowFocus) {
                                 rowFocus.requestFocus()
@@ -447,8 +443,41 @@ private fun SpeakerCard(
             entry = entry,
             expanded = expanded,
             focused = rowFocused,
-            onPlayPause = { actions.playPause(id) }.takeIf { entry.canPlayPause && buttonInRow },
+            controls = controls,
+            onPlayPause = { actions.playPause(id) },
+            onExpand = { onExpandedChange(!expanded) },
         )
+    }
+}
+
+/* The buttons in a speaker's row, with a remote: Right goes from the row to the first of them and on, Left back. Set by hand:
+   they stand within the row, where a search to the right does not look. */
+private class RowControls(val row: FocusRequester) {
+    val playPause = FocusRequester()
+    val expand = FocusRequester()
+
+    fun first(entry: SpeakerRow): FocusRequester = when {
+        entry.canPlayPause -> playPause
+        entry.player.available -> expand
+        else -> FocusRequester.Cancel
+    }
+}
+
+/* One that goes while it has focus stays until the row has taken that. */
+@Composable
+private fun RowControl(shown: Boolean, icon: ImageVector, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(shown) { if (!shown && focused) rowFocus.requestFocus() }
+    if (!shown && !focused) return
+    CasaSurface(
+        onClick = { if (shown) onClick() },
+        modifier = modifier.onFocusChanged { focused = it.isFocused }.size(volumeButtonSize(LocalWindowLayout.current)),
+        shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
+        colors = CasaFocus.colors(container = Color.Transparent),
+        border = CasaFocus.border(CasaTheme.shapes.pill),
+        scale = CasaFocus.scale,
+    ) {
+        Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(touchIconSize).align(Alignment.Center))
     }
 }
 
@@ -625,7 +654,14 @@ private fun SpeakerTag(text: String, available: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, focused: Boolean, onPlayPause: (() -> Unit)?) {
+private fun SpeakerRowContent(
+    entry: SpeakerRow,
+    expanded: Boolean,
+    focused: Boolean,
+    controls: RowControls,
+    onPlayPause: () -> Unit,
+    onExpand: () -> Unit,
+) {
     val player = entry.player
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -651,15 +687,31 @@ private fun SpeakerRowContent(entry: SpeakerRow, expanded: Boolean, focused: Boo
                     modifier = Modifier.size(controlIconSize),
                 )
             }
-            onPlayPause?.let { onClick ->
-                Box(modifier = Modifier.size(TouchTarget).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-                    Icon(imageVector = playPauseIcon(entry), contentDescription = stringResource(playPauseLabel(entry)), modifier = Modifier.size(touchIconSize))
-                }
-            }
-            if (player.available && !expanded && rowsShowLevel(LocalWindowLayout.current, buttons = showsPointerControls())) {
+            RowControl(
+                shown = entry.canPlayPause,
+                icon = playPauseIcon(entry),
+                label = stringResource(playPauseLabel(entry)),
+                rowFocus = controls.row,
+                onClick = onPlayPause,
+                modifier = Modifier.focusRequester(controls.playPause).focusProperties {
+                    left = controls.row
+                    right = if (player.available) controls.expand else FocusRequester.Cancel
+                },
+            )
+            if (player.available && !expanded && rowsShowLevel(LocalWindowLayout.current)) {
                 CompactVolume(level = player.volumeLevel, muted = player.volumeMuted == true)
             }
-            if (player.available) RowChevron(visible = focused)
+            RowControl(
+                shown = player.available,
+                icon = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                label = stringResource(R.string.action_more),
+                rowFocus = controls.row,
+                onClick = onExpand,
+                modifier = Modifier.focusRequester(controls.expand).focusProperties {
+                    left = if (entry.canPlayPause) controls.playPause else controls.row
+                    right = FocusRequester.Cancel
+                },
+            )
         }
     }
 }

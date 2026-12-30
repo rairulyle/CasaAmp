@@ -134,23 +134,20 @@ internal fun checkedOffer(item: MediaItem, actions: MediaActions): Offer {
     return rememberOffer(item.uri, LocalEmptyItems.current.contentsOf(item))
 }
 
-/* In a track's row and in a card's menu. `act` runs what plays or queues, `open` what leaves the page. A dislike is for
-   cards only (`offersDislike`): a row's icons have no room for one more. */
+/* In the menu of a row or card. Only a card offers a dislike (`offersDislike`). */
 internal fun actionsFor(
     item: MediaItem,
     likes: KnownLikes,
     offer: Offer,
     actions: MediaActions,
-    act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(item) } },
-    open: (MediaItem) -> Unit = actions.openPage,
     offersDislike: Boolean = false,
 ): List<RowAction> {
     val isTrack = item.mediaType == MediaType.TRACK
     val playable = offer.plays
-    val plays = playActions(item, playable, act(actions.playNext), act(actions.addToQueue), act(actions.shuffle))
-    return plays.takeUnless { offer.late }.orEmpty() + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, open) else emptyList()) + listOfNotNull(
-        trackPageAction(item, actions.page, open),
-        mixAction(act(actions.startMix)).takeIf { playable && hasEndlessMix(item.mediaType) },
+    val plays = playActions(item, playable, { actions.playNext(item) }, { actions.addToQueue(item) }, { actions.shuffle(item) })
+    return plays.takeUnless { offer.late }.orEmpty() + (if (isTrack || item.mediaType == MediaType.PODCAST_EPISODE) pageActions(item, actions.page, actions.openPage) else emptyList()) + listOfNotNull(
+        trackPageAction(item, actions.page, actions.openPage),
+        mixAction { actions.startMix(item) }.takeIf { playable && hasEndlessMix(item.mediaType) },
         likeAction(likes.isLiked(item)) { actions.toggleLike(item) }.takeIf { item.canBeLiked },
         dislikeAction(likes.isDisliked(item)) { actions.toggleDislike(item) }.takeIf { offersDislike && item.canBeLiked && likes.canDislike },
         addToPlaylistAction(item, actions.playlists).takeIf { isTrack && item.canBeLiked },

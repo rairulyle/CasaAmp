@@ -111,6 +111,9 @@ class FrameState {
     /* Whether the lyrics cover now playing. */
     var lyricsOpen by mutableStateOf(false)
         internal set
+    /* How many pills with a message show now. */
+    internal var pills by mutableIntStateOf(0)
+
     /* Set by the root, for the compact player to grow into. */
     internal var playerSheet: PlayerSheet? = null
     internal var risingPlayer by mutableStateOf<State<Float>?>(null)

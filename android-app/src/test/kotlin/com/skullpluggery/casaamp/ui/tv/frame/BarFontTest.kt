@@ -26,6 +26,12 @@ class BarFontTest {
         }
     }
 
+    @Test fun theLineUnderTheWordsIsClearOfThem() = listOf(phone, television).flatMap { window -> scales.map { window.at(it) } }.forEach { layout ->
+        val fit = miniPlayerFit(layout)
+        val line = fit.height - barInset - PlayedLineHeight
+        assertTrue((fit.height + wordsHeight(layout, fit.details)) / 2 <= line + 0.01f.dp, "$fit at ${layout.fontScale}")
+    }
+
     @Test fun theSecondLineGoesOnlyAtTheLargestFonts() {
         assertEquals(MiniPlayerFit(BarHeight, details = true), miniPlayerFit(phone.at(1f)))
         assertTrue(miniPlayerFit(phone.at(1.5f)).details)

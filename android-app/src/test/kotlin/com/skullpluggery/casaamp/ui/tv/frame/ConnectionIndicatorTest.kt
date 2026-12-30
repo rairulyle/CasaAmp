@@ -142,6 +142,19 @@ class ConnectionIndicatorTest {
         assertEquals(BarHeight + BarGap + layout.edges.bottom, place.away, "$layout")
     }
 
+    @Test fun thePillStandsOnTheBarsThatAreThere() = layouts.filter { it.sectionsBelow }.forEach { layout ->
+        val bars = barsRoom(layout, hasPlayer = true)
+        assertEquals(bars, pillsStandOn(layout, bars, playerThere = true), "$layout")
+        assertEquals(if (layout.bars == BarArrangement.TWO_AT_BOTTOM) destinationsRoom(layout) else bars, pillsStandOn(layout, bars, playerThere = false), "$layout")
+        assertEquals(0.dp, pillsStandOn(layout, 0.dp, playerThere = false), "a page without bars")
+    }
+
+    @Test fun aTelevisionsMarginHoldsThePillsAtItsLargestFont() {
+        val largest = television.copy(fontScale = 1.5f, textScale = SystemText(1.5f))
+        assertTrue(pillPlace(largest, PillOver.PAGE, bottomBar = 0.dp, panelOpen = false).inMargin)
+        assertTrue(pill(largest, PillOver.PAGE).bottom <= largest.edges.top)
+    }
+
     @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = shown.forEach { window ->
         listOfNotNull(window, window.withLyricsCard().takeIf { window.holdsLyricsCard }).forEach { player ->
             NowPlayingLook.entries.forEach { look ->

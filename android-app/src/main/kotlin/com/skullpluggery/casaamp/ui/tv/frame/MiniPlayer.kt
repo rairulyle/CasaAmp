@@ -45,13 +45,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -132,13 +131,14 @@ internal data class MiniPlayerFit(val height: Dp, val details: Boolean)
 /* With a large font the compact player grows until it holds both its lines, and where that would be too much of a small
    window, the second one goes. Neither is ever cut. */
 internal fun miniPlayerFit(layout: WindowLayout): MiniPlayerFit {
-    val title = layout.lineOf(titleStyle) + lineMargin * 2
-    val both = title + layout.lineOf(lineStyle)
+    val both = wordsHeight(layout, details = true) + lineMargin * 2
     return when {
         both <= barMostHeight -> MiniPlayerFit(maxOf(both, BarHeight), details = true)
-        else -> MiniPlayerFit(maxOf(title, BarHeight), details = false)
+        else -> MiniPlayerFit(maxOf(wordsHeight(layout, details = false) + lineMargin * 2, BarHeight), details = false)
     }
 }
+
+internal fun wordsHeight(layout: WindowLayout, details: Boolean): Dp = layout.lineOf(titleStyle) + if (details) layout.lineOf(lineStyle) else 0.dp
 
 /* Whether the compact player has room for the previous song's button as well: at its full width in the one bar. With a remote
    it would be one more stop on the way to the destinations. */
@@ -324,19 +324,8 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
 
 /* A short message about the last thing asked of the speaker; it goes by itself. */
 @Composable
-fun MessageChip(message: PlaybackMessage?, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        message?.let {
-            Text(
-                text = textOf(it),
-                style = CasaType.body,
-                color = it.tone.color,
-                modifier = Modifier
-                    .background(CasaTheme.colors.surface, CasaTheme.shapes.pill)
-                    .padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-            )
-        }
-    }
+fun MessageChip(message: PlaybackMessage?, modifier: Modifier = Modifier) = MessagePill(message, modifier) {
+    Text(text = textOf(it), style = pillText, color = it.tone.color, textAlign = TextAlign.Center)
 }
 
 internal val previewSpeaker = Player(playerId = "living", name = "Living Room")

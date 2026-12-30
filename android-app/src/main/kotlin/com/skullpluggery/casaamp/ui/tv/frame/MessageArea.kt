@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +27,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -42,17 +45,26 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsHeaderBottom
 
 private val WindowLayout.marginAbove: Dp get() = edges.top - insets.top
 
-/* One line of any text a pill holds, with a little room that it gives up where the margin above the bar then holds it. */
+/* Low lines, so that the margin over a television's bar holds one at its largest font. */
+internal val pillText = CasaType.caption.copy(lineHeight = 16.sp)
+
+/* A pill's one line, with a little room that it gives up where the margin above the bar then holds it. */
 internal fun pillHeight(layout: WindowLayout): Dp {
-    val line = maxOf(layout.lineOf(CasaType.caption), layout.lineOf(CasaType.timecode))
-    val roomy = maxOf(layout.lineOf(CasaType.caption) + CasaSpace.small / 2, line)
+    val line = layout.lineOf(pillText)
+    val roomy = line + CasaSpace.small
     return if (line <= layout.marginAbove) minOf(roomy, layout.marginAbove) else roomy
 }
 
 internal enum class PillOver { PAGE, PLAYER, LYRICS }
 
-/* `away` is from the window's top edge or its bottom one, `start` and `end` from its sides. */
-internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp)
+/* What the pills at the bottom stand on: the bars that are there, so without the place that is kept for a compact player over
+   the destinations. */
+internal fun pillsStandOn(layout: WindowLayout, bars: Dp, playerThere: Boolean): Dp =
+    if (layout.bars == BarArrangement.TWO_AT_BOTTOM && !playerThere) minOf(bars, destinationsRoom(layout)) else bars
+
+/* `away` is from the window's top edge or its bottom one, `start` and `end` from its sides. The margin above everything
+   holds one line: the pills stand beside each other there. */
+internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp, val inMargin: Boolean = false)
 
 /*
  * Where the pills lie, so that they cover no text and no control: over a page in the margin above everything where that holds
@@ -64,7 +76,7 @@ internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, pane
     val edges = layout.edges
     val margin = layout.marginAbove
     val height = pillHeight(layout)
-    if (over == PillOver.PAGE && height <= margin) return PillPlace(atTop = true, away = layout.insets.top + (margin - height) / 2, start = edges.start, end = edges.end)
+    if (over == PillOver.PAGE && height <= margin) return PillPlace(atTop = true, away = layout.insets.top + (margin - height) / 2, start = edges.start, end = edges.end, inMargin = true)
     if (panelOpen && layout.compact) return PillPlace(atTop = false, away = edges.bottom, start = edges.start, end = edges.end)
     val room = when {
         layout.book != null -> layout.book.start
@@ -85,8 +97,9 @@ internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, pane
 @Composable
 internal fun BoxScope.MessageArea(place: PillPlace, messages: @Composable () -> Unit) {
     val sides = Modifier.padding(start = place.start, end = place.end)
-    Column(
-        modifier = if (place.atTop) sides.align(Alignment.TopCenter).padding(top = place.away) else sides.align(Alignment.BottomCenter).padding(bottom = place.away),
+    val area = if (place.atTop) sides.align(Alignment.TopCenter).padding(top = place.away) else sides.align(Alignment.BottomCenter).padding(bottom = place.away)
+    if (place.inMargin) Row(modifier = area, horizontalArrangement = Arrangement.spacedBy(CasaSpace.small)) { messages() } else Column(
+        modifier = area,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) { messages() }
@@ -98,6 +111,11 @@ internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, con
     val layout = LocalWindowLayout.current
     var last by remember { mutableStateOf(shown) }
     if (shown != null) last = shown
+    val frame = LocalFrame.current
+    if (shown != null) DisposableEffect(frame) {
+        frame.pills++
+        onDispose { frame.pills-- }
+    }
     AnimatedVisibility(
         visible = shown != null,
         enter = fadeIn(),
@@ -126,5 +144,5 @@ internal fun wordsOf(notice: ConnectionNotice): Int = when (notice) {
 /* The one place that says in words that there is no connection. */
 @Composable
 fun ConnectionPill(notice: ConnectionNotice?, modifier: Modifier = Modifier) = MessagePill(notice, modifier) {
-    Text(text = stringResource(wordsOf(it)), style = CasaType.caption, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
+    Text(text = stringResource(wordsOf(it)), style = pillText, color = CasaTheme.colors.text, textAlign = TextAlign.Center)
 }

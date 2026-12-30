@@ -549,7 +549,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             MessageArea(place) {
                 MessageChip(pageMessage)
                 /* The account picker tells itself how signing in goes. */
-                ConnectionPill(notice.takeUnless { top == Destination.Accounts || panel != null && layout.compact })
+                ConnectionPill(notice.takeUnless { top == Destination.Accounts })
                 VolumeIndicator(hidden = panel != null && panelShowsLevel)
             }
         }

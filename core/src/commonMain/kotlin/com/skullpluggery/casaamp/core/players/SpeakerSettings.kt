@@ -4,7 +4,9 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.UNKNOWN_ERROR
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.CONFIGURE_PLAYERS
+import com.skullpluggery.casaamp.core.session.CONFIGURE_SERVER
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.grants
@@ -38,7 +40,8 @@ data class ChannelSetting(val current: OutputChannels?)
 
 class SpeakerSettings(
     private val players: PlayersRepository,
-    scopes: StateFlow<Set<String>?>,
+    private val queues: QueuesRepository,
+    private val scopes: StateFlow<Set<String>?>,
     private val session: MaSession,
     scope: CoroutineScope,
 ) {
@@ -85,10 +88,31 @@ class SpeakerSettings(
         return if (keys.isEmpty()) null else channelSettingOf(save(playerId, keys.associateWith { channels.wire }))
     }
 
-    private suspend fun save(playerId: String, values: Map<String, String>): JsonObject {
+    /** Whether the tracks of each speaker's queue run into one another. */
+    val crossfades: Flow<Map<String, Boolean>> = queues.queues
+        .map { all -> all.mapNotNull { (id, queue) -> queue.crossfadeEnabled?.let { id to it } }.toMap() }
+        .distinctUntilChanged()
+
+    /** Null when the server does not tell. */
+    suspend fun sound(playerId: String): SoundSettings? = attempt { queues.config(playerId) }?.let {
+        soundSettingsOf(it, attempt { queues.defaults() }, mayChangeLength = grants(scopes.value, CONFIGURE_SERVER))
+    }
+
+    suspend fun setNormalization(playerId: String, on: Boolean): SoundSettings? {
+        noted { queues.setNormalisation(playerId, on) }
+        return sound(playerId)
+    }
+
+    suspend fun setCrossfade(playerId: String, on: Boolean) = queues.setCrossfade(playerId, on)
+
+    suspend fun setCrossfadeSeconds(seconds: Int) = queues.setCrossfadeSeconds(seconds)
+
+    private suspend fun save(playerId: String, values: Map<String, String>): JsonObject = noted { players.saveConfig(playerId, values) }
+
+    private suspend fun <T> noted(change: suspend () -> T): T {
         val account = session.accountId
         return try {
-            players.saveConfig(playerId, values)
+            change()
         } catch (e: MaException) {
             if (e.isPermissionDenied) refusedAccount.value = account
             throw e
@@ -113,6 +137,6 @@ private fun offersChannels(entry: JsonObject): Boolean {
     return !entry.flag("hidden") && !entry.flag("read_only") && OutputChannels.entries.all { it.wire in offered }
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
 private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull == true

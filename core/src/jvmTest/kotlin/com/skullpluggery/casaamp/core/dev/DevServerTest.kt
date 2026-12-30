@@ -78,7 +78,9 @@ import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.players.ChannelSetting
+import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -346,7 +348,7 @@ class DevServerTest {
     private suspend fun nameNow(playerId: String) =
         decodeList<Player>(client.call("players/all")).single { it.playerId == playerId }.name
 
-    private fun speakerSettings() = SpeakerSettings(players, MutableStateFlow(null), session, scope)
+    private fun speakerSettings() = SpeakerSettings(players, queues, MutableStateFlow(null), session, scope)
 
     @Test
     fun aSpeakerIsRemovedTurnedOffAndAddedAgain() = devTest {
@@ -1153,6 +1155,25 @@ class DevServerTest {
     }
 
     @Test
+    fun crossfadeAndNormalizationGoOffAndOnAgain() = devTest {
+        signIn()
+        val settings = speakerSettings()
+        val length = CrossfadeLength.Fixed(8, 1..15)
+        assertEquals(SoundSettings(true, length), settings.sound(DevWorld.LIVING_ROOM))
+        assertEquals(SoundSettings(false, length), settings.setNormalization(DevWorld.LIVING_ROOM, on = false))
+        assertEquals(SoundSettings(true, length), settings.sound(DevWorld.BEDROOM))
+        assertEquals(SoundSettings(true, length), settings.setNormalization(DevWorld.LIVING_ROOM, on = true))
+
+        settings.crossfades.awaitFirst { it[DevWorld.LIVING_ROOM] == true }
+        listOf(false, true).forEach { on ->
+            settings.setCrossfade(DevWorld.LIVING_ROOM, on)
+            settings.crossfades.awaitFirst { it[DevWorld.LIVING_ROOM] == on }
+        }
+        settings.setCrossfadeSeconds(9)
+        assertEquals(length.copy(seconds = 9), settings.sound(DevWorld.BEDROOM)?.crossfade)
+    }
+
+    @Test
     fun aBookPlaysAtAnotherSpeed() = devTest {
         signIn()
         selectSpeaker(DevWorld.LIVING_ROOM)
@@ -1181,16 +1202,16 @@ class DevServerTest {
         session.start()
         assertEquals(SignInResult.Success, session.signIn(baseUrl, DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD))
         players.players.awaitFirst { it.isNotEmpty() }
-        assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
+        assertEquals(22, errorCodeOf { queues.setNormalisation(DevWorld.BEDROOM, on = false) })
         assertEquals(22, errorCodeOf { players.turnOffDsp(DevWorld.BEDROOM) })
         val settings = speakerSettings()
         assertEquals(ChannelSetting(OutputChannels.STEREO), settings.outputChannels(DevWorld.BEDROOM))
         assertEquals(22, errorCodeOf { settings.rename(DevWorld.BEDROOM, "Den") })
         settings.offered.awaitFirst { !it }
-        queues.turnOffCrossfade(DevWorld.BEDROOM)
+        queues.setCrossfade(DevWorld.BEDROOM, on = false)
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
-        queues.turnOffCrossfade(DevWorld.BEDROOM)
-        assertEquals(22, errorCodeOf { queues.turnOffNormalisation(DevWorld.BEDROOM) })
+        queues.setCrossfade(DevWorld.BEDROOM, on = false)
+        assertEquals(22, errorCodeOf { queues.setNormalisation(DevWorld.BEDROOM, on = false) })
     }
 
     @Test

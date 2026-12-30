@@ -203,6 +203,9 @@ class DevServer(
         },
         "player_queues/overlay" to action { args -> world.queueAmbientSound(args.text("queue_id"), args.flag("enabled")) },
         "config/player_queues/save" to action { args -> world.queueConfigSave(args.text("queue_id"), args.child("values")) },
+        "config/player_queues/get" to { args -> world.queueConfig(args.text("queue_id")) },
+        "config/core/get" to { args -> world.coreConfig(args.text("domain")) },
+        "config/core/save" to { args -> world.coreConfigSave(args.text("domain"), args.child("values")) },
         "config/players/get" to { args -> world.playerConfig(args.text("player_id")) },
         "config/players/save" to { args -> world.playerConfigSave(args.text("player_id"), args.child("values")) },
         "config/players/dsp/get" to { args -> world.dspConfig(args.text("player_id")) },
@@ -396,7 +399,7 @@ class DevServer(
     private val playbackCommands = setOf("players/cmd/play", "players/cmd/play_pause") +
         listOf("play_media", "play_index", "play_pause", "resume", "next", "previous", "seek", "skip", "transfer").map { "player_queues/$it" }
     private val readCommands =
-        sessionCommands + setOf("auth/providers", "auth/signin_methods", "auth/authorization_url", "auth/exchange", "auth/device/start", "auth/device/poll", "auth/device/get", "auth/scopes", "config/players/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "config/providers/get_value", "party/url", "party/player", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
+        sessionCommands + setOf("auth/providers", "auth/signin_methods", "auth/authorization_url", "auth/exchange", "auth/device/start", "auth/device/poll", "auth/device/get", "auth/scopes", "config/players/get", "config/player_queues/get", "config/core/get", "players/all", "players/currently_playing_track", "providers", "providers/manifests", "providers/icon", "config/providers/get_value", "party/url", "party/player", "player_queues/all", "player_queues/items", "metadata/get_track_lyrics")
 
     fun start() {
         val started = embeddedServer(CIO, port = port, host = "127.0.0.1") { module() }.start(wait = false)

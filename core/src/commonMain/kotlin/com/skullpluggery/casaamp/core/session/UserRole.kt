@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 internal const val GUEST_ROLE = "guest"
 
 internal const val CONFIGURE_PLAYERS = "config.players.write"
+internal const val CONFIGURE_SERVER = "config.core.write"
 internal const val CONTROL_QUEUES = "queues.control"
 private const val EVERY_SCOPE = "*"
 

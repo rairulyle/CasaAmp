@@ -73,6 +73,8 @@ internal class DevUser(
             command in playerReads -> return true
             command in playerSettings -> "config.players.write"
             command.startsWith("music/favorites/") || command in libraryChanges -> "library.write"
+            command == "config/core/get" -> "config.core.read"
+            command == "config/core/save" -> "config.core.write"
             command.startsWith("config/providers/") -> "config.providers.read"
             command.startsWith("players/") -> "players.control"
             command.startsWith("player_queues/") -> "queues.control"

@@ -219,6 +219,7 @@ data class PlayerQueue(
     @SerialName("current_item") val currentItem: QueueItem? = null,
     @SerialName("is_dynamic") val isDynamic: Boolean = false,
     @SerialName("autoplay_enabled") val autoplayEnabled: Boolean? = null,
+    @SerialName("crossfade_enabled") val crossfadeEnabled: Boolean? = null,
     @Serializable(with = LenientList::class) val sources: List<MediaItem> = emptyList(),
     @SerialName("extra_attributes") val extras: QueueExtras = QueueExtras(),
     /* Not from the server: see `heldUntilStarted`. */

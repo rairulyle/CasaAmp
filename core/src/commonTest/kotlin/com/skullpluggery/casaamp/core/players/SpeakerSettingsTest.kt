@@ -1,9 +1,12 @@
 package com.skullpluggery.casaamp.core.players
 
+import com.skullpluggery.casaamp.core.SignedIn
 import com.skullpluggery.casaamp.core.api.FakeMaServer
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.Reply
+import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.signedIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +41,12 @@ class SpeakerSettingsTest {
     private var configJson = config(entry("output_channels", "stereo"))
     private var saveReply: () -> Reply = { Reply.Ok(maJson.parseToJsonElement(configJson)) }
 
+    private fun TestScope.settingsOf(signedIn: SignedIn): SpeakerSettings {
+        val clock = ServerClock(signedIn.client, signedIn.session, backgroundScope) { 0.0 }
+        val queues = QueuesRepository(signedIn.client, signedIn.session, clock, backgroundScope)
+        return SpeakerSettings(PlayersRepository(signedIn.client, signedIn.session, backgroundScope), queues, scopes, signedIn.session, backgroundScope)
+    }
+
     private suspend fun TestScope.settings(): SpeakerSettings {
         server.on("config/players/get") { Reply.Ok(maJson.parseToJsonElement(configJson)) }
         server.on("config/players/save") { args ->
@@ -45,7 +54,7 @@ class SpeakerSettingsTest {
             saveReply()
         }
         val signedIn = signedIn(server)
-        val settings = SpeakerSettings(PlayersRepository(signedIn.client, signedIn.session, backgroundScope), scopes, signedIn.session, backgroundScope)
+        val settings = settingsOf(signedIn)
         runCurrent()
         return settings
     }
@@ -166,7 +175,7 @@ class SpeakerSettingsTest {
     @Test fun anotherAccountIsAskedAgain() = runTest {
         server.on("config/players/save") { Reply.Fail(22, "no") }
         val signedIn = signedIn(server)
-        val settings = SpeakerSettings(PlayersRepository(signedIn.client, signedIn.session, backgroundScope), scopes, signedIn.session, backgroundScope)
+        val settings = settingsOf(signedIn)
         assertFailsWith<MaException> { settings.rename("kitchen", "Bar") }; runCurrent()
         assertFalse(settings.offered.value)
         signedIn.session.leave()

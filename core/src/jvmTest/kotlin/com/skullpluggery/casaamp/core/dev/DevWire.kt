@@ -122,6 +122,41 @@ internal fun playerConfigJson(player: Speaker, enabled: Boolean) = buildJsonObje
     put("player_type", player.type)
 }
 
+/* As far as the app reads them: a queue follows the settings of all queues until it has its own. */
+internal fun queueConfigJson(queueId: String, normalisation: String) = buildJsonObject {
+    putJsonObject("values") {
+        put("volume_normalization", choiceEntryJson("volume_normalization", normalisation, default = "global", "enabled", "disabled", "global"))
+        put("crossfade_mode", choiceEntryJson("crossfade_mode", "global", default = "global", "standard_crossfade", "smart_crossfade", "global"))
+    }
+    put("queue_id", queueId)
+}
+
+internal fun coreQueuesConfigJson(crossfadeSeconds: Int) = buildJsonObject {
+    putJsonObject("values") {
+        put("volume_normalization", choiceEntryJson("volume_normalization", "enabled", default = "enabled", "enabled", "disabled"))
+        put("crossfade_mode", choiceEntryJson("crossfade_mode", "standard_crossfade", default = "standard_crossfade", "standard_crossfade", "smart_crossfade"))
+        putJsonObject("crossfade_duration") {
+            put("key", "crossfade_duration")
+            put("type", "integer")
+            put("default_value", 8)
+            putJsonArray("range") {
+                add(1)
+                add(15)
+            }
+            put("value", crossfadeSeconds)
+        }
+    }
+    put("domain", "player_queues")
+}
+
+private fun choiceEntryJson(key: String, value: String, default: String, vararg options: String) = buildJsonObject {
+    put("key", key)
+    put("type", "string")
+    put("default_value", default)
+    putJsonArray("options") { options.forEach { addJsonObject { put("value", it) } } }
+    put("value", value)
+}
+
 internal const val OUTPUT_CHANNELS = "output_channels"
 
 private val channelOptions = mapOf(

@@ -75,6 +75,8 @@ private val transportMost = 96.dp
 
 /* The least a finger should have to press. */
 val TouchTarget = 48.dp
+
+val IndexBarWidth = 32.dp
 private const val ART_WIDTH_BESIDE = 0.44f
 
 @Immutable
@@ -147,6 +149,9 @@ data class WindowLayout(
 
     val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt().coerceAtLeast(2)
 
+    /* The bar of letters stands in the margin beside Library's list; this much of it does not fit there. */
+    val indexBarInList = (IndexBarWidth - (edges.end - insets.end)).coerceAtLeast(0.dp)
+
     val panelWidth = when {
         television -> width * PANEL_WIDTH
         compact -> width
@@ -167,7 +172,6 @@ data class WindowLayout(
 
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
-    val letterSize = if (television) 36.dp else 44.dp
 
     /* Now playing. The cover fills the window's side or middle, with the text over it, only on a television; else
        the artwork stands beside the text or, in an upright window, above it. On a TV the turntable has the window's

@@ -31,7 +31,7 @@ class WindowLayoutTest {
         assertEquals(384.dp, tv.panelWidth)
         assertEquals(256.dp, tv.itemArtSize)
         assertEquals(MenuRowHeight, tv.menuRowHeight)
-        assertEquals(36.dp, tv.letterSize)
+        assertEquals(0.dp, tv.indexBarInList)
         assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
         assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckInHalf && tv.artShown)
     }
@@ -52,6 +52,13 @@ class WindowLayoutTest {
     @Test fun columnsFollowTheWidth() {
         assertEquals(listOf(5, 4, 2, 5, 2, 5), phones.map { it.libraryColumns })
         assertEquals(2, touched(220.dp, 400.dp).libraryColumns)
+    }
+
+    @Test fun theIndexBarTakesFromTheListOnlyWhatTheMarginLacks() {
+        assertEquals(IndexBarWidth - CasaSpace.small, touched(411.dp, 900.dp).indexBarInList)
+        assertEquals(0.dp, touched(900.dp, 900.dp).indexBarInList)
+        val barAtTheEnd = WindowLayout(905.dp, 369.dp, television = false, insets = Edges(end = 60.dp))
+        assertEquals(IndexBarWidth - CasaSpace.small, barAtTheEnd.indexBarInList, "never under the system's bar")
     }
 
     @Test fun theHeroLeavesRoomForAShelfOrGoes() {

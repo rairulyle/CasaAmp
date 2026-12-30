@@ -1,6 +1,6 @@
 # Releasing
 
-Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each, with its SHA-256 checksum. The same APK runs on a TV and on a phone or tablet.
+Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each, with its SHA-256 checksum. The same APK runs on a TV and on a phone or tablet. What Google Play needs instead is in [play-store.md](play-store.md).
 
 The workflow has two jobs. "build" runs the tests and builds an unsigned APK, without any secrets. "publish" signs that APK and creates the release; it is the only job that can read the signing key or write to the repository, and it runs no project code and no Gradle.
 

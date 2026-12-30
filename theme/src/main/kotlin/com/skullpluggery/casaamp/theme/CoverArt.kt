@@ -5,23 +5,16 @@ import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -40,7 +33,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -56,21 +48,12 @@ import coil3.size.Scale
 import coil3.size.pxOrElse
 import coil3.toBitmap
 import coil3.transform.Transformation
-import com.skullpluggery.casaamp.core.theme.Themes
-import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-internal const val HERO_SOLID_FROM_LEFT = 0.6f
-private const val HERO_GONE_TO_LEFT = 0f
-/* As fractions of the screen's height: solid down to here, gone by HERO_CONTENT_TOP. */
-private const val HERO_SOLID_TO = 0.2f
-
 /* How much of the height a tall image loses is cut from its top: a face sits in the upper middle. */
-private const val HERO_CROP_FROM_TOP = 0.15f
+private const val CROP_FROM_TOP = 0.15f
 
-/* An image is never drawn larger than this many times its pixels: a small artist photo would turn soft. */
-internal const val HERO_MAX_SCALE = 1.2f
 private const val PLACEHOLDER_ICON_FRACTION = 0.3f
 private const val FADE_STOPS = 16
 
@@ -79,15 +62,6 @@ internal const val MELT_FROM = 0.6f
 
 /* A cover brighter than this on average is dimmed to it: a plain white one would light up the room. */
 private const val BRIGHTEST_MEAN = 0.82f
-
-/* The hero's box on a browse screen, as fractions of the screen: at its top right. The artwork fills the
-   box's width and is cropped to its height. */
-const val HERO_WIDTH = 0.6f
-const val HERO_HEIGHT = 0.62f
-
-/* Where Home's first shelf and Library's tabs begin, as a fraction of the screen's height. The hero has faded
-   out by there, whatever the image's shape, so no artwork shows behind a title, a tab or between cards. */
-const val HERO_CONTENT_TOP = 0.5f
 
 /* How a cover melts into the background: only toward the text, which stands below or beside it. */
 internal enum class FadeShape { BELOW, BESIDE }
@@ -105,64 +79,6 @@ private fun DrawScope.drawCropped(image: ImageBitmap, bounds: IntRect, alpha: Fl
     )
 }
 
-/* The focused item's artwork behind a browse screen, fading to nothing toward the left and the bottom, baked
-   into the image as the cover's fade is: one draw at rest, no layer. Each image stands at the box's top right
-   (see heroScale). `targetUrl` is loaded ahead and reported through `onLoaded` or `onFailed`; only
-   `shownUrl` is drawn, and its crossfade begins in the very frame it becomes shown, so the image changes
-   with whatever else changes with it. The first image fades in, and fades out when there is none to show; with reduce effects every change is at once.
-   The bar's items carry their own backing, so the hero is not shaded under them. */
-@Composable
-fun HeroArt(targetUrl: String?, shownUrl: String?, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val motion = LocalEffects.current.motion
-    val images = remember { Crossfade<HeroImage>(fadeOut = true) }
-    val loaded = remember { mutableStateMapOf<String, ImageBitmap>() }
-    var box by remember { mutableStateOf(IntSize.Zero) }
-    val reportLoaded by rememberUpdatedState(onLoaded)
-    val reportFailed by rememberUpdatedState(onFailed)
-    LaunchedEffect(targetUrl, box) {
-        if (targetUrl == null || box == IntSize.Zero) return@LaunchedEffect
-        if (targetUrl !in loaded) loaded[targetUrl] = loadHero(context, targetUrl, HeroFade(box.width, box.height)) ?: return@LaunchedEffect reportFailed(targetUrl)
-        reportLoaded(targetUrl)
-    }
-    HeroLoaded(images, loaded, targetUrl, shownUrl, motion)
-    RunCrossfade(images)
-    Box(
-        modifier = modifier
-            .onSizeChanged { box = it }
-            .drawBehind {
-                images.forEachShown { hero, alpha ->
-                    val image = hero.image ?: return@forEachShown
-                    val placed = heroPlacement(image.width.toFloat(), image.height.toFloat(), size.width)
-                    drawImage(
-                        image,
-                        dstOffset = IntOffset(placed.left.roundToInt(), 0),
-                        dstSize = IntSize(placed.width.roundToInt(), placed.height.roundToInt()),
-                        alpha = alpha,
-                    )
-                }
-            },
-    )
-}
-
-/* Without an `image` nothing: what an item without artwork shows. */
-internal class HeroImage(val url: String?, val image: ImageBitmap?)
-
-/* Begins the shown item's picture in the frame that has both its url and the loaded image, whichever of them came last.
-   Any other picture is on its way out from the moment its item is not the shown one, and never comes back up. */
-@Composable
-internal fun HeroLoaded(images: Crossfade<HeroImage>, loaded: SnapshotStateMap<String, ImageBitmap>, targetUrl: String?, shownUrl: String?, motion: Boolean) {
-    val image = shownUrl?.let(loaded::get)
-    SideEffect {
-        val url = shownUrl.takeIf { image != null }
-        if (images.above?.url != url) images.begin(HeroImage(url, image), crossfade = motion, fromNothing = true)
-        loaded.keys.retainAll(setOfNotNull(targetUrl, shownUrl, images.below?.url))
-    }
-}
-
-private suspend fun loadHero(context: Context, url: String, fade: HeroFade): ImageBitmap? =
-    load(context, url, IntSize(fade.boxWidth, fade.boxHeight), fade)?.image?.toBitmap()?.asImageBitmap()
-
 /* Decoded no larger than it takes to fill `box`. */
 internal suspend fun load(context: Context, url: String, box: IntSize, baking: Transformation?): SuccessResult? = orNoArtwork {
     val request = ImageRequest.Builder(context)
@@ -176,68 +92,6 @@ internal suspend fun load(context: Context, url: String, box: IntSize, baking: T
 }
 
 internal class Pixels(val argb: IntArray, val width: Int, val height: Int)
-
-/* The hero's crop and fade, baked for a box of this size on screen. */
-internal data class HeroFade(val boxWidth: Int, val boxHeight: Int) : Transformation() {
-    override val cacheKey = "HeroFade($boxWidth,$boxHeight)"
-
-    override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
-        val rows = heroRows(input.width, input.height, boxWidth.toFloat(), boxHeight.toFloat())
-        val width = input.width
-        val height = rows.count()
-        val argb = IntArray(width * height)
-        input.getPixels(argb, 0, width, 0, rows.first, width, height)
-        val placed = heroPlacement(width.toFloat(), height.toFloat(), boxWidth.toFloat())
-        val faded = fadeHero(calmed(Pixels(argb, width, height)), placed, boxHeight.toFloat())
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { setPixels(faded.argb, 0, width, 0, 0, width, height) }
-    }
-}
-
-/* The rows of an image that show in the hero's box. */
-internal fun heroRows(imageWidth: Int, imageHeight: Int, boxWidth: Float, boxHeight: Float): IntRange {
-    val height = min(imageHeight, ceil(boxHeight / heroScale(imageWidth.toFloat(), boxWidth)).toInt())
-    val top = ((imageHeight - height) * HERO_CROP_FROM_TOP).roundToInt()
-    return top until top + height
-}
-
-/* Where a cropped image stands in the hero's box, in the box's pixels: at its top right, at heroScale. The
-   draw and the bake both place it so. */
-internal class HeroPlacement(val left: Float, val width: Float, val height: Float)
-
-internal fun heroPlacement(imageWidth: Float, imageHeight: Float, boxWidth: Float): HeroPlacement {
-    val scale = heroScale(imageWidth, boxWidth)
-    return HeroPlacement(left = boxWidth - imageWidth * scale, width = imageWidth * scale, height = imageHeight * scale)
-}
-
-/* How much of the hero shows at `x` across its box, and at `y` down a box `boxHeight` tall: nothing outside the
-   image. The box starts at the screen's top, so down it the fade is set on the screen; an image that ends
-   above HERO_CONTENT_TOP fades by its own bottom instead, or it would end in a hard edge. */
-internal fun heroAlphaAcross(x: Float, placed: HeroPlacement): Float =
-    if (x < placed.left || x > placed.left + placed.width) 0f else alphaAt(heroAcrossStops, (x - placed.left) / placed.width)
-
-internal fun heroAlphaDown(y: Float, placed: HeroPlacement, boxHeight: Float): Float {
-    val bottom = min(placed.height, boxHeight * HERO_CONTENT_TOP / HERO_HEIGHT)
-    return if (y < 0f || y > bottom) 0f else alphaAt(heroDownStops, y / bottom * HERO_CONTENT_TOP)
-}
-
-/* The image's own alpha times the hero's fade at each pixel's centre, where the image is placed. */
-internal fun fadeHero(image: Pixels, placed: HeroPlacement, boxHeight: Float): Pixels {
-    val scale = placed.width / image.width
-    val across = FloatArray(image.width) { heroAlphaAcross(placed.left + (it + 0.5f) * scale, placed) }
-    val down = FloatArray(image.height) { heroAlphaDown((it + 0.5f) * scale, placed, boxHeight) }
-    return Pixels(
-        IntArray(image.argb.size) { i ->
-            val argb = image.argb[i]
-            val alpha = dithered((argb ushr 24) * across[i % image.width] * down[i / image.width], i % image.width, i / image.width)
-            (alpha shl 24) or (argb and 0xFFFFFF)
-        },
-        image.width,
-        image.height,
-    )
-}
-
-/* The box's width, but never past HERO_MAX_SCALE. */
-internal fun heroScale(imageWidth: Float, boxWidth: Float): Float = min(boxWidth / imageWidth, HERO_MAX_SCALE)
 
 /* The record's label: it keeps showing the previous track's image until the new one has loaded, then fades between them
    for as long as the backdrop does; an image that was still at hand when there was none shows at once. The same track's
@@ -300,7 +154,7 @@ internal fun coverCrop(width: Int, height: Int, boxAspect: Float): Pair<Int, Int
     min(width, (height * boxAspect).roundToInt()).coerceAtLeast(1) to min(height, (width / boxAspect).roundToInt()).coerceAtLeast(1)
 
 /* The share cut from the top of an image taller than its box: a cover that melts away at the bottom keeps its head. */
-internal fun cropFromTop(shape: FadeShape): Float = if (shape == FadeShape.BELOW) HERO_CROP_FROM_TOP else 0.5f
+internal fun cropFromTop(shape: FadeShape): Float = if (shape == FadeShape.BELOW) CROP_FROM_TOP else 0.5f
 
 /* The cover's own alpha times the fade at each pixel's centre. */
 internal fun fadeCover(image: Pixels, shape: FadeShape): Pixels {
@@ -370,9 +224,6 @@ private fun downStops(shape: FadeShape) = when (shape) {
 private val meltStops = easedStops(MELT_FROM, 1f)
 private val unfaded = listOf(0f to 1f, 1f to 1f)
 
-private val heroAcrossStops = easedStops(HERO_SOLID_FROM_LEFT, HERO_GONE_TO_LEFT).reversed()
-private val heroDownStops = easedStops(HERO_SOLID_TO, HERO_CONTENT_TOP)
-
 private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
     val next = stops.indexOfFirst { it.first > at }
     return when (next) {
@@ -406,13 +257,4 @@ private val noteViewport by lazy { Icons.Rounded.MusicNote.viewportWidth }
 
 private val notePath by lazy {
     Path().apply { Icons.Rounded.MusicNote.root.filterIsInstance<VectorPath>().forEach { addPath(it.pathData.toPath()) } }
-}
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun HeroArtPreview() = CasaThemePreview(Themes.dynamic) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        ThemedBackdrop()
-        HeroArt(targetUrl = "preview", shownUrl = "preview", onLoaded = {}, onFailed = {}, modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(HERO_WIDTH).fillMaxHeight(HERO_HEIGHT))
-    }
 }

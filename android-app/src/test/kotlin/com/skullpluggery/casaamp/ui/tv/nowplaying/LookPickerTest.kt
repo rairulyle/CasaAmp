@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
@@ -9,23 +8,22 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
+import com.skullpluggery.casaamp.ui.common.FRAME_MILLIS
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.withFrames
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 
 private const val SLOP = 20f
-private const val FRAME_MILLIS = 16L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LookPickerTest {
@@ -36,15 +34,11 @@ class LookPickerTest {
     private val middle = Offset(200f, 420f)
     private val beside = Offset(390f, 420f)
 
-    private fun TestScope.picker(motion: Boolean = true): LookPickerState {
-        val clock = object : MonotonicFrameClock {
-            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
-                delay(FRAME_MILLIS)
-                return onFrame(testScheduler.currentTime * 1_000_000)
-            }
-        }
-        return LookPickerState(CoroutineScope(backgroundScope.coroutineContext + clock)).also { it.motion = motion }
-    }
+    /* The cards brought to the middle, and whether with a spring. */
+    private val turned = mutableListOf<Pair<Int, Boolean>>()
+
+    private fun TestScope.picker(motion: Boolean = true) =
+        LookPickerState(withFrames()) { card, spec -> turned += card to (spec != null) }.also { it.motion = motion }
 
     private fun TestScope.settle() = advanceTimeBy(5_000)
 
@@ -93,7 +87,7 @@ class LookPickerTest {
         assertEquals(1f, picker.shrink.value)
         settle()
         assertEquals(0f, picker.cover.value)
-        assertEquals(1f, picker.page)
+        assertEquals(1 to true, turned.last())
     }
 
     @Test
@@ -106,22 +100,19 @@ class LookPickerTest {
         picker.close(live = 0)
         settle()
         assertFalse(picker.engaged)
-        assertEquals(0f, picker.page)
+        assertEquals(listOf(0 to false, 1 to true, 0 to true), turned)
         assertEquals(emptySet(), settings.keys)
     }
 
     @Test
-    fun aDragLetGoWithinOneFrameStillCountsInFull() = runTest {
+    fun onceItClosesNoCardComesForward() = runTest {
         val picker = picker()
-        picker.open(live = 1)
+        picker.open(live = 0)
         settle()
-        picker.bringForward(0)
-        advanceTimeBy(FRAME_MILLIS * 60)
-        picker.bringForward(0)
-        repeat(6) { picker.drag(byCards = -0.1f, last = 1) }
-        picker.letGo(flick = 0f, last = 1)
+        picker.close(live = 0)
+        picker.bringForward(1)
         settle()
-        assertEquals(1f, picker.page)
+        assertEquals(0 to true, turned.last())
     }
 
     @Test
@@ -130,7 +121,7 @@ class LookPickerTest {
         picker.open(live = 1)
         advanceTimeBy(FRAME_MILLIS * 4)
         assertEquals(1f, picker.shrink.value)
-        assertEquals(1f, picker.page)
+        assertEquals(listOf(1 to false), turned)
         picker.close(live = 1)
         advanceTimeBy(1)
         assertFalse(picker.engaged)
@@ -153,14 +144,6 @@ class LookPickerTest {
     }
 
     @Test
-    fun aFlickMovesOnAndNeverPastTheEnds() {
-        assertEquals(0, restingPage(page = 0.3f, flick = 0f, last = 1))
-        assertEquals(1, restingPage(page = 0.3f, flick = 1f, last = 1))
-        assertEquals(1, restingPage(page = 1.2f, flick = 3f, last = 1))
-        assertEquals(0, restingPage(page = -0.2f, flick = -3f, last = 1))
-    }
-
-    @Test
     fun aFingerThatStaysPutHolds() = assertTrue(staysHeld(pressed = true, taken = false, fingers = 1, moved = SLOP, slop = SLOP))
 
     @Test
@@ -176,22 +159,6 @@ class LookPickerTest {
         assertTrue(picksLooks(hasTrack = true, panelOpen = false))
         assertFalse(picksLooks(hasTrack = false, panelOpen = false))
         assertFalse(picksLooks(hasTrack = true, panelOpen = true))
-    }
-
-    @Test
-    fun aRemoteStepsFromCardToCardAndNeverPastTheEnds() = runTest {
-        val picker = picker()
-        picker.open(live = 0)
-        settle()
-        picker.step(by = -1, last = 1)
-        settle()
-        assertEquals(0f, picker.page)
-        picker.step(by = 1, last = 1)
-        settle()
-        assertEquals(1, picker.nearest(last = 1))
-        picker.step(by = 1, last = 1)
-        settle()
-        assertEquals(1f, picker.page)
     }
 
     @Test

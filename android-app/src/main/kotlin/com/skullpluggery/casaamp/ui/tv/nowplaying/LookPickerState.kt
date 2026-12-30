@@ -4,10 +4,10 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerStudioState.kt (the order of the steps: cards built
  * before the player shrinks, the chosen look built behind its card before it grows; the spring, the frame counts and the
  * cards' size and place) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (CardGeometry, the resistance past the
- * ends, the flick, and a card at the side coming to the middle before it can be chosen), licensed under the GNU General
- * Public License, version 3. Changed for CasaAmp, 2026: one row of looks, no editor, lock screen or variants; a tap outside
- * closes; without motion every step is at once.
+ * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (CardGeometry, and a card at the side
+ * coming to the middle before it can be chosen), licensed under the GNU General Public License, version 3. Changed for
+ * CasaAmp, 2026: one row of looks, turned by the platform's pager, no editor, lock screen or variants; a tap outside closes;
+ * without motion every step is at once.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
@@ -15,18 +15,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
+import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -44,10 +43,6 @@ private const val CARD_MIDDLE_SHORT = 0.485f
 private const val FRAMES_TO_BUILD_CARDS = 2
 private const val FRAMES_TO_BUILD_CHOICE = 3
 private const val COVER_FADE_MILLIS = 280
-private const val PAST_THE_END = 0.3f
-private const val FLICK_REACH = 0.3f
-private const val FASTEST_FLICK = 3f
-private val moves = spring<Float>(dampingRatio = 0.88f, stiffness = 210f)
 
 /* Where the cards stand while the player has shrunk by `shrink`: 0 is the whole window, 1 a card. `page` is the card in
    the middle, with fractions between two. */
@@ -83,23 +78,13 @@ internal sealed interface CardTap {
     data object Close : CardTap
 }
 
-/* `flick` is in cards a second. */
-internal fun restingPage(page: Float, flick: Float, last: Int): Int =
-    (page + flick.coerceIn(-FASTEST_FLICK, FASTEST_FLICK) * FLICK_REACH).roundToInt().coerceIn(0, last)
-
 /* `shrink` turns the player into a card. `cover` is how much of the chosen look's card still hides the player, which
-   builds that look behind it before it grows. */
+   builds that look behind it before it grows. `turnTo` brings a card to the middle, at once without a spring. */
 @Stable
-internal class LookPickerState(private val scope: CoroutineScope) {
+internal class LookPickerState(private val scope: CoroutineScope, private val turnTo: suspend (card: Int, spec: AnimationSpec<Float>?) -> Unit) {
     val shrink = Animatable(0f)
     val cover = Animatable(0f)
     var motion = true
-
-    /* Written at once by a drag: an animation's own snap waits its turn, and drags that come faster than frames are lost. */
-    var page by mutableFloatStateOf(0f)
-        private set
-    private var glide by mutableStateOf<Job?>(null)
-    val gliding: Boolean get() = glide != null
 
     /* Whether cards can be chosen; `engaged` lasts until the player has grown back. */
     var isOpen by mutableStateOf(false)
@@ -112,8 +97,8 @@ internal class LookPickerState(private val scope: CoroutineScope) {
         if (engaged) return
         engaged = true
         isOpen = true
-        page = live.toFloat()
         job = scope.launch {
+            turnTo(live, null)
             repeat(FRAMES_TO_BUILD_CARDS) { withFrameNanos { } }
             shrink.move(1f)
         }
@@ -131,56 +116,25 @@ internal class LookPickerState(private val scope: CoroutineScope) {
         if (!isOpen) return
         isOpen = false
         job?.cancel()
-        glideTo(card)
+        val turning = bring(card)
         job = scope.launch {
             prepare()
             coroutineScope {
                 launch { shrink.move(0f) }
                 launch { cover.move(0f, tween(COVER_FADE_MILLIS, easing = LinearOutSlowInEasing)) }
             }
-            glide?.join()
+            turning.join()
             engaged = false
         }
     }
 
-    fun drag(byCards: Float, last: Int) {
-        if (!isOpen) return
-        stopGliding()
-        val pastTheEnd = page < 0f || page > last
-        page -= byCards * if (pastTheEnd) PAST_THE_END else 1f
-    }
-
-    fun letGo(flick: Float, last: Int) {
-        if (isOpen) glideTo(restingPage(page, flick, last), flick)
-    }
-
     fun bringForward(card: Int) {
-        if (isOpen) glideTo(card)
+        if (isOpen) bring(card)
     }
 
-    /* The card in the middle, or the one on its way there. */
-    fun nearest(last: Int): Int = page.roundToInt().coerceIn(0, last)
+    private fun bring(card: Int): Job = scope.launch { turnTo(card, CasaMotion.cardsMove.takeIf { motion }) }
 
-    fun step(by: Int, last: Int) = bringForward((nearest(last) + by).coerceIn(0, last))
-
-    private fun glideTo(card: Int, speed: Float = 0f) {
-        stopGliding()
-        if (!motion) {
-            page = card.toFloat()
-            return
-        }
-        glide = scope.launch {
-            animate(page, card.toFloat(), speed, moves) { at, _ -> page = at }
-            glide = null
-        }
-    }
-
-    private fun stopGliding() {
-        glide?.cancel()
-        glide = null
-    }
-
-    private suspend fun Animatable<Float, AnimationVector1D>.move(to: Float, spec: AnimationSpec<Float> = moves) {
+    private suspend fun Animatable<Float, AnimationVector1D>.move(to: Float, spec: AnimationSpec<Float> = CasaMotion.cardsMove) {
         if (motion) animateTo(to, spec) else snapTo(to)
     }
 }

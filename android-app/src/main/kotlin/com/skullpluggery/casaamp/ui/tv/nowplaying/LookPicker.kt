@@ -12,28 +12,36 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +81,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -135,7 +144,12 @@ fun LookPicker(
 ) {
     val layout = LocalWindowLayout.current
     val scope = rememberCoroutineScope()
-    val picker = remember { LookPickerState(scope) }
+    val cards = rememberPagerState { lookCards.size }
+    val picker = remember {
+        LookPickerState(scope) { card, spec -> if (spec == null) cards.requestScrollToPage(card) else cards.animateScrollToPage(card, animationSpec = spec) }
+    }
+    /* Pulled past the first or the last, the cards give as any list does. The pager that is pulled is over them, and empty. */
+    val pastTheEnds = rememberOverscrollEffect()
     val motion = LocalEffects.current.motion
     SideEffect { picker.motion = motion }
     val haptics = LocalHapticFeedback.current
@@ -164,10 +178,10 @@ fun LookPicker(
             if (!picker.engaged || event.key == Key.Back) return@onPreviewKeyEvent false
             val down = event.type == KeyEventType.KeyDown
             when (pickerKeyOf(event.key)) {
-                PickerKey.Left -> if (down) picker.step(by = -1, lookCards.lastIndex)
-                PickerKey.Right -> if (down) picker.step(by = 1, lookCards.lastIndex)
+                PickerKey.Left -> if (down) picker.step(by = -1, cards)
+                PickerKey.Right -> if (down) picker.step(by = 1, cards)
                 /* The rest of the hold that opened the cards chooses none of them. */
-                PickerKey.Choose -> if (if (down) presses.down(event.nativeKeyEvent.repeatCount) != null else presses.up() != null) choose(picker.nearest(lookCards.lastIndex))
+                PickerKey.Choose -> if (if (down) presses.down(event.nativeKeyEvent.repeatCount) != null else presses.up() != null) choose(cards.targetPage)
                 null -> Unit
             }
             true
@@ -176,42 +190,52 @@ fun LookPicker(
         if (picker.engaged) {
             Box(modifier = Modifier.fillMaxSize().drawBehind { drawRect(colors.scrim.copy(alpha = 1f), alpha = DIMMED_AROUND_CARDS * picker.shrink.value.coerceIn(0f, 1f)) })
         }
-        Box(modifier = if (picker.engaged) Modifier.fillMaxSize().clearAndSetSemantics { }.card(picker, live, layout) { 1f } else Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalPlayerLayers provides layers) {
-                player(PlayerShown(look, still = false, picking = picker.isOpen, onHold = onHold.takeIf { offered }))
+        Box(modifier = if (picker.engaged) Modifier.fillMaxSize().overscroll(pastTheEnds) else Modifier.fillMaxSize()) {
+            Box(modifier = if (picker.engaged) Modifier.fillMaxSize().clearAndSetSemantics { }.card(picker, cards, live, layout) { 1f } else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalPlayerLayers provides layers) {
+                    player(PlayerShown(look, still = false, picking = picker.isOpen, onHold = onHold.takeIf { offered }))
+                }
             }
-        }
-        if (picker.engaged) {
-            CompositionLocalProvider(LocalEffects provides Effects(motion = false), LocalStillPlayer provides true) {
-                lookCards.forEachIndexed { index, card ->
-                    key(card.look) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clearAndSetSemantics { }
-                                .focusProperties { onEnter = { cancelFocusChange() } }
-                                .focusGroup()
-                                .card(picker, index, layout) { if (index == live) picker.cover.value else 1f },
-                        ) {
-                            player(PlayerShown(card.look, still = true, picking = true, onHold = null))
+            if (picker.engaged) {
+                CompositionLocalProvider(LocalEffects provides Effects(motion = false), LocalStillPlayer provides true) {
+                    lookCards.forEachIndexed { index, card ->
+                        key(card.look) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clearAndSetSemantics { }
+                                    .focusProperties { onEnter = { cancelFocusChange() } }
+                                    .focusGroup()
+                                    .card(picker, cards, index, layout) { if (index == live) picker.cover.value else 1f },
+                            ) {
+                                player(PlayerShown(card.look, still = true, picking = true, onHold = null))
+                            }
                         }
                     }
                 }
             }
-            Choices(picker, layers, live, layout, choose)
         }
+        if (picker.engaged) Choices(picker, cards, pastTheEnds, layers, live, layout, choose)
         if (offered && !picker.engaged && layers.top == PlayerLayer.Sheet) HoldHint(hintDue, layout, onHinted)
     }
 }
 
 /* What takes every touch while the picker is up, and the name of the look in the middle, which also chooses it. */
 @Composable
-private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live: Int, layout: WindowLayout, choose: (Int) -> Unit) {
+private fun BoxScope.Choices(
+    picker: LookPickerState,
+    cards: PagerState,
+    pastTheEnds: OverscrollEffect?,
+    layers: PlayerLayers,
+    live: Int,
+    layout: WindowLayout,
+    choose: (Int) -> Unit,
+) {
     val density = LocalDensity.current
     val window = with(density) { Size(layout.width.toPx(), layout.height.toPx()) }
     val resting = remember(window, density) { density.places(shrink = 1f, window, layout) }
-    val last = lookCards.lastIndex
-    val middle by remember(picker) { derivedStateOf { picker.nearest(last) } }
+    val middle = cards.currentPage
+    val card = layout.width * resting.scale
     val named = remember { FocusRequester() }
     KeepsFocus(focused = false, elsewhere = !picker.isOpen, target = named)
     val onTap by rememberUpdatedState { tap: CardTap ->
@@ -221,18 +245,20 @@ private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live
             CardTap.Close -> picker.close(live)
         }
     }
-    Box(
+    /* Its pages are as wide and as far apart as the cards, and hold nothing: a card is the whole player, drawn under it. */
+    HorizontalPager(
+        state = cards,
+        contentPadding = PaddingValues(horizontal = (layout.width - card) / 2),
+        pageSize = PageSize.Fixed(card),
+        pageSpacing = cardGap,
+        userScrollEnabled = picker.isOpen,
+        overscrollEffect = pastTheEnds?.withoutVisualEffect(),
+        flingBehavior = PagerDefaults.flingBehavior(cards, snapAnimationSpec = if (picker.motion) CasaMotion.cardsMove else snap()),
         modifier = Modifier
             .fillMaxSize()
-            .draggable(
-                state = rememberDraggableState { by -> picker.drag(by / resting.stride, last) },
-                orientation = Orientation.Horizontal,
-                startDragImmediately = picker.gliding,
-                onDragStopped = { speed -> picker.letGo(-speed / resting.stride, last) },
-            )
             .pulledClosed(PlayerLayer.Picker, layers)
-            .pointerInput(resting) { detectTapGestures { at -> onTap(resting.tapped(at, picker.page, lookCards.size)) } },
-    )
+            .pointerInput(resting) { detectTapGestures { at -> onTap(resting.tapped(at, cards.middle, lookCards.size)) } },
+    ) { Spacer(modifier = Modifier.fillMaxSize()) }
     CasaPill(
         text = stringResource(lookCards[middle].title),
         onClick = { choose(middle) },
@@ -290,20 +316,26 @@ private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -
 private fun Density.places(shrink: Float, window: Size, layout: WindowLayout) =
     CardPlaces(shrink, window, gap = cardGap.toPx(), short = layout.height < shortBelow)
 
+/* The card in the middle, with fractions between two. */
+private val PagerState.middle: Float get() = currentPage + currentPageOffsetFraction
+
+/* From the card that is there or on its way, so that two quick presses are two cards. */
+private fun LookPickerState.step(by: Int, cards: PagerState) = bringForward((cards.targetPage + by).coerceIn(0, lookCards.lastIndex))
+
 /* The whole window drawn as the card at `index`. */
 @Composable
-private fun Modifier.card(picker: LookPickerState, index: Int, layout: WindowLayout, strength: () -> Float): Modifier {
+private fun Modifier.card(picker: LookPickerState, cards: PagerState, index: Int, layout: WindowLayout, strength: () -> Float): Modifier {
     val colors = CasaTheme.colors
     return graphicsLayer {
         val places = places(picker.shrink.value, size, layout)
-        if (!places.shows(index, picker.page)) {
+        if (!places.shows(index, cards.middle)) {
             alpha = 0f
             return@graphicsLayer
         }
         alpha = strength()
         scaleX = places.scale
         scaleY = places.scale
-        translationX = places.across(index, picker.page)
+        translationX = places.across(index, cards.middle)
         translationY = places.down
         shape = RoundedCornerShape(cardCorner.toPx() * picker.shrink.value.coerceIn(0f, 1f) / places.scale)
         clip = true

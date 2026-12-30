@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
@@ -63,6 +66,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val formMaxWidth = 560.dp
 private val otherDeviceGap = 48.dp
+private val markSize = 20.dp
 
 @StringRes
 internal fun SignInError.message(canChooseCertificate: Boolean): Int? = when (this) {
@@ -206,7 +210,7 @@ fun ConnectScreen(
 }
 
 @Composable
-internal fun FormButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = CasaSurface(
+internal fun FormButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, mark: ImageVector? = null) = CasaSurface(
     onClick = onClick,
     modifier = modifier,
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
@@ -214,7 +218,14 @@ internal fun FormButton(text: String, onClick: () -> Unit, modifier: Modifier = 
     border = CasaFocus.border(CasaTheme.shapes.pill),
     scale = CasaFocus.scale,
 ) {
-    Text(text = text, style = CasaType.body, modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control))
+    Row(
+        modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        mark?.let { Icon(imageVector = it, contentDescription = null, modifier = Modifier.size(markSize)) }
+        Text(text = text, style = CasaType.body)
+    }
 }
 
 /* On a touched device it scrolls, so that the keyboard hides no field. */

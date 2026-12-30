@@ -18,7 +18,10 @@ private const val BUILTIN = "builtin"
 private const val MAX_METHOD_NAME_LENGTH = 40
 
 /** A way to sign in that happens in a browser, such as Home Assistant. */
-data class BrowserMethod(val id: String, val name: String)
+data class BrowserMethod(val id: String, val name: String) {
+    /* The server keeps this id for it; the id of any other method is that of an instance. */
+    val isHomeAssistant: Boolean get() = id == HOME_ASSISTANT
+}
 
 /** What a server lets someone sign in with. Until it has said so, that is a username and a password. */
 data class SignInOffer(

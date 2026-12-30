@@ -29,6 +29,19 @@ Adapted code
     (same repository and commit as above, Apache License 2.0): the version
     thresholds 2.10.7, 2.10.14, 2.11.0b4 and 2.11.0b12 and the cases they select.
 
+This product includes a drawing from the Home Assistant frontend:
+
+Home Assistant logomark
+  Source: https://github.com/home-assistant/frontend
+    (src/resources/home-assistant-logo-svg.ts)
+  Commit: aa0419e7839590f5638b57e01093f5377c0b69c3
+  Licence: Apache License 2.0
+  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/BrandIcons.kt
+    the path, written with the flags of its arcs set apart.
+  The Home Assistant name and logo are trademarks of the Open Home Foundation.
+  They are used here only to name the service that people sign in with. CasaAmp
+  is not affiliated with or endorsed by Home Assistant or the foundation.
+
 This product includes code adapted from Mochy Music, by realidkroo:
 
 Mochy Music

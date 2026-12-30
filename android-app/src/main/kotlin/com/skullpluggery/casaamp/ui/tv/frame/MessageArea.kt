@@ -55,16 +55,16 @@ internal enum class PillOver { PAGE, PLAYER, LYRICS }
 internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp)
 
 /*
- * Where the pills lie, so that they cover no text and no control: in the margin over everything where that holds one, as on
- * a television. Else at the bottom of a page, on what scrolls there, above the bar whose height is `bottomBar`; in now playing,
- * where controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
+ * Where the pills lie, so that they cover no text and no control: over a page in the margin above everything where that holds
+ * one, as on a television, else at its bottom, on what scrolls there, above the bar whose height is `bottomBar`; in now playing,
+ * whose handle stands in that margin and whose controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
  * have faded out there. They keep to one side of a fold and of a panel, and over a panel that fills the window to its bottom.
  */
 internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, panelOpen: Boolean): PillPlace {
     val edges = layout.edges
     val margin = layout.marginAbove
     val height = pillHeight(layout)
-    if (height <= margin) return PillPlace(atTop = true, away = layout.insets.top + (margin - height) / 2, start = edges.start, end = edges.end)
+    if (over == PillOver.PAGE && height <= margin) return PillPlace(atTop = true, away = layout.insets.top + (margin - height) / 2, start = edges.start, end = edges.end)
     if (panelOpen && layout.compact) return PillPlace(atTop = false, away = edges.bottom, start = edges.start, end = edges.end)
     val room = when {
         layout.book != null -> layout.book.start
@@ -76,7 +76,7 @@ internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, pane
     return when {
         over == PillOver.PAGE -> PillPlace(atTop = false, away = maxOf(bottomBar, edges.bottom), start = edges.start, end = end)
         over == PillOver.LYRICS && !layout.lyricsBeside -> PillPlace(atTop = true, away = lyricsHeaderBottom(layout), start = edges.start, end = end)
-        else -> PillPlace(atTop = true, away = layout.insets.top + handleRoom, start = edges.start, end = end)
+        else -> PillPlace(atTop = true, away = layout.handleTop + handleRoom, start = edges.start, end = end)
     }
 }
 

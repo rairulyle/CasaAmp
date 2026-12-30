@@ -189,7 +189,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.transform
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
-import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingRequests
+import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
@@ -487,11 +487,12 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         if (top == Destination.Accounts) accounts.closed()
         openFromNowPlaying(Destination.Search)
     }
-    val nowPlayingRequests = koinInject<NowPlayingRequests>()
-    LaunchedEffect(nowPlayingRequests.pending) {
-        if (!nowPlayingRequests.pending) return@LaunchedEffect
-        nowPlayingRequests.pending = false
+    val pageRequests = koinInject<PageRequests>()
+    LaunchedEffect(pageRequests.pending) {
+        val page = pageRequests.pending ?: return@LaunchedEffect
+        pageRequests.pending = null
         if (top == Destination.Accounts) accounts.closed()
+        if (page != Destination.NowPlaying) return@LaunchedEffect openFromNowPlaying(page)
         leavePanel()
         openNowPlaying()
     }

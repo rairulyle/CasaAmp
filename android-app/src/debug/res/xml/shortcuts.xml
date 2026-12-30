@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shortcut names the app it opens, so the dev builds have a copy of this file with their own name. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/nav_search">
+        <intent
+            android:action="android.intent.action.SEARCH"
+            android:targetClass="com.skullpluggery.casaamp.MainActivity"
+            android:targetPackage="com.skullpluggery.casaamp.dev" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="library"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_library"
+        android:shortcutShortLabel="@string/nav_library">
+        <intent
+            android:action="com.skullpluggery.casaamp.OPEN_LIBRARY"
+            android:targetClass="com.skullpluggery.casaamp.MainActivity"
+            android:targetPackage="com.skullpluggery.casaamp.dev" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="now_playing"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_now_playing"
+        android:shortcutShortLabel="@string/queue_now_playing">
+        <intent
+            android:action="com.skullpluggery.casaamp.OPEN_NOW_PLAYING"
+            android:targetClass="com.skullpluggery.casaamp.MainActivity"
+            android:targetPackage="com.skullpluggery.casaamp.dev" />
+    </shortcut>
+</shortcuts>

@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.times
 import com.materialkolor.hct.Hct
 import com.skullpluggery.casaamp.core.theme.Themes
 import kotlin.test.Test
@@ -21,6 +23,15 @@ class QualityBadgeTest {
 
     private fun CasaColors.textFills(): List<Color> =
         listOf(background, surface, surfaceFocused, fill.compositeOver(surface), fillFocused.compositeOver(surface), tonalTop, shade)
+
+    @Test
+    fun theBadgeAfterTextIsNoHigherThanItsLettersAtAnySizeOfTheFont() {
+        listOf(0.85f, 1f, 1.3f, 2f).flatMap { scale -> listOf(CasaType.caption, CasaType.body).map { it to it.fontSize.value.dp * scale } }.forEach { (style, size) ->
+            val height = inlineBadgeHeight(size)
+            assertTrue(height <= size * 0.72f && height >= size * 0.5f, "$height in $size of $style")
+        }
+        assertTrue(contrast(QualityBadgeColors.goldText, QualityBadgeColors.silverEdge) >= 7f)
+    }
 
     @Test
     fun theGoldBadgesLetteringReadsOnItsFill() {

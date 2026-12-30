@@ -77,6 +77,10 @@ fun itemKindOf(item: MediaItem): Int? = when (item.mediaType) {
     MediaType.FOLDER, MediaType.UNKNOWN -> null
 }
 
+/* The same for a card, which also calls an album of an unknown kind one. */
+@StringRes
+internal fun cardKindOf(item: MediaItem): Int? = itemKindOf(item) ?: R.string.item_kind_album.takeIf { item.mediaType == MediaType.ALBUM }
+
 fun releaseCardLine(release: MediaItem, name: (Int) -> String): String =
     listOfNotNull(foldedTypeOf(release.albumType)?.let(name), release.year?.toString()).joinToString(DETAIL_SEPARATOR)
 

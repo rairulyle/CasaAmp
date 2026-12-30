@@ -108,6 +108,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.creditedOf
 import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
@@ -238,7 +239,7 @@ private fun shown(page: HeroPage, silentHere: Boolean, actions: HomeHeroActions)
     is HeroPage.Suggestion -> Shown(
         label = page.shelf,
         title = page.item.name,
-        byline = detailsLine(heroDetails(page.item)),
+        byline = detailsLine(heroDetails(creditedOf(page.item))),
         playing = false,
         starting = page.showsStarting,
         onOpen = { actions.open(page.item) },

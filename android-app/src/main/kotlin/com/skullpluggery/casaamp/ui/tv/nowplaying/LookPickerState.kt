@@ -6,7 +6,7 @@
  * cards' size and place) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (CardGeometry, the resistance past the
  * ends, the flick, and a card at the side coming to the middle before it can be chosen), licensed under the GNU General
- * Public License, version 3. Changed for CasaAmp: one row of looks, no editor, lock screen or variants; a tap outside
+ * Public License, version 3. Changed for CasaAmp, 2026: one row of looks, no editor, lock screen or variants; a tap outside
  * closes; without motion every step is at once.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying

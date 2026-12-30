@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, file CarApp.kt (what the screens of one run share, how the player opens and how deep the screens go),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: it plays through CasaAmp's core, tells of what goes wrong there, and
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: it plays through CasaAmp's core, tells of what goes wrong there, and
  * plays a page as a whole where there is no room left to open it.
  */
 package com.skullpluggery.casaamp.car

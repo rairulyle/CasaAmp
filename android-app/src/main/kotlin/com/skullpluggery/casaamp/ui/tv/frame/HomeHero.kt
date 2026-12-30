@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/component/HeroCarousel.kt
- * (heroLabelSwap: how the words change), licensed under the GNU General Public License, version 3. Changed for CasaAmp:
+ * (heroLabelSwap: how the words change), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026:
  * used for the title and the artist together, and not with reduced effects.
  */
 package com.skullpluggery.casaamp.ui.tv.frame

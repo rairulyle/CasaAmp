@@ -3,7 +3,7 @@
  * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (DiscNamePlate: spaced capitals between
  * the label and the rim, repeated all the way round with dots between them and turning with the record), licensed under
- * the GNU General Public License, version 3. Changed for CasaAmp: each name is laid along the ring as a whole instead
+ * the GNU General Public License, version 3. Changed for CasaAmp, 2026: each name is laid along the ring as a whole instead
  * of letter by letter, so scripts whose letters join or combine keep their shape; long names are shortened; and the
  * ring is baked into an image off the main thread.
  */

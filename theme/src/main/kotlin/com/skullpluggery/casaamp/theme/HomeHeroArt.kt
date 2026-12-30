@@ -5,7 +5,7 @@
  * at the top and the bottom; and the duration and easing a card changes with) and file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/component/PageWipe.kt (the feathered wipe from the right, the ease
  * across its feather and the drift of the pictures), licensed under the GNU General Public License,
- * version 3. Changed for CasaAmp: the softness and the dim are baked into the picture once per track, the wipe's edge is
+ * version 3. Changed for CasaAmp, 2026: the softness and the dim are baked into the picture once per track, the wipe's edge is
  * straight, the picture fades into CasaAmp's backdrop instead of black, and the shade under the text starts where the
  * text does.
  */

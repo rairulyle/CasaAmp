@@ -4,7 +4,7 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerBottomCardStack.kt (the card at the bottom of the player and
  * the upward drag that opens its page) and app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MiniLyricsTicker.kt (the
  * card's line: its size, how one line rolls out for the next and how a long one slides as it is sung), licensed under
- * the GNU General Public License, version 3. Changed for CasaAmp: one card instead of a deck of two, a line sung
+ * the GNU General Public License, version 3. Changed for CasaAmp, 2026: one card instead of a deck of two, a line sung
  * whole, the listener's own lyrics timing, the palette's color, and unsynced lyrics named as such.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying

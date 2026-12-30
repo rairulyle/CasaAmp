@@ -3,7 +3,7 @@
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, files under app/src/main/kotlin/com/mochyy/mochymusic/ui/player:
  * TurntableControls.kt (how far a button's glyph goes in under a press, and its spring) and
  * PlayerExpandMenuOverlay.kt (the springs, the size at the start and the steps of the list behind the chevron), licensed
- * under the GNU General Public License, version 3. Changed for CasaAmp: the values alone, on its own parts.
+ * under the GNU General Public License, version 3. Changed for CasaAmp, 2026: the values alone, on its own parts.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

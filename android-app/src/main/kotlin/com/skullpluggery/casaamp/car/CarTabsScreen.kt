@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files screens/CarTabsScreen.kt and screens/CarTab.kt (tabs that load up front and take newer lists only when the driver comes to them),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: the tabs and their lists are those of CasaAmp's core, the library
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: the tabs and their lists are those of CasaAmp's core, the library
  * starts with the search, and without an account the screen says so.
  */
 package com.skullpluggery.casaamp.car

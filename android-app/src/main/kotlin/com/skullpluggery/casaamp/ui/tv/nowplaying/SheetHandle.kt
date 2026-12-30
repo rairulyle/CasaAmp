@@ -2,7 +2,7 @@
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerHandle.kt (the
  * handle: its size, place and opacity, and that a tap closes), licensed under the GNU General Public License, version 3.
- * Changed for CasaAmp: it neither bends nor fades, and stands on a dark rim instead of turning black over light artwork.
+ * Changed for CasaAmp, 2026: it neither bends nor fades, and stands on a dark rim instead of turning black over light artwork.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

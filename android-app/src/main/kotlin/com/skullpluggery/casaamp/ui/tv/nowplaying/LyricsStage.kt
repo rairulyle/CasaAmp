@@ -4,7 +4,7 @@
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerPageTransition.kt (the springs, when a released drag opens or
  * closes, the card's outline growing into the screen, the rows that rise as it does and the line that flies between the
  * card and its page) and app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerBottomCardStack.kt (the card's
- * corner, fill and outline), licensed under the GNU General Public License, version 3. Changed for CasaAmp: one page
+ * corner, fill and outline), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: one page
  * instead of two that switch, the palette's color instead of white, places kept relative to the screen, no motion with
  * "reduce effects", and a page that is open again after the window changes.
  */

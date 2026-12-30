@@ -7,7 +7,7 @@
  * current one, their scale, opacity and blur), app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt (the
  * header cover's size and place) and
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/flagship/FlagshipLandscape.kt (the cover and controls beside the
- * lyrics in a wide window), licensed under the GNU General Public License, version 3. Changed for CasaAmp: lines are not
+ * lyrics in a wide window), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: lines are not
  * lit word by word, every line reads in full while someone looks around, the next line keeps CasaAmp's contrast, the
  * listener's own timing has its control here, and a fold parts the lyrics from the controls.
  */

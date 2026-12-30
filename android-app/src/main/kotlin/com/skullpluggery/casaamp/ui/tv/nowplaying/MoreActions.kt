@@ -3,7 +3,7 @@
  * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file
  * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerExpandMenuOverlay.kt (a column of named round buttons that
  * rises from the chevron one after the other over the dimmed player, on the side of the screen the chevron is on),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: written anew, with its own actions,
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: written anew, with its own actions,
  * placed wherever the window has room for it, and worked by keys as well.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying

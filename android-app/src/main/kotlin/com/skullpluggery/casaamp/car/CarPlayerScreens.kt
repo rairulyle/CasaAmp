@@ -1,7 +1,7 @@
 /*
  * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
  * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files screens/CarNowPlayingScreen.kt and screens/CarLyricsScreen.kt (the way into the lyrics from the car's player, and the words as a list whose sung line has a mark and that a press moves the song to),
- * licensed under the GNU General Public License, version 3. Changed for CasaAmp: the words, their timing and which
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: the words, their timing and which
  * line is sung come from CasaAmp's core, and the line on the player is off until it is chosen.
  */
 package com.skullpluggery.casaamp.car

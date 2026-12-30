@@ -207,13 +207,13 @@ fun WithLyrics(
     val offered = lyrics.offeredFor(track)
     val choice = rememberLyricsChoice(startsOpen)
     val stage = rememberLyricsStage(open = offered && choice.open)
-    val carded = offered && layout.holdsLyricsCard
+    val carded = offered && layout.holdsLyricsCard(look)
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     LaunchedEffect(offered) {
         if (!offered) stage.hide() else if (choice.open && !stage.open) stage.show()
         snapshotFlow { stage.open }.drop(1).collect { choice.moved(it, offered) }
     }
-    val playersLayout = layout.keepingCardRoom(canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on)
+    val playersLayout = layout.keepingCardRoom(look, canHaveLyrics = track?.canHaveLyrics == true, lyricsOn = lyrics.on)
     WithTravelingCover(stage, look, playersLayout, track?.artUrl(ArtSize.S1024)) {
         if (carded) PageSurface(stage, look, track?.artUrl(ArtSize.S1024))
         CompositionLocalProvider(

@@ -78,6 +78,14 @@ class TurntableGeometryTest {
     }
 
     @Test
+    fun overTextThePlinthGoesOnToItAndIsGoneThere() {
+        assertEquals(fadeAbove, fadeTo(0f))
+        assertEquals(1.5f, fadeTo(1.5f).endInclusive)
+        assertEquals(fadeAbove.endInclusive, fadeTo(1.5f).start, "the whole platter is seen where there is room")
+        assertTrue(fadeTo(1.2f).start in fadeAbove)
+    }
+
+    @Test
     fun theRecordSitsOnThePlatterInsideItsRim() {
         assertTrue(RECORD_RADIUS < PLATTER_RADIUS)
         assertTrue(SPINDLE_RADIUS < RECORD_RADIUS * 0.1f)

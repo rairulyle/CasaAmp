@@ -30,22 +30,18 @@ class PlayerButtonsTest {
         listOf(phone, sideways, unfolded, low).forEach { assertEquals(PrimaryPlace.Row, primaryPlace(NowPlayingLook.COVER, track, it), "$it") }
     }
 
-    @Test fun theVinylLookStacksPillsWhereTheyFit() {
+    @Test fun theVinylLookStacksPillsWhereTheyFitUnderAWholeArm() {
         listOf(high, high.withLyricsCard()).forEach { assertEquals(PrimaryPlace.Stack, vinyl(it), "$it") }
         listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "$it") }
-        listOf(narrow, narrow.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "the same with the card and without") }
-        assertEquals(PrimaryPlace.StackBeside, vinyl(unfolded))
+        listOf(narrow, narrow.withLyricsCard(), unfolded).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it), "$it") }
         assertEquals(PrimaryPlace.StackBeside, vinyl(touched(823.dp, 707.dp).copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))))
-        assertEquals(PrimaryPlace.Row, vinyl(phone.copy(fontScale = 2f)), "the names would be cut after a few letters")
+        assertEquals(PrimaryPlace.PillRow, vinyl(phone.copy(fontScale = 2f)), "the names would be cut after a few letters")
         listOf(sideways.withLyricsCard(), low).forEach { assertEquals(PrimaryPlace.Row, vinyl(it), "too low for the pills over the bar") }
     }
 
-    @Test fun aStackAboveTheTitleStandsClearOfTheTurntable() = listOf(high, high.withLyricsCard()).forEach { layout ->
-        assertTrue(layout.vinylHeight <= layout.edges.top + layout.roomAboveTitle - stackGap - stackHeight(MOST_PILLS) - stackGap + 0.5.dp, "$layout")
-    }
-
     @Test fun theSkipsOfSpokenItemsStandInARow() {
-        listOf(phone, sideways, unfolded).forEach { assertEquals(PrimaryPlace.Row, vinyl(it, spoken), "$it") }
+        listOf(phone, unfolded).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it, spoken), "$it") }
+        assertEquals(PrimaryPlace.Row, vinyl(sideways, spoken))
     }
 
     @Test fun aRowKeepsEveryButtonLargeEnoughAndInside() {

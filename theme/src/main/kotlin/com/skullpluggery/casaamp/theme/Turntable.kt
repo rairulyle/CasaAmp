@@ -70,7 +70,15 @@ internal const val PLINTH_RIGHT = 8f / 9f
 /* Towards the text the plinth, and what of the platter and the record is there, go over into the backdrop: between these,
    from the turntable's left and from its top. */
 internal val fadeBeside = PLINTH_RIGHT - 0.1f..PLINTH_RIGHT + 0.07f
-internal val fadeAbove = 0.86f..1.12f
+internal val fadeAbove = 0.86f..PLATTER_ENDS
+private const val PLATTER_ENDS = 1.12f
+
+/* Over the text the plinth goes on for as long as there is room, and is gone where the text begins, at `text`. */
+internal fun fadeTo(text: Float): ClosedFloatingPointRange<Float> {
+    val length = fadeAbove.endInclusive - fadeAbove.start
+    val end = maxOf(text, fadeAbove.endInclusive)
+    return (end - length).coerceIn(fadeAbove.start, fadeAbove.endInclusive)..end
+}
 private const val FADE_STOPS = 16
 
 /* How much of the plinth is drawn past the window's edges, for a turntable that is drawn smaller on its way to its size. */
@@ -96,9 +104,9 @@ internal class TurntableLook(colors: CasaColors) {
 }
 
 /* How the turntable fills a section, one with the text under it or at its end. What the arm stays clear of at the section's
-   edges is `top` to `bottom`. */
+   edges is `top` to `bottom`. Text that stands on the section itself begins at `text`. */
 @Immutable
-data class TurntableFit(val textBelow: Boolean, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
+data class TurntableFit(val textBelow: Boolean, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp, val text: Dp = 0.dp)
 
 /* Where the turntable stands in its section, in the section's pixels. */
 class TurntablePlace internal constructor(internal val corner: Offset, internal val height: Float) {
@@ -115,16 +123,22 @@ class TurntablePlace internal constructor(internal val corner: Offset, internal 
    its height for the arm. The record is larger than either and runs off, away from the arm. A section higher than that has
    the turntable at its top over the text, and in its middle beside it; in a much wider one the spindle is in the middle. */
 fun TurntableFit.placeIn(area: Size, density: Density): TurntablePlace = with(density) {
+    placeAt(minOf((area.width - end.toPx()) / PLINTH_RIGHT, area.height - top.toPx() - bottom.toPx()).coerceAtLeast(0f), area, density)
+}
+
+private fun TurntableFit.placeAt(height: Float, area: Size, density: Density): TurntablePlace = with(density) {
     val right = area.width - end.toPx()
     val room = area.height - top.toPx() - bottom.toPx()
-    val height = minOf(right / PLINTH_RIGHT, room).coerceAtLeast(0f)
     TurntablePlace(Offset(minOf(right - PLINTH_RIGHT * height, area.width / 2 - spindle.x * height), top.toPx() + if (textBelow) 0f else (room - height) / 2), height)
 }
+
+/* How far down the arm reaches, in parts of the turntable's height: what stands lower is clear of it wherever it is. */
+val ArmEnds: Float get() = armReach.bottom
 
 /* The least height in which a section of this width has the largest turntable. */
 fun TurntableFit.heightFor(width: Dp): Dp = top + bottom + (width - end) / PLINTH_RIGHT
 
-/* While the area's height changes, `drawnHeight` is the height it is drawn for on the way, in pixels. With a `drag` the arm
+/* While the room for it changes, `drawnHeight` is the turntable's own height on the way, in pixels. With a `drag` the arm
    can be taken and laid on another place in the track. The record's label is empty, without the spindle through it, while
    `labelShows` says so, for a cover on its way there, and `turned` tells how far the record has turned. */
 @Composable
@@ -147,10 +161,11 @@ fun Turntable(
     val colors = CasaTheme.colors
     val look = remember(colors) { TurntableLook(colors) }
     val spare = if (drawnHeight == null) 0f else SPARE_PAST_WINDOW
-    val surface = remember(area, place, fit, spare) { surfaceOf(area, place, fit.textBelow, spare) }
+    val fade = remember(place, fit, density) { if (fit.textBelow) fadeTo((with(density) { fit.text.toPx() } - place.corner.y) / place.height.coerceAtLeast(1f)) else fadeBeside }
+    val surface = remember(area, place, fit, fade, spare) { surfaceOf(area, place, fit.textBelow, fade, spare) }
     val region = remember(surface) { { _: Size -> surface } }
     val moved = if (drawnHeight == null) Modifier else Modifier.graphicsLayer {
-        val from = fit.placeIn(area.copy(height = drawnHeight()), density)
+        val from = fit.placeAt(drawnHeight(), area, density)
         val scale = if (place.height > 0f) from.height / place.height else 1f
         transformOrigin = TransformOrigin(0f, 0f)
         scaleX = scale
@@ -159,7 +174,7 @@ fun Turntable(
         translationY = from.corner.y - place.corner.y
     }
     Box(modifier = Modifier.at(place).then(moved)) {
-        Box(modifier = Modifier.fillMaxSize().baked(key = look, region = region) { drawTurntable(look, surface, fit.textBelow) })
+        Box(modifier = Modifier.fillMaxSize().baked(key = look to fade, region = region) { drawTurntable(look, surface, fade, fit.textBelow) })
         VinylRecord(artUrl = artUrl, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle() })
         Tonearm(arm = arm, progress = progress, look = look, drag = drag)
@@ -167,14 +182,14 @@ fun Turntable(
 }
 
 /* All that is drawn of the plinth, from the turntable's own corner: the section, and past its end as far as the fade goes. */
-private fun surfaceOf(area: Size, place: TurntablePlace, textBelow: Boolean, spare: Float): Rect {
+private fun surfaceOf(area: Size, place: TurntablePlace, textBelow: Boolean, fade: ClosedFloatingPointRange<Float>, spare: Float): Rect {
     val h = place.height
     val section = Rect(-place.corner, area)
     return Rect(
         left = section.left - spare * h,
         top = section.top - spare * h,
-        right = if (textBelow) section.right else fadeBeside.endInclusive * h,
-        bottom = if (textBelow) fadeAbove.endInclusive * h else section.bottom,
+        right = if (textBelow) section.right else fade.endInclusive * h,
+        bottom = if (textBelow) fade.endInclusive * h else section.bottom,
     )
 }
 
@@ -195,7 +210,7 @@ private fun Modifier.atCircle(centre: Offset, radius: Float) = layout { measurab
     }
 }
 
-private fun DrawScope.drawTurntable(look: TurntableLook, surface: Rect, textBelow: Boolean) {
+private fun DrawScope.drawTurntable(look: TurntableLook, surface: Rect, fade: ClosedFloatingPointRange<Float>, textBelow: Boolean) {
     val h = size.height
     val canvas = drawContext.canvas
     canvas.saveLayer(surface, Paint())
@@ -203,7 +218,6 @@ private fun DrawScope.drawTurntable(look: TurntableLook, surface: Rect, textBelo
     drawGrain(surface)
     drawPlatter(look)
     drawVinyl(spindle * h, RECORD_RADIUS * h)
-    val fade = if (textBelow) fadeAbove else fadeBeside
     val stops = Array(FADE_STOPS + 1) { i ->
         val t = i / FADE_STOPS.toFloat()
         t to Color.Black.copy(alpha = 1f - t * t * (3 - 2 * t))

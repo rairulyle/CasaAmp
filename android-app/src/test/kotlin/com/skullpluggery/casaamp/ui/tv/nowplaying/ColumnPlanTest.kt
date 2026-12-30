@@ -45,28 +45,25 @@ class ColumnPlanTest {
 
     private fun WindowLayout.at(scale: Float) = copy(fontScale = scale, textScale = SystemText(scale))
 
-    private fun WindowLayout.withCard() = if (holdsLyricsCard) withLyricsCard() else this
+    private fun WindowLayout.withCard(look: NowPlayingLook = NowPlayingLook.COVER) = if (holdsLyricsCard(look)) withLyricsCard() else this
 
     private val every = (known + split).flatMap { window -> scales.map { window.at(it) } }
 
     private fun heightUnderTheWords(plan: ColumnPlan, layout: WindowLayout): Dp =
-        plan.gap + ProgressBarHeight + layout.timesHeight + if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
+        layout.barHeight(plan.words, plan.speaker) + if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
 
     @Test fun playAndItsNeighborsStandWholeInEveryWindowAtEverySizeOfTheFont() {
-        every.flatMap { listOf(it, it.withCard()) }.forEach { layout ->
-            NowPlayingLook.entries.forEach { look ->
+        every.forEach { window ->
+            NowPlayingLook.entries.flatMap { look -> listOf(look to window, look to window.withCard(look)) }.forEach { (look, layout) ->
                 listOf(music, radio, spoken).forEach { actions ->
                     val plan = columnPlan(look, actions, layout)
                     val said = "$plan $look ${actions.size} in $layout"
                     assertTrue(plan.transport >= TouchTarget, said)
-                    val words = layout.heightOf(plan.words)
-                    when (plan.place) {
-                        PrimaryPlace.Row -> assertTrue(words + heightUnderTheWords(plan, layout) <= layout.columnRoom + (if (look == NowPlayingLook.VINYL) layout.turntableLeaves else 0.dp) + 1.dp, said)
-                        PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(MOST_PILLS) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
-                        PrimaryPlace.StackBeside -> {
-                            val quality = if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
-                            assertTrue(maxOf(words - quality, stackHeight(MOST_PILLS)) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
-                        }
+                    val high = layout.pillsAndWords(plan.place, plan.words, plan.qualityBelow) + heightUnderTheWords(plan, layout)
+                    if (look == NowPlayingLook.VINYL && layout.vinylAbove) {
+                        assertTrue(layout.vinylArm().bottom.dp + high + layout.edges.bottom <= layout.height + 1.dp, said)
+                    } else {
+                        assertTrue(high <= layout.columnRoom + 1.dp, said)
                     }
                 }
             }
@@ -75,7 +72,7 @@ class ColumnPlanTest {
 
     @Test fun aPhoneHeldSidewaysKeepsItsNamesItsQualityAndTheLyricsAtEverySizeOfTheFont() {
         listOf(sideways, touched(640.dp, 360.dp)).flatMap { window -> scales.map { window.at(it) } }.forEach { layout ->
-            assertTrue(layout.holdsLyricsCard, "$layout")
+            assertTrue(layout.holdsLyricsCard(NowPlayingLook.COVER), "$layout")
             val plan = columnPlan(NowPlayingLook.COVER, music, layout.withLyricsCard())
             assertTrue(plan.words.quality && plan.words.names, "$plan $layout")
         }
@@ -84,16 +81,16 @@ class ColumnPlanTest {
 
     @Test fun theKnownDevicesKeepTheirQualityEverywhere() {
         known.flatMap { window -> scales.map { window.at(it) } }.flatMap { listOf(it, it.withCard()) }.forEach { layout ->
-            NowPlayingLook.entries.forEach { look -> assertTrue(columnPlan(look, music, layout).words.quality, "$look $layout") }
+            NowPlayingLook.entries.forEach { look -> assertTrue(columnPlan(look, music, layout).words.run { quality || badge }, "$look $layout") }
         }
     }
 
     @Test fun theLyricsCardGoesBeforeTheQualityAndTheNames() {
-        every.filter { it.holdsLyricsCard }.forEach { layout ->
+        every.filter { it.holdsLyricsCard(NowPlayingLook.COVER) }.forEach { layout ->
             val words = columnPlan(NowPlayingLook.COVER, music, layout.withLyricsCard()).words
             assertTrue(words.quality && words.names, "$layout")
         }
-        assertFalse(touched(823.dp, 260.dp).holdsLyricsCard)
+        assertFalse(touched(823.dp, 260.dp).holdsLyricsCard(NowPlayingLook.COVER))
     }
 
     @Test fun theArtistAndTheAlbumShareALineOnlyWhereBothFitThereWhole() {
@@ -104,18 +101,14 @@ class ColumnPlanTest {
     }
 
     @Test fun aSmallPhoneKeepsThreeRowsUnderAnyTitle() = shortPhones.forEach { layout ->
-        NowPlayingLook.entries.forEach { look ->
-            val plan = columnPlan(look, music, layout.withCard())
-            assertTrue(plan.words.quality && plan.words.names, "$plan $look $layout")
-            assertEquals(ColumnWords.Full, plan.words, "$look $layout")
-            assertEquals(2, layout.nameRows, "$layout")
-        }
+        assertEquals(ColumnWords.Full, columnPlan(NowPlayingLook.COVER, music, layout.withCard()).words, "$layout")
+        assertEquals(2, layout.nameRows, "$layout")
         val rows = (layout.lineOf(CasaType.rowTitle) + LinkRoom) * 2 + TitleGap
         ColumnWords.Full.title.forEach { assertTrue(layout.lineOf(it.style) * it.lines + rows + layout.qualityHeight <= layout.wordsInFull + 0.5.dp, "$layout") }
     }
 
     @Test fun onASmallPhoneTheLyricsCardGoesBeforeTheArtwork() {
-        assertFalse(touched(320.dp, 568.dp).at(1f).holdsLyricsCard)
+        assertFalse(touched(320.dp, 568.dp).at(1f).holdsLyricsCard(NowPlayingLook.COVER))
         shortPhones.filter { it.artShown }.forEach { assertTrue(it.withCard().artShown, "$it") }
     }
 
@@ -163,11 +156,25 @@ class ColumnPlanTest {
     @Test fun besidePillsTheQualityTakesTheColumnsWidthWhereTheWordsAreNarrow() {
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, unfoldedSideways).qualityBelow)
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, book).qualityBelow)
-        listOf(touched(384.dp, 740.dp), touched(360.dp, 740.dp)).map { it.at(1f) }.flatMap { listOf(it, it.withLyricsCard()) }.forEach {
-            assertTrue(columnPlan(NowPlayingLook.VINYL, music, it).qualityBelow, "$it")
-        }
-        assertFalse(columnPlan(NowPlayingLook.VINYL, music, unfolded).qualityBelow)
+        assertFalse(columnPlan(NowPlayingLook.VINYL, music, touched(1280.dp, 800.dp)).qualityBelow)
         assertFalse(columnPlan(NowPlayingLook.COVER, music, book).qualityBelow)
+    }
+
+    /* The record fills the width first: the buttons go in a row, then the card, the speaker's line, the quality's file info and
+       the album's own row. */
+    @Test fun underAPhonesTurntableTheWordsGiveWayInOrder() {
+        val levels = (900 downTo 560 step 4).map { touched(411.dp, it.dp).withCard(NowPlayingLook.VINYL) }.map { layout ->
+            val plan = columnPlan(NowPlayingLook.VINYL, music, layout)
+            listOf(plan.place == PrimaryPlace.PillRow, layout.lyricsCard == 0.dp, !plan.speaker, plan.words.badge, plan.words.badge && plan.words.lines == 2).takeWhile { it }.size
+        }
+        assertEquals(levels.sorted(), levels)
+        assertEquals((1..5).toSet(), levels.filter { it > 0 }.toSet())
+    }
+
+    @Test fun whateverPlaysTheTurntableKeepsItsSizeAndTheButtonsTheirRoom() = shortPhones.forEach { layout ->
+        assertEquals(PrimaryPlace.PillRow, columnPlan(NowPlayingLook.VINYL, spoken, layout).place)
+        assertEquals(layout.vinylColumn.turntable, layout.vinylRow.turntable, "$layout")
+        assertTrue(pillInRow(rowWidth(layout.columnWidth, 5, 2), 7).width >= 38.dp && pillInRow(layout.columnWidth, 5).width >= TouchTarget, "$layout")
     }
 
     @Test fun aTelevisionShowsTheWholeColumnInBothLooks() {

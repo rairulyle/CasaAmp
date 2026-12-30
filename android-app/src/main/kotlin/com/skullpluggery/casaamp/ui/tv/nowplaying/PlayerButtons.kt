@@ -62,8 +62,9 @@ import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 /* A finger gets 48 dp of each: Compose widens what is smaller, and the gaps leave it the room. */
-private val pillSize = DpSize(59.dp, 40.dp)
+internal val pillSize = DpSize(59.dp, 40.dp)
 private val pillGap = 8.dp
+internal val pillRowGap = CasaSpace.small
 private val pillIconSize = 30.dp
 private val chevronIconSize = 24.dp
 private val smallIconSize = 20.dp
@@ -81,7 +82,7 @@ private val spokenGap = CasaSpace.small / 2
 
 internal const val MOST_PILLS = 5
 internal val stackGap = CasaSpace.medium
-private val pillsBesideTitleFrom = 500.dp
+internal val pillsBesideTitleFrom = 500.dp
 
 /* Words beside pills have room for at least this much of a name, or the buttons go in a row and leave them the width. */
 private const val NAME_EMS = 8f
@@ -90,29 +91,21 @@ private const val NAME_EMS = 8f
 private const val BUTTON_FILL = 0.12f
 private val speakerIconSize = 18.dp
 
-/* Where a window has play and its neighbors: large in a row under the bar, or in a stack of pills above the title or
-   beside it, always clear of the turntable's arm. */
-internal enum class PrimaryPlace { Row, Stack, StackBeside }
+/* Where a window has play and its neighbors: large in a row under the bar, or as pills, always clear of the turntable's arm: in
+   a stack above the title or beside it, or in a row over the turntable's lower part. */
+internal enum class PrimaryPlace { Row, Stack, StackBeside, PillRow }
 
 internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout): PrimaryPlace = when (look) {
     NowPlayingLook.COVER -> PrimaryPlace.Row
     NowPlayingLook.VINYL -> when {
+        layout.vinylAbove -> if (PlayerAction.SKIP_BACK in actions) PrimaryPlace.PillRow else layout.vinylColumn.place
         PlayerAction.SKIP_BACK in actions -> PrimaryPlace.Row
-        layout.vinylOverPills != null -> PrimaryPlace.Stack
-        layout.roomAboveBar >= tallestStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
+        layout.roomAboveBar >= tallestStack && layout.wordsFitBesidePills -> PrimaryPlace.StackBeside
         else -> PrimaryPlace.Row
     }
 }
 
-/* The height of a turntable over a stack of pills above the title, whatever plays, so it keeps its size from item to item. Null
-   where the window has no such stack, as it would be wide enough to have it beside the title, or the arm would reach into it. The pills keep their place when the lyrics' card comes or goes. */
-internal val WindowLayout.vinylOverPills: Dp?
-    get() {
-        val tight = if (holdsLyricsCard) withoutLyricsCard.withLyricsCard() else this
-        return overPills.takeIf { artAbove && artShown && laptop == null && width < pillsBesideTitleFrom && tight.overPills >= tight.vinylInFull }
-    }
-
-private val WindowLayout.overPills get() = edges.top + roomAboveTitle - stackGap * 2 - stackHeight(MOST_PILLS)
+internal val WindowLayout.wordsFitBesidePills: Boolean get() = besidePillsWidth >= emsOf(CasaType.rowTitle, NAME_EMS)
 
 /* What the pills leave to the words beside them. */
 internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - PillsWidth - BesideGap
@@ -152,6 +145,27 @@ internal fun PlayerButtonState.Pills(menu: MoreMenu, modifier: Modifier = Modifi
         LikeButton(pillSize)
         track.transportActions.forEach { key(it) { ActionButton(it, pillSize, pillIconSize) } }
     }
+}
+
+/* Across the column of a phone, in the middle of a wide one. */
+@Composable
+internal fun PlayerButtonState.PillRow(menu: MoreMenu, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val shown = track.transportActions
+        val ends = listOfNotNull(like, menu).size
+        val width = rowWidth(maxWidth, shown.size, ends)
+        val size = pillInRow(width, shown.size + ends)
+        Row(modifier = Modifier.requiredWidth(width), horizontalArrangement = if (LocalWindowLayout.current.compact) Arrangement.SpaceBetween else Arrangement.spacedBy(pillGap, Alignment.CenterHorizontally)) {
+            MoreButton(menu, size)
+            LikeButton(size)
+            shown.forEach { key(it) { ActionButton(it, size, pillIconSize) } }
+        }
+    }
+}
+
+internal fun pillInRow(width: Dp, count: Int): DpSize {
+    val gap = if (count > MOST_PILLS) spokenGap else pillGap
+    return pillSize.copy(width = minOf(pillSize.width, (width - gap * (count - 1)) / count))
 }
 
 @Composable

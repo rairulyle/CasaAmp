@@ -33,6 +33,8 @@ import com.skullpluggery.casaamp.core.layout.barArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalIconStroke
+import com.skullpluggery.casaamp.theme.TurntableFit
+import com.skullpluggery.casaamp.theme.heightFor
 import com.skullpluggery.casaamp.theme.iconStroke
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
 
@@ -115,7 +117,8 @@ internal val TelevisionInsets = Edges(bottom = CasaSpace.edgeVertical - CasaSpac
    the screens were designed with. `insets` are the system's bars and the display's cutout; on a TV there are no bars, and
    only what the lyrics' card has to clear counts.
    `lyricsCard` is the part of the insets' bottom that now playing's lyrics take: it comes and goes with the track.
-   `textScale` is the system's own scale, which enlarges small text more than large; without it all text grows by `fontScale`. */
+   `textScale` is the system's own scale, which enlarges small text more than large; without it all text grows by `fontScale`.
+   `deck` is whether now playing shows its turntable. */
 @Immutable
 data class WindowLayout(
     val width: Dp,
@@ -126,6 +129,7 @@ data class WindowLayout(
     val hinge: Hinge? = null,
     val lyricsCard: Dp = 0.dp,
     val textScale: Density? = null,
+    val deck: Boolean = true,
 ) {
     val book = hinge?.takeIf { it.upright }
     val laptop = hinge?.takeUnless { it.upright }
@@ -212,11 +216,11 @@ data class WindowLayout(
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
 
-    /* Now playing: the artwork beside the text or, in an upright window, above it. On a TV the turntable has the window's
-       left half; elsewhere it stands in the artwork's place. At a fold the artwork takes one half and the text and the
+    /* Now playing: the artwork beside the text or, in an upright window, above it. The turntable has the
+       window's left half, so that it fills it from top to bottom; where the window is too low for that it stands in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
-    val deckInHalf = television && hinge == null && !artAbove && width / 2 >= deckTextWidth
+    val deckInHalf = hinge == null && !artAbove && width / 2 >= deckTextWidth && (television || deck && TurntableFit(textBelow = false).heightFor(width / 2) <= height)
     val artMostHeight get() = height * ART_HEIGHT_ABOVE
     val artMaxHeight: Dp
         get() = artMostHeight.coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)

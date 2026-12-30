@@ -218,6 +218,9 @@ private fun Project.runtimeModules(configuration: Configuration): List<String> =
 private val carTemplatesAsked = (findProperty("casaamp.carTemplates") as String?)?.toBooleanStrict()
 private val namesBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(':').startsWith("bundle") }
 
+/* A Google Play build tells of no releases on GitHub and links to none: they offer an APK. */
+private val playStoreAsked = (findProperty("casaamp.playStore") as String?)?.toBooleanStrict()
+
 /* Fails a build whose manifest does not have what `expected` says of the templates: all of it, or nothing. */
 abstract class CarTemplatesCheck : DefaultTask() {
     @get:InputFile
@@ -246,6 +249,8 @@ androidComponents {
             variant.sources.manifests.addStaticManifestFile("src/carTemplates/AndroidManifest.xml")
             variant.sources.res?.addStaticSourceDirectory("src/carTemplates/res")
         }
+        val playStore = playStoreAsked ?: (isRelease && namesBundle)
+        variant.buildConfigFields?.put("PLAY_STORE", com.android.build.api.variant.BuildConfigField("boolean", playStore.toString(), null))
         fun check(of: String, templates: Boolean) = tasks.register<CarTemplatesCheck>("check$name${of}CarTemplates") {
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
             expected.set(templates)

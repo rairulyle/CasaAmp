@@ -111,6 +111,28 @@ class SpeakerSettingsTest {
         assertTrue(settings.offered.value)
     }
 
+    @Test fun whoControlsQueuesMaySwitchTheCrossfadeOnAndOffWithoutTheOtherSettings() = runTest {
+        server.on("player_queues/all") {
+            Reply.Ok(maJson.parseToJsonElement("""[{"queue_id":"kitchen","crossfade_enabled":false},{"queue_id":"attic"}]"""))
+        }
+        val sent = mutableListOf<JsonObject?>()
+        server.on("player_queues/crossfade") { args ->
+            sent += args
+            Reply.Ok(null)
+        }
+        val settings = settings()
+        suspend fun offer(vararg granted: String): SettingsOffer {
+            scopes.value = granted.toSet(); runCurrent()
+            return settings.offer.first()
+        }
+        assertEquals(listOf(true, false), offer("config.players.read", "queues.control").run { listOf(isFor("kitchen"), isFor("attic")) })
+        assertFalse(offer("config.players.read", "queues.control").all)
+        assertFalse(offer("config.players.read").isFor("kitchen"))
+        assertTrue(offer("config.players.write").isFor("attic"))
+        listOf(true, false).forEach { settings.setCrossfade("kitchen", it) }
+        assertEquals<List<Any?>>(listOf(true, false).map { maJson.parseToJsonElement("""{"queue_id":"kitchen","crossfade_enabled":$it}""") }, sent.toList())
+    }
+
     @Test fun oneRefusalTakesThemAwayForThisAccount() = runTest {
         val settings = settings()
         saveReply = { Reply.Fail(3, "Invalid") }

@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SettingsOffer
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.OpenSpeakerSettings
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -21,14 +22,22 @@ class SpeakersPanelTest {
         SpeakerRow(Player(playerId = it, name = it), selected = false, followerCount = 0, canReceiveQueue = false, status = SpeakerStatus.Idle, isOwn = false)
     }
 
-    @Test fun theOpenSpeakersSettingsShow() =
-        assertEquals("kitchen", settingsShownFor(rows, offered = true, OpenSpeakerSettings("kitchen"))?.player?.playerId)
+    private val all = SettingsOffer(all = true)
 
-    @Test fun theListShowsWithoutOpenSettings() = assertNull(settingsShownFor(rows, offered = true, open = null))
+    @Test fun whoMayOnlySwitchTheCrossfadeGetsTheSettingsOfASpeakerThatHasOne() {
+        val offer = SettingsOffer(all = false, crossfading = setOf("kitchen"))
+        assertEquals("kitchen", settingsShownFor(rows, offer, OpenSpeakerSettings("kitchen"))?.player?.playerId)
+        assertNull(settingsShownFor(rows, offer, OpenSpeakerSettings("living")))
+    }
+
+    @Test fun theOpenSpeakersSettingsShow() =
+        assertEquals("kitchen", settingsShownFor(rows, all, OpenSpeakerSettings("kitchen"))?.player?.playerId)
+
+    @Test fun theListShowsWithoutOpenSettings() = assertNull(settingsShownFor(rows, all, open = null))
 
     @Test fun theListComesBackWhenTheSpeakerIsGoneOrTheServerRefused() {
-        assertNull(settingsShownFor(rows, offered = true, OpenSpeakerSettings("attic")))
-        assertNull(settingsShownFor(rows, offered = false, OpenSpeakerSettings("kitchen")))
+        assertNull(settingsShownFor(rows, all, OpenSpeakerSettings("attic")))
+        assertNull(settingsShownFor(rows, SettingsOffer(all = false), OpenSpeakerSettings("kitchen")))
     }
 
     @Test fun thePanelsWidthAndNotTheDeviceDecidesWhetherClosedRowsShowTheirLevel() {

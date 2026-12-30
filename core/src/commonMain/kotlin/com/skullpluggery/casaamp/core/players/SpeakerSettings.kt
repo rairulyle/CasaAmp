@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
 import com.skullpluggery.casaamp.core.session.CONFIGURE_PLAYERS
 import com.skullpluggery.casaamp.core.session.CONFIGURE_SERVER
+import com.skullpluggery.casaamp.core.session.CONTROL_QUEUES
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.grants
@@ -37,6 +38,12 @@ enum class OutputChannels(internal val wire: String) { STEREO("stereo"), LEFT("l
 
 /** `current` is null when it is none of the choices, or not the same for every way the speaker is reached. */
 data class ChannelSetting(val current: OutputChannels?)
+
+/** Which speakers' settings this account may change: `all` of them, or only the crossfade of those that have one. The server asks
+ *  less of an account for a queue's crossfade than for the settings of a speaker. */
+data class SettingsOffer(val all: Boolean, private val crossfading: Set<String> = emptySet()) {
+    fun isFor(playerId: String): Boolean = all || playerId in crossfading
+}
 
 class SpeakerSettings(
     private val players: PlayersRepository,
@@ -92,6 +99,10 @@ class SpeakerSettings(
     val crossfades: Flow<Map<String, Boolean>> = queues.queues
         .map { all -> all.mapNotNull { (id, queue) -> queue.crossfadeEnabled?.let { id to it } }.toMap() }
         .distinctUntilChanged()
+
+    val offer: Flow<SettingsOffer> = combine(offered, scopes, crossfades) { all, granted, crossfades ->
+        SettingsOffer(all, if (grants(granted, CONTROL_QUEUES)) crossfades.keys else emptySet())
+    }.distinctUntilChanged()
 
     /** Null when the server does not tell. */
     suspend fun sound(playerId: String): SoundSettings? = attempt { queues.config(playerId) }?.let {

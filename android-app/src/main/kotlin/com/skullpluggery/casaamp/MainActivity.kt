@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -20,8 +21,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.russhwolf.settings.Settings
+import com.skullpluggery.casaamp.car.spokenAsk
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.playback.ControlsRest
+import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.VolumeKey
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
@@ -77,6 +80,7 @@ class MainActivity : ComponentActivity() {
     private val nowPlayingRequests: NowPlayingRequests by inject()
     private val volumeKeys: VolumeKeys by inject()
     private val controlsRest: ControlsRest by inject()
+    private val car: CarPlayback by inject()
     private val playback: PlaybackViewModel by viewModel()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -110,6 +114,9 @@ class MainActivity : ComponentActivity() {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         searchRequestOf(intent.action, intent.getStringExtra(SearchManager.QUERY), fromHistory)?.let { searches.pending = it }
         if (asksForNowPlaying(intent.action, fromHistory)) nowPlayingRequests.pending = true
+        if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH && !fromHistory) {
+            car.start(spokenAsk(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent::getStringExtra))
+        }
     }
 
     private fun askForNotificationsOnce() {

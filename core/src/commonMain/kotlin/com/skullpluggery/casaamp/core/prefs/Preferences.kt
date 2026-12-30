@@ -65,6 +65,7 @@ class Preferences(private val settings: Settings) {
     private val deviceAsSpeaker = Flag("use_as_speaker", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
     private val lookHint = Flag("look_hint_due", default = true)
+    private val carLyrics = Flag("lyrics_in_car", default = false)
 
     private val speakerDelay = MutableStateFlow(settings.getInt(SPEAKER_DELAY_KEY, 0).coerceIn(speakerDelayRange))
 
@@ -87,6 +88,9 @@ class Preferences(private val settings: Settings) {
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val useAsSpeaker: StateFlow<Boolean> = deviceAsSpeaker.value
     val autoSignIn: StateFlow<Boolean> = signInOnStart.value
+
+    /* Whether the line that is sung stands in for the artist on the player a car draws. */
+    val lyricsInCar: StateFlow<Boolean> = carLyrics.value
 
     /* Whether now playing still has to tell, once, that holding it offers its other looks. */
     val lookHintDue: StateFlow<Boolean> = lookHint.value
@@ -115,6 +119,7 @@ class Preferences(private val settings: Settings) {
     internal fun setUseAsSpeaker(on: Boolean) = deviceAsSpeaker.set(on)
     fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
     fun lookHintGiven() = lookHint.set(false)
+    fun setLyricsInCar(on: Boolean) = carLyrics.set(on)
 
     fun stepSpeakerDelay(up: Boolean) {
         val next = (speakerDelay.value + if (up) SPEAKER_DELAY_STEP_MS else -SPEAKER_DELAY_STEP_MS).coerceIn(speakerDelayRange)

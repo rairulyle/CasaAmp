@@ -47,9 +47,9 @@ private const val NANOS_PER_SECOND = 1_000_000_000f
 
 /* As fractions of the record's radius. */
 internal const val LABEL_RADIUS = 0.526f
-private const val RUN_OUT = LABEL_RADIUS + 0.055f
+internal const val RUN_OUT = LABEL_RADIUS + 0.1f
 private const val LIP = 0.972f
-private val trackGaps = floatArrayOf(0.665f, 0.745f, 0.83f, 0.905f)
+private val trackGaps = floatArrayOf(0.7f, 0.77f, 0.845f, 0.91f)
 
 private const val SHEEN_STOPS = 180
 private const val SHEEN_TURN = 0.11f

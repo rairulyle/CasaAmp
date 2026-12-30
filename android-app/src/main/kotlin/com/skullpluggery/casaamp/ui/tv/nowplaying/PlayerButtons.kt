@@ -81,41 +81,47 @@ private val gapLeast = 22.dp
 private val gapMost = 40.dp
 private val spokenGap = CasaSpace.small
 
+internal const val MOST_PILLS = 4
+internal val stackGap = CasaSpace.medium
 private val pillsBesideTitleFrom = 500.dp
 
-/* The most pills a stack has, how far it may reach up beside the turntable, as a part of its height, where the arm has
-   ended, and how much of its height the turntable may give up for it. */
-private const val MOST_PILLS = 4
-private const val STACK_BESIDE_ART = 0.2f
-private const val LEAST_ART = 0.75f
-internal val stackGap = CasaSpace.medium
+/* How much of its height the turntable keeps over a stack of pills. */
+private const val LEAST_ART = 0.9f
+
+/* Words beside pills have room for at least this much of a name, or the buttons go in a row and leave them the width. */
+private const val NAME_EMS = 8f
 
 /* Light over any artwork, whose colors can clash with the palette's own fill. */
 private const val BUTTON_FILL = 0.12f
 private val speakerIconSize = 18.dp
 
 /* Where a touch layout has play and its neighbors: large in a row under the bar, or in a stack of pills above the title or
-   beside it. */
+   beside it, always clear of the turntable's plinth. */
 internal enum class PrimaryPlace { Row, Stack, StackBeside }
 
 internal fun primaryPlace(look: NowPlayingLook, actions: List<PlayerAction>, layout: WindowLayout): PrimaryPlace = when (look) {
     NowPlayingLook.COVER -> PrimaryPlace.Row
     NowPlayingLook.VINYL -> when {
         PlayerAction.SKIP_BACK in actions -> PrimaryPlace.Row
-        layout.pillsAboveTitle -> if (layout.artOverPills == null) PrimaryPlace.Row else PrimaryPlace.Stack
-        layout.roomAboveBar >= tallestStack -> PrimaryPlace.StackBeside
+        layout.vinylOverPills != null -> PrimaryPlace.Stack
+        layout.roomAboveBar >= tallestStack && layout.besidePillsWidth >= layout.emsOf(CasaType.rowTitle, NAME_EMS) -> PrimaryPlace.StackBeside
         else -> PrimaryPlace.Row
     }
 }
 
-private val WindowLayout.pillsAboveTitle get() = artAbove && artShown && width < pillsBesideTitleFrom
+/* The height of a turntable over a stack of pills above the title, whatever plays, so it keeps its size from item to item. Null
+   where the window has no such stack, as it would be wide enough to have it beside the title, or the turntable would be too
+   small for it. The pills keep their place when the lyrics' card comes or goes. */
+internal val WindowLayout.vinylOverPills: Dp?
+    get() {
+        val tight = if (holdsLyricsCard) withoutLyricsCard.withLyricsCard() else this
+        return minOf(overPills, vinylWanted).takeIf { artAbove && artShown && laptop == null && width < pillsBesideTitleFrom && tight.overPills >= tight.vinylWanted * LEAST_ART }
+    }
 
-/* The turntable's height over a stack of pills, whatever plays, so it keeps its size from item to item. Null where the
-   window has no such stack, or would leave the turntable too small for it. */
-internal val WindowLayout.artOverPills: Dp?
-    get() = ((roomAboveTitle - stackGap - stackHeight(MOST_PILLS)) / (1 - STACK_BESIDE_ART))
-        .takeIf { pillsAboveTitle && it >= artMaxHeight * LEAST_ART }
-        ?.coerceAtMost(artMaxHeight)
+private val WindowLayout.overPills get() = edges.top + roomAboveTitle - stackGap * 2 - stackHeight(MOST_PILLS)
+
+/* What the arrow for the rest and the pills leave to the words between them. */
+internal val WindowLayout.besidePillsWidth: Dp get() = columnWidth - MoreSize - PillsWidth - BesideGap * 2
 
 internal fun stackHeight(count: Int): Dp = pillSize.height * count + pillGap * (count - 1)
 

@@ -43,15 +43,18 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/* As fractions of the record's radius. */
-private const val RING_RADIUS = 0.76f
-private const val LETTER_SIZE = 0.054f
+/* As fractions of the record's radius. The ring lies in the run-out, between the label and the last groove, where a real
+   record has its own marks: the arm never comes over it. */
+internal const val RING_RADIUS = (LABEL_RADIUS + RUN_OUT) / 2
+internal const val LETTER_SIZE = 0.05f
 
 /* In letter sizes. */
 private const val LETTER_SPACING = 0.22f
 private const val SMALLEST_GAP = 1.6f
 private const val DOT_RADIUS = 0.1f
 private const val RING_HALF_WIDTH = 0.8f
+private const val CAPITAL_HALF_HEIGHT = 0.355f
+internal const val LETTERING_OUTER = RING_RADIUS + CAPITAL_HALF_HEIGHT * LETTER_SIZE
 
 private const val INK_ALPHA = 0.5f
 private val ink = ColorFilter.tint(Color.White)
@@ -122,7 +125,7 @@ private fun bakeRing(names: List<String>, recordRadius: Float): Ring {
     val fit = fitRing(capitals.mapIndexed { i, name -> paints[i].measureText(name) }, circumference, SMALLEST_GAP * letter)
     val texts = capitals.mapIndexed { i, name -> TextUtils.ellipsize(name, paints[i], ceil(fit.widths[i]), TextUtils.TruncateAt.END).toString() }
     val circle = Path().apply { addArc(middle - radius, middle - radius, middle + radius, middle + radius, -90f, 359.9f) }
-    val belowMiddle = letter * 0.355f
+    val belowMiddle = letter * CAPITAL_HALF_HEIGHT
     val turn = { length: Float -> canvas.rotate(360f * length / circumference, middle, middle) }
     repeat(fit.repeats) {
         texts.forEachIndexed { i, text ->

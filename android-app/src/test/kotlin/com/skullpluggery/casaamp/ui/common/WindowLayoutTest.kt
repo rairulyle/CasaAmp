@@ -33,7 +33,7 @@ class WindowLayoutTest {
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(36.dp, tv.letterSize)
         assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
-        assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckToEdges && tv.artShown)
+        assertTrue(tv.settingsPanes && tv.connectBeside && tv.coverBehindText && tv.deckInHalf && tv.artShown)
     }
 
     @Test fun contentStaysClearOfTheSystemsBarsAndTheCutout() {
@@ -100,7 +100,7 @@ class WindowLayoutTest {
 
     @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
         assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
-        assertTrue(phones.none { it.deckToEdges }, "only a TV's turntable fills the window's side")
+        assertTrue(phones.none { it.deckInHalf }, "only a TV's turntable fills the window's side")
     }
 
     @Test fun theTextBesideOrUnderTheArtworkKeepsItsRoom() {
@@ -171,7 +171,7 @@ class WindowLayoutTest {
         assertTrue(book.settingsPanes)
         val categoriesEnd = book.edges.start + CasaSpace.control + book.settingsCategoriesWidth
         assertTrue(categoriesEnd <= 408.dp && categoriesEnd + book.settingsPanesGap >= 415.dp)
-        assertFalse(book.artAbove || book.coverBehindText || book.deckToEdges)
+        assertFalse(book.artAbove || book.coverBehindText || book.deckInHalf)
     }
 
     @Test fun aLaptopHasTheArtworkUprightAndTheControlsFlat() {

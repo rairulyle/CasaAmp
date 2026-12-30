@@ -52,11 +52,10 @@ class ColumnPlanTest {
                     val words = layout.heightOf(plan.words)
                     when (plan.place) {
                         PrimaryPlace.Row -> assertTrue(words + heightUnderTheWords(plan, layout) <= layout.columnRoom + 1.dp, said)
-                        PrimaryPlace.StackBeside -> assertTrue(maxOf(words, stackHeight(4)) + heightUnderTheWords(plan, layout) <= layout.columnRoom + 1.dp, said)
-                        PrimaryPlace.Stack -> {
-                            val art = layout.artOverPills!!
-                            val pillsTop = layout.roomAboveTitle - stackGap - stackHeight(4)
-                            assertTrue(pillsTop >= art * 0.79f, said)
+                        PrimaryPlace.Stack -> assertTrue(layout.vinylHeight + stackGap * 2 + stackHeight(4) <= layout.edges.top + layout.roomAboveTitle + 1.dp, said)
+                        PrimaryPlace.StackBeside -> {
+                            val quality = if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp
+                            assertTrue(maxOf(words - quality, stackHeight(4)) + quality + heightUnderTheWords(plan, layout) <= layout.columnRoom + layout.turntableLeaves + 1.dp, said)
                         }
                     }
                 }
@@ -131,6 +130,9 @@ class ColumnPlanTest {
     @Test fun besidePillsTheQualityTakesTheColumnsWidthWhereTheWordsAreNarrow() {
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, unfoldedSideways).qualityBelow)
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, book).qualityBelow)
+        listOf(touched(384.dp, 740.dp), touched(360.dp, 740.dp)).map { it.at(1f) }.flatMap { listOf(it, it.withLyricsCard()) }.forEach {
+            assertTrue(columnPlan(NowPlayingLook.VINYL, music, it).qualityBelow, "$it")
+        }
         assertFalse(columnPlan(NowPlayingLook.VINYL, music, unfolded).qualityBelow)
         assertFalse(columnPlan(NowPlayingLook.COVER, music, book).qualityBelow)
     }

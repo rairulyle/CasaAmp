@@ -1,11 +1,14 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.RunsOff
+import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
@@ -105,10 +108,11 @@ class LyricsStageTest {
 
     @Test
     fun theSmallCoverComesFromTheCoverOrTheRecordsLabel() {
-        val art = Rect(0f, 100f, 400f, 500f)
-        assertEquals(art, coverSource(NowPlayingLook.COVER, art, vinylCentred = false))
-        val label = coverSource(NowPlayingLook.VINYL, art, vinylCentred = true)
-        assertEquals(art.center.x, label.center.x, 0.5f)
+        val art = Rect(0f, 100f, 600f, 500f)
+        val fit = TurntableFit(RunsOff.TOP)
+        assertEquals(Rect(art.center, 200f), coverSource(NowPlayingLook.COVER, art, fit, Density(1f)))
+        val label = coverSource(NowPlayingLook.VINYL, art, fit, Density(1f))
+        assertEquals(art.center.x, label.center.x, 10f)
         assertTrue(label.top > art.top && label.bottom < art.bottom)
     }
 }

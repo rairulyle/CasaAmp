@@ -101,6 +101,7 @@ import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalInputUsed
 import com.skullpluggery.casaamp.ui.common.LocalItemQualities
+import com.skullpluggery.casaamp.ui.common.LocalLibraryMembers
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalListened
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
@@ -125,6 +126,7 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.endsPageOf
 import com.skullpluggery.casaamp.ui.common.heroShelves
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -503,6 +505,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val likes by playback.knownLikes.collectAsStateWithLifecycle()
     val emptyItems by playback.emptyItems.collectAsStateWithLifecycle()
     val listened by playback.knownListened.collectAsStateWithLifecycle()
+    val members by playback.libraryMembers.collectAsStateWithLifecycle()
     val notice by session.connectionNotice.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalFrame provides frame,
@@ -514,6 +517,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalLikes provides likes,
         LocalEmptyItems provides emptyItems,
         LocalListened provides listened,
+        LocalLibraryMembers provides members,
         LocalMessageShown provides playback.messageShown,
         LocalInputUsed provides idle::keyPressed,
     ) {
@@ -721,7 +725,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
-            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
+            entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
@@ -824,6 +828,8 @@ private fun rememberTrackActions(playback: PlaybackViewModel, onNavigate: (Desti
         writeTag = openTag?.let { open -> { open(TagSubject(it.name, item = it.uri)) } },
         checkEmpty = playback::checkEmpty,
         mark = playback::mark,
+        addToLibrary = playback::addToLibrary,
+        removeFromLibrary = playback::removeFromLibrary,
     )
 }
 
@@ -884,9 +890,11 @@ private fun StatsRoute(playback: PlaybackViewModel, onNavigate: (Destination) ->
 }
 
 @Composable
-private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
+private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, onGone: () -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
+    val gone by rememberUpdatedState(onGone)
+    LaunchedEffect(viewModel, playback) { playback.libraryChanges.collect { if (it.endsPageOf(destination)) gone() } }
     LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(destination.uri, header) }
     DisposableEffect(heroes, destination, onTop) {
         onDispose { if (onTop) heroes.focused.closed(destination.uri) }

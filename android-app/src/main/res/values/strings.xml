@@ -613,4 +613,12 @@
     <string name="item_explicit">Explicit</string>
     <string name="action_mark_played">Mark as played</string>
     <string name="action_mark_unplayed">Mark as unplayed</string>
+    <string name="action_add_to_library">Add to library</string>
+    <string name="action_remove_from_library">Remove from library</string>
+    <string name="library_remove_confirm">Press again to remove</string>
+    <string name="library_remove_confirm_tracks">Press again: its tracks go too</string>
+    <string name="library_remove_confirm_albums">Press again: albums and tracks go too</string>
+    <string name="library_remove_confirm_playlist">Press again to delete it</string>
+    <string name="playback_added_to_library">Added to your library</string>
+    <string name="playback_removed_from_library">Removed from your library</string>
 </resources>

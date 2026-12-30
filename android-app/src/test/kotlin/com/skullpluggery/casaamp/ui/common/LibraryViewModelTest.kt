@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.LetterStart
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -15,6 +16,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -89,6 +91,7 @@ class LibraryViewModelTest {
     private var lastTab = LibraryKind.ARTISTS
     private val offered = mutableMapOf<LibraryKind, List<SourceOption>>()
     private var storedSource: String? = null
+    private val changes = MutableSharedFlow<LibraryChange>()
     private val always = LibraryKind.entries - LibraryKind.AUDIOBOOKS - LibraryKind.PODCASTS
     private var findKinds: () -> List<LibraryKind> = { always }
 
@@ -110,6 +113,7 @@ class LibraryViewModelTest {
         storedKind = lastTab,
         storeKind = { lastTab = it },
         sessionState = session,
+        changes = changes,
     ).also { runCurrent() }
 
     @Test
@@ -117,6 +121,33 @@ class LibraryViewModelTest {
         assertEquals(always, viewModel().tab.value.kinds)
         findKinds = { always + LibraryKind.AUDIOBOOKS }
         assertEquals(always + LibraryKind.AUDIOBOOKS, viewModel().tab.value.kinds)
+    }
+
+    @Test
+    fun whatLeavesTheLibraryLeavesItsListAndNothingElseMoves() = runTest(dispatcher) {
+        lastTab = LibraryKind.ALBUMS
+        library.sizes[LibraryKind.ALBUMS] = 10
+        val viewModel = viewModel()
+        runCurrent()
+        val before = viewModel.tab.value
+        val asked = library.calls.size
+        changes.emit(LibraryChange(before.page.items[3], added = false))
+        runCurrent()
+        assertEquals(before.page.items - before.page.items[3], viewModel.tab.value.page.items)
+        assertEquals(before.load, viewModel.tab.value.load)
+        assertEquals(asked, library.calls.size)
+    }
+
+    @Test
+    fun whatIsAddedShowsInTheListThatIsOpen() = runTest(dispatcher) {
+        lastTab = LibraryKind.ALBUMS
+        library.sizes[LibraryKind.ALBUMS] = 10
+        val viewModel = viewModel()
+        runCurrent()
+        library.sizes[LibraryKind.ALBUMS] = 11
+        changes.emit(LibraryChange(viewModel.tab.value.page.items.first().copy(itemId = "new"), added = true))
+        runCurrent()
+        assertEquals(11, viewModel.tab.value.page.items.size)
     }
 
     @Test

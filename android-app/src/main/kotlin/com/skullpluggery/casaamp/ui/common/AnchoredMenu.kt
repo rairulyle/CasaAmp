@@ -220,7 +220,7 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 )
 
 @Composable
-fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
+fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, chosen: Boolean = false, textColor: Color = Color.Unspecified, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
     val height = LocalWindowLayout.current.menuRowHeight
     CasaSurface(
         onClick = onClick,
@@ -236,7 +236,7 @@ fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ch
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
-            Text(text = text, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(text = text, style = CasaType.body, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             endIcon()
         }
     }

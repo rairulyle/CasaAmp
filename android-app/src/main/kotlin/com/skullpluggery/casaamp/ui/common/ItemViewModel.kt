@@ -8,6 +8,8 @@ import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.GenreShelf
+import com.skullpluggery.casaamp.core.library.LIBRARY
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
@@ -63,6 +65,10 @@ private fun Destination.Item.toMediaItem() = MediaItem(
     image = artProxyId?.let { MediaImage(proxyId = it) },
     totalEpisodes = totalEpisodes,
 )
+
+/* The library's id of an item names nothing once the item has left the library; a service's still does. */
+internal fun LibraryChange.endsPageOf(page: Destination.Item): Boolean =
+    !added && item.provider == page.provider && item.itemId == page.itemId && item.mediaType == page.mediaType && item.provider == LIBRARY
 
 private fun ArtistReleases.sourceChoice(names: ProviderNames, chosen: AccountChoices) = sourceChoiceOf(sources(names), chosen.artistSource)
 

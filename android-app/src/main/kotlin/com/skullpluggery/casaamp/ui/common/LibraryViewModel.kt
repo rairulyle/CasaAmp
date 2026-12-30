@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LetterIndex
 import com.skullpluggery.casaamp.core.library.LetterStart
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Page
@@ -15,6 +16,7 @@ import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.library.hasLetterIndex
 import com.skullpluggery.casaamp.core.library.isReadAnewOnReturn
+import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.library.loadedAt
 import com.skullpluggery.casaamp.core.library.newSeed
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
@@ -31,11 +33,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -114,12 +118,14 @@ class LibraryViewModel(
     storedKind: LibraryKind,
     private val storeKind: (LibraryKind) -> Unit,
     sessionState: StateFlow<SessionState>,
+    changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
     constructor(
         library: LibraryRepository,
         providers: ProvidersRepository,
         preferences: AccountPreferences,
         session: MaSession,
+        changes: Flow<LibraryChange>,
         accountId: String = session.accountId,
     ) : this(
         fetch = library::library,
@@ -133,6 +139,7 @@ class LibraryViewModel(
         storedKind = preferences.of(accountId).libraryKind,
         storeKind = { kind -> preferences.update(accountId) { it.withLibraryKind(kind) } },
         sessionState = session.state,
+        changes = changes,
     )
 
     private var sourceKey = storedSource
@@ -158,6 +165,7 @@ class LibraryViewModel(
     init {
         loadFirstPage()
         viewModelScope.launch { readKinds() }
+        viewModelScope.launch { changes.collect(::follow) }
         viewModelScope.launch {
             sessionState.newConnections().collect {
                 finding.clear()
@@ -169,6 +177,17 @@ class LibraryViewModel(
                 }
             }
         }
+    }
+
+    /* What left goes out of the lists where they stand; a list that is no longer right in another way loads again. */
+    private fun follow(change: LibraryChange) {
+        if (!change.added) lists.value.values.forEach { list -> list.pages.remove { it.isSameItemAs(change.item) } }
+        change.outdated.forEach { kind ->
+            val list = lists.value.getValue(kind)
+            if (list.pages.state.value != PagedList.State<MediaItem>()) startAgain(kind, list.order)
+        }
+        if (selectedKind.value in change.outdated) loadFirstPage()
+        viewModelScope.launch { readKinds() }
     }
 
     private suspend fun readKinds() {

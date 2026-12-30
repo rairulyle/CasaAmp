@@ -97,7 +97,7 @@ private const val NO_LIMIT = 0
 private const val FEWEST_OF_A_FULL_PAGE = 50
 private const val OLDER_RELEASES = 500
 private const val MOST_OLDER_REQUESTS = 10
-internal const val LIBRARY = "library"
+const val LIBRARY = "library"
 
 internal const val VERSION_2_11 = "2.11.0"
 private const val ARTIST_ALBUMS = "music/artists/artist_albums"

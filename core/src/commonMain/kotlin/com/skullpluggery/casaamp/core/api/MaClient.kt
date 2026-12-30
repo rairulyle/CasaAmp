@@ -204,7 +204,7 @@ class MaClient(
         watcher ?: return send(command, args, timeout, baseUrl, firstChunkOnly, on, onSilence)
         val start = TimeSource.Monotonic.markNow()
         var outcome: CallOutcome = CallOutcome.GivenUp
-        watcher.calling(command)
+        watcher.calling(command, args)
         try {
             return send(command, args, timeout, baseUrl, firstChunkOnly, on, onSilence)
                 .also { outcome = if (it == null) CallOutcome.NoReply else CallOutcome.Answered }

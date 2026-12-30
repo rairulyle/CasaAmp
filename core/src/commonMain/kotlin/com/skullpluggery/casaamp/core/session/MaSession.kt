@@ -136,6 +136,14 @@ sealed interface ChangeAddressResult {
     data class Failed(val error: ChangeAddressError) : ChangeAddressResult
 }
 
+/** Hears of every sign-in, and of every switch to an account kept here, for which `method` is null. */
+interface SignInEvents {
+    fun begun(method: SignInMethod?, addressInput: String)
+
+    /** Null when it was cancelled. */
+    fun ended(result: SignInResult?)
+}
+
 private val connectTimeout = 10.seconds
 private val readyTimeout = 10.seconds
 private val revokeTimeout = 5.seconds
@@ -201,6 +209,7 @@ class MaSession(
     private val deviceName: String,
     private val scope: CoroutineScope,
     private val now: (() -> Long)? = null,
+    private val watcher: SignInEvents? = null,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -274,7 +283,21 @@ class MaSession(
         if ((state.value as? SessionState.Connecting)?.localNetworkWanted == true) client.reconnect()
     }
 
-    suspend fun signIn(addressInput: String, username: String, password: String): SignInResult {
+    suspend fun signIn(addressInput: String, username: String, password: String): SignInResult =
+        told(SignInMethod.PASSWORD, addressInput) { signInAs(addressInput, username, password) }
+
+    /* A session that is gone back to afterwards is no part of the sign-in that is told of. */
+    private suspend fun told(method: SignInMethod?, addressInput: String, signIn: suspend () -> SignInResult): SignInResult {
+        var result: SignInResult? = null
+        watcher?.begun(method, addressInput)
+        try {
+            return signIn().also { result = it }
+        } finally {
+            watcher?.ended(result)
+        }
+    }
+
+    private suspend fun signInAs(addressInput: String, username: String, password: String): SignInResult {
         if (!busy.tryLock()) return SignInResult.Failed(SignInError.BUSY)
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
@@ -289,7 +312,7 @@ class MaSession(
        opened for that address, to the server `serverId` that was found there before, and the username is the
        server's, never the caller's. */
     suspend fun signInWithToken(addressInput: String, serverId: String, token: String, method: SignInMethod = SignInMethod.ANOTHER_DEVICE): SignInResult = try {
-        acceptedToken(addressInput, serverId, token, method)
+        told(method, addressInput) { acceptedToken(addressInput, serverId, token, method) }
     } finally {
         if (store.load().accounts.none { it.token == token }) discardToken(addressInput, serverId, token)
     }
@@ -332,7 +355,7 @@ class MaSession(
                 wasReady = _state.value is SessionState.Ready
                 endSession(session.prefill)
             }
-            val result = resumeAt(address, session, onAdopted = { left = null })
+            val result = told(method = null, address.baseUrl) { resumeAt(address, session, onAdopted = { left = null }) }
             left?.let { account -> if (result is SignInResult.Failed) onReturning(result.error, account.id) }
             return result
         } finally {

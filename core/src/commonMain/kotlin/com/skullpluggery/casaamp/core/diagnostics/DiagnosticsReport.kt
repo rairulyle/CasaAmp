@@ -26,7 +26,9 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.session.isServerSupported
 import com.skullpluggery.casaamp.core.update.AppBuild
+import kotlin.time.Duration
 import kotlinx.serialization.Serializable
 
 private const val SECOND = 1_000L
@@ -40,7 +42,7 @@ private const val MOST_SPEAKERS = 40
 data class BuildFacts(val build: AppBuild, val installedBy: String, val features: List<String>)
 
 /** What the device tells of itself, in words of the app's own: `more` holds what only one platform knows. */
-data class DeviceFacts(val model: String, val system: String, val form: String, val localNetwork: LocalNetworkAccess, val more: List<ReportRow> = emptyList())
+data class DeviceFacts(val model: String, val system: String, val form: String, val localNetwork: LocalNetworkAccess, val vpnActive: Boolean, val more: List<ReportRow> = emptyList())
 
 data class OwnSpeakerFacts(val used: Boolean, val status: String, val asksFor: String?, val lastStop: String?, val lastStopAt: Long?, val name: String, val matchOutput: Boolean, val output: OutputFormat?, val stage: LocalStage?)
 
@@ -72,16 +74,20 @@ class DiagnosticsReport(
     private val queues: Map<String, PlayerQueue>,
     private val playing: PlayingPath?,
     private val lastStart: MusicStart?,
+    private val lastCheck: AddressCheck?,
+    private val lastSignIn: SignInAttempt?,
     private val own: OwnSpeakerFacts,
     private val providers: ProviderNames,
     private val aliases: Aliases,
     private val crash: CrashRecord?,
     private val log: List<LogLine>,
 ) {
+    private val addressInUse = addressOf(session, lastCheck, lastSignIn)
+
     private val server = when (session) {
         is SessionState.Ready -> session.server
         is SessionState.Connecting -> session.server
-        is SessionState.SignedOut -> null
+        is SessionState.SignedOut -> lastCheck?.takeIf { it.baseUrl == addressInUse }?.info
     }
 
     /** What the form on GitHub asks for. */
@@ -108,10 +114,10 @@ class DiagnosticsReport(
     private fun namesToHide(includeTitles: Boolean): Map<String, String> {
         val titles = if (includeTitles) emptyMap() else queues.values.mapNotNull { it.currentItem?.title }.associateWith(aliases::item) + aliases.titles.entries.associate { (alias, title) -> title to alias }
         val people = accounts.flatMap { listOfNotNull(it.username, it.displayName) } + signedInAs()
-        val addresses = (accounts.map { it.baseUrl } + session.baseUrl).mapNotNull(ServerAddress::parse).flatMap { listOf(it.authority, it.host) }
+        val addresses = (accounts.map { it.baseUrl } + listOfNotNull(session.baseUrl, lastCheck?.baseUrl, lastSignIn?.baseUrl)).mapNotNull(ServerAddress::parse).flatMap { listOf(it.authority, it.host) }
         return titles +
             people.associateWith { "<account>" } +
-            listOfNotNull(server?.name).associateWith { "<server>" } +
+            listOfNotNull(server?.name, lastCheck?.info?.name).associateWith { "<server>" } +
             addresses.associateWith { "<server>" } +
             queues.values.associate { it.displayName to aliases.speaker(it.queueId) } +
             players.associate { it.name to aliases.speaker(it.playerId) } +
@@ -152,13 +158,15 @@ class DiagnosticsReport(
     )
 
     private fun serverSection(): ReportSection {
-        val address = ServerAddress.parse(session.baseUrl)
+        val address = addressInUse?.let(ServerAddress::parse)
         return ReportSection(
             "Server",
-            listOf(
+            listOfNotNull(
                 ReportRow("Music Assistant", server?.run { "${redacted(serverVersion)}, schema $schemaVersion" } ?: "unknown"),
                 ReportRow("Address", address?.let(::kindOf) ?: "none"),
                 ReportRow("Encrypted", encryptionOf(address)),
+                address?.let { ReportRow("Through the VPN", vpnText(it)) },
+                lastCheck?.takeIf { session is SessionState.SignedOut }?.let { ReportRow("Address check", checkText(it)) },
                 ReportRow("Client certificate", yesOrNo(accounts.any { it.active && it.clientCertificate != null })),
                 ReportRow("Connection", connectionText()),
                 ReportRow("Connections", "${connection.connections} since the app started, ${connection.drops} dropped"),
@@ -185,10 +193,22 @@ class DiagnosticsReport(
         AddressPlace.INTERNET -> "the internet"
     }
 
+    private fun placeNow(address: ServerAddress) = placeOf(address.host) ?: place
+
+    /* Known from the address alone: a VPN can also lead to an ordinary one. */
+    private fun vpnText(address: ServerAddress): String = when {
+        placeNow(address) != AddressPlace.OVERLAY -> if (device.vpnActive) "not known from the address, a VPN is active" else "no VPN is active"
+        device.vpnActive -> "yes"
+        else -> "its address is in a VPN's own network, but no VPN is active"
+    }
+
+    private fun checkText(check: AddressCheck): String =
+        "${check.failure?.let { "failed, ${textOf(it)}" } ?: if (check.info?.let(::isServerSupported) == true) "a server answered" else "a server answered that is too old"}, ${ago(check.atMillis)}"
+
     private fun encryptionOf(address: ServerAddress?): String = when {
         address == null -> "no address"
         address.isSecure -> "yes"
-        (placeOf(address.host) ?: place) == AddressPlace.OVERLAY -> "no: the address in use is http, though the VPN encrypts what goes through it"
+        placeNow(address) == AddressPlace.OVERLAY -> "no: the address in use is http, though the VPN encrypts what goes through it"
         else -> "no: the address in use is http"
     }
 
@@ -203,12 +223,15 @@ class DiagnosticsReport(
     }
 
     private fun signInSection(): ReportSection {
+        val signedOut = session is SessionState.SignedOut
         val mark = accounts.firstOrNull { it.active }?.signInMark
         return ReportSection(
             "Sign-in",
-            listOf(
-                ReportRow("Signed in by", mark?.let { it.method?.let(::textOf) ?: "another way" } ?: "not known, from an older version"),
-                ReportRow("Token age", mark?.let { days((takenAt - it.at) / DAY) } ?: "not known"),
+            listOfNotNull(
+                ReportRow("Signed in by", mark?.let { it.method?.let(::textOf) ?: "another way" } ?: "not known, from an older version").takeUnless { signedOut },
+                ReportRow("Token age", mark?.let { days((takenAt - it.at) / DAY) } ?: "not known").takeUnless { signedOut },
+                lastSignIn?.let { ReportRow("Last try", "by ${it.method?.let(::textOf) ?: "an account kept here"}, ${ago(it.atMillis)}: ${it.words}") }
+                    ?: ReportRow("Last try", "none since the app started").takeIf { signedOut },
                 ReportRow("Server offers", offer?.let(::textOf) ?: "not known"),
                 ReportRow("Accounts here", accounts.size.toString()),
             ),
@@ -262,9 +285,18 @@ class DiagnosticsReport(
     private fun startRows(): List<ReportRow> {
         val start = lastStart ?: return listOf(ReportRow("Last start", "none asked for here"))
         val outcome = start.outcome?.let { "${textOf(it)} after ${start.answeredAfter?.inWholeMilliseconds} ms" } ?: "not answered yet"
-        val heard = start.heardAfter?.let { "heard after ${it.inWholeMilliseconds} ms" } ?: "not heard"
-        return listOf(ReportRow("Last start", "${start.command} ${ago(start.atMillis)}: $outcome, $heard"))
+        val named = start.namedAfter?.let { "another item named after ${it.inWholeMilliseconds} ms${since(start.answeredAfter, it)}" }
+        val heard = start.heardAfter?.let { "heard after ${it.inWholeMilliseconds} ms${since(start.namedAfter ?: start.answeredAfter, it)}" } ?: "not heard"
+        return listOf(
+            ReportRow("Last start", listOfNotNull(start.command, start.thing, ago(start.atMillis)).joinToString(", ")),
+            ReportRow("How it went", listOfNotNull(outcome, named, heard).joinToString(", ")),
+        ) + listOfNotNull(
+            listOfNotNull(start.items?.let { "$it items" }, start.source?.let { "from $it" }).joinToString(", ").ifEmpty { null }?.let { ReportRow("Queue it made", it) },
+        )
     }
+
+    private fun since(before: Duration?, now: Duration): String =
+        before?.takeIf { it < now }?.let { " (${(now - it).inWholeMilliseconds} ms later)" }.orEmpty()
 
     private fun pathRows(): List<ReportRow> {
         if (playing == null) return listOf(ReportRow("Stream", "no details from the server"))
@@ -402,6 +434,10 @@ class DiagnosticsReport(
 }
 
 private const val ALONE = "alone"
+
+/** Without a session it is the address last tried, or typed since. It never leaves the app. */
+fun addressOf(session: SessionState, check: AddressCheck?, attempt: SignInAttempt?): String? =
+    session.baseUrl.ifEmpty { null } ?: listOfNotNull(check?.run { atMillis to baseUrl }, attempt?.run { atMillis to baseUrl }).filter { it.second != null }.maxByOrNull { it.first }?.second
 
 /** How long before `now` something was logged, as `-1:02:03.4` or `-2:03.4`. */
 internal fun before(timeMillis: Long, now: Long): String {

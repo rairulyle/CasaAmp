@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.api
 
 import kotlin.time.Duration
+import kotlinx.serialization.json.JsonObject
 
 sealed interface CallOutcome {
     data object Answered : CallOutcome
@@ -10,15 +11,15 @@ sealed interface CallOutcome {
     data object GivenUp : CallOutcome
 }
 
-enum class ConnectionTrouble { REFUSED, TIMED_OUT, NAME_NOT_FOUND, NO_ROUTE, TLS, NOT_A_WEBSOCKET, CERTIFICATE_WANTED, LOCAL_NETWORK_DENIED, NO_GREETING, DROPPED, CLOSED, OTHER }
+enum class ConnectionTrouble { REFUSED, TIMED_OUT, NAME_NOT_FOUND, NO_ROUTE, TLS, NOT_A_WEBSOCKET, NOT_THE_SERVER, CERTIFICATE_WANTED, LOCAL_NETWORK_DENIED, NO_GREETING, DROPPED, CLOSED, OTHER }
 
 /** `httpStatus` is what answered instead of a WebSocket, as a proxy does; `error` the name of the exception's class. */
 data class ConnectionFailure(val trouble: ConnectionTrouble, val httpStatus: Int? = null, val error: String? = null)
 
-/** Hears what a client does, by names, kinds and times alone: never an argument, an address or an error's own text. `errand` is
- *  for a second client, whose connection is not the session's. */
+/** Hears what a client does, by names, kinds and times alone: never an address or an error's own text. `args` can name what
+ *  someone plays: only its kind may be kept. `errand` is for a second client, whose connection is not the session's. */
 interface ClientEvents {
-    fun calling(command: String)
+    fun calling(command: String, args: JsonObject?)
     fun called(command: String, outcome: CallOutcome, took: Duration)
     fun failed(failure: ConnectionFailure, errand: Boolean)
 }

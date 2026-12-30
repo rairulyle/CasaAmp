@@ -1,8 +1,11 @@
 package com.skullpluggery.casaamp.core.server
 
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.ConnectionFailure
+import com.skullpluggery.casaamp.core.api.ConnectionTrouble
 import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.api.connectionFailureOf
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -37,24 +40,29 @@ suspend fun HttpClient.confirmServer(server: DiscoveredServer, timeout: Duration
 
 /* What the server at this address says about itself, or null if nothing there answers like one. Throws
    ClientCertificateRequiredException where the address demands a client certificate first, and LocalNetworkDeniedException
-   where the system keeps the app from it. */
-suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTimeout): ServerInfo? = try {
+   where the system keeps the app from it. `onFailure` hears of what else went wrong, by its kind. */
+suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTimeout, onFailure: (ConnectionFailure) -> Unit = {}): ServerInfo? = try {
     withTimeoutOrNull(timeout) {
         prepareGet("$baseUrl/info").execute { reply ->
             val answered = reply.call.request.url
             val asked = Url(baseUrl)
-            if (answered.host != asked.host || answered.port != asked.port) return@execute null
-            if (!reply.status.isSuccess() || (reply.contentLength() ?: 0) > MAX_INFO_BYTES) return@execute null
+            val notTheServer = { onFailure(ConnectionFailure(ConnectionTrouble.NOT_THE_SERVER, httpStatus = reply.status.value)) }
+            if (answered.host != asked.host || answered.port != asked.port) return@execute Asked(null).also { notTheServer() }
+            if (!reply.status.isSuccess() || (reply.contentLength() ?: 0) > MAX_INFO_BYTES) return@execute Asked(null).also { notTheServer() }
             val body = reply.bodyAsChannel().readRemaining(MAX_INFO_BYTES + 1).readByteArray()
-            if (body.size <= MAX_INFO_BYTES) infoOf(body.decodeToString()) else null
+            Asked(if (body.size <= MAX_INFO_BYTES) infoOf(body.decodeToString()) else null).also { if (it.info == null) notTheServer() }
         }
-    }
+    }.also { if (it == null) onFailure(ConnectionFailure(ConnectionTrouble.TIMED_OUT)) }?.info
 } catch (e: CancellationException) {
     throw e
 } catch (e: ClientCertificateRequiredException) {
     throw e
 } catch (e: LocalNetworkDeniedException) {
     throw e
-} catch (_: Exception) {
+} catch (e: Exception) {
+    onFailure(connectionFailureOf(e))
     null
 }
+
+/* Tells an answer that is no server's from none in time. */
+private class Asked(val info: ServerInfo?)

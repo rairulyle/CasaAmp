@@ -1002,4 +1002,21 @@ class MaSessionTest {
 
     @Test
     fun aWayToSignInFromANewerVersionIsNotKnown() = assertNull(SignInMark("telepathy", 5).method)
+
+    @Test
+    fun everySignInAndSwitchIsToldOfWithHowItEnded() = runTest {
+        val told = mutableListOf<Any?>()
+        val watcher = object : SignInEvents {
+            override fun begun(method: SignInMethod?, addressInput: String) { told += method to addressInput }
+            override fun ended(result: SignInResult?) { told += result }
+        }
+        keep(StoredSession(URL, "dev", "tok-1", "srv"))
+        server.acceptLogin()
+        val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope, watcher = watcher)
+        session.start(autoSignIn = false)
+        session.use(session.accounts.value.single().id)
+        session.leave()
+        session.signIn("not an address", "dev", "pw")
+        assertEquals(listOf<Any?>(null to URL, SignInResult.Success, SignInMethod.PASSWORD to "not an address", SignInResult.Failed(SignInError.INVALID_ADDRESS)), told)
+    }
 }

@@ -141,6 +141,9 @@ object CasaMotion {
     val linesMoveOn: AnimationSpec<Float> = tween(950, easing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f))
     val lineLights: AnimationSpec<Float> = tween(420)
 
+    /* The player making room for the lyrics' card, and taking it back, as the track changes. */
+    val cardMakesRoom: AnimationSpec<Float> = tween(450)
+
     /* The player shrinking to a card among the looks' cards and growing back, and a card coming to the middle. */
     val cardsMove: AnimationSpec<Float> = spring(dampingRatio = 0.88f, stiffness = 210f)
 

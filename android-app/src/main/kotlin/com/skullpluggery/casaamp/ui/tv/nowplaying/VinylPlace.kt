@@ -101,10 +101,10 @@ internal fun WindowLayout.vinylFills(column: VinylColumn): Boolean = column.turn
    the album's own row, and the gaps. */
 private val underVinyl = listOf(ColumnWords.Full to true, ColumnWords.Rows to true, ColumnWords.Rows to false, ColumnWords.Badge to false, ColumnWords.BadgeShort to false, ColumnWords.BadgeTight to false)
 
-/* The pills stand in a column where a whole arm leaves them the height, else in a row. Then the lyrics' card gives way
-   (holdsLyricsCard), then `underVinyl`, and last the turntable as a whole. The record cannot fill a wide window that is little
-   higher than wide: there it is as large as the column leaves it, and nothing else gives way. It is the same whatever
-   plays, so that it keeps its size from item to item. */
+/* The pills stand in a column where a whole arm leaves them the height, else in a row. Then `underVinyl` gives way, then the
+   turntable as a whole, which is gone under `leastTurntable`, and last the lyrics' card (holdsLyricsCard). The record cannot fill a wide
+   window that is little higher than wide: there it is as large as the column and the card leave it, and nothing else gives
+   way. It is the same whatever plays, so that it keeps its size from item to item. */
 internal val WindowLayout.vinylColumn: VinylColumn
     get() {
         val columns = listOfNotNull(PrimaryPlace.Stack.takeIf { width < pillsBesideTitleFrom }, PrimaryPlace.StackBeside.takeIf { wordsFitBesidePills }).map { vinylColumn(it, ColumnWords.Full, speaker = true) }

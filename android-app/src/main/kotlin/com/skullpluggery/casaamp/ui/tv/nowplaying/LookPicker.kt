@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,9 +86,13 @@ import com.skullpluggery.casaamp.ui.common.PressWatch
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.clickOrHold
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.settings.words
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val cardCorner = 34.dp
@@ -95,8 +100,8 @@ private val cardGap = 18.dp
 private val shortBelow = 480.dp
 private const val DIMMED_AROUND_CARDS = 0.5f
 
-private val hintAfter = 1.seconds
-private val hintFor = 5.seconds
+internal val hintAfter = 1.seconds
+internal val hintFor = 5.seconds
 
 internal class LookCard(val look: NowPlayingLook, @StringRes val title: Int)
 
@@ -240,21 +245,28 @@ private fun BoxScope.Choices(picker: LookPickerState, layers: PlayerLayers, live
     )
 }
 
-/* Tells of the hold over the artwork, once on this device, in words for what is used: `due` ends as soon as it shows. */
+/* Whether to show the hint for the hold: after a while, once in full. A message in its place, which is told by `free`, comes
+   before it, and the hint begins anew after that. */
+internal suspend fun showHintOnce(free: Flow<Boolean>, due: () -> Boolean, show: (Boolean) -> Unit, onHinted: () -> Unit) = free.distinctUntilChanged().collectLatest { isFree ->
+    show(false)
+    if (!isFree) return@collectLatest
+    delay(hintAfter)
+    if (!due()) return@collectLatest
+    show(true)
+    delay(hintFor)
+    show(false)
+    onHinted()
+}
+
+/* Tells of the hold over the artwork, once on this device, in words for what is used. */
 @Composable
 private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -> Unit) {
-    val dueNow by rememberUpdatedState(due)
+    val dueNow by rememberUpdatedState(due && layout.artShown)
+    val hinted by rememberUpdatedState(onHinted)
     var shows by remember { mutableStateOf(false) }
     val touch = byTouch()
-    LaunchedEffect(touch) {
-        shows = false
-        delay(hintAfter)
-        if (!dueNow || !layout.artShown) return@LaunchedEffect
-        shows = true
-        onHinted()
-        delay(hintFor)
-        shows = false
-    }
+    val frame = LocalFrame.current
+    LaunchedEffect(touch, frame) { showHintOnce(snapshotFlow { frame.pills == 0 }, due = { dueNow }, show = { shows = it }, onHinted = { hinted() }) }
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = Modifier

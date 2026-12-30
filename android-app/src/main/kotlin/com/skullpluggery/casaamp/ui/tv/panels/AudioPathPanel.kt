@@ -309,19 +309,17 @@ private fun FixableRow(action: PathFixAction, onFix: (PathFix) -> Unit, modifier
         ) {
             content()
         }
-        if (open) {
+        AnchoredMenu(open, onClose = { open = false }) {
             val first = remember { FocusRequester() }
-            AnchoredMenu(onClose = { open = false }) {
-                InitialFocusEffect { first.tryRequestFocus() }
-                MenuRow(
-                    text = action.label,
-                    onClick = {
-                        open = false
-                        onFix(action.fix)
-                    },
-                    modifier = Modifier.focusRequester(first),
-                )
-            }
+            InitialFocusEffect { first.tryRequestFocus() }
+            MenuRow(
+                text = action.label,
+                onClick = {
+                    open = false
+                    onFix(action.fix)
+                },
+                modifier = Modifier.focusRequester(first),
+            )
         }
     }
 }

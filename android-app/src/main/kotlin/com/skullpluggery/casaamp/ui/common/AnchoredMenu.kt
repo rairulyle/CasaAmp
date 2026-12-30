@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.View
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,11 +41,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
@@ -62,9 +70,11 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -93,29 +103,57 @@ val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 val LocalInputUsed = staticCompositionLocalOf<() -> Unit> { {} }
 
 /* A window of its own, over the page: the control keeps its focus under it. It closes when a message shows, which it would
-   cover. Keys that are not the menu's (the media and
-   search keys) go to the activity, which would not see them otherwise. */
+   cover. Keys that are not the menu's (the media and search keys) go to the activity, which would not see them otherwise.
+   Once closed it is only a picture that goes back into its control: focus, keys and touches are the page's again at once. */
+@Composable
+fun AnchoredMenu(open: Boolean, onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    var leaves by remember { mutableStateOf(false) }
+    val times = remember { TimesOpened() }.count(open)
+    /* Opened again while it leaves it is another one, which takes focus as every menu does. */
+    if (open || leaves) key(times) { MenuWindow(open, onClose, onLeaves = { leaves = it }, onCovers, content) }
+}
+
+private class TimesOpened {
+    private var times = 0
+    private var wasOpen = false
+
+    fun count(open: Boolean): Int {
+        if (open && !wasOpen) times++
+        wasOpen = open
+        return times
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+private fun MenuWindow(open: Boolean, onClose: () -> Unit, onLeaves: (Boolean) -> Unit, onCovers: (Boolean) -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val activity = LocalActivity.current
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
-    val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) }
+    val come = remember { MenuCome() }
+    val position = remember(density, layout) { UnderAnchor(density, layout.edges, onCovers) { come.origin = it } }
+    val motion = LocalEffects.current.motion
+    val leaves by rememberUpdatedState(onLeaves)
+    LaunchedEffect(open, motion) {
+        if (open) leaves(true)
+        come.go(open, motion)
+        if (!open) leaves(false)
+    }
     val scrolling = remember(density) { ScrollOnlyAsNeeded(margin = with(density) { CasaSpace.small.toPx() }) }
     val messageShown = LocalMessageShown.current
     val inputUsed = LocalInputUsed.current
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
-    Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = open)) {
         HandsOnVolumeKeys()
         ClosesByTouchBeside { close() }
-        Box(modifier = Modifier.onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
+        Box(modifier = Modifier.outOfReach(!open).onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
             menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
         }) {
-            CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling, LocalMenuCome provides come) {
                 Column(
                     modifier = Modifier
+                        .comes(come)
                         .background(CasaTheme.colors.surface, CasaTheme.shapes.card)
                         .border(CasaSpace.hairline, CasaTheme.colors.outline, CasaTheme.shapes.card)
                         .heightIn(max = menuRoom(layout))
@@ -128,6 +166,68 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
         }
     }
 }
+
+private fun Modifier.outOfReach(isOut: Boolean): Modifier = if (!isOut) this else pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+}
+
+/* How far a menu has come out of its control, from 0 to 1, and from which of its corners. */
+@Stable
+private class MenuCome {
+    private val way = Animatable(0f)
+    private var rows = 0
+    var origin by mutableStateOf(TransformOrigin(1f, 0f))
+    var moves by mutableStateOf(true)
+        private set
+    val shown: Float get() = way.value
+
+    fun nextRow(): Int = rows++
+
+    suspend fun go(open: Boolean, motion: Boolean) {
+        moves = motion
+        way.animateTo(if (open) 1f else 0f, if (!motion) CasaMotion.menuFades else if (open) CasaMotion.menuOpens else CasaMotion.menuCloses)
+    }
+}
+
+private val LocalMenuCome = staticCompositionLocalOf<MenuCome?> { null }
+
+private fun Modifier.comes(come: MenuCome) = graphicsLayer {
+    val shown = come.shown.coerceIn(0f, 1f)
+    alpha = shown
+    transformOrigin = come.origin
+    scaleX = menuScale(shown, come.moves)
+    scaleY = scaleX
+}
+
+/* On a menu's row: it settles a little after those before it. */
+@Composable
+private fun Modifier.settles(): Modifier {
+    val come = LocalMenuCome.current ?: return this
+    val row = remember(come) { come.nextRow() }
+    return graphicsLayer {
+        if (!come.moves) return@graphicsLayer
+        val here = menuRowCome(come.shown, row)
+        alpha = here
+        translationY = (1f - here) * CasaMotion.menuRowRise.toPx() * if (come.origin.pivotFractionY == 0f) -1 else 1
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }
+}
+
+internal fun menuScale(shown: Float, motion: Boolean): Float = if (motion) CasaMotion.MENU_FROM + (1f - CasaMotion.MENU_FROM) * shown else 1f
+
+/* The rows far down a long menu come with the last of these. */
+private const val LAST_ROW_APART = 8
+
+internal fun menuRowCome(shown: Float, row: Int): Float {
+    val behind = row.coerceAtMost(LAST_ROW_APART) * CasaMotion.MENU_ROW_STEP
+    return ((shown - behind) / (1f - LAST_ROW_APART * CasaMotion.MENU_ROW_STEP)).coerceIn(0f, 1f)
+}
+
+/* The corner of the menu that is nearest to the middle of its control. */
+internal fun menuOrigin(anchor: IntRect, at: IntOffset, menu: IntSize) = TransformOrigin(
+    pivotFractionX = if (anchor.center.x * 2 >= at.x * 2 + menu.width) 1f else 0f,
+    pivotFractionY = if (anchor.center.y * 2 >= at.y * 2 + menu.height) 1f else 0f,
+)
 
 /* Opened by touch nothing in the menu has focus, so no key handler in it hears a key. */
 @Composable
@@ -197,7 +297,7 @@ fun MenuAnchor(
     }
     Box(modifier = modifier) {
         Box(modifier = Modifier.alpha(if (open && covered && !staysVisible) 0f else 1f)) { control { open = true } }
-        if (open) AnchoredMenu(onClose = { open = false }, onCovers = { covered = it }) { menu { open = false } }
+        AnchoredMenu(open, onClose = { open = false }, onCovers = { covered = it }) { menu { open = false } }
     }
 }
 
@@ -238,19 +338,26 @@ fun ChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modi
     }
 }
 
-private class UnderAnchor(density: Density, edges: Edges, private val onCovers: (Boolean) -> Unit) : PopupPositionProvider {
+private class UnderAnchor(density: Density, edges: Edges, private val onCovers: (Boolean) -> Unit, private val onOrigin: (TransformOrigin) -> Unit) : PopupPositionProvider {
     private val gap = with(density) { CasaSpace.small.roundToPx() }
     private val margin = with(density) { IntOffset(maxOf(edges.start, edges.end).roundToPx(), maxOf(edges.top, edges.bottom).roundToPx()) }
 
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-        menuPosition(anchorBounds, windowSize, popupContentSize, gap, margin).also { onCovers(it.y < anchorBounds.bottom) }
+        menuPosition(anchorBounds, windowSize, popupContentSize, gap, margin).also {
+            onCovers(it.y < anchorBounds.bottom && it.y + popupContentSize.height > anchorBounds.top)
+            onOrigin(menuOrigin(anchorBounds, it, popupContentSize))
+        }
 }
 
-/* Under the anchor with their right edges in line, moved only as far as the screen's margins ask: near the bottom the
-   menu covers the anchor, whose choice it shows ticked. */
+/* Under the anchor with their right edges in line, or above it where only there is room. With room on neither side it is moved
+   up as far as the screen's margin asks and covers the anchor, whose choice it shows ticked. */
 internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: Int, margin: IntOffset) = IntOffset(
     x = (anchor.right - menu.width).coerceAtMost(window.width - margin.x - menu.width).coerceAtLeast(margin.x),
-    y = (anchor.bottom + gap).coerceAtMost(window.height - margin.y - menu.height).coerceAtLeast(margin.y),
+    y = (anchor.bottom + gap).let { under ->
+        val above = anchor.top - gap - menu.height
+        val lowest = window.height - margin.y - menu.height
+        if (under > lowest && above >= margin.y) above else under.coerceAtMost(lowest).coerceAtLeast(margin.y)
+    },
 )
 
 @Composable
@@ -258,7 +365,7 @@ fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, ch
     val height = LocalWindowLayout.current.menuRowHeight
     CasaSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(height),
+        modifier = modifier.settles().fillMaxWidth().height(height),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = if (chosen) CasaTheme.colors.fill else Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),

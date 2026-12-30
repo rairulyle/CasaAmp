@@ -80,7 +80,7 @@ fun MenuListRow(
         container = container,
     ) { focused ->
         CompositionLocalProvider(LocalOpenRowMenu provides open) { content(focused) }
-        if (menuOpen) AnchoredMenu(onClose = { menuOpen = false }) { menu { menuOpen = false } }
+        AnchoredMenu(menuOpen, onClose = { menuOpen = false }) { menu { menuOpen = false } }
     }
 }
 

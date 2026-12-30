@@ -83,4 +83,17 @@ object CasaMotion {
     /* A card's cover growing into the page it opens, and going back to its card. */
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
+
+    /* A small menu grows out of its control from this part of its size and goes back there faster, never past its place. Its rows
+       come one after the other, each this part of the way behind the one before; how far they rise is CasaAmp's own. */
+    const val MENU_FROM = 0.3f
+    const val MENU_ROW_STEP = 0.04f
+    private const val MENU_STIFFNESS = 223.8f
+    private const val MENU_CLOSES_FASTER = 1.25f
+    val menuRowRise = 8.dp
+    val menuOpens: AnimationSpec<Float> = spring(dampingRatio = 0.95f, stiffness = MENU_STIFFNESS, visibilityThreshold = 0.0005f)
+    val menuCloses: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = MENU_STIFFNESS * MENU_CLOSES_FASTER, visibilityThreshold = 0.01f)
+
+    /* For a menu while effects are reduced. */
+    val menuFades: AnimationSpec<Float> = tween(100)
 }

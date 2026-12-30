@@ -10,40 +10,43 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.theme.heightFor
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.besideDeck
 
-/* Between the window's edges and those of the plinth that end inside it. */
-private val aroundPlinth = 12.dp
-
-/* The turntable's room and how it stands there. It runs off the window on one side only, away from the text: over the top
-   where the text is under it, else over the start. */
+/* The section that the turntable fills, up to the window's edges and to the text, and how. */
 internal class VinylPlace(val fit: TurntableFit, val modifier: Modifier)
 
-/* The lyrics' card stands under the text, so a turntable beside the text keeps its size; one above may give up some of the card's room. */
+/* The lyrics' card stands under the text, so a turntable beside the text keeps its size; one above gives up some of the card's
+   room where it needs it. */
 internal val WindowLayout.vinylPlace: VinylPlace
     get() {
-        val beside = TurntableFit(RunsOff.START, start = insets.start, top = maxOf(aroundPlinth, insets.top - aroundPlinth), bottom = aroundPlinth)
+        fun beside(section: Dp) = TurntableFit(textBelow = false, top = if (section > width / 2 - handleLength / 2) belowHandle else belowBar, bottom = if (television) 0.dp else armMargin)
         return when {
-            deckInHalf -> VinylPlace(beside, Modifier.padding(end = besideDeck).width(width / 2).fillMaxHeight())
-            laptop != null -> VinylPlace(fitAbove.copy(bottom = aroundPlinth), Modifier.fillMaxSize())
-            book != null -> VinylPlace(beside.copy(end = aroundPlinth), Modifier.fillMaxSize())
+            deckInHalf -> VinylPlace(beside(width / 2), Modifier.padding(end = besideDeck).width(width / 2).fillMaxHeight())
+            laptop != null -> VinylPlace(fitAbove.copy(bottom = armMargin), Modifier.fillMaxSize())
+            book != null -> VinylPlace(beside(book.start), Modifier.fillMaxSize())
             artAbove -> VinylPlace(fitAbove, Modifier.fillMaxWidth().height(vinylHeight))
-            else -> VinylPlace(beside, Modifier.width(artMaxWidth).fillMaxHeight())
+            else -> VinylPlace(beside(artMaxWidth), Modifier.width(artMaxWidth).fillMaxHeight())
         }
     }
 
-/* The system's bar lies over the plinth, and the arm starts under it. */
-private val WindowLayout.fitAbove
-    get() = TurntableFit(RunsOff.TOP, start = maxOf(aroundPlinth, insets.start), top = insets.top + CasaSpace.small, end = maxOf(aroundPlinth, insets.end))
+private val armMargin = CasaSpace.small
 
-/* What a turntable above the text would take without pills to make room for, from the window's top edge. */
-internal val WindowLayout.vinylWanted: Dp get() = minOf(fitAbove.heightFor(width), artMaxHeight + edges.top - turntableGives)
+/* The record passes under the system's bar, the arm does not. */
+private val WindowLayout.belowBar get() = insets.top + armMargin
 
-internal val WindowLayout.vinylHeight: Dp get() = vinylOverPills ?: vinylWanted
+/* The sheet's handle, in the middle of the window, would lie across the arm of a section that reaches as far. */
+private val WindowLayout.belowHandle get() = handleTop + handleBottom + armMargin / 2
+
+/* The arm takes half of the gap between the section and the column. */
+private val WindowLayout.fitAbove get() = TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = armMargin - CasaSpace.medium)
+
+/* The least height, from the window's top edge, in which a turntable above the text is as large as the width allows. */
+internal val WindowLayout.vinylInFull: Dp get() = fitAbove.heightFor(width)
+
+internal val WindowLayout.vinylHeight: Dp get() = vinylOverPills ?: (artMaxHeight + edges.top - turntableGives)
 
 /* What the column under it has besides `columnRoom`. */
 internal val WindowLayout.turntableLeaves: Dp get() = if (artAbove && laptop == null) artMaxHeight + edges.top - vinylHeight else 0.dp

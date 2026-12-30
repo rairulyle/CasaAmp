@@ -20,55 +20,61 @@ private const val ROUNDING = 0.5f
 class TurntableGeometryTest {
     private val density = Density(1f)
     private val sizes = listOf(120f, 250f, 402f, 411f, 563f, 800f, 1280f).flatMap { width -> listOf(160f, 345f, 411f, 455f, 700f, 1000f).map { Size(width, it) } }
-    private val overTheTop = TurntableFit(RunsOff.TOP, start = 12.dp, top = 32.dp, end = 12.dp)
-    private val overTheStart = TurntableFit(RunsOff.START, start = 52.dp, top = 12.dp, end = 12.dp, bottom = 12.dp)
+    private val fits = listOf(TurntableFit(textBelow = true, top = 32.dp), TurntableFit(textBelow = false, top = 32.dp, bottom = 8.dp), TurntableFit(textBelow = false))
 
-    private fun Size.clearOf(fit: TurntableFit) =
-        Rect(fit.start.value, fit.top.value, width - fit.end.value, height - fit.bottom.value).inflate(ROUNDING)
-
-    private fun placed(check: (TurntablePlace, Size, TurntableFit, String) -> Unit) = listOf(overTheTop, overTheStart).forEach { fit ->
+    private fun placed(check: (TurntablePlace, Size, TurntableFit, String) -> Unit) = fits.forEach { fit ->
         sizes.forEach { size -> check(fit.placeIn(size, density), size, fit, "$fit in $size") }
     }
 
+    private fun Size.clearOf(fit: TurntableFit) = Rect(0f, fit.top.value, width - fit.end.value, height - fit.bottom.value)
+
     @Test
-    fun itRunsOffOnOneSideOnlyAndEndsInsideTheRoomOnTheOthers() = placed { place, size, fit, said ->
+    fun theRecordIsLargerThanTheSectionsShorterSide() = placed { place, size, fit, said ->
         val clear = size.clearOf(fit)
-        val whole = place.plinth
-        when (fit.runsOff) {
-            RunsOff.TOP -> assertTrue(whole.top < 0f && whole.left >= clear.left && whole.right <= clear.right && whole.bottom <= clear.bottom, "$whole $said")
-            RunsOff.START -> assertTrue(whole.left < 0f && whole.top >= clear.top && whole.right <= clear.right && whole.bottom <= clear.bottom, "$whole $said")
-        }
+        assertTrue(place.record.width >= clear.minDimension * 1.2f - ROUNDING, "${place.record} $said")
+        if (clear.height >= clear.width / PLINTH_RIGHT) assertEquals(clear.width * 1.35f, place.record.width, ROUNDING, said)
     }
 
     @Test
-    fun theArmWithItsPartsAndTheLabelAreAlwaysWhole() = placed { place, size, fit, said ->
-        assertTrue(size.clearOf(fit).holds(place.arm), "${place.arm} $said")
-        assertTrue(size.clearOf(fit).holds(place.label), "${place.label} $said")
+    fun theArmWithItsPartsIsAlwaysWhole() = placed { place, size, fit, said ->
+        assertTrue(size.clearOf(fit).inflate(ROUNDING).holds(place.arm), "${place.arm} $said")
     }
 
     @Test
-    fun thePlinthHoldsAllThatStandsOnIt() = placed { place, _, _, said ->
-        assertTrue(place.plinth.holds(place.platter) && place.plinth.holds(place.arm), said)
-        assertTrue(place.platter.holds(place.record), said)
+    fun onATelevisionTheTurntableIsAsHighAsTheScreenAndRunsOffOnThreeSides() {
+        val place = TurntableFit(textBelow = false).placeIn(Size(480f, 540f), density)
+        assertEquals(540f, place.height, ROUNDING)
+        assertEquals(0f, place.corner.getDistance(), ROUNDING)
+        assertTrue(place.record.left < 0f && place.record.top < 0f && place.record.bottom > 540f)
+        assertTrue(place.record.right < 480f)
     }
 
     @Test
-    fun itIsAsLargeAsTheRoomAllows() = placed { place, size, fit, said ->
-        val clear = size.clearOf(fit)
-        val spare = when (fit.runsOff) {
-            RunsOff.TOP -> minOf(place.plinth.left - clear.left, clear.bottom - place.plinth.bottom)
-            RunsOff.START -> minOf(place.record.center.x - RING_ROOM * place.height - clear.left, clear.bottom - place.plinth.bottom)
-        }
-        assertTrue(spare < ROUNDING * 3, "$spare $said")
+    fun aHighSectionHasItAtItsTopOverTheTextAndInItsMiddleBesideIt() {
+        val size = Size(370f, 701f)
+        assertEquals(32f, fits[0].placeIn(size, density).corner.y, ROUNDING)
+        fits[2].placeIn(size, density).let { assertEquals(size.height / 2, it.corner.y + it.height / 2, ROUNDING) }
     }
 
     @Test
-    fun theHeightForAWidthIsTheOneItFills() = listOf(360.dp, 411.dp, 701.dp).forEach { width ->
-        val area = Size(width.value, overTheTop.heightFor(width).value)
-        val place = overTheTop.placeIn(area, density)
-        assertEquals(area.height, place.plinth.bottom, ROUNDING)
-        assertEquals(12f, place.plinth.left, ROUNDING)
-        assertEquals(width.value - 12f, place.plinth.right, ROUNDING)
+    fun inASectionMuchWiderThanHighTheRecordIsInTheMiddle() {
+        assertEquals(400f, fits[0].placeIn(Size(800f, 400f), density).record.center.x, ROUNDING)
+        assertTrue(fits[0].placeIn(Size(411f, 460f), density).record.center.x < 411f / 2)
+    }
+
+    @Test
+    fun theHeightForAWidthIsTheLeastWithTheLargestTurntable() = listOf(360.dp, 411.dp, 701.dp).forEach { width ->
+        val least = fits[0].heightFor(width).value
+        val largest = width.value / PLINTH_RIGHT
+        assertEquals(largest, fits[0].placeIn(Size(width.value, least), density).height, ROUNDING)
+        assertTrue(fits[0].placeIn(Size(width.value, least - 10f), density).height < largest - 5f)
+    }
+
+    @Test
+    fun theFadeSparesWhatTheTurntableNeedsAndEndsBeforeTheText() {
+        assertTrue(fadeBeside.start > spindle.x + RECORD_RADIUS && fadeBeside.endInclusive <= 518f / 540f, "the record beside the text is whole")
+        assertTrue(fadeAbove.start > spindle.y + LETTERING_OUTER * RECORD_RADIUS, "what turns is not faded")
+        assertTrue(fadeAbove.endInclusive >= spindle.y + PLATTER_RADIUS, "nothing ends in a line")
     }
 
     @Test

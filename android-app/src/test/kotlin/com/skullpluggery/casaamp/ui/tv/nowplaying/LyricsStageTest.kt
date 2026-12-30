@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
-import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.TurntableFit
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
@@ -126,10 +125,10 @@ class LyricsStageTest {
     @Test
     fun theSmallCoverComesFromTheCoverOrTheRecordsLabel() {
         val art = Rect(0f, 100f, 600f, 500f)
-        val fit = TurntableFit(RunsOff.TOP)
+        val fit = TurntableFit(textBelow = true)
         assertEquals(Rect(art.center, 200f), coverSource(NowPlayingLook.COVER, art, fit, Density(1f)))
         val label = coverSource(NowPlayingLook.VINYL, art, fit, Density(1f))
-        assertEquals(art.center.x, label.center.x, 10f)
+        assertTrue(label.left > art.left && label.right < art.right)
         assertTrue(label.top > art.top && label.bottom < art.bottom)
     }
 }

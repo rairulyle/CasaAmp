@@ -33,7 +33,7 @@ import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.theme.focusRing
 
-private val handleLength = 100.dp
+internal val handleLength = 100.dp
 private val handleThickness = 5.dp
 private val handleRim = 1.dp
 private val handleDown = 10.dp

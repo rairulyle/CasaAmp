@@ -186,8 +186,9 @@ data class WindowLayout(
        controls the other. */
     val artAbove = if (hinge != null) laptop != null else width < height
     val deckInHalf = television && hinge == null && !artAbove && width / 2 >= deckTextWidth
+    val artMostHeight get() = height * ART_HEIGHT_ABOVE
     val artMaxHeight: Dp
-        get() = (height * ART_HEIGHT_ABOVE).coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
+        get() = artMostHeight.coerceAtMost(roomAboveTitle - CasaSpace.medium - CasaSpace.small - transportButton)
     val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
     val artMaxWidth get() = width * ART_WIDTH_BESIDE
     private val halfRoom get() = if (laptop != null) height - laptop.end - CasaSpace.medium - edges.bottom else height - edges.top - edges.bottom

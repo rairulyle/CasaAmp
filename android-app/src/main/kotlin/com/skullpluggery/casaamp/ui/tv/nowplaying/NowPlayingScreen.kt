@@ -82,7 +82,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
-import com.skullpluggery.casaamp.theme.RunsOff
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.Turntable
 import com.skullpluggery.casaamp.theme.TurntableFit
@@ -310,7 +309,7 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, M
         NowPlayingLook.COVER -> null
         NowPlayingLook.VINYL -> layout.vinylPlace
     }
-    val fit = vinyl?.fit ?: TurntableFit(RunsOff.START)
+    val fit = vinyl?.fit ?: TurntableFit(textBelow = false)
     when {
         layout.laptop != null -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(layout.laptop.start), contentAlignment = Alignment.Center) {

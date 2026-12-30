@@ -17,6 +17,7 @@ class PlayerButtonsTest {
     private val track = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
     private val spoken = PlayerAction.entries
     private val phone = touched(411.dp, 914.dp)
+    private val high = touched(360.dp, 1060.dp)
     private val narrow = touched(360.dp, 740.dp)
     private val sideways = touched(914.dp, 411.dp)
     private val unfolded = touched(707.dp, 823.dp)
@@ -31,7 +32,8 @@ class PlayerButtonsTest {
     }
 
     @Test fun theVinylLookStacksPillsWhereTheyFit() {
-        listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.Stack, vinyl(it), "$it") }
+        listOf(high, high.withLyricsCard()).forEach { assertEquals(PrimaryPlace.Stack, vinyl(it), "$it") }
+        listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "$it") }
         listOf(narrow, narrow.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "the same with the card and without") }
         assertEquals(PrimaryPlace.StackBeside, vinyl(unfolded))
         assertEquals(PrimaryPlace.StackBeside, vinyl(sideways))
@@ -40,7 +42,7 @@ class PlayerButtonsTest {
         assertEquals(PrimaryPlace.Row, vinyl(low), "too low for four pills over the bar")
     }
 
-    @Test fun aStackAboveTheTitleStandsClearOfTheTurntable() = listOf(phone, phone.withLyricsCard()).forEach { layout ->
+    @Test fun aStackAboveTheTitleStandsClearOfTheTurntable() = listOf(high, high.withLyricsCard()).forEach { layout ->
         assertTrue(layout.vinylHeight <= layout.edges.top + layout.roomAboveTitle - stackGap - stackHeight(4) - stackGap + 0.5.dp, "$layout")
     }
 

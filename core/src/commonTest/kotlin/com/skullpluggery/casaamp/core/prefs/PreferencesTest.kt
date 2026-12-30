@@ -132,6 +132,15 @@ class PreferencesTest {
         assertEquals(defaults, Preferences(settings).looks())
     }
 
+    @Test fun theVolumeInThePlayerDefaultsOnAndIsStored() {
+        val settings = MapSettings()
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.showVolumeInPlayer.value)
+        preferences.setShowVolumeInPlayer(false)
+        assertEquals(false, preferences.showVolumeInPlayer.value)
+        assertEquals(false, Preferences(settings).showVolumeInPlayer.value)
+    }
+
     @Test fun openNowPlayingOnPlayDefaultsOnAndIsStored() {
         val preferences = Preferences(settings)
         assertEquals(true, preferences.openNowPlayingOnPlay.value)

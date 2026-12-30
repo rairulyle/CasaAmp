@@ -39,9 +39,9 @@ class VolumeKeysTest {
     init {
         server.on("players/all") { Reply.Ok(maJson.parseToJsonElement(playersJson)) }
         server.on("player_queues/all") { Reply.Ok(maJson.parseToJsonElement(Fixtures.QUEUES)) }
-        listOf(UP, "volume_down", MUTE, "group_volume_up", "group_volume_down", "group_volume_mute").forEach { command ->
+        listOf(UP, "volume_down", MUTE, "group_volume_up", "group_volume_down", "group_volume_mute", "volume_set").forEach { command ->
             server.on("players/cmd/$command") { args ->
-                sent += listOfNotNull(command, args!!["player_id"]!!.jsonPrimitive.content, args["muted"]?.jsonPrimitive?.content).joinToString(" ")
+                sent += listOfNotNull(command, args!!["player_id"]!!.jsonPrimitive.content, args["muted"]?.jsonPrimitive?.content, args["volume_level"]?.jsonPrimitive?.content).joinToString(" ")
                 reply()
             }
         }
@@ -200,5 +200,36 @@ class VolumeKeysTest {
         keys.tap(VolumeKey.DOWN)
         keys.tap(VolumeKey.MUTE)
         assertEquals(listOf("group_volume_up living", "group_volume_down living", "group_volume_mute living true"), sent)
+    }
+
+    @Test fun aSliderSetsTheLevelOfASpeakerAndShowsNoPill() = runTest {
+        val keys = keys()
+        val target = keys.speaker.volumeTarget.value!!
+        keys.speaker.moveVolume(target, by = 5)
+        keys.speaker.moveVolume(target, by = 0)
+        keys.speaker.toggleMuted(target)
+        runCurrent()
+        assertEquals(listOf("volume_set living 40", "$MUTE living true"), sent)
+        assertNull(keys.keys.shown.value)
+    }
+
+    @Test fun aSliderMovesAGroupByTheServersSteps() = runTest {
+        playersJson = listOf(
+            Fixtures.LIVING_ROOM.replace("\"group_members\":[]", "\"group_members\":[\"living\",\"kitchen\"]"),
+            Fixtures.KITCHEN.replace("\"synced_to\":null", "\"synced_to\":\"living\""),
+        ).joinToString(",", "[", "]")
+        val keys = keys()
+        val target = keys.speaker.volumeTarget.value!!
+        keys.speaker.moveVolume(target, by = -6)
+        keys.speaker.toggleMuted(target)
+        assertEquals(listOf("group_volume_down living", "group_volume_down living", "group_volume_mute living true"), sent)
+    }
+
+    @Test fun louderUnmutesFirstWithASliderToo() = runTest {
+        val keys = keys()
+        living(35, muted = true)
+        keys.speaker.moveVolume(keys.speaker.volumeTarget.value!!, by = 5)
+        keys.speaker.moveVolume(keys.speaker.volumeTarget.value!!, by = -5)
+        assertEquals(listOf("$MUTE living false", "volume_set living 30"), sent)
     }
 }

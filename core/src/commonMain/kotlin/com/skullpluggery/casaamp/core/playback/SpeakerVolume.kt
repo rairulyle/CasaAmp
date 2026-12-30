@@ -72,6 +72,18 @@ private fun volumeStepAt(level: Int): Int = when (level) {
     else -> 3
 }
 
+/* A group moves only by the server's steps, which keep the balance between its members: how many of them come closest to `by`
+   without passing it, but always one. */
+internal fun stepsFor(level: Int, by: Int): Int {
+    val up = by > 0
+    val wanted = (level + by).coerceIn(0, LOUDEST)
+    return generateSequence(level) { at -> (at + if (up) volumeStepAt(at) else -volumeStepAt(at)).coerceIn(0, LOUDEST).takeIf { it != at } }
+        .drop(1)
+        .takeWhile { if (up) it <= wanted else it >= wanted }
+        .count()
+        .coerceAtLeast(1)
+}
+
 /* As the server moves them: the loudest by a step, each other one by the same part of its way to the end. */
 internal fun levelsAfterStep(speakers: List<Player>, up: Boolean): Map<String, Int> {
     val loudest = speakers.maxOfOrNull { it.volumeLevel ?: 0 } ?: return emptyMap()

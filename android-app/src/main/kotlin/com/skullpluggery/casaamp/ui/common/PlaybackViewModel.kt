@@ -132,6 +132,7 @@ internal fun troubleMessage(trouble: CarTrouble): PlaybackMessage = PlaybackMess
         CarTrouble.NOT_CONNECTED -> R.string.playback_not_connected
         CarTrouble.NOT_ON_THIS_DEVICE -> R.string.playback_not_here
         CarTrouble.PLAYS_WITH_OTHERS -> R.string.playback_with_others
+        CarTrouble.PAUSED_WITH_OTHERS -> R.string.car_paused_with_others
         CarTrouble.NOTHING_FOUND -> R.string.car_nothing_found
         CarTrouble.FAILED -> R.string.playback_failed
     },

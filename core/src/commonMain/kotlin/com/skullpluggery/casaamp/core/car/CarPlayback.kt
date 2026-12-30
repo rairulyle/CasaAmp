@@ -38,7 +38,7 @@ private val ownPlayerWait = 10.seconds
 /* How long a speaker may take to fill its buffer once the server says that it plays. */
 private val soundWait = 10.seconds
 
-enum class CarTrouble { SIGNED_OUT, NOT_CONNECTED, NOT_ON_THIS_DEVICE, PLAYS_WITH_OTHERS, NOTHING_FOUND, FAILED }
+enum class CarTrouble { SIGNED_OUT, NOT_CONNECTED, NOT_ON_THIS_DEVICE, PLAYS_WITH_OTHERS, PAUSED_WITH_OTHERS, NOTHING_FOUND, FAILED }
 
 class CarTroubleException(val trouble: CarTrouble) : Exception(trouble.name)
 
@@ -93,7 +93,7 @@ class CarPlayback(
         if (node == null) goOnOrSuggest(ownId, alone) else play(node, ownId, alone, shuffled = (ask as? CarAsk.Item)?.shuffled == true)
     }
 
-    /** Goes on with what this device played last. Changes nothing while it plays. */
+    /** Goes on with what this device played last. Changes nothing while it plays, or in a group. */
     fun resume(alone: Boolean) = begin(null) { ownId -> goOnOrSuggest(ownId, alone) }
 
     /** Also gives up what was asked for and is not heard yet. */
@@ -131,7 +131,7 @@ class CarPlayback(
             connected {
                 when (moveFor(act)) {
                     CarMove.GO -> go()
-                    CarMove.LEAVE, CarMove.ALONE -> if (speaker.ownNowPlaying.value?.isPlaying == true) leaveOthers()
+                    CarMove.LEAVE, CarMove.ALONE -> if (speaker.ownNowPlaying.value?.run { isPlaying || isStarting } == true) leaveOthers()
                     CarMove.REFUSE -> throw CarTroubleException(CarTrouble.PLAYS_WITH_OTHERS)
                     CarMove.UNAVAILABLE -> if (act != CarAct.PAUSE) throw CarTroubleException(CarTrouble.NOT_ON_THIS_DEVICE)
                 }
@@ -198,18 +198,19 @@ class CarPlayback(
         }.filterNotNull().first()
     } ?: throw CarTroubleException(CarTrouble.NOT_ON_THIS_DEVICE)
 
-    private suspend fun leaveOthers(keepsQueue: Boolean = false) {
-        if (!speaker.leaveOthers(keepsQueue)) throw CarTroubleException(CarTrouble.PLAYS_WITH_OTHERS)
+    private suspend fun leaveOthers() {
+        if (!speaker.leaveOthers()) throw CarTroubleException(CarTrouble.PLAYS_WITH_OTHERS)
     }
 
     private suspend fun found(ask: CarAsk.Spoken): CarNode =
         spokenPick(catalog.search(ask.query), ask.query, ask.wanted)?.let(::carItemOf)?.node?.also { _starting.value = it as? CarNode.Play }
             ?: throw CarTroubleException(CarTrouble.NOTHING_FOUND)
 
-    /* In a group what counts is what the group plays; once it is left, what this device has by itself. */
+    /* Android Auto asks for this by itself when it connects. Getting into a car changes nothing at home, so in a group only
+       something chosen plays. */
     private suspend fun goOnOrSuggest(ownId: String, alone: Boolean) {
-        if (speaker.tapSpeaker(ownId)?.isPlaying == true) return
-        if (alone) leaveOthers(keepsQueue = true)
+        if (speaker.ownNowPlaying.value?.run { isPlaying || isStarting } == true) return
+        if (alone && moveFor(CarAct.START) != CarMove.GO) throw CarTroubleException(CarTrouble.PAUSED_WITH_OTHERS)
         if (speaker.tapSpeaker(ownId)?.holdsMusic == true) return speaker.playOwn()
         play(catalog.children(CarNode.Home).firstOrNull()?.node ?: throw CarTroubleException(CarTrouble.NOTHING_FOUND), ownId, alone)
     }

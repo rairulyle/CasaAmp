@@ -212,13 +212,47 @@ class CarPlaybackTest {
         assertEquals(emptyList(), troubles)
     }
 
-    @Test fun aPausedGroupIsNotStartedWithThisDevice() = runTest {
-        leads(OWN_QUEUE)
+    private val ownIdle = OWN_QUEUE.replace("\"state\":\"paused\"", "\"state\":\"idle\"")
+
+    @Test fun gettingIntoACarChangesNothingInASilentGroup() = runTest {
+        listOf(OWN_QUEUE, ownIdle).forEach { queue ->
+            leads(queue)
+            val car = stack().car
+            assertTrue(car.takesPlay(null, inCar = true))
+            runCurrent()
+            car.start(CarAsk.Spoken(" "), alone = true)
+            runCurrent()
+        }
+        players = "[${Fixtures.LIVING_ROOM},$OWN_FOLLOWING]"
+        queues = "[${Fixtures.PLAYING_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")}]"
         stack().car.resume(alone = true)
         runCurrent()
-        assertEquals(listOf("kitchen"), removed(), "nothing is silenced, and the queue stays here")
-        isAlone()
-        assertEquals(listOf("players/cmd/set_members", "player_queues/resume"), commands())
+        assertEquals(emptyList(), commands())
+        assertEquals(List(5) { CarTrouble.PAUSED_WITH_OTHERS }, troubles)
+    }
+
+    @Test fun whatIsChosenThereTakesThisDeviceOutOfASilentGroup() = runTest {
+        listOf(OWN_QUEUE to "own", ownIdle to "own").forEach { (queue, removed) ->
+            sent.clear()
+            leads(queue)
+            stack().car.start(CarAsk.Item(playlist), alone = true)
+            runCurrent()
+            assertEquals(listOf(removed), removed())
+            isAlone()
+            assertEquals("own", played.text("queue_id"))
+        }
+    }
+
+    @Test fun aGroupThatIsAboutToPlayIsLeftToIt() = runTest {
+        leads(ownIdle.replace("\"extra_attributes\":{}", "\"extra_attributes\":{\"play_action_in_progress\":true}"))
+        val car = stack().car
+        car.resume(alone = true)
+        runCurrent()
+        assertEquals(emptyList(), troubles, "it plays in a moment")
+        car.start(CarAsk.Item(playlist), alone = true)
+        runCurrent()
+        assertEquals(emptyList(), commands())
+        assertEquals(listOf(CarTrouble.PLAYS_WITH_OTHERS), troubles)
     }
 
     @Test fun outsideACarTheGroupStays() = runTest {

@@ -1347,11 +1347,11 @@ class SelectedSpeakerTest {
     private val ownLeading = OWN_TV.replace("\"group_members\":[]", "\"group_members\":[\"$OWN_ID\",\"kitchen\"]")
     private val ownPaused = OWN_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"paused\"")
 
-    private suspend fun TestScope.leavesBy(own: String, target: String, removed: String, queue: String = OWN_QUEUE, keepsQueue: Boolean = false) {
+    private suspend fun TestScope.leavesBy(own: String, target: String, removed: String, queue: String = OWN_QUEUE) {
         playersJson = players(Fixtures.LIVING_ROOM, Fixtures.KITCHEN, own)
         queuesJson = "[${Fixtures.PLAYING_QUEUE},$queue]"
         val speaker = stack(ownSettings()).speaker
-        val left = async { speaker.leaveOthers(keepsQueue) }
+        val left = async { speaker.leaveOthers() }
         runCurrent()
         assertFalse(left.isCompleted)
         val args = sentArgs("players/cmd/set_members").single()
@@ -1365,10 +1365,23 @@ class SelectedSpeakerTest {
 
     @Test fun aLeaderTakesItselfOutSoThatTheOthersPlayOn() = runTest { leavesBy(ownLeading, target = OWN_ID, removed = OWN_ID) }
 
-    @Test fun aLeaderHandsAPausedQueueOverUnlessItIsToGoOnWithIt() = runTest {
+    private fun olderServer() {
+        server.helloJson = FakeMaServer.HELLO_2_10_16.replace("2.10.16", "2.10.15")
+    }
+
+    @Test fun aLeaderHandsAPausedQueueOverOrLetsTheOthersGoWhereItCannot() = runTest {
         leavesBy(ownLeading, target = OWN_ID, removed = OWN_ID, queue = ownPaused)
         sent.clear()
-        leavesBy(ownLeading, target = OWN_ID, removed = "kitchen", queue = ownPaused, keepsQueue = true)
+        olderServer()
+        leavesBy(ownLeading, target = OWN_ID, removed = "kitchen", queue = ownPaused)
+    }
+
+    private val ownStarting = OWN_QUEUE.replace("\"state\":\"playing\"", "\"state\":\"idle\"").replace("\"extra_attributes\":{}", "\"extra_attributes\":{\"play_action_in_progress\":true}")
+
+    @Test fun aGroupThatIsStartingIsNotEnded() = runTest {
+        assertStays(ownStarting)
+        olderServer()
+        assertStays(ownStarting)
     }
 
     @Test fun aGroupWhoseLeaderIsNotShownIsLeftToo() = runTest {
@@ -1383,7 +1396,7 @@ class SelectedSpeakerTest {
     }
 
     @Test fun aLeaderStaysWhereTheServerWouldSilenceTheOthers() = runTest {
-        server.helloJson = FakeMaServer.HELLO_2_10_16.replace("2.10.16", "2.10.15")
+        olderServer()
         assertStays()
     }
 

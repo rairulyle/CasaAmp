@@ -387,7 +387,7 @@ Use the debug or perf build.
 
 Needs Music Assistant 2.11 or newer and a few finished tracks: the server counts a track once about 90% of it has played, and only since its upgrade to 2.11.
 
-1. Look at the top bar with something queued, then with no speaker chosen. Expected: Home, Search, Library and Stats, each with its icon and its name, and a fill behind the current one that slides to the next when you choose it; nothing overlaps and "No speaker" is not cut.
+1. Look at the top bar with something queued, then with no speaker chosen. Expected: one bar with Home, Search, Library and Stats, each an icon over its name that you can read from your seat, and a fill behind the current one that slides to the next when you choose it; nothing overlaps and "No speaker" is not cut.
 2. Press OK on Stats, then Down. Expected: focus on the selected period ("Last 30 days" the first time). Under it: plays, busiest day and "Counting since", the bars with a date at each end, and the start of "Top tracks". The colors are the playing track's and there is no large artwork.
 3. Move along the periods. Expected: nothing changes until OK; then the page loads that period with focus still on it. "Last 12 months" and "All time" show months and no busiest day.
 4. Press Down through "Top tracks", "Top artists by listening time" and "Top albums". Expected: each shelf shows whole, and with the last one "Your library" shows under it. Artist names appear on the tracks within a moment. Press Up back to the periods: the numbers and the bars are in view again.
@@ -463,13 +463,13 @@ None of this has been seen on a screen yet: it was built with tests and previews
 
 ## 38. Home's hero and the compact player
 
-1. Open the app with something paused on the chosen speaker. Expected: Home, with the track's artwork behind the top of the screen, focus on the button under its title, dots beside it, and no compact player at the top left, whose place is empty. The first shelf stands whole under the hero.
+1. Open the app with something paused on the chosen speaker. Expected: Home, with the track's artwork behind the top of the screen, focus on the button under its title, dots beside it, and a bar at the top with the four destinations alone. The first shelf stands whole under the hero.
 2. Press OK. Expected: the button answers at once, and the music plays.
-3. Press Right five times, slowly, then hold Left. Expected: one page after the other, each an item of a shelf under that shelf's name; the artwork moves less than the words, and nothing stutters. The compact player is there on every page but the first. The colors follow within a second.
+3. Press Right five times, slowly, then hold Left. Expected: one page after the other, each an item of a shelf under that shelf's name; the artwork moves less than the words, and nothing stutters. On every page but the first the bar opens for the compact player, smoothly, and closes again on the first. The colors follow within a second.
 4. On an album's page of the hero press Up, then OK. Expected: a ring around the words, then the album's page. Back: focus is on the hero's button, on the same page of the hero. On the first page the same opens now playing.
 5. Press OK on the button of a suggestion. Expected: it says "Loading…" at once and the music starts; the hero goes to its first page, which shows it.
 6. Press Down from the button. Expected: the first shelf at the top, the hero gone, the compact player there. Up again: the hero, with focus on its button. Up twice more: the words, then the bar's Home.
-7. From the bar's Home press Left with the compact player there (from Search, for instance). Expected: focus on the compact player; OK opens now playing. Right from it goes to its play button, to Next, then to Home, and both buttons do what they say.
+7. From the bar's Home press Left with the compact player there (from Search, for instance). Expected: focus on the compact player, where the button for the next song now shows; OK opens now playing, which grows out of it, and Back lets it shrink back. Right from it goes to its play button, to Next, then to Home, and both buttons do what they say.
 8. Turn on "Reduce effects" and turn the pages. Expected: they fade in place.
 
 ## 39. Wrap up

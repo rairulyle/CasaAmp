@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.QualityBadgeHeight
 import com.skullpluggery.casaamp.ui.common.SystemText
@@ -36,6 +37,16 @@ class BarFontTest {
 
     @Test fun aTelevisionsCompactPlayerIsTheSame() =
         scales.forEach { assertEquals(miniPlayerFit(phone.at(it)), miniPlayerFit(television.at(it))) }
+
+    @Test fun theOneBarFitsItsWindowAtEverySizeOfTheFont() {
+        val windows = listOf(WindowLayout(600.dp, 900.dp, television = false), WindowLayout(760.dp, 369.dp, television = false), WindowLayout(1280.dp, 800.dp, television = false), television)
+        windows.flatMap { window -> scales.map { window.at(it) } }.forEach { layout ->
+            val beside = if (layout.sectionsBelow) 0.dp else BarItemHeight * 2 + CasaSpace.medium * 2
+            val bar = MiniPlayerWidth + destinationWidth(layout) * 4 + DestinationGap * 3 + barInset * 3
+            assertTrue(bar + beside <= layout.width - layout.edges.start - layout.edges.end + 0.01f.dp, "${layout.width} at ${layout.fontScale}")
+        }
+        assertEquals(DestinationWidth, destinationWidth(television))
+    }
 
     @Test fun aDestinationHoldsItsIconAndItsName() {
         assertEquals(BarItemHeight, destinationHeight(phone.at(1f)))

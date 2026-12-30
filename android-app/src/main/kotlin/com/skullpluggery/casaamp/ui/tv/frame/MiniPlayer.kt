@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -195,7 +196,8 @@ internal fun MiniPlayer(facts: BarFacts, track: NowPlaying, frame: FrameState, w
                 }
                 PlayedLine(track, facts.position, Modifier.align(Alignment.BottomCenter).padding(start = lineEnds, end = lineEnds, bottom = if (pointer) lineRise else lineRiseInRing))
             }
-            Row(modifier = Modifier.align(Alignment.CenterEnd).padding(end = artInset).width(buttons).clipToBounds()) {
+            /* A surface with focus comes before what lies on it. */
+            Row(modifier = Modifier.zIndex(1f).align(Alignment.CenterEnd).padding(end = artInset).width(buttons)) {
                 val (icon, action) = playPauseFace(track.isPlaying, track.showsStarting)
                 PlayerButton(icon, stringResource(action), onClick = { onPress(BarItem.PlayPause) }, wiring(BarItem.PlayPause))
                 if (showsNext) PlayerButton(Icons.Rounded.SkipNext, stringResource(R.string.action_next), onClick = { onPress(BarItem.Next) }, wiring(BarItem.Next))

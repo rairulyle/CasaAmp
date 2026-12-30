@@ -84,6 +84,14 @@ private val iconMargin = CasaSpace.small / 4
 internal fun destinationHeight(layout: WindowLayout): Dp =
     maxOf(BarItemHeight, iconSize + iconMargin * 2 + layout.lineOf(CasaType.caption) + CasaSpace.small)
 
+/* Beside the compact player each has the same width, more with a large font as far as the window holds that; a name too long
+   for it is cut. */
+internal fun destinationWidth(layout: WindowLayout): Dp {
+    val beside = if (layout.bars == BarArrangement.ONE_AT_TOP) BarItemHeight * 2 + besideBar * 2 else 0.dp
+    val room = layout.width - layout.edges.start - layout.edges.end - beside - MiniPlayerWidth - barInset * 3 - DestinationGap * (places.size - 1)
+    return (DestinationWidth * layout.textGrowth).coerceAtMost(room / places.size)
+}
+
 /* The destinations, in either arrangement of the bars: an icon over its name, and a mark behind the current one that moves
    to the next. They stand on their bar and have no backing of their own. In a bar of their own they share its width. */
 @Composable
@@ -104,7 +112,7 @@ fun Destinations(section: Destination, items: List<BarItem>, onPress: (BarItem) 
                 onClick = { onPress(place.item) },
                 modifier = Modifier
                     .onPlaced { mark.places[place.item] = it.boundsInParent() }
-                    .then(if (shares) Modifier.weight(1f) else Modifier.width(DestinationWidth * layout.textGrowth))
+                    .then(if (shares) Modifier.weight(1f) else Modifier.width(destinationWidth(layout)))
                     .height(destinationHeight(layout))
                     .then(wiring(place.item)),
             )

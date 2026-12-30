@@ -4,9 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -31,7 +33,20 @@ import com.skullpluggery.casaamp.theme.LocalEffects
 @Composable
 fun ComingRow(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp, content: @Composable () -> Unit) {
     val (comes, goes) = rowChange(LocalEffects.current.motion)
-    AnimatedVisibility(visible, modifier, comes, goes, label = "comingRow") { RowPlace(gap, leaves = !visible, content) }
+    AnimatedVisibility(visible, modifier, comes, goes, label = "comingRow") { ComingPlace(Modifier.padding(top = gap), leaves = !visible, content) }
+}
+
+/* The same beside something in a row, which gives it room and takes it back. */
+@Composable
+fun ComingBeside(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp, content: @Composable () -> Unit) {
+    val motion = LocalEffects.current.motion
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = if (motion) expandHorizontally(CasaMotion.rowMakesRoom, Alignment.Start) + fadeIn(CasaMotion.pageFades) else fadeIn(CasaMotion.pageOnlyComes),
+        exit = if (motion) shrinkHorizontally(CasaMotion.rowMakesRoom, Alignment.Start) + fadeOut(CasaMotion.pageFades) else ExitTransition.None,
+        label = "comingBeside",
+    ) { ComingPlace(Modifier.padding(start = gap), leaves = !visible, content) }
 }
 
 /* The rows of a column. One that is gone from `rows` stays as it last was until it has left. `rowModifier` is for the place a
@@ -51,7 +66,7 @@ fun <T> ComingRows(rows: List<T>, key: (T) -> Any, gap: Dp, rowModifier: @Compos
         key(id) {
             val shown = remember { MutableTransitionState(!started) }
             shown.targetState = rows.any { key(it) == id }
-            AnimatedVisibility(shown, rowModifier(), comes, goes, label = "comingRows") { RowPlace(gap, leaves = !shown.targetState) { row(item) } }
+            AnimatedVisibility(shown, rowModifier(), comes, goes, label = "comingRows") { ComingPlace(Modifier.padding(top = gap), leaves = !shown.targetState) { row(item) } }
             LaunchedEffect(shown.isIdle, shown.targetState) {
                 if (shown.isIdle && !shown.targetState) held = held.filterNot { key(it) == id }
             }
@@ -60,8 +75,8 @@ fun <T> ComingRows(rows: List<T>, key: (T) -> Any, gap: Dp, rowModifier: @Compos
 }
 
 @Composable
-private fun RowPlace(gap: Dp, leaves: Boolean, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalLeaves provides (leaves || LocalLeaves.current)) { Box(Modifier.padding(top = gap)) { content() } }
+private fun ComingPlace(modifier: Modifier, leaves: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalLeaves provides (leaves || LocalLeaves.current)) { Box(modifier) { content() } }
 }
 
 /* What was in `before` and is not in `now` any more stays behind the row it stood under. */

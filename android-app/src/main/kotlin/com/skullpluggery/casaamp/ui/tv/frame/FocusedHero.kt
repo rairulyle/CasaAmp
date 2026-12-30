@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
-import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -34,23 +32,20 @@ import com.skullpluggery.casaamp.theme.HERO_WIDTH
 import com.skullpluggery.casaamp.theme.HeroArt
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.qualityBadgeHeight
+import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
+import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.Hero
 import com.skullpluggery.casaamp.ui.common.HeroDetails
-import com.skullpluggery.casaamp.ui.common.FittedQualityMark
-import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
-import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
-import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
-import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 
 /* The hero on screen, for the screens that show its name. */
 val LocalHero = staticCompositionLocalOf<() -> Hero?> { { null } }
 
-/* The focused item's artwork at the top right of Home and Library, behind the bar and the content. It sits
+/* The focused item's artwork at the top right of a TV's Home, behind the bar and the content. It sits
    above the backdrop, below everything else: one image draw. Kept composed on other screens, undrawn, so
    coming back shows it at once. */
 @Composable
@@ -107,24 +102,11 @@ fun HeroText(hero: Hero?, height: Dp, modifier: Modifier = Modifier) {
 }
 
 /* How tall the hero's text block is on a screen whose content starts `top` below the screen's top: it ends where
-   Home's first shelf and Library's tabs begin, where the hero has faded out. */
+   Home's first shelf begins, where the hero has faded out. */
 @Composable
 fun heroTextHeight(top: Dp): Dp = heroTextHeight(LocalWindowLayout.current.heroBottom, top)
 
 internal fun heroTextHeight(heroBottom: Dp?, top: Dp): Dp = heroBottom?.let { (it - top).coerceAtLeast(CasaSpace.large) } ?: ScrollRoom
-
-/* By touch no card has focus to follow. While nothing plays, whose artwork would show, the first item stands for the
-   screen. Not where no hero shows: its artwork would be waited for and never drawn. */
-@Composable
-fun HeroByTouch(first: MediaItem?) {
-    val reporter = LocalFocusReporter.current ?: return
-    val item = first.takeIf { byTouch() && LocalWindowLayout.current.heroBottom != null && LocalPlayingItem.current == null } ?: return
-    DisposableEffect(reporter, item) {
-        val owner = Any()
-        reporter.focused(item, owner)
-        onDispose { reporter.unfocused(owner) }
-    }
-}
 
 private val previewHero = Hero(
     name = "Quiet Hours",

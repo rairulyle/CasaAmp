@@ -95,18 +95,6 @@ class FocusedItemTest {
         assertNull(hero.target.value?.quality)
     }
 
-    @Test fun theHeroLeavesOutTheQualityARowAlreadyShows() = runTest {
-        val hero = FocusedItem(backgroundScope, artUrl, { null }, quality = { line })
-        val track = item(MediaType.TRACK, "Song")
-        hero.focused(track, owner = "row", showsQuality = true)
-        settle()
-        assertEquals("Song", hero.target.value?.name)
-        assertNull(hero.target.value?.quality)
-        hero.focused(track, owner = "card")
-        settle()
-        assertEquals(line, hero.target.value?.quality)
-    }
-
     @Test fun aQualityFoundLateJoinsTheHeroAndChangesNothingElse() = runTest {
         val found = CompletableDeferred<QualityLine?>()
         val hero = FocusedItem(backgroundScope, artUrl, { null }, betterQuality = { flow { emit(found.await()) } })

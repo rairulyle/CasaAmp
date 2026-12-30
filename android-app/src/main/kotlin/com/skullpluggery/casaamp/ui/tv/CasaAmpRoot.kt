@@ -670,7 +670,11 @@ private fun SignedInNavigation(
                     CompositionLocalProvider(LocalFocusReporter provides heroes.focused) { SearchRoute(playback, navigate) }
                 }
             }
-            entry<Destination.Library> { framed(Destination.Library) { withHero { LibraryRoute(playback, navigate) } } }
+            entry<Destination.Library> {
+                framed(Destination.Library) {
+                    CompositionLocalProvider(LocalFocusReporter provides heroes.focused) { LibraryRoute(playback, navigate) }
+                }
+            }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted) } }

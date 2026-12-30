@@ -112,11 +112,7 @@ import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import com.skullpluggery.casaamp.ui.tv.frame.HeroByTouch
-import com.skullpluggery.casaamp.ui.tv.frame.HeroText
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
-import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
-import com.skullpluggery.casaamp.ui.tv.frame.heroTextHeight
 import kotlinx.coroutines.flow.first
 
 private const val LOAD_MORE_ROWS = 6
@@ -218,16 +214,12 @@ fun LibraryScreen(
     }
     BackHandler(enabled = backGoesUp(inFolder, inContent = lastArea == LibraryArea.Content && !frame.barFocused, touch = touch), onBack = browseActions.up)
     val reloading = tab.reloading && !browse.selected
-    val hero = LocalHero.current
-    val heroHeight = heroTextHeight(frame.barHeight)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .focusRestorer(if (lastArea == LibraryArea.Content && !entersFirstRow()) listFocus else tabsFocus)
             .focusGroup(),
     ) {
-        HeroByTouch((if (browse.selected) browse.place.page else tab.page).items.firstOrNull())
-        HeroText(hero = hero(), height = heroHeight)
         LibraryTabs(
             tab = tab,
             browse = browse,

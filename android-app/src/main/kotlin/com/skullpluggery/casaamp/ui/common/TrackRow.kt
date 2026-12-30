@@ -77,7 +77,7 @@ fun TrackRow(
         onClick = { playBlock.unlessBlocked(onClick) },
         rowFocus = rowFocus,
         firstActionFocus = firstActionFocus,
-        modifier = modifier.reportsFocus(track, showsQuality = true),
+        modifier = modifier.reportsFocus(track),
         menu = { close ->
             ItemMenu(track, actions) {
                 playBlock.start()

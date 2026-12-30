@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
 private const val CARD_TEXT = 35.2f
 
 class BrowseHeightsTest {
+    private val underBar = CasaSpace.edgeVertical + BarItemHeight + BarGap
     private val screen = WindowLayout(960.dp, 540.dp, television = true)
 
     private fun cardBottom(fontScale: Float): Float {
@@ -24,20 +25,20 @@ class BrowseHeightsTest {
         val width = screen.width - screen.edges.start - screen.edges.end - CasaSpace.control * 2
         val picture = (width - CasaSpace.medium * (columns - 1)) / columns
         val room = browsePathRoom((pathLine.value * fontScale).dp, tabsLeaveRoom = !screen.chipsBelowTabs)
-        return (screen.heroBottom!! + tabsHeight + room + ScrollRoom + picture + CasaSpace.control + (CARD_TEXT * fontScale).dp).value
+        return (underBar + tabsHeight + room + ScrollRoom + picture + CasaSpace.control + (CARD_TEXT * fontScale).dp).value
     }
 
     @Test
     fun aFoldersFirstCardsEndAboveTheScreensBottom() {
         listOf(1f, 1.15f, 1.3f).forEach { scale -> assertTrue(cardBottom(scale) <= screen.height.value, "$scale: ${cardBottom(scale)}") }
-        assertTrue(cardBottom(1f) <= 525f)
+        assertTrue(cardBottom(1.3f) <= screen.height.value / 1.5f)
     }
 
     @Test
     fun theHeroHoldsATitleOfTwoLinesWithItsDetailsAndQuality() {
         val text = CasaType.hero.lineHeight.value * 2 + CasaType.body.lineHeight.value
         val needed = text.dp + CasaSpace.small * 2 + QualityBadgeHeight + CasaSpace.medium
-        assertTrue(needed <= heroTextHeight(screen.heroBottom, top = CasaSpace.edgeVertical + BarItemHeight + BarGap))
+        assertTrue(needed <= heroTextHeight(screen.heroBottom, top = underBar))
     }
 
     @Test

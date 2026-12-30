@@ -1,14 +1,12 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.ui.unit.dp
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import java.io.File
 import kotlin.math.ceil
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -37,16 +35,9 @@ class TopBarSpeakerLabelTest {
         return minOf(pillRoom - pill(0), speakerTextMaxWidth.value.toInt())
     }
 
-    @Test fun bothNoSpeakerStatesShowTheShortLabelAndConnectingKeepsItsOwn() {
-        assertEquals(R.string.bar_no_speaker, barSpeakerLabel(R.string.mini_no_speakers))
-        assertEquals(R.string.bar_no_speaker, barSpeakerLabel(R.string.mini_no_speaker_available))
-        assertEquals(R.string.speakers_connecting, barSpeakerLabel(R.string.speakers_connecting))
-    }
-
-    @Test fun theBarLabelsFitInFullAt1080p() {
+    @Test fun theBarLabelFitsInFullAt1080p() {
         val room = speakerTextRoom()
         assertTrue(textWidth("bar_no_speaker") <= room, "\"No speaker\" needs ${textWidth("bar_no_speaker")} dp of $room")
-        assertTrue(textWidth("speakers_connecting") <= room)
     }
 
     @Test fun theLongerReasonsWouldNotHaveFit() {
@@ -65,7 +56,7 @@ class TopBarSpeakerLabelTest {
         const val UNITS_PER_EM = 2048
 
         val robotoAdvances = mapOf(
-            ' ' to 508, '…' to 1370,
+            ' ' to 508,
             'C' to 1333, 'H' to 1461, 'L' to 1103, 'N' to 1461, 'S' to 1216,
             'a' to 1114, 'b' to 1150, 'c' to 1072, 'e' to 1086, 'g' to 1150, 'h' to 1128, 'i' to 498, 'k' to 1038,
             'l' to 498, 'm' to 1796, 'n' to 1131, 'o' to 1168, 'p' to 1150, 'r' to 694, 's' to 1057, 't' to 670,

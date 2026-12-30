@@ -55,28 +55,29 @@ class PlaybackMessageTest {
     }
 
     @Test
-    fun waitingForThisTvShowsConnecting() {
+    fun whileThisDeviceIsAwaitedNoReasonIsGiven() {
         val room = Player(playerId = "kitchen", name = "Kitchen")
-        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = true, listOf(room), waitingForOwn = true))
-        assertEquals(R.string.speakers_connecting, noSpeakerMessage(loaded = false, emptyList(), waitingForOwn = false))
+        assertNull(noSpeakerMessage(loaded = true, listOf(room), waitingForOwn = true))
+        assertNull(noSpeakerMessage(loaded = false, emptyList(), waitingForOwn = false))
         assertEquals(R.string.mini_no_speakers, noSpeakerMessage(loaded = true, emptyList(), waitingForOwn = false))
         assertEquals(R.string.mini_no_speaker_available, noSpeakerMessage(loaded = true, listOf(room.copy(available = false)), waitingForOwn = false))
         assertEquals(R.string.mini_speaker_not_here, noSpeakerMessage(loaded = true, listOf(room), waitingForOwn = false))
     }
 
     @Test
-    fun theReconnectBannerReplacesTheNotConnectedMessage() {
+    fun theConnectionsNoticeReplacesTheMessagesThatSayTheSame() {
         val notConnected = PlaybackMessage(R.string.playback_not_connected, MessageTone.Error)
-        assertNull(shownMessage(notConnected, reconnecting = true, panelOpen = false))
-        assertEquals(notConnected, shownMessage(notConnected, reconnecting = false, panelOpen = false))
+        assertNull(shownMessage(PlaybackMessage(R.string.playback_still_connecting, MessageTone.Error), noticeShown = true, panelOpen = false))
+        assertNull(shownMessage(notConnected, noticeShown = true, panelOpen = false))
+        assertEquals(notConnected, shownMessage(notConnected, noticeShown = false, panelOpen = false))
         val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
-        assertEquals(failed, shownMessage(failed, reconnecting = true, panelOpen = false))
-        assertNull(shownMessage(null, reconnecting = true, panelOpen = false))
+        assertEquals(failed, shownMessage(failed, noticeShown = true, panelOpen = false))
+        assertNull(shownMessage(null, noticeShown = true, panelOpen = false))
     }
 
     @Test
     fun anOpenPanelTakesTheMessageFromTheScreenUnderIt() {
         val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
-        assertNull(shownMessage(failed, reconnecting = false, panelOpen = true))
+        assertNull(shownMessage(failed, noticeShown = false, panelOpen = true))
     }
 }

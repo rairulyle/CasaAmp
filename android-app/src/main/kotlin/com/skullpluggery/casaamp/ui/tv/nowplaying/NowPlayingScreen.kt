@@ -193,7 +193,7 @@ fun NowPlayingScreen(
     look: NowPlayingLook,
     state: NowPlaying?,
     quality: QualityLine?,
-    @StringRes noSpeaker: Int,
+    @StringRes noSpeaker: Int?,
     message: PlaybackMessage?,
     position: () -> Double,
     lyrics: LyricsShown,
@@ -304,7 +304,7 @@ fun NowPlayingScreen(
     ) {
         if (track == null) {
             NothingPlaying(
-                title = stringResource(if (state == null) noSpeaker else R.string.mini_nothing_playing),
+                title = stringResource(noSpeaker.takeIf { state == null } ?: R.string.mini_nothing_playing),
                 vinyl = vinyl,
                 onBrowse = actions.browse,
                 browseModifier = Modifier.focusRequester(browseFocus).focusProperties {

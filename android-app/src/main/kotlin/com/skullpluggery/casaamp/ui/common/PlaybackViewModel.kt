@@ -127,14 +127,17 @@ internal fun fixFailureMessage(error: Exception): PlaybackMessage =
 internal fun libraryFailureMessage(error: Exception): PlaybackMessage =
     if (error is MaException && error.isPermissionDenied) PlaybackMessage(R.string.library_not_allowed, MessageTone.Error) else failureMessage(error)
 
-/* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
-   reconnect banner shows, it already says what the not-connected message would. */
-internal fun shownMessage(message: PlaybackMessage?, reconnecting: Boolean, panelOpen: Boolean): PlaybackMessage? =
-    message?.takeUnless { panelOpen || (reconnecting && it.text == R.string.playback_not_connected) }
+private val saidByNotice = setOf(R.string.playback_not_connected, R.string.playback_still_connecting)
 
+/* The message on the screen itself. An open panel dims the screen and shows the message in its place; while the
+   connection's notice shows, it already says what some messages would. */
+internal fun shownMessage(message: PlaybackMessage?, noticeShown: Boolean, panelOpen: Boolean): PlaybackMessage? =
+    message?.takeUnless { panelOpen || (noticeShown && it.text in saidByNotice) }
+
+/* Null while it is not known yet whether there is one. */
 @StringRes
-internal fun noSpeakerMessage(loaded: Boolean, listed: List<Player>, waitingForOwn: Boolean): Int = when {
-    !loaded || waitingForOwn -> R.string.speakers_connecting
+internal fun noSpeakerMessage(loaded: Boolean, listed: List<Player>, waitingForOwn: Boolean): Int? = when {
+    !loaded || waitingForOwn -> null
     listed.isEmpty() -> R.string.mini_no_speakers
     listed.any { it.available } -> R.string.mini_speaker_not_here
     else -> R.string.mini_no_speaker_available
@@ -238,10 +241,10 @@ class PlaybackViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val queueList: StateFlow<QueueList?> = speaker.queueList
 
-    val noSpeakerMessage: StateFlow<Int> =
+    val noSpeakerMessage: StateFlow<Int?> =
         combine(speaker.speakersLoaded, speaker.speakers, speaker.waitingForOwn) { loaded, listed, waiting ->
             noSpeakerMessage(loaded, listed, waiting)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, R.string.speakers_connecting)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _message = MutableStateFlow<PlaybackMessage?>(null)
     /* What was asked for here and is not heard yet: the button that asked shows it at once, everything else after a while. */

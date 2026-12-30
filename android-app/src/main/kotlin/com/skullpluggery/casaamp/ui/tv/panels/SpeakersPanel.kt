@@ -303,10 +303,7 @@ private fun ColumnScope.SpeakersContent(
     }
 
     if (empty) {
-        PanelMessage(
-            text = stringResource(if (loaded) R.string.speakers_none else R.string.speakers_connecting),
-            focus = messageFocus,
-        )
+        if (loaded) PanelMessage(text = stringResource(R.string.speakers_none), focus = messageFocus) else PanelLoading(messageFocus)
     } else {
         val scroll = rememberScrollState()
         Column(

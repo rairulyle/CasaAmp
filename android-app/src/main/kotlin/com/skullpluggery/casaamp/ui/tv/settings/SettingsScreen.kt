@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
@@ -24,8 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +86,7 @@ import com.skullpluggery.casaamp.ui.common.ChangingText
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalLeaves
 import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -103,10 +108,12 @@ import com.skullpluggery.casaamp.ui.tv.accounts.host
 import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
+import com.skullpluggery.casaamp.ui.tv.library.requestOnceLaidOut
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.PageWay
 import com.skullpluggery.casaamp.ui.tv.nav.pageChange
 import com.skullpluggery.casaamp.ui.tv.nav.transform
+import kotlin.math.roundToInt
 
 private val categoryHeight = 56.dp
 private val headingGap = 4.dp
@@ -234,6 +241,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         categoriesFocus.tryRequestFocus()
     }
     val motion = LocalEffects.current.motion
+    /* The rows travel no further than the room beside them, so they never come over the categories. */
+    val paneWidth = with(LocalDensity.current) { (focusRoom.toPx() / CasaMotion.PAGE_TRAVEL).roundToInt() }
     val categories: @Composable (Modifier) -> Unit = { modifier ->
         Categories(
             selected = place.category.takeIf { layout.settingsPanes },
@@ -250,17 +259,37 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 .focusRequester(categoriesFocus),
         )
     }
-    val rows: @Composable (SettingsCategory, Modifier) -> Unit = { category, modifier ->
+    /* The rows to go on into: a quick Right after Up or Down still found those of the category before. */
+    var goesOnInto by remember { mutableStateOf<SettingsCategory?>(null) }
+    LaunchedEffect(goesOnInto) {
+        val category = goesOnInto ?: return@LaunchedEffect
+        rowsFocus.requestOnceLaidOut { place.category == category && !rowsFocused }
+        goesOnInto = null
+    }
+    /* One on its way out takes no focus, and gives back what it had: `inFront` is false. */
+    val rows: @Composable (SettingsCategory, inFront: Boolean, Modifier) -> Unit = { category, inFront, modifier ->
+        val held = remember { booleanArrayOf(false) }
+        SideEffect {
+            if (inFront || !held[0]) return@SideEffect
+            held[0] = false
+            categoriesFocus.tryRequestFocus()
+            if (layout.settingsPanes) goesOnInto = place.category
+        }
         Box(
             modifier = modifier
                 .padding(bottom = bottom)
                 .onFocusChanged {
                     rowsFocused = it.hasFocus
+                    if (inFront) held[0] = it.hasFocus
                     if (it.hasFocus) place.leftFromRows = true
                 }
                 .leftOnlyUpOrAcross(focusBar),
         ) {
-            rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, place, Modifier.focusRequester(rowsFocus)) }
+            CompositionLocalProvider(LocalLeaves provides !inFront) {
+                rowStates.SaveableStateProvider(category.name) {
+                    CategoryRows(category, values, actions, place, if (inFront) Modifier.focusRequester(rowsFocus) else Modifier)
+                }
+            }
         }
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
@@ -279,19 +308,26 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
         ) {
             if (layout.settingsPanes) {
                 categories(Modifier.width(layout.settingsCategoriesWidth))
-                rows(place.category, Modifier.weight(1f))
+                AnimatedContent(
+                    targetState = place.category,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState < initialState) PageWay.Back else PageWay.Forward, paneWidth) using null },
+                    label = "settingsPane",
+                ) { category -> rows(category, isInFront, Modifier.fillMaxSize()) }
             } else {
                 AnimatedContent(
                     targetState = place.category.takeIf { place.rowsShown },
                     transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState == null) PageWay.Back else PageWay.Forward) using null },
                     label = "settingsPages",
                 ) { category ->
-                    if (category == null) categories(Modifier.fillMaxWidth()) else rows(category, Modifier.fillMaxSize())
+                    if (category == null) categories(Modifier.fillMaxWidth()) else rows(category, isInFront, Modifier.fillMaxSize())
                 }
             }
         }
     }
 }
+
+private val AnimatedVisibilityScope.isInFront: Boolean get() = transition.targetState == EnterExitState.Visible
 
 /* The panes start and end at different heights, so Up from the top of one or Down from its end would otherwise
    go to whatever is higher or lower in the other. */

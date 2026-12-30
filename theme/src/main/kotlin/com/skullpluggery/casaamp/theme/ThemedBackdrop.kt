@@ -4,7 +4,6 @@ import android.graphics.ComposeShader
 import android.graphics.Matrix
 import android.graphics.PorterDuff
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -34,8 +33,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.Themes
-
-internal const val CROSSFADE_MILLIS = 600
 
 /* What sits behind every signed-in screen; there is one: a quiet gradient of the palette. It never moves: on the TV box
    every frame of a moving backdrop took longer than a frame lasts. At rest nothing here redraws. */
@@ -121,7 +118,7 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
        little of it shows yet. */
     suspend fun run(next: T) {
         if (fade >= 1f) return
-        animate(fade, 1f, animationSpec = tween(CROSSFADE_MILLIS)) { value, _ -> if (above === next) fade = value }
+        animate(fade, 1f, animationSpec = CasaMotion.artworkFades) { value, _ -> if (above === next) fade = value }
         if (above === next) settle()
     }
 

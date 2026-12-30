@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,7 @@ import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -59,7 +59,7 @@ fun SettingToggle(icon: AppIcon, label: String, help: String, on: Boolean, onTog
 @Composable
 fun SettingSwitch(on: Boolean) {
     val colors = CasaTheme.colors
-    val place by animateFloatAsState(if (on) 1f else 0f, if (LocalEffects.current.motion) spring() else snap(), label = "switch")
+    val place by animateFloatAsState(if (on) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.switchMoves else snap(), label = "switch")
     Canvas(modifier = Modifier.size(switchWidth, switchHeight)) {
         val end = size.height / 2
         val edge = CasaSpace.hairline.toPx() * 2

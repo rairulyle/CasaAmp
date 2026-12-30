@@ -14,11 +14,9 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.Orientation
@@ -104,6 +102,7 @@ import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -148,9 +147,6 @@ private const val FADE_BOTTOM_FROM = 0.62f
 private const val PLAIN_FADE_TOP = 0.05f
 private const val PLAIN_FADE_BOTTOM_FROM = 0.88f
 
-private const val MOVE_ON_MILLIS = 950
-private val moveOnEasing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f)
-private const val LINE_LOOK_MILLIS = 420
 private const val READING_MILLIS = 3_500L
 private const val FAR_JUMP = 8
 private const val STAGING = 4
@@ -579,7 +575,7 @@ private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
     }
     scroll {
         var gone = 0f
-        animate(0f, seen.offset.toFloat(), animationSpec = tween(MOVE_ON_MILLIS, easing = moveOnEasing)) { value, _ -> gone += scrollBy(value - gone) }
+        animate(0f, seen.offset.toFloat(), animationSpec = CasaMotion.linesMoveOn) { value, _ -> gone += scrollBy(value - gone) }
     }
 }
 
@@ -588,7 +584,7 @@ private fun PageLine(line: LyricLine, look: State<PageLineLook>, motion: Boolean
     val target = look.value
     /* A television's graphics chip has no time left for blur, nor for drawing the letters anew at every size between two. */
     val slow = LocalWindowLayout.current.television
-    val spec = if (motion) tween<Float>(LINE_LOOK_MILLIS) else snap()
+    val spec = if (motion) CasaMotion.lineLights else snap()
     val alpha = animateFloatAsState(target.alpha, spec, label = "lineAlpha")
     val scale = animateFloatAsState(target.scale, if (slow) snap() else spec, label = "lineScale")
     val blur = animateFloatAsState(if (motion && !slow) target.blur else 0f, spec, label = "lineBlur")

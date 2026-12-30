@@ -14,8 +14,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -142,7 +140,6 @@ private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnles
    an empty place over the shelves wherever a finger lets the list rest. */
 private val fadeUnderTitle = 32.dp
 
-private const val FADE_MILLIS = 300
 
 /* What the emulator scripts look for. */
 const val HERO_BUTTON_TAG = "hero-button"
@@ -276,7 +273,7 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
                 /* A held key turns one page after the other, not all of them at once. */
                 val held = event.nativeKeyEvent.repeatCount > 0 && pager.isScrollInProgress
                 if (event.type == KeyEventType.KeyDown && to != pager.targetPage && !held) {
-                    scope.launch { pager.animateScrollToPage(to, animationSpec = if (motion) CasaMotion.pageTurn() else tween(FADE_MILLIS)) }
+                    scope.launch { pager.animateScrollToPage(to, animationSpec = if (motion) CasaMotion.pageTurn() else CasaMotion.pictureOnlyFades) }
                 }
                 true
             }
@@ -421,8 +418,8 @@ private const val BUTTON_ALPHA = 0.8f
 
 /* The new words rise into place while the old ones leave upward. */
 private fun <S> AnimatedContentTransitionScope<S>.wordsChange(): ContentTransform =
-    (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { it / 3 } + fadeIn(tween(220)))
-        .togetherWith(slideOutVertically(tween(160)) { -it / 3 } + fadeOut(tween(140)))
+    (slideInVertically(CasaMotion.wordsRise) { it / 3 } + fadeIn(CasaMotion.wordsCome))
+        .togetherWith(slideOutVertically(CasaMotion.wordsLeave) { -it / 3 } + fadeOut(CasaMotion.wordsGo))
         .using(SizeTransform(clip = false))
 
 private fun <S> AnimatedContentTransitionScope<S>.atOnce(): ContentTransform =

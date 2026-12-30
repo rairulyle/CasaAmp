@@ -15,8 +15,6 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -43,13 +41,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.skullpluggery.casaamp.core.playback.ArmPlace
 import com.skullpluggery.casaamp.core.playback.ArmTravel
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 internal val armPivot = Offset(0.786f, 0.1f)
 
@@ -72,7 +70,6 @@ internal const val INNER_GROOVE = RUN_OUT + 0.035f
 internal const val ARM_STEP_DEGREES = 0.25f
 private const val REACH_STEPS = 20
 private const val ARM_CHECK_MILLIS = 250L
-private const val ARM_SWING_MILLIS = 900
 /* An arm that is held stands a little higher. */
 private const val LIFTED_SHADOW = 1f
 private const val LIFTED_SCALE = 0.012f
@@ -234,7 +231,7 @@ private fun rememberArmAngle(onRecord: Boolean, progress: () -> Float, hold: Arm
 }
 
 private suspend fun Animatable<Float, AnimationVector1D>.moveTo(target: Float, motion: Boolean) {
-    if (motion) animateTo(target, tween(ARM_SWING_MILLIS, easing = FastOutSlowInEasing)) else snapTo(target)
+    if (motion) animateTo(target, CasaMotion.armSwings) else snapTo(target)
 }
 
 private val aluminium = arrayOf(

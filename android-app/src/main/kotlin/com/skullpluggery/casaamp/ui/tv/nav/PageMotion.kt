@@ -2,8 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.nav
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -13,8 +11,6 @@ import androidx.navigation3.runtime.NavKey
 import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.math.roundToInt
 
-private const val FADE_MILLIS = 220
-private const val FADE_OUT_MILLIS = 90
 
 internal val sections = listOf(Destination.Home, Destination.Search, Destination.Library, Destination.Stats, Destination.Settings)
 
@@ -52,6 +48,6 @@ internal fun PageChange.transform(way: PageWay): ContentTransform {
         PageChange.Carried -> EnterTransition.None togetherWith goes
         /* The screens share one background, so the outgoing one would show through the incoming one's empty areas: it
            leaves quickly while the incoming one eases in. */
-        PageChange.Fade -> fadeIn(tween(FADE_MILLIS, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(FADE_OUT_MILLIS))
+        PageChange.Fade -> fadeIn(CasaMotion.pageOnlyComes) togetherWith fadeOut(CasaMotion.pageOnlyGoes)
     }
 }

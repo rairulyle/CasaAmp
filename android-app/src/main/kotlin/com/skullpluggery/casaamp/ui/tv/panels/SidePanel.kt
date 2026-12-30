@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
@@ -95,7 +94,6 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
 
-private const val SLIDE_MILLIS = 240
 internal val fadeLength = 32.dp
 private val closeIconSize = 24.dp
 
@@ -137,11 +135,11 @@ fun SidePanel(
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(SLIDE_MILLIS)),
-        exit = fadeOut(tween(SLIDE_MILLIS)),
+        enter = fadeIn(CasaMotion.panelSlides),
+        exit = fadeOut(CasaMotion.panelSlides),
         modifier = modifier.fillMaxSize(),
     ) {
-        val slide by transition.animateFloat(transitionSpec = { tween(SLIDE_MILLIS) }, label = "panelSlide") {
+        val slide by transition.animateFloat(transitionSpec = { CasaMotion.panelSlides }, label = "panelSlide") {
             if (it == EnterExitState.Visible) 0f else 1f
         }
         Box(modifier = Modifier.fillMaxSize()) {

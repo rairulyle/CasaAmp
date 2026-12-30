@@ -16,7 +16,6 @@ import android.graphics.Bitmap
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,8 +91,6 @@ private const val SOFT_PASSES = 2
 
 private const val CROP_FROM_TOP = 0.25f
 
-private const val HURRIED_MILLIS = 150
-private const val FADE_MILLIS = 300
 private const val WIPE_STOPS = 8
 
 /* A pager comes to rest a hair beside its page. */
@@ -360,7 +357,7 @@ internal class Wipe<T : Any> {
 
     suspend fun show(next: T?, motion: Boolean) {
         if (progress < 1f) {
-            if (motion) animation.animateTo(1f, tween(HURRIED_MILLIS)) else animation.snapTo(1f)
+            if (motion) animation.animateTo(1f, CasaMotion.pictureHurries) else animation.snapTo(1f)
         }
         if (next === shown) return settle()
         if (!motion) {
@@ -370,7 +367,7 @@ internal class Wipe<T : Any> {
         leaving = shown
         animation.snapTo(0f)
         shown = next
-        animation.animateTo(1f, if (next != null && leaving != null) CasaMotion.pictureChange() else tween(FADE_MILLIS))
+        animation.animateTo(1f, if (next != null && leaving != null) CasaMotion.pictureChange() else CasaMotion.pictureOnlyFades)
         settle()
     }
 

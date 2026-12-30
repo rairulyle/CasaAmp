@@ -158,10 +158,10 @@ internal fun TopBar(
     offersStats: Boolean,
     frame: FrameState,
     onPress: (BarItem) -> Unit,
-    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = barItems(section, hasPlayer = track != null && playerShown, offersStats = offersStats)
+    val items = barItems(section, hasPlayer = track != null && playerShown, canSkip = track?.canSkip == true, offersStats = offersStats)
     val entry = barEntry(section)
     val edges = LocalWindowLayout.current.edges
     val handOver = focusWhenItemGoes(frame.focusedBarItem, items, section)
@@ -195,7 +195,7 @@ internal fun TopBar(
                 if (track != null) {
                     if (!playerShown) MiniPlayerArtEffect(track)
                     RisingPlayer(playerShown, frame, fromBelow = false) {
-                        MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = wiring(BarItem.Player).fillMaxWidth())
+                        MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onPress = onPress, onPrevious = onPrevious, wiring = wiring, modifier = Modifier.fillMaxWidth())
                     }
                 } else {
                     NothingPlayingChip(Modifier.fillMaxWidth())
@@ -291,8 +291,8 @@ internal fun TopCorner(
 /* The compact player, while there is one, over the destinations with their names. Its place is kept while it is not
    `playerShown`, so that nothing moves with it. */
 @Composable
-fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, playerShown: Boolean, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPlayPause: () -> Unit) {
-    val items = barItems(section, hasPlayer = track != null, offersStats = offersStats)
+fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, playerShown: Boolean, tier: QualityTier?, silentHere: Boolean, offersStats: Boolean, frame: FrameState, onPress: (BarItem) -> Unit, onPrevious: () -> Unit) {
+    val items = barItems(section, hasPlayer = track != null, canSkip = track?.canSkip == true, offersStats = offersStats)
     val layout = LocalWindowLayout.current
     val edges = layout.edges
     val middle = Modifier.widthIn(max = layout.bottomBarMostWidth).fillMaxWidth()
@@ -304,7 +304,7 @@ fun BottomBar(section: Destination, track: NowPlaying?, position: () -> Double, 
         if (track != null) {
             if (!playerShown) MiniPlayerArtEffect(track)
             RisingPlayer(playerShown, frame, fromBelow = true) {
-                MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onOpen = { onPress(BarItem.Player) }, onPlayPause = onPlayPause, modifier = frame.follows(BarItem.Player).padding(end = layout.playerEnd).then(middle))
+                MiniPlayer(track = track, position = position, tier = tier, silentHere = silentHere, onPress = onPress, onPrevious = onPrevious, wiring = { frame.follows(it) }, modifier = Modifier.padding(end = layout.playerEnd).then(middle))
             }
         }
         Destinations(section, items, onPress, wiring = { frame.follows(it) }, modifier = middle)
@@ -386,7 +386,7 @@ private fun TopBarPreview(
                     offersStats = true,
                     frame = FrameState(),
                     onPress = {},
-                    onPlayPause = {},
+                    onPrevious = {},
                 )
                 ConnectionPill(notice, Modifier.align(Alignment.TopCenter))
             }

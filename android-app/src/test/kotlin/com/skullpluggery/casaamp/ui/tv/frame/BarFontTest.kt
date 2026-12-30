@@ -34,8 +34,8 @@ class BarFontTest {
         assertEquals(shown.sortedDescending(), shown)
     }
 
-    @Test fun aTelevisionsCompactPlayerNeverChanges() =
-        scales.forEach { assertEquals(MiniPlayerFit(BarItemHeight, details = true), miniPlayerFit(television.at(it))) }
+    @Test fun aTelevisionsCompactPlayerIsTheSame() =
+        scales.forEach { assertEquals(miniPlayerFit(phone.at(it)), miniPlayerFit(television.at(it))) }
 
     @Test fun aDestinationHoldsItsIconAndItsName() {
         assertEquals(BarItemHeight, destinationHeight(phone.at(1f)))

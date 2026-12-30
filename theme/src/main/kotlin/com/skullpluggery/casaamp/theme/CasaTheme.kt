@@ -8,6 +8,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.ThemeColors
@@ -49,6 +50,7 @@ internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?, source: Col
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */
 internal val LocalThemeLook = compositionLocalOf { ThemeLook(Themes.dynamic) }
+private val LocalColorSource = staticCompositionLocalOf { ColorSource.DYNAMIC }
 internal val LocalCasaColors = compositionLocalOf { themeColors(Themes.dynamic, fromArtwork = null) }
 
 /* Everything under it draws with `spec`. It loads the artwork of `artUrl` once per track for the text
@@ -70,10 +72,22 @@ fun CasaTheme(
     CompositionLocalProvider(
         LocalEffects provides effects,
         LocalThemeLook provides look,
+        LocalColorSource provides colorSource,
         LocalCasaColors provides colors,
         LocalBackdrop provides remember { BackdropState() },
         content = content,
     )
+}
+
+/* What is under it takes its colors from another artwork than the screen: the compact player from the music, wherever its
+   user is. */
+@Composable
+fun ArtworkColors(artUrl: String?, content: @Composable () -> Unit) {
+    val spec = CasaTheme.spec
+    val source = LocalColorSource.current
+    val fromArtwork = artworkColors(rememberArtwork(artUrl))
+    val colors = remember(spec, fromArtwork, source) { themeColors(spec, fromArtwork, source) }
+    CompositionLocalProvider(LocalCasaColors provides colors, content = content)
 }
 
 object CasaTheme {

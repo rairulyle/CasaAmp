@@ -26,6 +26,7 @@ class BarOverHeroTest {
                 assertTrue(contrast(colors.text, resting) >= 4.5f, "$name: text on a resting item over $art")
                 assertTrue(contrast(colors.textSecondary.compositeOver(resting), resting) >= 4.5f, "$name: secondary text on a resting item over $art")
                 assertTrue(contrast(colors.text, colors.overArtCurrent.compositeOver(art)) >= 4.5f, "$name: text on the current item")
+                assertTrue(contrast(colors.textSecondary.compositeOver(colors.overArtCurrent), colors.overArtCurrent) >= 4.5f, "$name: the compact player's second line")
                 assertTrue(contrast(colors.text, colors.overArtFocused.compositeOver(art)) >= 4.5f, "$name: text on the focused item")
             }
         }

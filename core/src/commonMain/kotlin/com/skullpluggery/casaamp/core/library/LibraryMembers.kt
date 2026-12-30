@@ -39,6 +39,10 @@ private val MediaItem.uriToAdd: String
         ?.let { "${it.providerInstance}://${mediaType.name.lowercase()}/${it.itemId}" }
         ?: uri
 
+/** Off: on the server it takes an album's tracks and an artist's albums along, deletes a playlist of Music Assistant's own for
+ * good, and can take the item out of the user's account at a music service. All that it needs is here. */
+const val REMOVAL_FROM_LIBRARY = false
+
 /* What the server has said about being in the library, over what the lists that hold the items said. */
 data class KnownMembers internal constructor(
     private val byUri: Map<String, Boolean>,
@@ -50,8 +54,9 @@ data class KnownMembers internal constructor(
     /** Null for what the library cannot hold. */
     fun isInLibrary(item: MediaItem): Boolean? = if (item.canBeInLibrary) byUri[item.uri] ?: item.saysInLibrary else null
 
-    /** `isInLibrary` for what offers to change it: null also for a playlist that is another user's to remove. */
-    fun changeable(item: MediaItem): Boolean? = isInLibrary(item).takeUnless { it == true && !mayRemove(item) }
+    /** `isInLibrary` for what offers to change it: null also for what is in it and is not to be removed. */
+    fun changeable(item: MediaItem, offersRemoval: Boolean = REMOVAL_FROM_LIBRARY): Boolean? =
+        isInLibrary(item).takeUnless { it == true && !(offersRemoval && mayRemove(item)) }
 
     /* `isEditable` is no part of it: a playlist followed on a service cannot be edited, and can be removed. */
     private fun mayRemove(item: MediaItem) =

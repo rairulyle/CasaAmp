@@ -114,24 +114,32 @@ class LibraryMembersTest {
         user("""{"user_id":"me","role":"user"}""")
         val members = members()
         val known = { members.known.value }
-        assertEquals(listOf(true, true, null, null), listOf(null, PlaylistAccess("me"), PlaylistAccess("you"), PlaylistAccess("you", collaborative = true)).map { known().changeable(playlist(it)) })
-        assertEquals(true, known().changeable(playlist(null, editable = false)), "a playlist followed on a service")
-        assertEquals(true, known().changeable(kept))
+        assertEquals(listOf(true, true, null, null), listOf(null, PlaylistAccess("me"), PlaylistAccess("you"), PlaylistAccess("you", collaborative = true)).map { known().changeable(playlist(it), offersRemoval = true) })
+        assertEquals(true, known().changeable(playlist(null, editable = false), offersRemoval = true), "a playlist followed on a service")
+        assertEquals(true, known().changeable(kept, offersRemoval = true))
         assertEquals(true, known().isInLibrary(playlist(PlaylistAccess("you"))))
 
         stored = """{"item_id":"9","provider":"library","uri":"library://playlist/9","media_type":"playlist","favorite":true,"access":{"owner":"you"}}"""
         val summary = playlist(null, uri = "library://playlist/9")
-        assertEquals(true, known().changeable(summary))
+        assertEquals(true, known().changeable(summary, offersRemoval = true))
         members.refresh(summary)
-        assertNull(known().changeable(summary))
+        assertNull(known().changeable(summary, offersRemoval = true))
+    }
+
+    @Test fun nothingOffersRemovalWhileThatIsSwitchedOff() {
+        val inIt = MediaType.entries.flatMap { type ->
+            listOf(true, false).map { MediaItem("1", "library", uri = "library://${type.name}/1", mediaType = type, isEditable = it, favorite = true, providerMappings = listOf(mapping(true))) }
+        }
+        inIt.forEach { assertNull(KnownMembers().changeable(it), "$it") }
+        assertEquals(false, KnownMembers().changeable(MediaItem("1", "spotify", uri = "spotify://album/1", mediaType = MediaType.ALBUM)), "it can still be added")
     }
 
     @Test fun whoManagesTheLibraryMayRemoveEveryPlaylist() = runTest {
         val theirs = MediaItem("1", "library", uri = "library://playlist/1", mediaType = MediaType.PLAYLIST, access = PlaylistAccess("you"), providerMappings = listOf(mapping(true)))
-        assertEquals(true, KnownMembers().changeable(theirs), "the server decides while nothing is known")
+        assertEquals(true, KnownMembers().changeable(theirs, offersRemoval = true), "the server decides while nothing is known")
         listOf("admin", "keeper").forEach { role ->
             user("""{"user_id":"me","role":"$role"}""")
-            assertEquals(true, members().known.value.changeable(theirs), role)
+            assertEquals(true, members().known.value.changeable(theirs, offersRemoval = true), role)
         }
     }
 

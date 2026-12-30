@@ -41,7 +41,6 @@ dependencies {
     api(libs.compose.ui)
     api(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.compose.material.icons.extended)
     implementation(libs.coil.compose)
     implementation(libs.materialkolor.utilities)
     debugImplementation(libs.compose.ui.tooling)

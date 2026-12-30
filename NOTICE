@@ -2,217 +2,49 @@ CasaAmp
 Copyright (C) 2026 Lyle Vince Dela Cuesta
 Source: https://github.com/rairulyle/CasaAmp
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later
-version. It is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See the file LICENSE for the full text.
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text is in the file LICENSE, and in the app under Licenses.
 
-The parts listed below come from other projects and keep their own licences,
-which the GNU General Public License version 3 allows them to be combined with.
+Parts of CasaAmp come from the projects below and keep their own licenses.
 
-This product includes software developed by the Music Assistant project:
-
-sendspin-kmp
-  Directory: vendor/sendspin-kmp/
-  Source: https://github.com/music-assistant/mobile-app (directory sendspin-kmp/)
-  Commit: 21a09006ead556b2f3d912fcafdc563cb08cffc4
-  Licence: Apache License 2.0, see vendor/sendspin-kmp/LICENSE
-  The sources under vendor/sendspin-kmp/src are upstream's apart from the changes listed in
-  vendor/sendspin-kmp/vendored.md; the build file is trimmed.
-
-Adapted code
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/WireVersions.kt
-    adapts the server-version to Sendspin wire table of sendspinWireFor from
-    composeApp/src/commonMain/kotlin/io/music_assistant/client/data/model/server/EncryptedSendspinSupport.kt
-    (same repository and commit as above, Apache License 2.0): the version
-    thresholds 2.10.7, 2.10.14, 2.11.0b4 and 2.11.0b12 and the cases they select.
-
-This product includes a drawing from the Home Assistant frontend:
-
-Home Assistant logomark
-  Source: https://github.com/home-assistant/frontend
-    (src/resources/home-assistant-logo-svg.ts)
-  Commit: aa0419e7839590f5638b57e01093f5377c0b69c3
-  Licence: Apache License 2.0
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/BrandIcons.kt
-    the path, written with the flags of its arcs set apart.
-  The Home Assistant name and logo are trademarks of the Open Home Foundation.
-  They are used here only to name the service that people sign in with. CasaAmp
-  is not affiliated with or endorsed by Home Assistant or the foundation.
-
-This product includes code adapted from Mochy Music, by realidkroo:
+Music Assistant's Sendspin client
+By the Music Assistant project
+https://github.com/music-assistant/mobile-app
+Apache License 2.0
+Included and adapted, with changes for CasaAmp, 2026.
 
 Mochy Music
-  Source: https://github.com/realidkroo/Mochy-Music
-  Commit: 7d1e6b389e4b89066a95dec6e2b887aba79a8320, whose files named below for
-    the turntable are the same in 7fdce1d79c68f3be92aa0673cb66480d93a27218
-  Licence: GNU General Public License, version 3
-  Adapted, and changed for CasaAmp, for the turntable of vinyl mode, the hero
-  of Home, choosing now playing's look by holding it, the buttons and the
-  lyrics of now playing by touch, and the screens and the lyrics in a car. Each
-  file names what it took, and from which commit where it is not the one above,
-  in its header. Nothing else from Mochy Music is used.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Tonearm.kt
-    the tonearm's proportions and parts (counterweight, pivot block, sleeve,
-    tube, collar, headshell, finger lift), their metal finishes and shading, the
-    slab it stands on, and the stylus reach and angle that put the stylus on a
-    groove, from app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
-    TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
-    the record).
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
-    the plinth's diagonal gradient, from drawArmBase in TurntableArt.kt,
-    the noise function of its brushed grain, from hash in TurntableArt.kt, and
-    the framing (a record that may run off the window's edge), from
-    discGeometryFor in DiscCover.kt.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/ArmDrag.kt
-    (commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) seeking by dragging the
-    arm: where it can be taken, how it follows the finger, its ticks and the
-    times of its lift, and the arc with the two times, from TurntableArm.kt.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/VinylRecord.kt
-    the record's surface (grooves, the light on them, track gaps, run-out and
-    lip), from drawVinyl in TurntableArt.kt, and the size of its label, from
-    DiscCover.kt.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/RecordLettering.kt
-    the lettering around the label, from DiscNamePlate in DiscCover.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/PlayerButtons.kt
-    the sizes of the pills and the chevron, from TurntableControls.kt, and of
-    the transport row, from PlayerControls.kt (PlayerTransportRow), both in
-    app/src/main/kotlin/com/mochyy/mochymusic/ui/player/, at commit
-    7fdce1d79c68f3be92aa0673cb66480d93a27218.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/MoreActions.kt
-    the arrangement of the actions that rise from the chevron, from
-    PlayerExpandMenuOverlay.kt in the same directory and at the same commit.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/HomeHeroArt.kt
-    (commit 7fdce1d79c68f3be92aa0673cb66480d93a27218) the dim and the shade over
-    the hero's artwork, where it turns soft, and the time and easing of its
-    change, from HeroCarousel.kt, and the feathered wipe from one picture to the
-    next, with how the two drift, from PageWipe.kt, both in
-    app/src/main/kotlin/com/mochyy/mochymusic/ui/component/.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/HomeHero.kt
-    (the same commit) the motion of the hero's words when they change, from
-    heroLabelSwap in HeroCarousel.kt.
-  theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Motion.kt
-    (commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) no code, but the numbers
-    that the hero's pages, the compact player, the bars and the player's sheet move
-    with.
-  From commit 7fdce1d79c68f3be92aa0673cb66480d93a27218, directory
-  app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/:
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/LookPickerState.kt
-    the order in which the player shrinks into a card and the chosen look is
-    built before it grows back, with its spring and timing, from
-    PlayerStudioState.kt, and the cards' size, place and swipe, from
-    PlayerSelector.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/LookPicker.kt
-    how the player and the cards beside it are drawn, from PlayerSelector.kt,
-    and the hold itself, from holdAnywhere in StudioHaptics.kt.
-  The next four are from 7fdce1d79c68f3be92aa0673cb66480d93a27218, directory
-  app/src/main/kotlin/com/mochyy/mochymusic/ui/player/:
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  LyricsStage.kt
-    the motion between the lyrics' card and their page (springs, when a drag
-    opens or closes, the growing outline, the rising rows, the flying line),
-    from PlayerPageTransition.kt, and the card's corner, fill and outline, from
-    PlayerBottomCardStack.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  LyricsCard.kt
-    the card and the drag that opens it, from PlayerBottomCardStack.kt, and its
-    line, from MiniLyricsTicker.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  LyricsFullScreen.kt
-    how the list follows the song and fades at its ends, from LyricsScreen.kt,
-    the look of its lines, from LyricsGlowLine.kt, the small cover's size and
-    place, from MorphingCover.kt, and the arrangement of a wide window, from
-    flagship/FlagshipLandscape.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  SheetHandle.kt
-    the handle at the top of the player and of the lyrics, from PlayerHandle.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  PlayerMotion.kt
-    (at 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75) the values of a pressed
-    button's motion, from TurntableControls.kt, and of the list behind
-    the chevron, from PlayerExpandMenuOverlay.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
-    (the same commit) the corner and the hairline of the player's sheet, from
-    app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.
-  From commit 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory
-  app/src/main/kotlin/com/mochyy/mochymusic/car/, to the directory
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/car/:
-  CasaCarAppService.kt
-    the hosts that are let in and one run of the app in a car, from
-    MochyCarAppService.kt and CarSession.kt.
-  CarApp.kt
-    what the screens share, how the player opens and how deep the screens go,
-    from CarApp.kt.
-  CarListScreen.kt
-    the rows, the large tiles, the round artists, the button for the player and
-    the shuffle of a list, from screens/CarRows.kt,
-    screens/CarCollectionsScreen.kt and screens/CarSongsScreen.kt.
-  CarTabsScreen.kt
-    the tabs and when they take newer lists, from screens/CarTabsScreen.kt and
-    screens/CarTab.kt.
-  CarPlayerScreens.kt
-    the way into the lyrics and the lyrics as a list, from
-    screens/CarNowPlayingScreen.kt and screens/CarLyricsScreen.kt.
-  CarArtProvider.kt
-    the size of a cover and of its corners, from CarImages.kt.
-  From the same commit and directory, the sung line on the player a car draws,
-  which takes the artist's place while the song and its artist share the title,
-  from CarLyrics.kt and CarLyricsPlayer.kt:
-  core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/car/CarLyrics.kt
-    when the line shows and how long it stands.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/MaSessionPlayer.kt
-    how the line, the title and the artist are arranged.
+By realidkroo
+https://github.com/realidkroo/Mochy-Music
+GNU General Public License, version 3
+Parts of the player, Home and the car screens are adapted from Mochy Music and changed for CasaAmp, 2026.
 
-This product includes icons of the Solar icon set, by 480 Design and R4IN80W:
+Home Assistant logo
+By the Home Assistant project
+https://github.com/home-assistant/frontend
+Apache License 2.0
+Changed for CasaAmp, 2026.
+The Home Assistant name and logo are trademarks of the Open Home Foundation, used here only to name the service that people sign in with. CasaAmp is not affiliated with or endorsed by Home Assistant or the foundation.
 
 Solar Icon Set
-  Source: https://www.figma.com/community/file/1166831539721848736
-    and https://github.com/480-Design/Solar-Icon-Set
-  Commit: 44017167688b49109d88ae6a98979b23d8950db0
-  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
-    https://creativecommons.org/licenses/by/4.0/
-  Only the icons CasaAmp uses are included, converted and modified: to Compose
-  vectors in theme/src/main/kotlin/com/skullpluggery/casaamp/theme/AppIcons.kt,
-  whose lines are thicker on a television and some of which are smaller on
-  their grid, and to android-app/src/main/res/drawable/ic_widget_*.xml. The
-  originals are in theme/icons/solar/solar/. The icons in
-  theme/icons/solar/drawn/ are CasaAmp's own, built from shapes of the set and
-  of its extension.
+By 480 Design and R4IN80W
+https://www.figma.com/community/file/1166831539721848736 and https://github.com/480-Design/Solar-Icon-Set
+Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Converted and modified for CasaAmp, 2026.
 
-Solar Icons, the set's extension, by Hakim Saoudi
-  Source: https://github.com/saoudi-h/solar-icons
-  Commit: 87014b8af605efda08ea202863fbd8b75e3b759f
-  Licence: for its new icons the MIT License, below; for its corrections of
-    the set's icons (heart, shuffle, repeat, refresh, playback-speed) CC BY 4.0, as above
-  The icons used are in theme/icons/solar/extension/, and are converted and
-  modified in the same way.
+Solar Icons, the set's extension
+By Hakim Saoudi
+https://github.com/saoudi-h/solar-icons
+MIT License, below; its corrections of the set's own icons CC BY 4.0, as above
+Converted and modified for CasaAmp, 2026.
 
-    MIT License
+MIT License
 
-    Copyright (c) 2024 Hakim Saoudi
+Copyright (c) 2024 Hakim Saoudi
 
-    Permission is hereby granted, free of charge, to any person obtaining a
-    copy of this software and associated documentation files (the
-    "Software"), to deal in the Software without restriction, including
-    without limitation the rights to use, copy, modify, merge, publish,
-    distribute, sublicense, and/or sell copies of the Software, and to
-    permit persons to whom the Software is furnished to do so, subject to
-    the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
-    The above copyright notice and this permission notice shall be included
-    in all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-    The Software may include icons that are licensed under the Creative
-    Commons Attribution 4.0 International License (CC BY 4.0). Commercial
-    use is allowed, but attribution is required for the use of these icons.
-    See LICENSE-THIRD-PARTY for more details.
+The Software may include icons that are licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0). Commercial use is allowed, but attribution is required for the use of these icons. See LICENSE-THIRD-PARTY for more details.
 
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

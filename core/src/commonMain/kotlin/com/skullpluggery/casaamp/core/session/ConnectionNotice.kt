@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 
@@ -35,6 +36,13 @@ internal fun StateFlow<SessionState>.connectionNotices(): Flow<ConnectionNotice?
             emitAll(map { it.notice() })
         }
     }.distinctUntilChanged()
+
+/* The system stops an app in the background without a word, and its connection is then dead on its return: `verify` ends one
+   that is, and this returns once there is another. */
+internal suspend fun StateFlow<SessionState>.awaitWorking(verify: suspend () -> Boolean) {
+    val before = value as? SessionState.Ready ?: return
+    if (!verify()) first { it is SessionState.Ready && it.seq != before.seq }
+}
 
 /* Whether the control that opens the speakers can only wait: without a connection, or, with none `chosen`, while it is not
    `settled` yet which one will be. */

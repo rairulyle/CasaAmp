@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
@@ -53,9 +54,9 @@ class ConnectionIndicatorTest {
 
     private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
 
-    private fun barBottom(layout: WindowLayout): Dp = layout.edges.top + maxOf(BarItemHeight, miniPlayerFit(layout).height)
+    private fun barBottom(layout: WindowLayout): Dp = layout.edges.top + barHeight(layout)
 
-    private fun bottomBar(layout: WindowLayout): Dp = if (layout.sectionsBelow) playerRoom(layout) + destinationsRoom(layout) else 0.dp
+    private fun bottomBar(layout: WindowLayout): Dp = barsRoom(layout, hasPlayer = true)
 
     /* Search's field is no higher than the tabs, and stands in their place. */
     private fun tabsBottom(layout: WindowLayout): Dp = barBottom(layout) + BarGap + ScrollRoom + tabsHeight + if (layout.chipsBelowTabs) tabsHeight + CasaSpace.small else 0.dp
@@ -109,6 +110,36 @@ class ConnectionIndicatorTest {
         if (inMargin(layout)) return@forEach assertTrue(pill.bottom <= layout.edges.top, "$pill in $layout")
         assertTrue(pill.top >= tabsBottom(layout), "$pill in $layout")
         assertTrue(pill.bottom <= layout.height - maxOf(bottomBar(layout), layout.edges.bottom), "$pill in $layout")
+    }
+
+    /* The parts of the bars where each arrangement has them, in the window. */
+    private fun bars(layout: WindowLayout): List<DpRect> {
+        val (left, right) = layout.edges.start to layout.width - layout.edges.end
+        val floor = layout.height - layout.edges.bottom
+        val player = miniPlayerFit(layout).height
+        return when (layout.bars) {
+            BarArrangement.TWO_AT_BOTTOM -> listOf(
+                DpRect(left, floor - BarHeight, right, floor),
+                DpRect(left, floor - BarHeight - CasaSpace.small - player, right, floor - BarHeight - CasaSpace.small),
+            )
+            BarArrangement.ONE_AT_BOTTOM -> listOf(DpRect(left, floor - barHeight(layout), right, floor))
+            BarArrangement.ONE_AT_TOP -> listOf(DpRect(left, layout.edges.top, right, layout.edges.top + barHeight(layout)))
+        }
+    }
+
+    @Test fun inEveryArrangementThePillIsClearOfTheBarsAndNearTheEdgeTheyLeaveFree() {
+        assertEquals(BarArrangement.entries.toSet(), layouts.map { it.bars }.toSet())
+        layouts.forEach { layout ->
+            val pill = pill(layout, PillOver.PAGE)
+            bars(layout).forEach { bar -> assertTrue(pill.bottom <= bar.top || pill.top >= bar.bottom, "$pill on $bar in $layout") }
+            if (layout.sectionsBelow && !inMargin(layout)) assertEquals(BarGap.value, (bars(layout).minOf { it.top } - pill.bottom).value, 0.01f, "$pill in $layout")
+        }
+    }
+
+    /* Without music there is no compact player, and no place kept for one. */
+    @Test fun withoutMusicThePillComesDownToTheDestinations() = layouts.filter { it.sectionsBelow && !inMargin(it) }.forEach { layout ->
+        val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false), panelOpen = false)
+        assertEquals(BarHeight + BarGap + layout.edges.bottom, place.away, "$layout")
     }
 
     @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = shown.forEach { window ->

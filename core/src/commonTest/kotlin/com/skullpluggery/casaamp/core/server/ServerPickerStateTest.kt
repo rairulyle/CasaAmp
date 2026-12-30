@@ -1,5 +1,8 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +45,40 @@ class ServerPickerStateTest {
     }
 
     private fun TestScope.picker(source: ServerSource, confirm: suspend (DiscoveredServer) -> Boolean = { true }) =
-        ServerPickerState(source, confirm, backgroundScope)
+        ServerPickerState(source, confirm, backgroundScope, localNetwork)
+
+    private var access = LocalNetworkAccess.NOT_NEEDED
+    private val localNetwork = LocalNetworkPermission(MapSettings()) { access }
+
+    @Test
+    fun withoutTheLocalNetworkNothingIsScannedUntilItIsAllowed() = runTest {
+        access = LocalNetworkAccess.MISSING
+        localNetwork.refresh()
+        val source = FakeSource(listOf(server("a")))
+        val picker = picker(source)
+        picker.refresh()
+        finishScans()
+        assertEquals(0, source.started)
+        assertEquals(ServerPickerState.Ui(localNetworkWanted = true), picker.ui.value)
+        access = LocalNetworkAccess.GRANTED
+        localNetwork.refresh()
+        finishScans()
+        assertEquals(listOf("a"), picker.ui.value.servers.map { it.serverId })
+        assertFalse(picker.ui.value.localNetworkWanted)
+    }
+
+    @Test
+    fun allowingTheLocalNetworkScansNothingNobodyAskedFor() = runTest {
+        access = LocalNetworkAccess.MISSING
+        localNetwork.refresh()
+        val source = FakeSource(listOf(server("a")))
+        picker(source)
+        runCurrent()
+        access = LocalNetworkAccess.GRANTED
+        localNetwork.refresh()
+        finishScans()
+        assertEquals(0, source.started)
+    }
 
     @Test
     fun scansOnRefreshAndListsConfirmedServers() = runTest {

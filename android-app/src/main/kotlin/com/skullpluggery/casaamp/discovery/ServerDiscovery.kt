@@ -51,7 +51,7 @@ internal fun <T> resolvedServers(seen: Channel<T>, resolve: suspend (T) -> Resol
 
 /* Music Assistant announces itself as _mass._tcp with its server info as the TXT properties
    (controllers/discovery/controller.py in the server). NsdManager runs in the system's mDNS
-   service, so the app needs no multicast lock or extra permission for it. */
+   service, so the app needs no multicast lock for it. ServerPickerState sees to the local network permission. */
 class ServerDiscovery(context: Context, private val duration: Duration = scanTime) : ServerSource {
     private val nsd = context.getSystemService(NsdManager::class.java)
 

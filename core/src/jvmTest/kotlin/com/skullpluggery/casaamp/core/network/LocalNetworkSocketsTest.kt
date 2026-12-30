@@ -126,7 +126,7 @@ class LocalNetworkSocketsTest {
         }
         val base = "127.0.0.1:${server.boundPort}"
         assertFailsWith<LocalNetworkDeniedException> { KtorSocketFactory(http).open("ws://$base/ws") }
-        assertEquals(null, http.serverInfo("http://$base"))
+        assertFailsWith<LocalNetworkDeniedException> { http.serverInfo("http://$base") }
         missing = false
         assertNotNull(KtorSocketFactory(http).open("ws://$base/ws").incoming.first())
         assertNotNull(http.serverInfo("http://$base"))

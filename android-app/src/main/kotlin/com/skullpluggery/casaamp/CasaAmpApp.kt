@@ -10,6 +10,8 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import com.skullpluggery.casaamp.core.model.onUnreadable
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
+import com.skullpluggery.casaamp.core.network.LocalNetworkSockets
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
@@ -60,6 +62,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         val session = get<MaSession>()
         session.start(autoSignIn = preferences.autoSignIn.value)
         val scope = get<CoroutineScope>()
+        get<LocalNetworkPermission>().allowed.onEach { session.localNetworkAllowed() }.launchIn(scope)
         /* Only now are the accounts loaded; at once and on the main thread, where every choice is made. */
         session.accounts.onEach(preferences.accounts::accountsChanged).launchIn(scope + Dispatchers.Main.immediate)
         /* After the accounts, so an account that gets a new id takes its choices along first. */
@@ -79,7 +82,7 @@ class CasaAmpApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .serviceLoaderEnabled(false)
         .components {
-            add(OkHttpNetworkFetcherFactory({ get<ServerTls>().installOn(OkHttpClient.Builder()).build() }))
+            add(OkHttpNetworkFetcherFactory({ get<LocalNetworkSockets>().installOn(get<ServerTls>().installOn(OkHttpClient.Builder())).build() }))
             add(ProviderIconKeyer())
             add(ProviderIconFetcher.Factory({ get<ProvidersRepository>() }) { isAcceptableSvgIcon(it, Xml.newPullParser()) })
         }

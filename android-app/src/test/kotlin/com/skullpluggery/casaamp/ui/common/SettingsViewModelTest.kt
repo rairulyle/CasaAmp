@@ -10,6 +10,8 @@ import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
@@ -110,6 +112,7 @@ class SettingsViewModelTest {
             switchSpeaker = { switched += it },
             serverSource = { found.asFlow() },
             confirmServer = { true },
+            localNetwork = LocalNetworkPermission(MapSettings()) { LocalNetworkAccess.NOT_NEEDED },
         ).also { runCurrent() }
 
     @Test

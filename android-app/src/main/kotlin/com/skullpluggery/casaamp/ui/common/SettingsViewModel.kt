@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -45,6 +46,7 @@ class SettingsViewModel(
     private val switchSpeaker: (Boolean) -> Unit,
     serverSource: ServerSource,
     confirmServer: suspend (DiscoveredServer) -> Boolean,
+    localNetwork: LocalNetworkPermission,
 ) : ViewModel() {
     private val certificateRefusal = AddressCheck.Failed(ChangeAddressError.CLIENT_CERTIFICATE)
 
@@ -78,7 +80,7 @@ class SettingsViewModel(
         check == certificateRefusal || (state is SessionState.Connecting && state.certificateWanted)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope)
+    private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope, localNetwork)
 
     /* Hides servers that report another id, which cannot accept the stored token. The id is public and any host can
        repeat it, so a listed row is not proven to be this server, and the address change, which compares the same id

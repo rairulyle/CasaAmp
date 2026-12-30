@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.server
 
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.session.isServerSupported
 import io.ktor.http.Url
@@ -18,8 +19,9 @@ import kotlin.time.Duration.Companion.milliseconds
 data class CheckedServer(val baseUrl: String, val name: String, val serverId: String)
 
 /** `checking` from a change of the address until it is known whether the new one is such a server; `certificateWanted`
- *  when the address refuses to say without a client certificate. */
-data class ServerCheck(val server: CheckedServer? = null, val checking: Boolean = false, val certificateWanted: Boolean = false)
+ *  when the address refuses to say without a client certificate, `localNetworkWanted` when it is on the local network, which
+ *  the app may not use. */
+data class ServerCheck(val server: CheckedServer? = null, val checking: Boolean = false, val certificateWanted: Boolean = false, val localNetworkWanted: Boolean = false)
 
 private val settleTime = 600.milliseconds
 
@@ -41,6 +43,8 @@ fun Flow<String>.checkedServers(
                 info(baseUrl)
             } catch (_: ClientCertificateRequiredException) {
                 return@transformLatest emit(ServerCheck(certificateWanted = true))
+            } catch (_: LocalNetworkDeniedException) {
+                return@transformLatest emit(ServerCheck(localNetworkWanted = true))
             }
             val server = answer?.takeIf { isServerSupported(it) && it.serverId.isNotBlank() }
             emit(ServerCheck(server?.let { CheckedServer(baseUrl, cleanText(it.name, MAX_SERVER_NAME_LENGTH) ?: Url(baseUrl).host, it.serverId) }))

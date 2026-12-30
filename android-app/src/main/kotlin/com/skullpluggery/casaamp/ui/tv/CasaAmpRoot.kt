@@ -57,15 +57,18 @@ import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
+import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.playback.AskedMusic
 import com.skullpluggery.casaamp.core.playback.compactPlayerShown
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
+import com.skullpluggery.casaamp.core.session.ChangeAddressError
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.statistics.offersStatistics
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -137,6 +140,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.connect.OtherWaysActions
+import com.skullpluggery.casaamp.ui.tv.frame.AsksForLocalNetwork
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarFacts
 import com.skullpluggery.casaamp.ui.tv.frame.BarGap
@@ -246,7 +250,7 @@ fun CasaAmpRoot() {
     /* Around the theme too: it asks again for the artwork its colours come from. */
     CompositionLocalProvider(LocalConnection provides (state as? SessionState.Ready)?.seq) { CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects, colorSource = colorSource) {
         CasaAmpTheme {
-            PointerUse { ProvideWindowLayout {
+            PointerUse { ProvideWindowLayout { AsksForLocalNetwork(koinInject()) {
                 // Test tags show as resource ids, so a screen dump can tell the mini-player from a track row.
                 Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, colors = SurfaceDefaults.colors(containerColor = Color.Transparent)) {
                     /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
@@ -260,15 +264,23 @@ fun CasaAmpRoot() {
                         else -> AccountsRoute(accounts, onClose = {})
                     }
                 }
-            } }
+            } } }
         }
     } }
+}
+
+/* Asks for the local network once `wanted` says that something the user is after cannot go on without it. */
+@Composable
+private fun LocalNetworkNeed(wanted: Boolean) {
+    val permission = koinInject<LocalNetworkPermission>()
+    LaunchedEffect(wanted) { if (wanted) permission.needed() }
 }
 
 @Composable
 private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val chooser = rememberCertificateChooser()
+    LocalNetworkNeed(ui.failure?.error == SignInError.LOCAL_NETWORK)
     AccountPickerScreen(
         ui = ui,
         onPick = { viewModel.pick(it, onInUse = onClose) },
@@ -293,6 +305,7 @@ private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
         viewModel.setShown(true)
         onStopOrDispose { viewModel.setShown(false) }
     }
+    LaunchedEffect(viewModel) { viewModel.arrived() }
     BackHandler(enabled = onBack != null) {
         viewModel.discard()
         onBack?.invoke()
@@ -512,6 +525,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val listened by playback.knownListened.collectAsStateWithLifecycle()
     val members by playback.libraryMembers.collectAsStateWithLifecycle()
     val notice by session.connectionNotice.collectAsStateWithLifecycle()
+    LocalNetworkNeed(notice == ConnectionNotice.LOCAL_NETWORK_WANTED)
     CompositionLocalProvider(
         LocalFrame provides frame,
         LocalTextFieldFocus provides reportTyping,
@@ -1034,6 +1048,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val storedAccounts by accounts.ui.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val addressCheck by viewModel.addressCheck.collectAsStateWithLifecycle()
+    LocalNetworkNeed(addressCheck == SettingsViewModel.AddressCheck.Failed(ChangeAddressError.LOCAL_NETWORK))
     val servers by viewModel.servers.collectAsStateWithLifecycle()
     val speakerName by viewModel.speakerName.collectAsStateWithLifecycle()
     val speakerNameFixed by viewModel.speakerNameFixed.collectAsStateWithLifecycle()

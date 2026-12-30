@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.core.server
 
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
+import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,15 @@ class CheckedServerTest {
         refuses = false
         again.value++; advanceTimeBy(1_000)
         assertEquals(ServerCheck(CheckedServer("https://music.example.com", "Home", "srv")), seen.last())
+    }
+
+    @Test fun anAddressTheSystemKeepsTheAppFromSaysSo() = runTest {
+        val seen = mutableListOf<ServerCheck>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            MutableStateFlow("nas.local").checkedServers({ throw LocalNetworkDeniedException() }).collect { seen += it }
+        }
+        advanceTimeBy(1_000)
+        assertEquals(ServerCheck(localNetworkWanted = true), seen.last())
     }
 
     @Test fun aServerWithoutAUsableNameIsNamedByItsHost() = runTest {

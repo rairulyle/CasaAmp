@@ -27,6 +27,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,6 +53,7 @@ import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.frame.LocalNetworkFixer
 
 /* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
    however many servers answer. */
@@ -78,6 +81,7 @@ fun ServerPicker(
     underField: @Composable () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onRefresh() }
+    val allowFocus = remember { FocusRequester() }
     var focusedUrl by remember { mutableStateOf<String?>(null) }
     var shown by remember { mutableStateOf(ui.servers) }
     /* Focus moves to the field before a focused row is removed: losing it would close Settings' editor and its text. */
@@ -94,7 +98,8 @@ fun ServerPicker(
                 placeholder = placeholder,
                 keyboardType = KeyboardType.Uri,
                 onImeAction = onImeAction,
-                modifier = Modifier.weight(1f),
+                /* It stands at the end of its row, where going down from the field would pass it. */
+                modifier = Modifier.weight(1f).focusProperties { if (ui.localNetworkWanted) down = allowFocus },
             )
             besideField()
             CasaIconButton(
@@ -107,6 +112,22 @@ fun ServerPicker(
             )
         }
         underField()
+        if (ui.localNetworkWanted) {
+            Row(
+                modifier = Modifier.padding(start = CasaSpace.medium),
+                horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.server_picker_local_network),
+                    style = CasaType.caption,
+                    color = CasaTheme.colors.textSecondary,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                CasaPill(text = stringResource(R.string.local_network_allow), onClick = LocalNetworkFixer.current, modifier = Modifier.focusRequester(allowFocus))
+            }
+            return@Column
+        }
         val status = when {
             ui.scanning -> stringResource(R.string.server_picker_scanning)
             ui.searched && ui.servers.isEmpty() -> noneFound

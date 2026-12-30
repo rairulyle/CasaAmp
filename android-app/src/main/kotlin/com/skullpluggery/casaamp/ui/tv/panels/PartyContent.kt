@@ -41,11 +41,13 @@ internal fun partyLine(code: PartyCode): Int = when (code) {
 /* The code guests scan, in place of the list of speakers. */
 @Composable
 internal fun ColumnScope.PartyContent(code: PartyCode, inFront: Boolean) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(inFront) { if (inFront) focus.tryRequestFocus() }
-    PanelMessage(text = stringResource(partyLine(code)), focus = focus)
-    if (code is PartyCode.Ready) {
-        PanelQrCode(url = code.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f))
+    PanelState(code) { shown, current ->
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(inFront, current) { if (inFront && current) focus.tryRequestFocus() }
+        PanelMessage(text = stringResource(partyLine(shown)), focus = focus)
+        if (shown is PartyCode.Ready) {
+            PanelQrCode(url = shown.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f))
+        }
     }
 }
 

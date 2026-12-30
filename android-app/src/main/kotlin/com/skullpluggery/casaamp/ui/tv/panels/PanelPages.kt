@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -59,6 +61,20 @@ internal fun <P> Transition<P>.PanelPageButtons(buttons: @Composable (page: P) -
         },
         contentAlignment = Alignment.CenterEnd,
     ) { shown -> PanelPage(inFront = targetState == shown) { buttons(shown) } }
+}
+
+/* What stands in for a list in a panel, and the list itself: loading, nothing there, failed. Each fades into the other. */
+@Composable
+internal fun <S> ColumnScope.PanelState(state: S, content: @Composable ColumnScope.(state: S, inFront: Boolean) -> Unit) {
+    AnimatedContent(
+        targetState = state,
+        modifier = Modifier.weight(1f, fill = false),
+        transitionSpec = { PageChange.Fade.transform(PageWay.Forward) using null },
+        label = "panelState",
+    ) { shown ->
+        val inFront = shown == state
+        CompositionLocalProvider(LocalLeaves provides (!inFront || LocalLeaves.current)) { Column(Modifier.focusGroup()) { content(shown, inFront) } }
+    }
 }
 
 private val atOnce = EnterTransition.None togetherWith ExitTransition.None

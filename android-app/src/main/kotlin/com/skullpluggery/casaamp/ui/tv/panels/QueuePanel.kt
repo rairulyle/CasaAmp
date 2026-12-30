@@ -2,6 +2,9 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import android.content.Context
 import android.text.format.DateUtils
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -65,6 +69,7 @@ import com.skullpluggery.casaamp.core.playback.Autoplay
 import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -72,7 +77,9 @@ import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalLeaves
 import com.skullpluggery.casaamp.ui.common.MenuListRow
 import com.skullpluggery.casaamp.ui.common.PartyLabel
 import com.skullpluggery.casaamp.ui.common.PlayBlock
@@ -86,6 +93,8 @@ import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
 import com.skullpluggery.casaamp.ui.common.badgeOf
+import com.skullpluggery.casaamp.ui.common.comesInto
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewLine
 import com.skullpluggery.casaamp.ui.common.previewSources
@@ -151,10 +160,19 @@ fun QueuePanel(
         },
         message = message,
         onClose = onClose,
-        action = { if (!queue?.items.isNullOrEmpty()) QueueButtons(onSave = actions.save, onClear = actions.clear) },
+        action = {
+            val offered = !queue?.items.isNullOrEmpty()
+            AnimatedVisibility(offered, enter = fadeIn(CasaMotion.pageFades), exit = fadeOut(CasaMotion.pageFades)) {
+                CompositionLocalProvider(LocalLeaves provides !offered) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) { QueueButtons(onSave = actions.save, onClear = actions.clear) }
+                }
+            }
+        },
     ) {
-        playingFrom?.takeUnless { queue?.items.isNullOrEmpty() }?.let {
-            PlayingFromLine(from = it, onOpenPage = actions.openPage, modifier = Modifier.padding(start = PanelIndent - TextLinkRoom))
+        val from = playingFrom?.takeUnless { queue?.items.isNullOrEmpty() }
+        val shownFrom = lastOf(from)
+        ComingRow(visible = from != null) {
+            shownFrom?.let { PlayingFromLine(from = it, onOpenPage = actions.openPage, modifier = Modifier.padding(start = PanelIndent - TextLinkRoom)) }
         }
         QueueContent(queue = queue, partyOn = partyOn, baseUrl = baseUrl, actions = actions)
     }
@@ -238,111 +256,116 @@ private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUr
         actions.loadMore()
     }
 
-    when (phase) {
-        QueuePhase.Loading -> PanelMessage(text = stringResource(R.string.queue_loading), focus = messageFocus)
-        QueuePhase.Empty -> PanelMessage(text = stringResource(R.string.queue_empty), focus = messageFocus)
-        QueuePhase.Failed -> {
-            Text(
-                text = stringResource(R.string.queue_failed),
-                style = CasaType.body,
-                color = CasaTheme.colors.textSecondary,
-                modifier = Modifier.padding(horizontal = PanelIndent, vertical = CasaSpace.medium),
-            )
-            RetryButton(onRetry = actions.retry, modifier = Modifier.focusRequester(messageFocus))
-        }
-        QueuePhase.Items -> {
-            val items = queue!!.items
-            val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
-            /* A list keeps the row it showed first in view, wherever that one goes. */
-            var sentOff by remember { mutableStateOf<String?>(null) }
-            SideEffect {
-                val id = sentOff ?: return@SideEffect
-                if (items.indexOfFirst { it.queueItemId == id } == listState.firstVisibleItemIndex) return@SideEffect
-                sentOff = null
-                listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+    val filled = lastOf(queue?.takeIf { it.items.isNotEmpty() })
+    PanelState(phase) { shown, inFront ->
+        val messageFocus = if (inFront) messageFocus else remember { FocusRequester() }
+        when (shown) {
+            QueuePhase.Loading -> PanelMessage(text = stringResource(R.string.queue_loading), focus = messageFocus)
+            QueuePhase.Empty -> PanelMessage(text = stringResource(R.string.queue_empty), focus = messageFocus)
+            QueuePhase.Failed -> {
+                Text(
+                    text = stringResource(R.string.queue_failed),
+                    style = CasaType.body,
+                    color = CasaTheme.colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = PanelIndent, vertical = CasaSpace.medium),
+                )
+                RetryButton(onRetry = actions.retry, modifier = Modifier.focusRequester(messageFocus))
             }
-            val playBlock = remember { PlayBlock() }
-            val autoplay = queue.autoplay
-            /* A row can leave while it has focus: another app took it out, or repeat ended Autoplay's part. The one that
-               moves up into its place gets it then. */
-            val focusedRow = remember { FocusedRow() }
-            val rowBefore = remember(items, autoplay == null) { focusedRow.takeIf { it.focused }?.copy() }
-            LaunchedEffect(items, autoplay == null) {
-                val row = rowBefore ?: return@LaunchedEffect
-                val stays = if (row.id == AUTOPLAY_KEY) autoplay != null else items.any { it.queueItemId == row.id }
-                if (!stays) focusTarget = items[row.index.coerceAtMost(items.lastIndex)].queueItemId
-            }
-            val rows: LazyListScope.(IntRange) -> Unit = { range ->
-                items(count = range.count(), key = { items[range.first + it].queueItemId }, contentType = { "track" }) { place ->
-                    val index = range.first + place
-                    val item = items[index]
-                    val id = item.queueItemId
-                    QueueRow(
-                        item = item,
-                        artUrl = artworkUrl(baseUrl, item.art, ArtSize.S160),
-                        mark = partyMarkOf(item, partyOn),
-                        placement = when {
-                            index < current -> Placement.Played
-                            index == current -> Placement.Current
-                            else -> Placement.Upcoming
-                        },
-                        moves = queueMovesOf(index, current, queue.total, end = queue.autoplayedFrom ?: queue.total),
-                        focusRequested = focusTarget == id,
-                        onFocusRequestHandled = { focusTarget = null },
-                        onPlay = { playBlock.unlessBlocked { actions.play(id) } },
-                        onPlayNext = {
-                            focusTarget = items.neighborOf(index)?.queueItemId
-                            actions.playNext(id)
-                        },
-                        onMove = { shift -> actions.move(id, shift) },
-                        onMoveToEnd = {
-                            sentOff = id.takeIf { listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key == id }
-                            focusTarget = items.neighborOf(index)?.queueItemId
-                            actions.moveToEnd(id)
-                        },
-                        onMenuDone = playBlock::start,
-                        onOpenPage = actions.openPage,
-                        onRemove = {
-                            playBlock.start()
-                            focusTarget = items.neighborOf(index)?.queueItemId
-                            actions.remove(id)
-                        },
-                        modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(id, index, it.hasFocus) },
-                    )
+            QueuePhase.Items -> {
+                val queue = filled ?: return@PanelState
+                val items = queue.items
+                val current = items.indexOfFirst { it.queueItemId == queue.currentItemId }
+                /* A list keeps the row it showed first in view, wherever that one goes. */
+                var sentOff by remember { mutableStateOf<String?>(null) }
+                SideEffect {
+                    val id = sentOff ?: return@SideEffect
+                    if (items.indexOfFirst { it.queueItemId == id } == listState.firstVisibleItemIndex) return@SideEffect
+                    sentOff = null
+                    listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
                 }
-            }
-            val media = remember(items) { items.map { it.mediaItem } }
-            QualitiesInView(media, keyOf = { items[it].queueItemId }, visibleKeys = { listState.layoutInfo.visibleItemsInfo.map { it.key } })
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .fadingEdges(top = listState.canScrollBackward, bottom = listState.canScrollForward),
-                contentPadding = PaddingValues(CasaSpace.small),
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            ) {
-                val autoplayAt = autoplay?.at ?: items.size
-                rows(0 until autoplayAt)
-                if (autoplay != null) {
-                    item(key = AUTOPLAY_KEY, contentType = AUTOPLAY_KEY) {
-                        AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.animateItem().onFocusChanged { focusedRow.changed(AUTOPLAY_KEY, autoplayAt, it.hasFocus) })
+                val playBlock = remember { PlayBlock() }
+                val autoplay = queue.autoplay
+                /* A row can leave while it has focus: another app took it out, or repeat ended Autoplay's part. The one that
+                   moves up into its place gets it then. */
+                val focusedRow = remember { FocusedRow() }
+                val rowBefore = remember(items, autoplay == null) { focusedRow.takeIf { it.focused }?.copy() }
+                LaunchedEffect(items, autoplay == null) {
+                    val row = rowBefore ?: return@LaunchedEffect
+                    val stays = if (row.id == AUTOPLAY_KEY) autoplay != null else items.any { it.queueItemId == row.id }
+                    if (!stays) focusTarget = items[row.index.coerceAtMost(items.lastIndex)].queueItemId
+                }
+                val rows: LazyListScope.(IntRange) -> Unit = { range ->
+                    items(count = range.count(), key = { items[range.first + it].queueItemId }, contentType = { "track" }) { place ->
+                        val index = range.first + place
+                        val item = items[index]
+                        val id = item.queueItemId
+                        QueueRow(
+                            item = item,
+                            artUrl = artworkUrl(baseUrl, item.art, ArtSize.S160),
+                            mark = partyMarkOf(item, partyOn),
+                            placement = when {
+                                index < current -> Placement.Played
+                                index == current -> Placement.Current
+                                else -> Placement.Upcoming
+                            },
+                            moves = queueMovesOf(index, current, queue.total, end = queue.autoplayedFrom ?: queue.total),
+                            focusRequested = focusTarget == id,
+                            onFocusRequestHandled = { focusTarget = null },
+                            onPlay = { playBlock.unlessBlocked { actions.play(id) } },
+                            onPlayNext = {
+                                focusTarget = items.neighborOf(index)?.queueItemId
+                                actions.playNext(id)
+                            },
+                            onMove = { shift -> actions.move(id, shift) },
+                            onMoveToEnd = {
+                                sentOff = id.takeIf { listState.layoutInfo.visibleItemsInfo.firstOrNull()?.key == id }
+                                focusTarget = items.neighborOf(index)?.queueItemId
+                                actions.moveToEnd(id)
+                            },
+                            onMenuDone = playBlock::start,
+                            onOpenPage = actions.openPage,
+                            onRemove = {
+                                playBlock.start()
+                                focusTarget = items.neighborOf(index)?.queueItemId
+                                actions.remove(id)
+                            },
+                            modifier = Modifier.comesInto(this).onFocusChanged { focusedRow.changed(id, index, it.hasFocus) },
+                        )
                     }
                 }
-                if (queue.autoplayedFrom != null) {
-                    item(key = AUTOPLAYED_KEY, contentType = AUTOPLAYED_KEY) { AutoplayedHeading(Modifier.animateItem()) }
-                }
-                rows(autoplayAt until items.size)
-                if (queue.failed) {
-                    item(key = MORE_KEY) { RetryButton(onRetry = actions.retry) }
-                } else if (items.size < queue.total) {
-                    item(key = MORE_KEY) {
-                        Text(
-                            text = stringResource(R.string.queue_loading),
-                            style = CasaType.caption,
-                            color = CasaTheme.colors.textTertiary,
-                            modifier = Modifier.padding(CasaSpace.small),
-                        )
+                val media = remember(items) { items.map { it.mediaItem } }
+                QualitiesInView(media, keyOf = { items[it].queueItemId }, visibleKeys = { listState.layoutInfo.visibleItemsInfo.map { it.key } })
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .fadingEdges(top = listState.canScrollBackward, bottom = listState.canScrollForward),
+                    contentPadding = PaddingValues(CasaSpace.small),
+                    verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+                ) {
+                    val autoplayAt = autoplay?.at ?: items.size
+                    rows(0 until autoplayAt)
+                    if (autoplay != null) {
+                        item(key = AUTOPLAY_KEY, contentType = AUTOPLAY_KEY) {
+                            AutoplayRow(on = autoplay.enabled, onToggle = actions.toggleAutoplay, modifier = Modifier.comesInto(this).onFocusChanged { focusedRow.changed(AUTOPLAY_KEY, autoplayAt, it.hasFocus) })
+                        }
+                    }
+                    if (queue.autoplayedFrom != null) {
+                        item(key = AUTOPLAYED_KEY, contentType = AUTOPLAYED_KEY) { AutoplayedHeading(Modifier.comesInto(this)) }
+                    }
+                    rows(autoplayAt until items.size)
+                    if (queue.failed) {
+                        item(key = MORE_KEY) { RetryButton(onRetry = actions.retry, modifier = Modifier.comesInto(this)) }
+                    } else if (items.size < queue.total) {
+                        item(key = MORE_KEY) {
+                            Text(
+                                text = stringResource(R.string.queue_loading),
+                                style = CasaType.caption,
+                                color = CasaTheme.colors.textTertiary,
+                                modifier = Modifier.comesInto(this).padding(CasaSpace.small),
+                            )
+                        }
                     }
                 }
             }

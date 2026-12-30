@@ -144,9 +144,9 @@ private fun Caption(text: String) =
 
 @Composable
 private fun NameField(edit: SettingEdit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         CasaTextField(state = edit.text, focusRequester = edit.focus, onImeAction = edit.confirm, modifier = Modifier.weight(1f))
-        SaveButton(edit)
+        SaveButton(edit, gap = CasaSpace.control)
     }
     edit.note()
 }

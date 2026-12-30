@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,7 +29,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -74,14 +73,19 @@ import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.QualityBadge
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.ui.common.AnchoredMenu
 import com.skullpluggery.casaamp.ui.common.CasaIcon
+import com.skullpluggery.casaamp.ui.common.ChangingText
+import com.skullpluggery.casaamp.ui.common.ComingRow
+import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.PathChange
@@ -93,6 +97,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.QualityClass
 import com.skullpluggery.casaamp.ui.common.ScrollOnlyAsNeeded
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.pathSheetOf
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.shortNumber
@@ -105,6 +110,7 @@ import com.skullpluggery.casaamp.ui.common.tierLabel
 private val verdictStarSize = 30.dp
 private val changeStarSize = 18.dp
 private const val HALF_STAR = 0.5
+private val blockGap = CasaSpace.small
 
 @Composable
 fun AudioPathPanel(
@@ -116,14 +122,17 @@ fun AudioPathPanel(
     onClose: () -> Unit,
 ) {
     SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), message = message, onClose = onClose) {
-        val first = remember { FocusRequester() }
-        LaunchedEffect(path == null, visible) { if (visible) first.tryRequestFocus() }
-        if (path == null) {
-            PanelMessage(text = stringResource(R.string.audio_path_nothing), focus = first)
-        } else {
-            val strings = rememberStrings()
-            val sheet = remember(path, fixes, strings) { pathSheetOf(path, strings, fixes) }
-            PathContent(sheet, first, visible, onFix)
+        val shownPath = lastOf(path)
+        PanelState(path != null) { there, inFront ->
+            val first = remember { FocusRequester() }
+            LaunchedEffect(inFront, visible) { if (inFront && visible) first.tryRequestFocus() }
+            if (there && shownPath != null) {
+                val strings = rememberStrings()
+                val sheet = remember(shownPath, fixes, strings) { pathSheetOf(shownPath, strings, fixes) }
+                PathContent(sheet, first, visible, onFix)
+            } else {
+                PanelMessage(text = stringResource(R.string.audio_path_nothing), focus = first)
+            }
         }
     }
 }
@@ -147,43 +156,37 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
                 .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
                 .verticalScroll(scroll)
                 .padding(CasaSpace.small),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {
-            Block(sheet, Modifier.focusRequester(first)) { Summary(sheet) }
-            if (sheet.changes.isNotEmpty()) {
-                Divider()
-                if (sheet.changes.any { it.fix != null }) {
-                    Box(modifier = Modifier.padding(vertical = CasaSpace.control)) { Changes(sheet.changes, inset = CasaSpace.control, onFix) }
-                } else {
-                    Block(sheet) { Changes(sheet.changes, inset = 0.dp, onFix) }
+            Block(Modifier.staysShown().focusRequester(first)) { Summary(sheet) }
+            val changes = lastOf(sheet.changes.ifEmpty { null }).orEmpty()
+            ComingRow(visible = sheet.changes.isNotEmpty(), modifier = Modifier.staysShown(), gap = blockGap) {
+                Divided {
+                    if (changes.any { it.fix != null }) {
+                        Box(modifier = Modifier.padding(vertical = CasaSpace.control)) { Changes(changes, inset = CasaSpace.control, onFix) }
+                    } else {
+                        Block { Changes(changes, inset = 0.dp, onFix) }
+                    }
                 }
             }
-            sheet.stages.forEach { stage ->
-                Divider()
-                Block(sheet) { Stage(stage) }
-            }
-            sheet.settings?.let { settings ->
-                Divider()
-                LinkRow(settings, onFix)
-            }
+            ComingRows(sheet.stages, key = { it.heading }, gap = blockGap, rowModifier = { Modifier.staysShown() }) { stage -> Divided { Block { Stage(stage) } } }
+            val settings = lastOf(sheet.settings)
+            ComingRow(visible = sheet.settings != null, gap = blockGap) { settings?.let { Divided { LinkRow(it, onFix) } } }
         }
     }
 }
 
-/* What stands above the focused block can grow with a new path and push it out of view, so it is brought back once the
-   new path is laid out. */
 @Composable
-private fun Block(sheet: PathSheet, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val view = remember { BringIntoViewRequester() }
-    var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(sheet) {
-        withFrameNanos {}
-        if (focused) view.bringIntoView()
+private fun Divided(content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(blockGap)) {
+        Divider()
+        content()
     }
+}
+
+@Composable
+private fun Block(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier = modifier
-            .bringIntoViewRequester(view)
-            .onFocusChanged { focused = it.isFocused }
             .fillMaxWidth()
             .focusRing(CasaTheme.shapes.card, focusedScale = 1f)
             .focusedByKeysOnly()
@@ -218,8 +221,9 @@ private fun Summary(sheet: PathSheet) {
     Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Stars(filled = sheet.stars ?: 0.0, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
         Column {
-            Text(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
-            sheet.subtitle?.let { Text(text = it, style = CasaType.body, color = CasaTheme.colors.textSecondary) }
+            ChangingText(text = sheet.verdict, style = CasaType.hero, color = CasaTheme.colors.text, modifier = Modifier.clearAndSetSemantics {})
+            val subtitle = lastOf(sheet.subtitle)
+            ComingRow(visible = sheet.subtitle != null) { Text(text = subtitle.orEmpty(), style = CasaType.body, color = CasaTheme.colors.textSecondary) }
         }
     }
 }
@@ -227,8 +231,9 @@ private fun Summary(sheet: PathSheet) {
 /* The icon keeps a twelfth of its size free at each side, which would set the row off from the text under it. */
 @Composable
 private fun Stars(filled: Double, modifier: Modifier) {
+    val lit by animateFloatAsState(filled.toFloat(), if (LocalEffects.current.motion) CasaMotion.pageFades else snap(), label = "stars")
     Row(modifier = modifier) {
-        repeat(MAX_STARS) { index -> RatingStar(fill = (filled - index).coerceIn(0.0, 1.0).toFloat()) }
+        repeat(MAX_STARS) { index -> RatingStar(fill = (lit - index).coerceIn(0f, 1f)) }
     }
 }
 
@@ -258,15 +263,15 @@ private fun Heading(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 private fun Changes(changes: List<PathChange>, inset: Dp, onFix: (PathFix) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small / 2)) {
+    Column {
         Heading(stringResource(R.string.audio_path_changes), Modifier.padding(horizontal = inset))
         val someFixable = changes.any { it.fix != null }
-        changes.forEachIndexed { index, change ->
-            key(change.fix ?: change.text) {
+        ComingRows(changes, key = { it.kind }, gap = CasaSpace.small / 2) { change ->
+            Column {
                 val room = if (LocalWindowLayout.current.television || change.fix == null) CasaSpace.small / 2 else CasaSpace.control
                 val row = Modifier.padding(horizontal = inset, vertical = room)
                 val color = when {
-                    index == 0 -> CasaTheme.colors.text
+                    change == changes.first() -> CasaTheme.colors.text
                     change.cost > 0 -> CasaTheme.colors.textSecondary
                     else -> CasaTheme.colors.textTertiary
                 }
@@ -335,9 +340,9 @@ private fun StarsLost(cost: Double, color: Color) {
 
 @Composable
 private fun Stage(stage: PathStageRows) {
-    Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+    Column {
         Heading(stage.heading)
-        stage.facts.forEach { FactRow(it) }
+        ComingRows(stage.facts, key = { it.label }, gap = CasaSpace.small) { FactRow(it) }
     }
 }
 

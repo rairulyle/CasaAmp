@@ -37,6 +37,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ChoiceRow
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
@@ -73,17 +74,19 @@ private fun ColumnScope.NewPlaylist(track: MediaItem, onCreate: CreatePlaylist) 
         modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-            CasaTextField(state = name, focusRequester = nameFocus, placeholder = stringResource(R.string.playlist_name), onImeAction = create, modifier = Modifier.weight(1f))
-            CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), create, FieldButtonSize, FieldButtonIconSize)
-        }
-        if (refused) {
-            Text(
-                text = stringResource(R.string.playlist_name_refused),
-                style = CasaType.caption,
-                color = CasaTheme.colors.error,
-                modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
-            )
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
+                CasaTextField(state = name, focusRequester = nameFocus, placeholder = stringResource(R.string.playlist_name), onImeAction = create, modifier = Modifier.weight(1f))
+                CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), create, FieldButtonSize, FieldButtonIconSize)
+            }
+            ComingRow(visible = refused, gap = CasaSpace.small) {
+                Text(
+                    text = stringResource(R.string.playlist_name_refused),
+                    style = CasaType.caption,
+                    color = CasaTheme.colors.error,
+                    modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
         if (makers.size > 1) {
             SettingsHeading(stringResource(R.string.playlist_where), Modifier.padding(top = CasaSpace.control))

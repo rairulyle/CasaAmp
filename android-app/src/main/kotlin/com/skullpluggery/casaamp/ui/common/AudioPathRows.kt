@@ -23,6 +23,7 @@ import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.detailsLine
 import java.util.Locale
+import kotlin.reflect.KClass
 
 private const val ARROW = " \u2192 "
 private const val STEREO = 2
@@ -42,8 +43,8 @@ sealed interface PathFactRow {
 
 data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
 
-/* `cost` is the stars this change takes off. */
-data class PathChange(val text: String, val cost: Double, val fix: PathFixAction? = null)
+/* `cost` is the stars this change takes off. `kind` stays the same as its text goes from one volume or rate to another. */
+data class PathChange(val kind: KClass<out NotBitPerfectReason>, val text: String, val cost: Double, val fix: PathFixAction? = null)
 
 data class PathFixAction(val label: String, val fix: PathFix)
 
@@ -63,7 +64,7 @@ fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, Pat
     subtitle = path.verdict?.let { subtitleText(path.limitedAt, s) },
     stars = path.stars,
     changes = path.reasons.zip(path.starCosts) { reason, cost ->
-        PathChange(reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
+        PathChange(reason::class, reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
     settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.MatchOutput).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },

@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +56,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -97,6 +104,9 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 
 internal val fadeLength = 32.dp
 private val closeIconSize = 24.dp
@@ -266,9 +276,10 @@ internal fun PanelWords(title: String, subtitle: String?) {
             maxLines = 1,
             overflow = if (LocalWindowLayout.current.television) TextOverflow.Clip else TextOverflow.Ellipsis,
         )
-        if (subtitle != null) {
+        val shown = lastOf(subtitle)
+        ComingRow(visible = subtitle != null) {
             Text(
-                text = subtitle,
+                text = shown.orEmpty(),
                 style = CasaType.caption,
                 color = CasaTheme.colors.textSecondary,
                 maxLines = 1,
@@ -289,6 +300,30 @@ fun Modifier.fadingEdges(top: Boolean, bottom: Boolean): Modifier =
             if (bottom) fadeBand(size.height - fade, size.height, topAlpha = 0f, bottomAlpha = 1f)
         }
     }
+
+/* For a row of a panel's list: what appears or goes above it moves it, and opening makes it larger. While it has focus the list
+   then follows, so that all of it shows, clear of the fade at the edges. A scroll itself does not count: it moves the list,
+   not the row in it. */
+@Composable
+internal fun Modifier.staysShown(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val edge = with(LocalDensity.current) { fadeLength.toPx() }
+    var focused by remember { mutableStateOf(false) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var top by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(requester, edge) {
+        snapshotFlow { top?.to(size) }.filterNotNull().drop(1).collectLatest {
+            if (focused) requester.bringIntoView(Rect(0f, -edge, size.width.toFloat(), size.height + edge))
+        }
+    }
+    return this
+        .onFocusChanged { focused = it.hasFocus }
+        .bringIntoViewRequester(requester)
+        .onPlaced {
+            size = it.size
+            top = it.positionInParent().y
+        }
+}
 
 @Composable
 private fun MessageLine(message: PlaybackMessage?) {

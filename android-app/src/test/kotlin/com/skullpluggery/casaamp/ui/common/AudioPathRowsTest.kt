@@ -158,7 +158,7 @@ class AudioPathRowsTest {
         val local = thisDevice(OutputFormat(44100, 16, fromDevice = true, OutputDevice("Headphones", OutputRoute.BLUETOOTH, null, null)))
         val judged = sheet(stream(), local)
         assertEquals("Fair", judged.verdict)
-        assertEquals(listOf(PathChange("Bluetooth", cost = 3.0), PathChange("Timing adjusted for sync", cost = 0.0)), judged.changes)
+        assertEquals(listOf(PathChange(NotBitPerfectReason.Bluetooth::class, "Bluetooth", cost = 3.0), PathChange(NotBitPerfectReason.TimingAdjusted::class, "Timing adjusted for sync", cost = 0.0)), judged.changes)
         assertEquals(setOf("Device", "Running at"), judged.facts("Output").keys)
         assertEquals(lossless, judged.facts("Input")["Quality"])
         assertEquals(setOf("Format"), judged.facts("Delivery").keys)
@@ -205,7 +205,7 @@ class AudioPathRowsTest {
         assertEquals(2.5, sheet.stars)
         assertEquals("Good", sheet.verdict)
         assertEquals(
-            listOf(PathChange("96 \u2192 48\u00A0kHz", cost = 2.0), PathChange("Crossfade", cost = 0.5)),
+            listOf(PathChange(NotBitPerfectReason.Resampled::class, "96 \u2192 48\u00A0kHz", cost = 2.0), PathChange(NotBitPerfectReason.Crossfade::class, "Crossfade", cost = 0.5)),
             sheet.changes,
         )
         assertEquals(5.0, sheet(stream()).stars)
@@ -260,7 +260,7 @@ class AudioPathRowsTest {
         assertEquals("Bit-perfect" to 5.0, another.verdict to another.stars)
         val here = sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true)))
         assertEquals("Excellent" to 4.0, here.verdict to here.stars)
-        assertEquals(listOf(PathChange("Timing adjusted for sync", cost = 1.0)), here.changes)
+        assertEquals(listOf(PathChange(NotBitPerfectReason.TimingAdjusted::class, "Timing adjusted for sync", cost = 1.0)), here.changes)
     }
 
     @Test fun theVerdictsAreFiveWords() {

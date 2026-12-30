@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,15 +42,18 @@ import com.skullpluggery.casaamp.tags.TagWriteResult
 import com.skullpluggery.casaamp.tags.WritesTags
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.ChoiceRows
 import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.wordsChange
 import com.skullpluggery.casaamp.ui.tv.settings.OpensInPlace
 import com.skullpluggery.casaamp.ui.tv.settings.SettingRow
 
@@ -142,10 +148,12 @@ private fun <T> TagChoice(
 
 @Composable
 private fun TagStatus(result: TagWriteResult?) {
-    val color = when (result) {
-        null, TagWriteResult.WRITTEN -> CasaTheme.colors.text
-        else -> CasaTheme.colors.error
-    }
+    val motion = LocalEffects.current.motion
+    val tint by animateColorAsState(
+        if (result == TagWriteResult.WRITTEN) CasaTheme.colors.accent else CasaTheme.colors.textSecondary,
+        if (motion) CasaMotion.destinationLights() else snap(),
+        label = "tag",
+    )
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = CasaSpace.large, horizontal = CasaSpace.medium),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -154,16 +162,23 @@ private fun TagStatus(result: TagWriteResult?) {
         CasaIcon(
             icon = AppIcons.Tag,
             contentDescription = null,
-            tint = if (result == TagWriteResult.WRITTEN) CasaTheme.colors.accent else CasaTheme.colors.textSecondary,
+            tint = tint,
             modifier = Modifier.size(tagIconSize),
         )
-        Text(
-            text = stringResource(textOf(result)),
-            style = CasaType.body,
-            color = color,
-            textAlign = TextAlign.Center,
+        AnimatedContent(
+            targetState = result,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
+            transitionSpec = { wordsChange(motion) },
+            contentAlignment = Alignment.TopCenter,
+            label = "tagStatus",
+        ) { shown ->
+            Text(
+                text = stringResource(textOf(shown)),
+                style = CasaType.body,
+                color = if (shown == null || shown == TagWriteResult.WRITTEN) CasaTheme.colors.text else CasaTheme.colors.error,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

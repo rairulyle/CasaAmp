@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +66,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.volumeKeyOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -106,6 +109,7 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        HandsOnVolumeKeys()
         Box(modifier = Modifier.onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
             menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
         }) {
@@ -122,6 +126,18 @@ fun AnchoredMenu(onClose: () -> Unit, onCovers: (Boolean) -> Unit = {}, content:
                 )
             }
         }
+    }
+}
+
+/* Opened by touch nothing in the menu has focus, so no key handler in it hears a key. */
+@Composable
+private fun HandsOnVolumeKeys() {
+    val activity = LocalActivity.current
+    val view = LocalView.current
+    DisposableEffect(view, activity) {
+        val listener = View.OnUnhandledKeyEventListener { _, event -> event.keyCode in volumeKeyOf && activity?.dispatchKeyEvent(event) == true }
+        view.addOnUnhandledKeyEventListener(listener)
+        onDispose { view.removeOnUnhandledKeyEventListener(listener) }
     }
 }
 

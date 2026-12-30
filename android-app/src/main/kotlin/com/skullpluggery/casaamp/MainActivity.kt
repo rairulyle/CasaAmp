@@ -61,7 +61,7 @@ private val mediaSessionKeys = mediaActions.keys + setOf(
     KeyEvent.KEYCODE_MEDIA_RECORD,
 )
 
-private val volumeKeyOf = mapOf(
+internal val volumeKeyOf = mapOf(
     KeyEvent.KEYCODE_VOLUME_UP to VolumeKey.UP,
     KeyEvent.KEYCODE_VOLUME_DOWN to VolumeKey.DOWN,
     KeyEvent.KEYCODE_VOLUME_MUTE to VolumeKey.MUTE,

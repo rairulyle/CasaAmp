@@ -9,6 +9,8 @@ import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.ServerSource
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.core.update.AppReleases
+import com.skullpluggery.casaamp.core.update.ReleaseSite
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -19,9 +21,11 @@ import org.koin.dsl.module
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val preferences: Preferences by inject()
     private val speaker: SelectedSpeaker by inject()
+    private val releases: AppReleases by inject()
     private val car: CarConnected by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
+        intent.getStringExtra("releases")?.let { url -> releases.site = ReleaseSite.github.copy(api = url).takeIf { url.isNotEmpty() } }
         intent.getStringExtra("color_source")?.let { name -> preferences.setColorSource(ColorSource.valueOf(name.uppercase())) }
         intent.getStringExtra("now_playing_look")?.let { name -> preferences.setNowPlayingLook(NowPlayingLook.valueOf(name.uppercase())) }
         if (intent.hasExtra("reduce_effects")) preferences.setReduceEffects(intent.getBooleanExtra("reduce_effects", false))

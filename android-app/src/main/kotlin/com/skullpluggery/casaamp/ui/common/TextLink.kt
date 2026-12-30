@@ -19,7 +19,7 @@ val TextLinkRoom = CasaSpace.small
 
 /* A line of secondary text that opens something on OK. Without focus, or with nothing to open, it reads as plain text. */
 @Composable
-fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: Modifier = Modifier, color: Color = CasaTheme.colors.textSecondary) {
     CasaSurface(
         onClick = { onClick?.invoke() },
         pressable = onClick != null,
@@ -32,7 +32,7 @@ fun TextLink(text: String, style: TextStyle, onClick: (() -> Unit)?, modifier: M
         Text(
             text = text,
             style = style,
-            color = CasaTheme.colors.textSecondary,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = TextLinkRoom, vertical = CasaSpace.focusRingWidth),

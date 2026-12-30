@@ -109,6 +109,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MessageTone
+import com.skullpluggery.casaamp.ui.common.NewReleaseViewModel
 import com.skullpluggery.casaamp.ui.common.PartyViewModel
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlaybackViewModel
@@ -149,6 +150,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.PillOver
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
+import com.skullpluggery.casaamp.ui.tv.frame.UpdatedPill
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
@@ -178,12 +180,17 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
 import com.skullpluggery.casaamp.ui.tv.nowplaying.WithLyrics
 import com.skullpluggery.casaamp.ui.tv.nowplaying.on
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
+import com.skullpluggery.casaamp.ui.tv.panels.NewReleasePanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
+import com.skullpluggery.casaamp.ui.tv.panels.ReleasePage
+import com.skullpluggery.casaamp.ui.tv.panels.ReleasePagePanel
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakerActions
 import com.skullpluggery.casaamp.ui.tv.panels.SpeakersPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagPanel
 import com.skullpluggery.casaamp.ui.tv.panels.TagSubject
+import com.skullpluggery.casaamp.ui.tv.panels.installedPage
+import com.skullpluggery.casaamp.ui.tv.panels.pageOf
 import com.skullpluggery.casaamp.ui.tv.search.SearchKeyUse
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequest
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -192,11 +199,13 @@ import com.skullpluggery.casaamp.ui.tv.search.searchKeyUse
 import com.skullpluggery.casaamp.ui.tv.settings.DiagnosticsRoute
 import com.skullpluggery.casaamp.ui.tv.settings.GplRoute
 import com.skullpluggery.casaamp.ui.tv.settings.LicencesRoute
+import com.skullpluggery.casaamp.ui.tv.settings.ReleaseChecks
 import com.skullpluggery.casaamp.ui.tv.settings.Setting
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsActions
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsScreen
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsValues
 import com.skullpluggery.casaamp.ui.tv.stats.StatsScreen
+import com.skullpluggery.casaamp.update.openPage
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -299,7 +308,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath, Tag, Party }
+private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, NewRelease, ReleasePage }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -418,6 +427,28 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         leavePanel()
         backStack.navigate(destination)
     }
+    val newRelease = koinViewModel<NewReleaseViewModel>()
+    val openNewRelease = { openPanel(Panel.NewRelease, listOfNotNull(frame.focusedBarItem?.let(frame.requesters::getValue))) }
+    val atHome = top == Destination.Home && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    /* Only on coming to Home: whoever has gone on with something in the meantime is told the next time. */
+    LaunchedEffect(newRelease, atHome) {
+        if (!atHome) return@LaunchedEffect
+        val release = idle.ifUntouched { newRelease.due() } ?: return@LaunchedEffect
+        if (panel != null) return@LaunchedEffect
+        newRelease.show(release)
+        openNewRelease()
+    }
+    val activity = LocalContext.current
+    var releasePage by remember { mutableStateOf(installedPage) }
+    val openReleasePage = { opened: ReleasePage, returnTo: List<FocusRequester> ->
+        if (!layout.television && activity.openPage(opened.url)) {
+            closePanel()
+        } else {
+            releasePage = opened
+            openPanel(Panel.ReleasePage, returnTo)
+        }
+    }
+    val openInstalledPage = { returnTo: List<FocusRequester> -> openReleasePage(installedPage, returnTo) }.takeUnless { BuildConfig.PLAY_STORE }
     val searches = koinInject<SearchRequests>()
     val search = searches.pending
     LaunchedEffect(search) {
@@ -516,7 +547,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 )
             }
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
+                SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
+                    if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
+                }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } })
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, panelOpen = { panel != null }, look = preferences.nowPlayingLook.collectAsStateWithLifecycle().value, player)
@@ -529,6 +562,21 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             )
             SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
+            newRelease.release.collectAsStateWithLifecycle().value?.let { release ->
+                NewReleasePanel(
+                    visible = panel == Panel.NewRelease,
+                    release = release,
+                    onOpenPage = {
+                        newRelease.decline()
+                        openReleasePage(pageOf(release), returnFocus)
+                    },
+                    onDecline = {
+                        newRelease.decline()
+                        closePanel()
+                    },
+                )
+            }
+            ReleasePagePanel(visible = panel == Panel.ReleasePage, page = releasePage, onClose = closePanel)
             AudioPathPanelRoute(
                 visible = panel == Panel.AudioPath,
                 audio = audio,
@@ -548,6 +596,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val pageMessage = shownMessage(message, noticeShown = notice != null, panelOpen = panel != null).takeUnless { page in fullScreens || top == Destination.NowPlaying }
             MessageArea(place) {
                 MessageChip(pageMessage)
+                openInstalledPage?.let { open -> UpdatedPill(onHome = atHome && panel == null, onOpenNotes = { open(listOf(frame.requesters.getValue(BarItem.Home))) }) }
                 /* The account picker tells itself how signing in goes. */
                 ConnectionPill(notice.takeUnless { top == Destination.Accounts })
                 VolumeIndicator(hidden = panel != null && panelShowsLevel)
@@ -618,6 +667,9 @@ private fun SignedInNavigation(
     openTag: ((TagSubject) -> Unit)?,
     settingsStart: Setting?,
     onSettingsStarted: () -> Unit,
+    newRelease: NewReleaseViewModel,
+    onNewRelease: () -> Unit,
+    openInstalledPage: (() -> Unit)?,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val cardActions = rememberTrackActions(playback, navigate, openTag = openTag)
@@ -657,7 +709,7 @@ private fun SignedInNavigation(
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate) } }
-            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted) } }
+            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
             entry<Destination.Licences> { framed(Destination.Licences) { LicencesRoute(onOpenGpl = { navigate(Destination.Gpl) }) } }
             entry<Destination.Gpl> { framed(Destination.Gpl) { GplRoute() } }
             entry<Destination.Diagnostics> { framed(Destination.Diagnostics) { DiagnosticsRoute(koinViewModel()) } }
@@ -913,8 +965,11 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
 }
 
 @Composable
-private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit) {
-    LaunchedEffect(Unit) { onStarted() }
+private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit, newRelease: NewReleaseViewModel, onNewRelease: () -> Unit, openInstalledPage: (() -> Unit)?) {
+    LaunchedEffect(Unit) {
+        onStarted()
+        newRelease.forgetCheck()
+    }
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val displayName by viewModel.displayName.collectAsStateWithLifecycle()
@@ -943,6 +998,10 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val clientCertificate by viewModel.clientCertificate.collectAsStateWithLifecycle()
     val certificateWanted by viewModel.certificateWanted.collectAsStateWithLifecycle()
     val chooser = rememberCertificateChooser()
+    val checkForReleases by viewModel.checkForReleases.collectAsStateWithLifecycle()
+    val checkNote by newRelease.checkNote.collectAsStateWithLifecycle()
+    val found by rememberUpdatedState(onNewRelease)
+    val openInstalled by rememberUpdatedState(openInstalledPage)
     val actions = remember(viewModel, chooser) {
         SettingsActions(
             signOut = viewModel::signOut,
@@ -968,6 +1027,9 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setAutoSignIn = viewModel::setAutoSignIn,
             openLicences = { onNavigate(Destination.Licences) },
             openDiagnostics = { onNavigate(Destination.Diagnostics) },
+            openReleaseNotes = openInstalled?.let { { openInstalled?.invoke() } },
+            setCheckForReleases = viewModel::setCheckForReleases,
+            checkNow = { newRelease.checkNow { found() } },
             removeCertificate = viewModel::removeCertificate,
             chooseCertificate = chooser?.let { { it.choose(viewModel.certificateFor, viewModel::certificateChosen) } },
         )
@@ -1001,6 +1063,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             renameFailure = renameFailure,
             clientCertificate = clientCertificate,
             certificateWanted = certificateWanted,
+            releases = ReleaseChecks(daily = checkForReleases, note = checkNote).takeIf { newRelease.offered },
         ),
         actions = actions,
         startAt = startAt,

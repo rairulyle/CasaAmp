@@ -94,6 +94,9 @@ import kotlin.math.roundToInt
    focus while the screen under it changes. */
 @Stable
 class FrameState {
+    /* What can be pressed in the message over the bar, while it shows. */
+    var overBar: FocusRequester? by mutableStateOf(null)
+
     val requesters: Map<BarItem, FocusRequester> = BarItem.entries.associateWith { FocusRequester() }
     var focusedBarItem by mutableStateOf<BarItem?>(null)
         internal set
@@ -203,7 +206,7 @@ internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, fr
     val wiring = { item: BarItem ->
         frame.follows(item)
             .focusProperties {
-                up = FocusRequester.Cancel
+                up = frame.overBar ?: FocusRequester.Cancel
                 left = target(barMove(facts.items, item, BarKey.Left), frame)
                 right = target(barMove(facts.items, item, BarKey.Right), frame)
             }

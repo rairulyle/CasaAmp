@@ -28,10 +28,13 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val PAGE = 96
 private const val TAB_REST = 251L
+private const val LETTER_REST = 81L
+private val R = LetterStart("R", 200)
 
 private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
 
@@ -361,10 +364,10 @@ class LibraryViewModelTest {
     @Test
     fun aLetterOpensTheListThereAndItGrowsBothWays() = runTest(dispatcher) {
         val viewModel = tracksWithLetters()
-        assertEquals(listOf("A", "R"), viewModel.tab.value.letters.map { it.letter })
+        assertEquals(listOf("A", "R"), listOf("A", "R").filter(viewModel.tab.value.letters::offers))
 
-        viewModel.jumpTo("R")
-        runCurrent()
+        assertNull(viewModel.jumpTo(R))
+        advanceTimeBy(LETTER_REST)
         val tab = viewModel.tab.value
         assertEquals(Triple(1, 200, 198), Triple(tab.load, tab.from, tab.page.start))
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 198, 52), tab)
@@ -377,7 +380,32 @@ class LibraryViewModelTest {
         runCurrent()
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
         assertEquals(0, viewModel.tab.value.from)
-        assertEquals(2, viewModel.tab.value.letters.size)
+        assertTrue(viewModel.tab.value.letters.offers("R"))
+    }
+
+    @Test
+    fun aLoadedLetterIsShownInTheListThatIsThere() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        val calls = library.calls.size
+        assertEquals(0, viewModel.jumpTo(LetterStart("A", 0)))
+        assertEquals(40, viewModel.jumpTo(LetterStart("D", 40)))
+        advanceTimeBy(LETTER_REST)
+        assertEquals(calls to 0, library.calls.size to viewModel.tab.value.load)
+    }
+
+    @Test
+    fun lettersPassedOnTheWayAreNotLoaded() = runTest(dispatcher) {
+        val viewModel = tracksWithLetters()
+        val calls = library.calls.size
+        assertNull(viewModel.jumpTo(LetterStart("Q", 150)))
+        assertNull(viewModel.jumpTo(R))
+        advanceTimeBy(LETTER_REST)
+        assertEquals(calls + 1 to 200, library.calls.size to viewModel.tab.value.from)
+
+        assertNull(viewModel.jumpTo(LetterStart("A", 0)))
+        assertEquals(2, viewModel.jumpTo(R))
+        advanceTimeBy(LETTER_REST)
+        assertEquals(200, viewModel.tab.value.from)
     }
 
     @Test
@@ -399,7 +427,7 @@ class LibraryViewModelTest {
         assertEquals(4, seeds.size)
         assertEquals(seeds[0], seeds[1])
         assertEquals(3, seeds.distinct().size)
-        assertEquals(emptyList(), viewModel.tab.value.letters)
+        assertTrue(viewModel.tab.value.letters.isEmpty)
     }
 
     @Test
@@ -415,20 +443,20 @@ class LibraryViewModelTest {
     fun aJumpUsesTheIndexOfNow() = runTest(dispatcher) {
         val viewModel = tracksWithLetters()
         library.letters = listOf(LetterStart("A", 0), LetterStart("R", 216))
-        viewModel.jumpTo("R")
-        runCurrent()
+        assertNull(viewModel.jumpTo(R))
+        advanceTimeBy(LETTER_REST)
         assertEquals(216, viewModel.tab.value.from)
     }
 
     @Test
     fun anotherOrderAfterAJumpStartsAtTheTopWithoutLetters() = runTest(dispatcher) {
         val viewModel = tracksWithLetters()
-        viewModel.jumpTo("R")
-        runCurrent()
+        assertNull(viewModel.jumpTo(R))
+        advanceTimeBy(LETTER_REST)
         viewModel.sort(SortOrder.ARTIST)
         runCurrent()
         assertTab(LibraryKind.TRACKS, itemsOf(LibraryKind.TRACKS, 0, PAGE), viewModel.tab.value)
-        assertEquals(emptyList(), viewModel.tab.value.letters)
+        assertTrue(viewModel.tab.value.letters.isEmpty)
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,10 +29,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -41,6 +45,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -50,19 +55,20 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.LetterIndex
 import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
@@ -80,7 +86,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
-import com.skullpluggery.casaamp.ui.common.JumpControl
+import com.skullpluggery.casaamp.ui.common.IndexBarWidth
 import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 import com.skullpluggery.casaamp.ui.common.LibraryTab
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -113,6 +119,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private const val LOAD_MORE_ROWS = 6
 private const val LOAD_AHEAD = LOAD_MORE_ROWS * LIBRARY_COLUMNS
@@ -175,7 +182,7 @@ fun LibraryScreen(
     onSort: (SortOrder) -> Unit,
     onSource: (String?) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
-    onJump: (String) -> Unit,
+    onJump: (LetterStart) -> Int?,
     onToTop: () -> Unit,
     onItem: (MediaItem) -> Unit,
     trackActions: MediaActions,
@@ -188,24 +195,23 @@ fun LibraryScreen(
     val sortFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
     val tabStates = rememberSaveableStateHolder()
-    val jumpFocus = remember { FocusRequester() }
     val likedOnlyFocus = remember { FocusRequester() }
+    val indexed = remember { IndexedList() }
+    val scope = rememberCoroutineScope()
     /* Nothing there takes focus, so focus goes to the heart that brings the rest back. */
     val listFocus = if (tab.likesNothing && !browse.selected) likedOnlyFocus else contentFocus
     val shownTab by rememberUpdatedState(tab)
-    val window = LocalWindowInfo.current
     val frame = LocalFrame.current
-    /* The list a letter was picked in: focus goes to the one opened at that letter, unless a key took it off the chips
-       meanwhile. The letters are a window, and focus given before they are gone would be lost. */
-    var jumpedFrom by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(jumpedFrom) {
-        val from = jumpedFrom ?: return@LaunchedEffect
-        val opened = snapshotFlow { shownTab }.first { it.load != from && !it.reloading && (it.page.items.isNotEmpty() || it.page.failed) }
-        snapshotFlow { window.isWindowFocused }.first { it }
-        (if (opened.page.items.isEmpty()) jumpFocus else contentFocus).requestOnceLaidOut()
-        jumpedFrom = null
+    /* The list that focus waits to see replaced by the one opened at a letter, unless a key takes focus elsewhere meanwhile. */
+    var leavesList by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(leavesList) {
+        val from = leavesList ?: return@LaunchedEffect
+        snapshotFlow { shownTab }.first { it.load != from && !it.reloading && (it.page.items.isNotEmpty() || it.page.failed) }
+        contentFocus.requestOnceLaidOut()
+        leavesList = null
     }
     val touch = byTouch()
+    val layout = LocalWindowLayout.current
     val inFolder = browse.selected && browse.place.inFolder
     DisposableEffect(frame, inFolder) {
         if (inFolder) frame.innerPage = R.string.library_tab_browse
@@ -223,10 +229,7 @@ fun LibraryScreen(
             tab = tab,
             browse = browse,
             onSelect = onSelect,
-            onSelectBrowse = {
-                jumpedFrom = null
-                browseActions.select()
-            },
+            onSelectBrowse = browseActions.select,
             onOpenBrowse = {
                 browseActions.select()
                 contentFocus.tryRequestFocus()
@@ -235,22 +238,10 @@ fun LibraryScreen(
                 onOpen(it)
                 listFocus.tryRequestFocus()
             },
-            onSort = {
-                jumpedFrom = null
-                onSort(it)
-            },
-            onSource = {
-                jumpedFrom = null
-                onSource(it)
-            },
+            onSort = onSort,
+            onSource = onSource,
             onLikedOnly = onLikedOnly,
-            onJump = {
-                jumpedFrom = tab.load
-                onJump(it)
-            },
-            onChips = { if (!it && frame.movingByKey) jumpedFrom = null },
             tabsFocus = tabsFocus,
-            jumpFocus = jumpFocus,
             likedOnlyFocus = likedOnlyFocus,
             sortFocus = sortFocus,
             modifier = Modifier.onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Tabs },
@@ -259,25 +250,89 @@ fun LibraryScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content }
-                .focusRequester(contentFocus)
-                .then(if (reloading) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
-                .focusGroup()
-                .alpha(if (reloading) RELOADING_ALPHA else 1f),
+                .onFocusChanged { if (it.hasFocus) lastArea = LibraryArea.Content },
         ) {
-            if (browse.selected) {
-                BrowseContent(browse.place, tabStates, baseUrl, browseActions, trackActions, onItem, tabsFocus)
-            } else tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
-                TabContent(tab, baseUrl, Paging(onLoadMore, onLoadBefore, onToTop), onItem, trackActions, tabsFocus, sortFocus) {
-                    tabsFocus.tryRequestFocus()
-                    onLoadMore()
+            Box(
+                modifier = Modifier
+                    .focusRequester(contentFocus)
+                    .then(if (reloading) Modifier.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
+                    .focusGroup()
+                    .alpha(if (reloading) RELOADING_ALPHA else 1f),
+            ) {
+                if (browse.selected) {
+                    BrowseContent(browse.place, tabStates, baseUrl, browseActions, trackActions, onItem, tabsFocus)
+                } else tabStates.SaveableStateProvider("${tab.kind}/${tab.load}") {
+                    TabContent(tab, indexed, baseUrl, Paging(onLoadMore, onLoadBefore, onToTop), onItem, trackActions, tabsFocus, sortFocus) {
+                        tabsFocus.tryRequestFocus()
+                        onLoadMore()
+                    }
                 }
+            }
+            if (!browse.selected && !tab.letters.isEmpty) key(tab.kind) {
+                /* Where the letter picked last begins, and the list it leaves for that. */
+                var picked by remember { mutableStateOf<LetterPicked?>(null) }
+                IndexBar(
+                    index = tab.letters,
+                    current = { picked -> indexed.shown?.let { tab.letters.letterAt(it.first(), picked) } },
+                    onPick = { start ->
+                        leavesList = null
+                        val item = onJump(start)
+                        picked = LetterPicked(item, tab.load)
+                        if (item != null) scope.launch { indexed.shown?.show(item) }
+                    },
+                    onOpen = {
+                        val last = picked
+                        when {
+                            last == null -> contentFocus.tryRequestFocus()
+                            last.item == null -> leavesList = last.load
+                            else -> indexed.shown?.focus(last.item)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = IndexBarWidth - layout.indexBarInList)
+                        .padding(top = ScrollRoom, bottom = if (layout.sectionsBelow) 0.dp else layout.edges.bottom)
+                        .onFocusChanged {
+                            if (it.hasFocus) return@onFocusChanged
+                            picked = null
+                            if (frame.movingByKey) leavesList = null
+                        }
+                        .focusProperties {
+                            up = sortFocus
+                            /* It is entered from beside it; the way down from the order is into the list. */
+                            onEnter = { if (requestedFocusDirection == FocusDirection.Down) contentFocus.tryRequestFocus() }
+                        }
+                        .focusGroup(),
+                )
             }
         }
     }
 }
 
-/* The order of the tab that shows stands at the end of the row, after the way to a letter. Focus selects a tab, so going there along the row ends
+/* The item a picked letter led to, or null where the list numbered `load` gives way to one that opens there. */
+private class LetterPicked(val item: Int?, val load: Int)
+
+/* What the index bar does with the list beside it, which is another one after a letter that was not loaded. */
+@Stable
+internal class IndexedList {
+    var shown by mutableStateOf<Shown?>(null)
+
+    /* `first` are the places in the whole list of the first row on screen; `show` and `focus` take a loaded item's index. */
+    class Shown(val first: () -> IntRange, val show: suspend (Int) -> Unit, val focus: (Int) -> Unit)
+}
+
+@Composable
+private fun ReportIndexed(to: IndexedList?, first: () -> IntRange, show: suspend (Int) -> Unit, focus: (Int) -> Unit) {
+    if (to == null) return
+    val latest by rememberUpdatedState(Triple(first, show, focus))
+    DisposableEffect(to) {
+        val shown = IndexedList.Shown({ latest.first() }, { latest.second(it) }, { latest.third(it) })
+        to.shown = shown
+        onDispose { if (to.shown === shown) to.shown = null }
+    }
+}
+
+/* The order of the tab that shows stands at the end of the row. Focus selects a tab, so going there along the row ends
    on the last tab and its order; Up from the list (see `leadsUp`) reaches the order of any other. */
 @Composable
 private fun LibraryTabs(
@@ -290,27 +345,16 @@ private fun LibraryTabs(
     onSort: (SortOrder) -> Unit,
     onSource: (String?) -> Unit,
     onLikedOnly: (Boolean) -> Unit,
-    onJump: (String) -> Unit,
-    onChips: (Boolean) -> Unit,
     tabsFocus: FocusRequester,
-    jumpFocus: FocusRequester,
     likedOnlyFocus: FocusRequester,
     sortFocus: FocusRequester,
     modifier: Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
-    val hasLetters = tab.letters.isNotEmpty()
-    val controlsBelow = LocalWindowLayout.current.chipsBelowTabs
-    /* Set by hand: the row of tabs goes on under the controls, so a search to the left does not find it. */
-    val focusOf = { stop: TabRowStop ->
-        when (stop) {
-            TabRowStop.ChosenTab -> tabsFocus
-            TabRowStop.Jump -> jumpFocus
-            TabRowStop.Liked -> likedOnlyFocus
-        }
-    }
-    val pastLastTab = rightOfLastTab(hasLetters, browse.offered, controlsBelow)?.let(focusOf)
-    val leadsToTabs = { control: TabRowStop -> Modifier.leadsBack(leftOf(control, hasLetters, controlsBelow)?.let(focusOf)) }
+    /* Set by hand: the row of tabs goes on under the controls, so a search to the left does not find it. From the heart it is
+       the chosen tab and not the nearest: focus selects a tab, so any other would change the list on the way. Browse, the
+       last tab where it is offered, has no controls. */
+    val besideTabs = !LocalWindowLayout.current.chipsBelowTabs
     TabsAndChips(modifier) { tabsModifier ->
         /* Where they do not fit, the tabs scroll and the chips beside them stay whole. */
         ScrollingChips(
@@ -331,7 +375,7 @@ private fun LibraryTabs(
                         .onFocusChanged { if (it.isFocused) onSelect(kind) }
                         .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier)
                         .then(if (tab.likesNothing && !browse.selected) Modifier.focusProperties { down = likedOnlyFocus } else Modifier)
-                        .leadsOn(if (kind == tab.kinds.last()) pastLastTab else null),
+                        .leadsOn(likedOnlyFocus.takeIf { besideTabs && !browse.offered && kind == tab.kinds.last() }),
                 )
             }
             if (browse.offered) {
@@ -347,11 +391,9 @@ private fun LibraryTabs(
         }
         if (browse.selected) return@TabsAndChips
         Row(
-            modifier = Modifier.onFocusChanged { onChips(it.hasFocus) },
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (hasLetters) JumpControl(letters = tab.letters, from = tab.from, onJump = onJump, modifier = Modifier.focusRequester(jumpFocus).then(leadsToTabs(TabRowStop.Jump)))
             CasaIconButton(
                 icon = likeIcon(tab.likedOnly),
                 contentDescription = stringResource(R.string.library_liked_only),
@@ -359,7 +401,7 @@ private fun LibraryTabs(
                 size = iconChipSize,
                 iconSize = iconChipIconSize,
                 tint = if (tab.likedOnly) CasaTheme.colors.accent else null,
-                modifier = Modifier.focusRequester(likedOnlyFocus).then(leadsToTabs(TabRowStop.Liked)).semantics { selected = tab.likedOnly },
+                modifier = Modifier.focusRequester(likedOnlyFocus).leadsBack(tabsFocus.takeIf { besideTabs }).semantics { selected = tab.likedOnly },
             )
             if (tab.source.options.isNotEmpty()) SourceButton(source = tab.source, onChoose = onSource, size = iconChipSize, iconSize = iconChipIconSize)
             SortControl(sort = SortChoice(tab.kind.sorts, tab.order, tab.orders), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
@@ -384,11 +426,16 @@ private fun TabsAndChips(modifier: Modifier, content: @Composable (tabsModifier:
     }
 }
 
+/* What a list keeps free at its end: the focus ring's room, or more where the index bar does not fit in the margin. */
+@Composable
+private fun endOf(indexed: Boolean): Dp = maxOf(CasaSpace.control, if (indexed) LocalWindowLayout.current.indexBarInList else 0.dp)
+
 internal class Paging(val more: () -> Unit, val before: () -> Unit, val toTop: () -> Unit)
 
 @Composable
 private fun TabContent(
     tab: LibraryTab,
+    indexed: IndexedList,
     baseUrl: String,
     paging: Paging,
     onItem: (MediaItem) -> Unit,
@@ -401,9 +448,9 @@ private fun TabContent(
     when {
         page.items.isNotEmpty() ->
             if (tab.kind == LibraryKind.TRACKS) {
-                TrackList(tab, baseUrl, paging, onItem, trackActions, sortFocus)
+                TrackList(tab, indexed, baseUrl, paging, onItem, trackActions, sortFocus)
             } else {
-                CardGrid(tab.page, tab.openAt, baseUrl, paging, onItem, tabsFocus, sortFocus)
+                CardGrid(tab.page, tab.openAt, baseUrl, paging, onItem, tabsFocus, sortFocus, indexed.takeIf { tab.indexed })
             }
         page.failed -> ScreenMessage(stringResource(R.string.library_failed)) {
             CasaPill(text = stringResource(R.string.action_retry), onClick = onRetryFirstPage)
@@ -551,6 +598,7 @@ internal fun CardGrid(
     onItem: (MediaItem) -> Unit,
     tabsFocus: FocusRequester? = null,
     sortFocus: FocusRequester? = null,
+    indexed: IndexedList? = null,
 ) {
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = openAt)
     val paged = rememberPagedItems(
@@ -572,6 +620,13 @@ internal fun CardGrid(
         if (next == null) paged.stopsAtEnd(up) else true.also { paged.focus(next) }
     }
     ReportTop(page, paging) { ReportScroll(state) }
+    val inFront = (if (page.failedBefore) 1 else 0) + (if (lead > 0) 1 else 0)
+    ReportIndexed(
+        to = indexed,
+        first = { (page.start + (state.firstVisibleItemIndex - inFront).coerceAtLeast(0)).let { it..<it + columns } },
+        show = { state.scrollToItem(it + inFront) },
+        focus = paged::focus,
+    )
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -583,7 +638,7 @@ internal fun CardGrid(
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = ScrollRoom,
-                end = CasaSpace.control,
+                end = endOf(indexed != null),
                 bottom = endRoom(with(LocalDensity.current) { rowHeight.toDp() }),
             ),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
@@ -620,6 +675,7 @@ internal fun CardGrid(
 @Composable
 private fun TrackList(
     tab: LibraryTab,
+    indexed: IndexedList,
     baseUrl: String,
     paging: Paging,
     onItem: (MediaItem) -> Unit,
@@ -638,6 +694,13 @@ private fun TrackList(
     )
     QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     ReportTop(page, paging) { ReportScroll(state) }
+    val inFront = if (page.failedBefore) 1 else 0
+    ReportIndexed(
+        to = indexed,
+        first = { (page.start + (state.firstVisibleItemIndex - inFront).coerceAtLeast(0)).let { it..it } },
+        show = { state.scrollToItem(it + inFront) },
+        focus = paged::focus,
+    )
     AlignedScrolling(state, pinned = true) { endRoom ->
         LazyColumn(
             state = state,
@@ -648,7 +711,7 @@ private fun TrackList(
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
                 top = ScrollRoom,
-                end = CasaSpace.control,
+                end = endOf(tab.indexed),
                 bottom = endRoom(ExpandableRowHeight),
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -731,7 +794,7 @@ private fun previewTab(kind: LibraryKind, items: List<MediaItem>, loading: Boole
 private fun LibraryPreview(tab: LibraryTab) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onSource = {}, onLikedOnly = {}, onJump = {}, onToTop = {}, onItem = {}, trackActions = previewMediaActions)
+            LibraryScreen(tab = tab, baseUrl = "", onSelect = {}, onOpen = {}, onLoadMore = {}, onLoadBefore = {}, onSort = {}, onSource = {}, onLikedOnly = {}, onJump = { null }, onToTop = {}, onItem = {}, trackActions = previewMediaActions)
         }
     }
 }
@@ -747,7 +810,7 @@ private fun LibraryLettersPreview() = LibraryPreview(
         LibraryKind.ARTISTS,
         PagedList.State(previewCards(MediaType.ARTIST, 14), offset = 134, start = 120, failedBefore = true),
         from = 122,
-        letters = listOf(LetterStart("A", 0), LetterStart("H", 122)),
+        letters = LetterIndex(listOf(LetterStart("A", 0), LetterStart("H", 122))),
     ),
 )
 

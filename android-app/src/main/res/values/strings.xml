@@ -77,7 +77,7 @@
     <string name="library_not_allowed">This account can\'t change the library.</string>
     <string name="library_liked_only">Liked only</string>
     <string name="library_empty_liked">No liked items here.</string>
-    <string name="library_jump">Jump to</string>
+    <string name="library_index">Index</string>
     <string name="library_loading">Loading…</string>
     <string name="stats_last_7_days">Last 7 days</string>
     <string name="stats_last_30_days">Last 30 days</string>

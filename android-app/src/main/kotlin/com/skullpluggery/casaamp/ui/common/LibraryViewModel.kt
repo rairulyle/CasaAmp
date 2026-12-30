@@ -2,7 +2,9 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.LetterIndex
 import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
@@ -11,7 +13,9 @@ import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.hasLetterIndex
 import com.skullpluggery.casaamp.core.library.isReadAnewOnReturn
+import com.skullpluggery.casaamp.core.library.loadedAt
 import com.skullpluggery.casaamp.core.library.newSeed
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -45,9 +49,15 @@ const val LIBRARY_COLUMNS = 6
 internal const val LIBRARY_PAGE_SIZE = 16 * LIBRARY_COLUMNS
 private const val TAB_REST_MILLIS = 250L
 
+/* A finger on its way along the letters passes through many, and each that is not loaded is a request. */
+private const val LETTER_REST_MILLIS = 80L
+
+/* What stands under a letter's first item, so that it can be the first one shown. */
+private const val LETTER_AHEAD = LIBRARY_PAGE_SIZE / 2
+
 /* `load` counts the lists a tab has started: a new one is shown from its top. While `reloading`, `page` still holds
    the items of the order before. `from` is the item a list opens at, by its place in the whole list; `letters` are where
-   each letter begins there, empty when it cannot be jumped to. */
+   each letter begins there, empty when it cannot be gone to. `indexed` lists have letters or are about to. */
 data class LibraryTab(
     val kind: LibraryKind,
     val page: PagedList.State<MediaItem>,
@@ -55,32 +65,38 @@ data class LibraryTab(
     val load: Int = 0,
     val reloading: Boolean = false,
     val from: Int = 0,
-    val letters: List<LetterStart> = emptyList(),
+    val letters: LetterIndex = LetterIndex(),
+    val indexed: Boolean = !letters.isEmpty,
     val likedOnly: Boolean = false,
     val source: SourceChoice = SourceChoice(),
     val orders: List<SortOrder> = kind.sorts.options,
     val kinds: List<LibraryKind> = LibraryKind.entries,
 )
 
+/* A list that is all on one page needs no letters. */
+private val PagedList.State<MediaItem>.isLong: Boolean get() = items.isNotEmpty() && !(endReached && offset <= LIBRARY_PAGE_SIZE)
+
 private class SortedList(
     val order: SortOrder,
     val load: Int,
     val before: List<MediaItem>,
     val from: Int,
-    letters: List<LetterStart>,
+    letters: LetterIndex,
     val likedOnly: Boolean,
     val sourceKey: String?,
     val pages: PagedList<MediaItem>,
 ) {
     val letters = MutableStateFlow(letters)
 
-    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: List<LetterStart>, sources: List<SourceOption>, orders: List<SortOrder>, kinds: List<LibraryKind>): LibraryTab {
+    fun tab(kind: LibraryKind, page: PagedList.State<MediaItem>, letters: LetterIndex, sources: List<SourceOption>, server: ServerInfo?, kinds: List<LibraryKind>): LibraryTab {
         val source = sourceChoiceOf(sources, sourceKey)
+        val orders = kind.sorts.optionsOn(server)
+        val indexed = !letters.isEmpty || (page.isLong && hasLetterIndex(kind, order, server))
         val waits = page.items.isEmpty() && !page.failed && !page.endReached && before.isNotEmpty()
         return if (waits) {
-            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
+            LibraryTab(kind, PagedList.State(before, endReached = true), order, load - 1, reloading = true, letters = letters, indexed = indexed, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         } else {
-            LibraryTab(kind, page, order, load, from = from, letters = letters, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
+            LibraryTab(kind, page, order, load, from = from, letters = letters, indexed = indexed, likedOnly = likedOnly, source = source, orders = orders, kinds = kinds)
         }
     }
 }
@@ -134,10 +150,10 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .flatMapLatest { (kind, list) ->
             combine(list.pages.state, list.letters, sources, server, kinds) { page, letters, sources, server, kinds ->
-                list.tab(kind, page, letters, sources[kind].orEmpty(), kind.sorts.optionsOn(server), kinds)
+                list.tab(kind, page, letters, sources[kind].orEmpty(), server, kinds)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), emptyList(), emptyList(), selectedKind.value.sorts.optionsOn(null), kinds.value))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, selected().tab(selectedKind.value, PagedList.State(), LetterIndex(), emptyList(), null, kinds.value))
 
     init {
         loadFirstPage()
@@ -195,18 +211,24 @@ class LibraryViewModel(
         open(kind)
     }
 
-    /* The index is asked for again, as the library may have changed since the list was loaded. */
-    fun jumpTo(letter: String) {
+    /* Which loaded item to go to; null where the letter is not loaded, and the list opens there. The index is then asked for
+       again, as the library may have changed since the list was loaded. */
+    fun jumpTo(start: LetterStart): Int? {
         val kind = selectedKind.value
         val list = selected()
         pendingLoad?.cancel()
+        list.pages.state.value.loadedAt(start.offset, LETTER_AHEAD)?.let { return it }
         pendingLoad = viewModelScope.launch {
-            val known = list.letters.value
-            val letters = attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.takeIf { now -> now.any { it.letter == letter } } ?: known
-            startAgain(kind, list.order, from = letters.first { it.letter == letter }.offset, letters)
+            delay(LETTER_REST_MILLIS)
+            val letters = lettersOf(kind, list)?.takeIf { it.offers(start.letter) } ?: list.letters.value
+            startAgain(kind, list.order, from = letters.startOf(start.letter)?.offset ?: start.offset, letters)
             loadFirstPage()
         }
+        return null
     }
+
+    private suspend fun lettersOf(kind: LibraryKind, list: SortedList): LetterIndex? =
+        attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.let(::LetterIndex)
 
     fun toTop() {
         val list = selected()
@@ -239,7 +261,7 @@ class LibraryViewModel(
         kind: LibraryKind,
         order: SortOrder,
         from: Int = 0,
-        letters: List<LetterStart> = emptyList(),
+        letters: LetterIndex = LetterIndex(),
         likedOnly: Boolean = lists.value.getValue(kind).likedOnly,
     ) = lists.update {
         val current = it.getValue(kind)
@@ -264,12 +286,10 @@ class LibraryViewModel(
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { pages.loadBefore() }
     }
 
-    /* A list that is all on one page needs no jumping. */
     private suspend fun load(kind: LibraryKind, list: SortedList) {
         list.pages.loadMore()
-        val page = list.pages.state.value
-        if (page.items.isEmpty() || (page.endReached && page.offset <= LIBRARY_PAGE_SIZE) || list.letters.value.isNotEmpty()) return
-        attempt { letterIndex(kind, list.order, list.likedOnly, sourceOf(kind, list.sourceKey)) }?.takeIf { it.size > 1 }?.let { list.letters.value = it }
+        if (!list.pages.state.value.isLong || !list.letters.value.isEmpty) return
+        lettersOf(kind, list)?.takeIf { it.leadsSomewhere }?.let { list.letters.value = it }
     }
 
     private fun selected() = lists.value.getValue(selectedKind.value)
@@ -280,7 +300,7 @@ class LibraryViewModel(
         load: Int = 0,
         before: List<MediaItem> = emptyList(),
         from: Int = 0,
-        letters: List<LetterStart> = emptyList(),
+        letters: LetterIndex = LetterIndex(),
         likedOnly: Boolean = false,
         source: String? = sourceKey,
         seed: Int? = order.newSeed(),

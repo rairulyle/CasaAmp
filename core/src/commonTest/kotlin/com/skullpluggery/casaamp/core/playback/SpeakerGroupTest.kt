@@ -270,9 +270,9 @@ class SpeakerGroupTest {
     @Test fun aMembersTimerIsClearedWhileItPlaysAloneForAMoment() = runTest {
         val along = KITCHEN_ALONG.copy(sleepTimerExpiresAt = 1_200.0)
         val speaker = speaker(LIVING_WITH_KITCHEN, along, selected = "kitchen")
-        val pressed = backgroundScope.async { runCatching { speaker.cycleSleepTimer() } }
+        val pressed = backgroundScope.async { runCatching { speaker.setSleepTimer(SleepTimer.Off) } }
         runCurrent()
-        speaker.cycleSleepTimer()
+        speaker.setSleepTimer(SleepTimer.Off)
         assertEquals(listOf("set_members"), commands)
 
         update(LIVING)

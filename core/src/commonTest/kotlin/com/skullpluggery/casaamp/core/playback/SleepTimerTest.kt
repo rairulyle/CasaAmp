@@ -4,23 +4,25 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SleepTimerTest {
-    private fun presses(from: SleepTimer, endOfTrack: Boolean, count: Int) =
-        generateSequence(from) { nextSleepTimer(it, endOfTrack) }.drop(1).take(count).toList()
+    @Test fun aRunningTimerCanBeTurnedOff() {
+        val times = listOf(15, 30, 45, 60).map(SleepTimer::Minutes)
+        assertEquals(times, sleepTimerChoices(SleepTimer.Off, endOfTrack = false))
+        assertEquals(times + SleepTimer.EndOfTrack, sleepTimerChoices(SleepTimer.Off, endOfTrack = true))
+        assertEquals(listOf(SleepTimer.Off) + times + SleepTimer.EndOfTrack, sleepTimerChoices(SleepTimer.Minutes(12), endOfTrack = true))
+        assertEquals(listOf(SleepTimer.Off) + times, sleepTimerChoices(SleepTimer.EndOfTrack, endOfTrack = false))
+    }
 
-    @Test fun stepsThroughTheTimesAndTheEndOfTheTrackToOff() = assertEquals(
-        listOf(15, 30, 45, 60).map(SleepTimer::Minutes) + SleepTimer.EndOfTrack + SleepTimer.Off,
-        presses(SleepTimer.Off, endOfTrack = true, count = 6),
-    )
+    @Test fun aLengthOfOnesOwnStartsFromWhatIsLeft() {
+        assertEquals(SleepTimer.Minutes(60), ownSleepLength(SleepTimer.Off))
+        assertEquals(SleepTimer.Minutes(60), ownSleepLength(SleepTimer.EndOfTrack))
+        assertEquals(SleepTimer.Minutes(15), ownSleepLength(SleepTimer.Minutes(12)))
+        assertEquals(SleepTimer.Minutes(50), ownSleepLength(SleepTimer.Minutes(50)))
+    }
 
-    @Test fun withoutAnEndOfTheTrackItGoesFromAnHourToOff() = assertEquals(
-        listOf(SleepTimer.Minutes(60), SleepTimer.Off),
-        presses(SleepTimer.Minutes(45), endOfTrack = false, count = 2),
-    )
-
-    @Test fun aRunningTimerStepsToTheNextLongerTimeThanWhatIsLeft() {
-        assertEquals(SleepTimer.Minutes(30), nextSleepTimer(SleepTimer.Minutes(27), endOfTrack = true))
-        assertEquals(SleepTimer.Minutes(15), nextSleepTimer(SleepTimer.Minutes(3), endOfTrack = true))
-        assertEquals(SleepTimer.EndOfTrack, nextSleepTimer(SleepTimer.Minutes(90), endOfTrack = true))
+    @Test fun itIsSteppedInFiveMinutesWithinItsLimits() {
+        assertEquals(SleepTimer.Minutes(55), SleepTimer.Minutes(60).stepped(longer = false))
+        assertEquals(SleepTimer.Minutes(5), SleepTimer.Minutes(5).stepped(longer = false))
+        assertEquals(SleepTimer.Minutes(720), SleepTimer.Minutes(720).stepped(longer = true))
     }
 
     @Test fun whatThePlayerReportsIsReadInMinutesLeft() {

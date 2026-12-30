@@ -127,7 +127,7 @@ class NowPlayingActions(
     val toggleShuffle: () -> Unit,
     val cycleRepeat: () -> Unit,
     val setSpeed: (Double) -> Unit,
-    val cycleSleepTimer: () -> Unit,
+    val setSleepTimer: (SleepTimer) -> Unit,
     val openPage: (MediaItem) -> Unit,
     val toggleLike: (PlayingLike) -> Unit,
     val playlists: PlaylistChoice,
@@ -154,6 +154,7 @@ fun NowPlayingScreen(
     position: () -> Double,
     lyrics: LyricsShown,
     sleepTimer: SleepTimer,
+    canStopAtEnd: Boolean,
     like: PlayingLike?,
     volume: VolumeTarget?,
     actions: NowPlayingActions,
@@ -235,14 +236,13 @@ fun NowPlayingScreen(
                 partyOffered = partyOffered,
                 lookOffered = onHold != null && !showsPointerControls(),
             ),
-            state = MoreState(speakerName, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, track?.playingItem, actions.playlists),
+            state = MoreState(speakerName, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, canStopAtEnd, actions.setSleepTimer, track?.playingItem, actions.playlists),
         ) { action ->
             when (action) {
                 MoreAction.SPEAKER -> onOpenSpeakers(back)
                 MoreAction.QUEUE -> onOpenQueue(back)
                 MoreAction.SHUFFLE -> actions.toggleShuffle()
                 MoreAction.REPEAT -> actions.cycleRepeat()
-                MoreAction.SLEEP_TIMER -> actions.cycleSleepTimer()
                 MoreAction.LYRICS -> if (lyricsStage != null && lyrics.offeredFor(track) && layout.lyricsCard == 0.dp) {
                     more.close()
                     lyricsStage.show()
@@ -255,7 +255,7 @@ fun NowPlayingScreen(
                     more.close()
                     onHold?.invoke()
                 }
-                MoreAction.SPEED, MoreAction.ADD_TO_PLAYLIST -> Unit
+                MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.ADD_TO_PLAYLIST -> Unit
             }
         }
     } }
@@ -707,6 +707,7 @@ private fun NowPlayingPreview(state: NowPlaying?, look: NowPlayingLook = NowPlay
                         position = { 55.0 },
                         lyrics = shown,
                         sleepTimer = SleepTimer.Minutes(27),
+                        canStopAtEnd = true,
                         like = state?.playingItem?.let { PlayingLike(state.speakerId, it) },
                         volume = VolumeTarget("living", "Living Room", followers = 0, grouped = false, level = 38, muted = false, canMute = true),
                         actions = previewActions,

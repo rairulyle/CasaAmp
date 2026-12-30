@@ -111,5 +111,5 @@ private fun Playlists(playlists: List<MediaItem>, onPick: (MediaItem) -> Unit) {
 }
 
 @Composable
-private fun MenuText(text: String) =
+internal fun MenuText(text: String) =
     Text(text = text, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.control, vertical = CasaSpace.small))

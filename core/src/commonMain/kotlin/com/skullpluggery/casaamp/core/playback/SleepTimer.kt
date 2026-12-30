@@ -14,7 +14,10 @@ private const val SECONDS_PER_MINUTE = 60
 /* The clocks agree to well under this, so a timer just set never shows a minute more than was asked for. */
 private const val CLOCK_TOLERANCE = 1.0
 
-private val steps = listOf(15, 30, 45, 60)
+private val offered = listOf(15, 30, 45, 60)
+
+private const val STEP = 5
+private val lengths = STEP..12 * SECONDS_PER_MINUTE
 
 /* The server stops the music, whatever this app does meanwhile. `Minutes` are what is left, or what is asked for. */
 sealed interface SleepTimer {
@@ -23,13 +26,16 @@ sealed interface SleepTimer {
     data object EndOfTrack : SleepTimer
 }
 
-/* The next longer time than what is left, then the end of the track, then off. */
-internal fun nextSleepTimer(current: SleepTimer, endOfTrack: Boolean): SleepTimer = when (current) {
-    SleepTimer.Off -> SleepTimer.Minutes(steps.first())
-    SleepTimer.EndOfTrack -> SleepTimer.Off
-    is SleepTimer.Minutes -> steps.firstOrNull { it > current.count }?.let(SleepTimer::Minutes)
-        ?: if (endOfTrack) SleepTimer.EndOfTrack else SleepTimer.Off
-}
+/* Off is a choice only while a timer runs. */
+fun sleepTimerChoices(current: SleepTimer, endOfTrack: Boolean): List<SleepTimer> =
+    listOfNotNull(SleepTimer.Off.takeIf { current != SleepTimer.Off }) + offered.map(SleepTimer::Minutes) +
+        listOfNotNull(SleepTimer.EndOfTrack.takeIf { endOfTrack })
+
+/* Where a length of one's own starts from: what is left, or else the longest one offered. */
+fun ownSleepLength(current: SleepTimer): SleepTimer.Minutes =
+    if (current is SleepTimer.Minutes) SleepTimer.Minutes(((current.count + STEP - 1) / STEP * STEP).coerceIn(lengths)) else SleepTimer.Minutes(offered.last())
+
+fun SleepTimer.Minutes.stepped(longer: Boolean) = SleepTimer.Minutes((count + if (longer) STEP else -STEP).coerceIn(lengths))
 
 /* What a player reports: 2.10 only when its timer ends, 2.11 also at which point. A timer for the end of a track has
    no time while paused, and one set elsewhere for the end of a chapter counts as that too. */

@@ -257,6 +257,7 @@ class PlaybackViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selected: StateFlow<Player?> = speaker.selected
     val sleepTimer: StateFlow<SleepTimer> = speaker.sleepTimer
+    val canStopAtEnd: StateFlow<Boolean> = speaker.canStopAtEnd
     private val silentHere: StateFlow<Boolean> =
         combine(localSpeaker.silent, speaker.ownNowPlaying) { silent, now -> silent && now?.isPlaying == true }
             .stateIn(viewModelScope, SharingStarted.Eagerly, false)

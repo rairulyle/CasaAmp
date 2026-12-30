@@ -2195,13 +2195,12 @@ class DevServerTest {
         signIn(on = newer.value)
         selectSpeaker(DevWorld.LIVING_ROOM)
         speaker.nowPlaying.awaitFirst { it?.isPlaying == true }
-        speaker.cycleSleepTimer()
-        speaker.sleepTimer.awaitFirst { it == SleepTimer.Minutes(15) }
-        speaker.cycleSleepTimer()
-        speaker.sleepTimer.awaitFirst { it == SleepTimer.Minutes(30) }
-        players.setSleepTimer(DevWorld.LIVING_ROOM, SleepTimer.EndOfTrack)
+        speaker.setSleepTimer(SleepTimer.Minutes(50))
+        speaker.sleepTimer.awaitFirst { it == SleepTimer.Minutes(50) }
+        speaker.canStopAtEnd.awaitFirst { it }
+        speaker.setSleepTimer(SleepTimer.EndOfTrack)
         speaker.sleepTimer.awaitFirst { it == SleepTimer.EndOfTrack }
-        speaker.cycleSleepTimer()
+        speaker.setSleepTimer(SleepTimer.Off)
         speaker.sleepTimer.awaitFirst { it == SleepTimer.Off }
 
         val title = speaker.nowPlaying.value!!.title
@@ -2699,12 +2698,7 @@ class DevServerTest {
         assertEquals(6, speaker.queueList.awaitFirst { it?.autoplay?.enabled == false }?.items?.size)
         assertTrue(library.appearsOn("3", "library").isEmpty())
         assertTrue(library.artistTopTracks("3", "library").tracks.none { it.provider == "external" })
-        do {
-            val before = speaker.sleepTimer.value
-            speaker.cycleSleepTimer()
-            val timer = speaker.sleepTimer.awaitFirst { it != before }
-            assertNotEquals(SleepTimer.EndOfTrack, timer)
-        } while (timer != SleepTimer.Off)
+        assertFalse(speaker.canStopAtEnd.value)
     }
 
     private val signInCalls = SignInCalls(client, "CasaAmp on Test")

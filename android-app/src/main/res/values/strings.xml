@@ -236,6 +236,13 @@
     <string name="sleep_timer_off">Sleep timer off</string>
     <string name="sleep_timer_minutes">Stops in %1$d min</string>
     <string name="sleep_timer_end_of_track">Stops after this track</string>
+    <string name="sleep_timer_length">%1$d min</string>
+    <string name="sleep_timer_after_track">After this track</string>
+    <string name="sleep_timer_own">Another length</string>
+    <string name="sleep_timer_shorter">Shorter</string>
+    <string name="sleep_timer_longer">Longer</string>
+    <string name="sleep_timer_set">Start sleep timer</string>
+    <string name="sleep_timer_turn_off">Turn off</string>
     <string name="lyrics_on">Lyrics on</string>
     <string name="lyrics_off">Lyrics off</string>
     <string name="lyrics_none">No lyrics for this track</string>

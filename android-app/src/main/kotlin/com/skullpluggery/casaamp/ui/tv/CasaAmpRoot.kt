@@ -1330,7 +1330,7 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
-    val settingsOffered by playback.speakerSettingsOffered.collectAsStateWithLifecycle()
+    val settingsOffer by playback.speakerSettingsOffer.collectAsStateWithLifecycle()
     val openSettings by playback.openSpeakerSettings.collectAsStateWithLifecycle()
     val party = koinViewModel<PartyViewModel>()
     val partyOffered by party.offered.collectAsStateWithLifecycle()
@@ -1366,7 +1366,7 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
         speakers = speakers.rows,
         thisTv = speakers.thisTv,
         group = group,
-        settingsOffered = settingsOffered,
+        settingsOffer = settingsOffer,
         openSettings = openSettings,
         partyOffered = partyOffered,
         party = if (partyOpen && partyOffered) party.code.collectAsStateWithLifecycle().value else null,

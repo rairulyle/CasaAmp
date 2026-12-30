@@ -52,6 +52,7 @@ import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SoundSettings
+import com.skullpluggery.casaamp.core.players.SettingsOffer
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.providers.PlaylistMaker
 import com.skullpluggery.casaamp.core.queues.START_GRACE_SECONDS
@@ -347,7 +348,8 @@ class PlaybackViewModel(
         }
     }
 
-    val speakerSettingsOffered: StateFlow<Boolean> = speakerSettings.offered
+    val speakerSettingsOffer: StateFlow<SettingsOffer> =
+        speakerSettings.offer.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsOffer(speakerSettings.offered.value))
     private val _openSpeakerSettings = MutableStateFlow<OpenSpeakerSettings?>(null)
     val openSpeakerSettings: StateFlow<OpenSpeakerSettings?> =
         combine(_openSpeakerSettings, speakerSettings.crossfades) { open, crossfades -> open?.copy(crossfades = crossfades[open.playerId]) }
@@ -356,7 +358,7 @@ class PlaybackViewModel(
 
     fun openSpeakerSettings(playerId: String) {
         _openSpeakerSettings.value = OpenSpeakerSettings(playerId)
-        attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.outputChannels(playerId)) }
+        if (speakerSettings.offered.value) attempt(::fixFailureMessage) { showChannels(playerId, speakerSettings.outputChannels(playerId)) }
         readSound(playerId)
     }
 

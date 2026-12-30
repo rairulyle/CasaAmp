@@ -56,18 +56,20 @@ internal class SoundRows(
     val stepLength: (longer: Boolean) -> Unit,
 )
 
-/* A speaker's own settings, in place of the list of speakers. Back returns to it. */
+/* A speaker's own settings, in place of the list of speakers. Back returns to it. Without `all` the account may change only
+   the crossfade. */
 @Composable
 internal fun ColumnScope.SpeakerSettingsContent(
     name: String,
+    all: Boolean,
     channels: ChannelSetting?,
     sound: SoundRows,
     onRename: (String) -> Boolean,
     onChannels: (OutputChannels) -> Unit,
     onBack: () -> Unit,
 ) {
-    val nameFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { nameFocus.tryRequestFocus() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(all) { first.tryRequestFocus() }
     BackHandler(onBack = onBack)
     val scroll = rememberScrollState()
     Column(
@@ -79,29 +81,32 @@ internal fun ColumnScope.SpeakerSettingsContent(
             .padding(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        SettingEditRow(
-            icon = AppIcons.Speaker,
-            label = stringResource(R.string.settings_speaker_name),
-            value = name,
-            refused = stringResource(R.string.settings_speaker_name_empty),
-            onConfirm = onRename,
-            field = { NameField(it) },
-            modifier = Modifier.focusRequester(nameFocus),
-        )
-        Sound(sound)
-        channels?.let { Channels(it.current, onChannels) }
+        if (all) {
+            SettingEditRow(
+                icon = AppIcons.Speaker,
+                label = stringResource(R.string.settings_speaker_name),
+                value = name,
+                refused = stringResource(R.string.settings_speaker_name_empty),
+                onConfirm = onRename,
+                field = { NameField(it) },
+                modifier = Modifier.focusRequester(first),
+            )
+        }
+        Sound(sound, all, if (all) Modifier else Modifier.focusRequester(first))
+        channels?.takeIf { all }?.let { Channels(it.current, onChannels) }
     }
 }
 
 @Composable
-private fun Sound(rows: SoundRows) {
-    rows.settings?.normalizes?.let {
+private fun Sound(rows: SoundRows, all: Boolean, crossfadeModifier: Modifier) {
+    val normalizes = rows.settings?.normalizes?.takeIf { all }
+    normalizes?.let {
         SettingToggle(AppIcons.Normalize, stringResource(R.string.audio_normalisation), stringResource(R.string.speaker_normalization_help), it, rows.normalize)
     }
     rows.crossfades?.let {
         val length = rows.settings?.crossfade
         val help = stringResource(if (it && length == CrossfadeLength.Smart) R.string.speaker_crossfade_smart else R.string.speaker_crossfade_help)
-        SettingToggle(AppIcons.Crossfade, stringResource(R.string.audio_crossfade), help, it, rows.crossfade)
+        SettingToggle(AppIcons.Crossfade, stringResource(R.string.audio_crossfade), help, it, rows.crossfade, crossfadeModifier)
         if (it && length is CrossfadeLength.Fixed) {
             SettingStepRow(
                 icon = AppIcons.CrossfadeLength,
@@ -114,7 +119,7 @@ private fun Sound(rows: SoundRows) {
             )
         }
     }
-    if (rows.leader != null && (rows.settings?.normalizes != null || rows.crossfades != null)) Caption(stringResource(R.string.speaker_sound_follows, rows.leader))
+    if (rows.leader != null && (normalizes != null || rows.crossfades != null)) Caption(stringResource(R.string.speaker_sound_follows, rows.leader))
 }
 
 @Composable

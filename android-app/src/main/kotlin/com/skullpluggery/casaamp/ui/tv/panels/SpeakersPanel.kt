@@ -81,6 +81,7 @@ import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.ChannelSetting
 import com.skullpluggery.casaamp.core.players.CrossfadeLength
 import com.skullpluggery.casaamp.core.players.OutputChannels
+import com.skullpluggery.casaamp.core.players.SettingsOffer
 import com.skullpluggery.casaamp.core.players.SoundSettings
 import com.skullpluggery.casaamp.core.tags.PlayTag
 import com.skullpluggery.casaamp.core.tags.encodePlayTag
@@ -151,8 +152,8 @@ class SpeakerActions(
 )
 
 /* The speaker whose settings show in place of the list; null where it is gone or the settings are not offered any more. */
-internal fun settingsShownFor(speakers: List<SpeakerRow>, offered: Boolean, open: OpenSpeakerSettings?): SpeakerRow? =
-    speakers.firstOrNull { offered && it.player.playerId == open?.playerId }
+internal fun settingsShownFor(speakers: List<SpeakerRow>, offer: SettingsOffer, open: OpenSpeakerSettings?): SpeakerRow? =
+    speakers.firstOrNull { it.player.playerId == open?.playerId && offer.isFor(it.player.playerId) }
 
 /* Whether closed rows show their level: all of them or none. In a narrow panel the button to play and pause has its room; a
    row with nothing to play has no button and still goes without, as its neighbors do. */
@@ -169,7 +170,7 @@ fun SpeakersPanel(
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
     group: SpeakerGroup?,
-    settingsOffered: Boolean,
+    settingsOffer: SettingsOffer,
     openSettings: OpenSpeakerSettings?,
     partyOffered: Boolean,
     party: PartyCode?,
@@ -178,7 +179,7 @@ fun SpeakersPanel(
     onClose: () -> Unit,
     onLevelShown: (Boolean) -> Unit = {},
 ) {
-    val configured = settingsShownFor(speakers, settingsOffered, openSettings)
+    val configured = settingsShownFor(speakers, settingsOffer, openSettings)
     val partyFocus = remember { FocusRequester() }
     SidePanel(
         visible = visible,
@@ -223,7 +224,7 @@ fun SpeakersPanel(
                 speakers = speakers,
                 thisTv = thisTv,
                 group = group,
-                settingsOffered = settingsOffered,
+                settingsOffer = settingsOffer,
                 startAt = lastConfigured,
                 takeFocus = { fromParty && partyFocus.tryRequestFocus() },
                 actions = actions,
@@ -237,6 +238,7 @@ fun SpeakersPanel(
             }
             SpeakerSettingsContent(
                 name = configured.player.name,
+                all = settingsOffer.all,
                 channels = openSettings?.channels,
                 sound = SoundRows(
                     settings = openSettings?.sound,
@@ -260,7 +262,7 @@ private fun ColumnScope.SpeakersContent(
     speakers: List<SpeakerRow>,
     thisTv: ThisTvRow?,
     group: SpeakerGroup?,
-    settingsOffered: Boolean,
+    settingsOffer: SettingsOffer,
     startAt: String?,
     takeFocus: () -> Boolean,
     actions: SpeakerActions,
@@ -323,7 +325,7 @@ private fun ColumnScope.SpeakersContent(
                         onExpandedChange = { open ->
                             if (open) expandedId = id else if (expandedId == id) expandedId = null
                         },
-                        settingsOffered = settingsOffered,
+                        settingsOffer = settingsOffer,
                         actions = actions,
                         modifier = Modifier.staysShown().onFocusChanged { if (it.hasFocus) focusedChoice = null },
                     )
@@ -383,7 +385,7 @@ private fun SpeakerCard(
     rowFocus: FocusRequester,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    settingsOffered: Boolean,
+    settingsOffer: SettingsOffer,
     actions: SpeakerActions,
     modifier: Modifier = Modifier,
 ) {
@@ -415,7 +417,7 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (entry.canReceiveQueue || settingsOffered || writeTag != null) {
+                if (entry.canReceiveQueue || settingsOffer.isFor(id) || writeTag != null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -426,7 +428,7 @@ private fun SpeakerCard(
                                 actions.moveQueueTo(id)
                             }
                         }
-                        if (settingsOffered) {
+                        if (settingsOffer.isFor(id)) {
                             SpeakerAction(R.string.nav_settings, AppIcons.Settings, rowFocus) { actions.openSettings(id) }
                         }
                         writeTag?.let { write ->
@@ -934,7 +936,7 @@ private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null, openSettings: OpenSpeakerSettings? = null) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background)) {
-            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, settingsOffered = true, openSettings = openSettings, partyOffered = true, party = null, message = null, actions = previewActions, onClose = {})
+            SpeakersPanel(visible = true, loaded = true, speakers = speakers, thisTv = thisTv, group = group, settingsOffer = SettingsOffer(all = true), openSettings = openSettings, partyOffered = true, party = null, message = null, actions = previewActions, onClose = {})
         }
     }
 }

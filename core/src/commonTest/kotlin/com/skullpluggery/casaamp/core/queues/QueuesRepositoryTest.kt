@@ -283,6 +283,11 @@ class QueuesRepositoryTest {
                 args { put("queue_id", "living"); put("queue_item_id", "qi-5"); put("pos_shift", 0) },
             ),
             Triple(
+                { repository.moveToEnd("living", "qi-5") },
+                "player_queues/move_item_end",
+                args { put("queue_id", "living"); put("queue_item_id", "qi-5") },
+            ),
+            Triple(
                 { repository.deleteItem("living", "qi-3") },
                 "player_queues/delete_item",
                 args { put("queue_id", "living"); put("item_id_or_index", "qi-3") },
@@ -351,7 +356,7 @@ class QueuesRepositoryTest {
     private companion object {
         val COMMANDS = listOf(
             "play_pause", "next", "previous", "skip", "seek", "play_index", "shuffle", "repeat",
-            "move_item", "delete_item", "clear", "transfer",
+            "move_item", "move_item_end", "delete_item", "clear", "transfer",
         ).map { "player_queues/$it" }
     }
 }

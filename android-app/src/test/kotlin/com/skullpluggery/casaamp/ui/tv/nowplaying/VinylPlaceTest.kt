@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.theme.placeIn
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.Folds
 import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
@@ -31,7 +32,7 @@ class VinylPlaceTest {
         WindowLayout(411.dp, 1005.dp, television = false, insets = Edges(top = 52.dp, bottom = 24.dp)),
         WindowLayout(1280.dp, 800.dp, television = false, insets = bars),
         WindowLayout(800.dp, 1280.dp, television = false, insets = bars),
-    ).flatMap { listOf(it, it.copy(fontScale = 2f)) }.flatMap { if (it.holdsLyricsCard) listOf(it, it.withLyricsCard()) else listOf(it) }.filter { it.artShown }
+    ).plus(Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).flatMap { listOf(it, it.copy(fontScale = 2f)) }.flatMap { if (it.holdsLyricsCard) listOf(it, it.withLyricsCard()) else listOf(it) }.filter { it.artShown }
     private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
 
     private val everywhere = touched + television

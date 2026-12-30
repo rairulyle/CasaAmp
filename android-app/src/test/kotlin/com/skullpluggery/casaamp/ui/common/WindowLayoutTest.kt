@@ -186,7 +186,7 @@ class WindowLayoutTest {
     }
 
     @Test fun anItemsButtonsStandInOneRowBesideItsArtwork() {
-        (Folds.fold8 + Folds.ultra).filter { !it.compact }.forEach {
+        (Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).filter { !it.compact }.forEach {
             assertTrue(it.width - it.edges.start - it.edges.end - CasaSpace.control * 2 - CasaSpace.large - it.itemArtSize >= 315.dp, "$it")
         }
         listOf(Folds.wide, Folds.ultraUpright, Folds.ultraUprightSmaller, Folds.ultraWide).forEach { assertEquals(256.dp, it.itemArtSize, "$it") }
@@ -195,11 +195,14 @@ class WindowLayoutTest {
     @Test fun noCardOfLibraryLiesOnTheFoldOfABook() {
         assertEquals(listOf(2, 4, 5, 3, 4, 3), Folds.fold8.map { it.libraryColumns })
         assertEquals(listOf(2, 5, 5, 5, 4), Folds.ultra.map { it.libraryColumns })
-        listOf(Folds.book, Folds.ultraBook).forEach { assertEquals(it.edges.start, it.edges.end, "the fold is in the middle of the grid") }
+        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
+            assertEquals(0, it.libraryColumns % 2, "$it")
+            assertEquals(it.edges.start, it.edges.end, "the fold is in the middle of the grid")
+        }
     }
 
     @Test fun signingInAsABookHasTheFormInOneHalfAndTheOtherWaysInTheOther() {
-        listOf(Folds.book, Folds.ultraBook).forEach {
+        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
             val formEnd = it.textEdges.start + it.connectFormWidth!!
             assertTrue(it.connectBeside && formEnd < it.book!!.start && formEnd + it.connectGap > it.book.end, "$it")
             assertTrue(formEnd + it.connectGap + otherDeviceWidth <= it.width - it.textEdges.end, "$it")
@@ -214,7 +217,7 @@ class WindowLayoutTest {
         )
         assertEquals(listOf(true, false, false, true, false, true), Folds.fold8.map { it.artAbove })
         assertEquals(listOf(false, false, true, false, true, false), Folds.fold8.map { it.settingsPanes })
-        assertTrue((Folds.fold8 + Folds.ultra).all { it.artShown })
+        assertTrue((Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).all { it.artShown })
     }
 }
 

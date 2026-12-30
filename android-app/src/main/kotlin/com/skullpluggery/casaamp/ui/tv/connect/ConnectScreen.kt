@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserMethod
@@ -137,6 +139,8 @@ fun ConnectScreen(
         )
     }
 
+    val unencrypted by remember { derivedStateOf { ServerAddress.parse(address.text.toString())?.isSecure == false } }
+
     FormArea {
         /* While one of the other ways is under way, it alone is shown. */
         val pageShown = otherDevice.visible && ways.shown == WaysShown.CHOICE
@@ -146,6 +150,7 @@ fun ConnectScreen(
                 if (pageShown) OtherDeviceSignIn(
                     state = otherDevice.state,
                     signingIn = ui.signingIn,
+                    addressEncrypted = !unencrypted,
                     onNewCode = onNewCode,
                     takeFocus = { (if (formShown) button else addressFocus).tryRequestFocus() },
                 )
@@ -166,6 +171,7 @@ fun ConnectScreen(
                     label = stringResource(R.string.connect_address),
                     placeholder = stringResource(R.string.connect_address_hint),
                 )
+                if (unencrypted) Said(stringResource(R.string.connect_unencrypted))
                 if (formShown) Column(modifier = Modifier.onFocusChanged { formFocused = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
                     CasaTextField(state = username, focusRequester = usernameFocus, label = stringResource(R.string.connect_username))
                     CasaTextField(

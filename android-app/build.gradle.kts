@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
+/* -Pcasaamp.targetSdk=37 tries out what a higher target changes, before it is raised for good. */
+private val target = (findProperty("casaamp.targetSdk") as String? ?: libs.versions.android.targetSdk.get()).toInt()
+
+/* From this target on Android keeps an app off the local network until the user allows it. Google asks apps with a lower
+   target not to declare the permission. */
+private val localNetworkGuarded = target >= 37
+
 android {
     namespace = "com.skullpluggery.casaamp"
     compileSdk {
@@ -16,7 +23,7 @@ android {
     defaultConfig {
         applicationId = "com.skullpluggery.casaamp"
         minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        targetSdk = target
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = (findProperty("casaamp.versionCode") as String?)?.toInt() ?: 1
         versionName = findProperty("casaamp.versionName") as String? ?: "0.1.0"
@@ -251,6 +258,7 @@ androidComponents {
         }
         val playStore = playStoreAsked ?: (isRelease && namesBundle)
         variant.buildConfigFields?.put("PLAY_STORE", com.android.build.api.variant.BuildConfigField("boolean", playStore.toString(), null))
+        if (localNetworkGuarded) variant.sources.manifests.addStaticManifestFile("src/localNetwork/AndroidManifest.xml")
         fun check(of: String, templates: Boolean) = tasks.register<CarTemplatesCheck>("check$name${of}CarTemplates") {
             manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
             expected.set(templates)

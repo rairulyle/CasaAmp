@@ -190,6 +190,8 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
+import com.skullpluggery.casaamp.ui.tv.nav.activityResumed
+import com.skullpluggery.casaamp.ui.tv.nav.askedOf
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
@@ -481,16 +483,16 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     }
     val openInstalledPage = { returnTo: List<FocusRequester> -> openReleasePage(installedPage, returnTo) }.takeUnless { BuildConfig.PLAY_STORE }
     val searches = koinInject<SearchRequests>()
-    val search = searches.pending
+    val resumed = activityResumed()
+    val search = searches.pending.askedOf(resumed)
     LaunchedEffect(search) {
         if (search == null) return@LaunchedEffect
         if (top == Destination.Accounts) accounts.closed()
         openFromNowPlaying(Destination.Search)
     }
     val pageRequests = koinInject<PageRequests>()
-    LaunchedEffect(pageRequests.pending) {
-        val page = pageRequests.pending ?: return@LaunchedEffect
-        pageRequests.pending = null
+    LaunchedEffect(pageRequests.pending, resumed) {
+        val page = pageRequests.take(resumed) ?: return@LaunchedEffect
         if (top == Destination.Accounts) accounts.closed()
         if (page != Destination.NowPlaying) return@LaunchedEffect openFromNowPlaying(page)
         leavePanel()
@@ -1023,7 +1025,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
         source = source,
         baseUrl = rememberBaseUrl(),
         voice = voice,
-        request = searches.pending,
+        request = searches.pending.askedOf(activityResumed()),
         onRequestTaken = { searches.pending = null },
         onItem = { item ->
             viewModel.resultOpened()

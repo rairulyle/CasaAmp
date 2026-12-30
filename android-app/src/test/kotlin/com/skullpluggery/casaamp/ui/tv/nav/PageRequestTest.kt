@@ -15,6 +15,13 @@ class PageRequestTest {
 
     @Test fun theRecentAppsDoNotAskAgain() = listOf(ACTION_OPEN_NOW_PLAYING, ACTION_OPEN_LIBRARY).forEach { assertNull(pageAskedFor(it, fromHistory = true)) }
 
+    @Test fun aClosingActivityLeavesTheRequestToTheOneItIsFor() {
+        val requests = PageRequests().apply { pending = Destination.NowPlaying }
+        assertNull(requests.take(resumed = false))
+        assertEquals(Destination.NowPlaying, requests.take(resumed = true))
+        assertNull(requests.take(resumed = true))
+    }
+
     @Test fun theShortcutsOfEachBuildDifferOnlyInTheAppTheyOpen() {
         val (release, dev) = listOf("main", "debug").map { File("src/$it/res/xml/shortcuts.xml").readText() }
         assertEquals(dev, release.replace("targetPackage=\"com.skullpluggery.casaamp\"", "targetPackage=\"com.skullpluggery.casaamp.dev\""))

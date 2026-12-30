@@ -14,16 +14,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HomeHeroPlaceTest {
-    @Test fun theHeroIsInViewUntilItsButtonHasFaded() {
-        assertTrue(heroInView(height = 1000, scrolled = 0, viewport = 1800))
-        assertTrue(heroInView(height = 1000, scrolled = 399, viewport = 1800))
-        assertFalse(heroInView(height = 1000, scrolled = 400, viewport = 1800))
-        assertEquals(0f, heroTextAlpha(height = 1000, scrolled = 400))
+    @Test fun theHeroIsInViewUntilItsButtonReachesTheBar() {
+        assertTrue(heroInView(height = 1000, controls = 200, scrolled = 0, viewport = 1800))
+        assertTrue(heroInView(height = 1000, controls = 200, scrolled = 800, viewport = 1800))
+        assertFalse(heroInView(height = 1000, controls = 200, scrolled = 801, viewport = 1800))
     }
 
     @Test fun aHeroWhoseButtonIsStillUnderTheEdgeIsNotInView() {
-        assertFalse(heroInView(height = 1000, scrolled = 0, viewport = 900))
-        assertTrue(heroInView(height = 1000, scrolled = 100, viewport = 900))
+        assertFalse(heroInView(height = 1000, controls = 200, scrolled = 0, viewport = 900))
+        assertTrue(heroInView(height = 1000, controls = 200, scrolled = 100, viewport = 900))
     }
 
     @Test fun aTvsHeroHoldsItsWordsAndItsButton() {

@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.core.update.VersionChange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -34,6 +35,17 @@ class PreferencesTest {
             setShowLyrics(false)
         }
         assertEquals(listOf(false, false, true), Preferences(settings).values())
+    }
+
+    @Test fun anUpdateIsToldOfOnce() = assertEquals(
+        listOf(VersionChange.FIRST_INSTALL, VersionChange.SAME, VersionChange.UPDATED, VersionChange.SAME),
+        listOf("0.1.0", "0.1.0", "0.2.0", "0.2.0").map { Preferences(settings).takeVersionChange(it) },
+    )
+
+    @Test fun lookingForNewReleasesDefaultsOnAndIsStored() {
+        assertEquals(true, Preferences(settings).checkForReleases.value)
+        Preferences(settings).setCheckForReleases(false)
+        assertEquals(false, Preferences(settings).checkForReleases.value)
     }
 
     @Test fun matchOutputDefaultsOnAndIsStored() {

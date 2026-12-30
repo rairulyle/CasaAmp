@@ -7,6 +7,8 @@ import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.core.update.VersionChange
+import com.skullpluggery.casaamp.core.update.versionChange
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 private const val OLD_THEME_KEY = "theme"
 private const val NOW_PLAYING_LOOK_KEY = "now_playing_look"
 private const val SPEAKER_DELAY_KEY = "speaker_delay_ms"
+private const val LAST_VERSION_KEY = "last_version"
 
 private const val SPEAKER_DELAY_STEP_MS = 10
 
@@ -66,6 +69,7 @@ class Preferences(private val settings: Settings) {
     private val signInOnStart = Flag("auto_sign_in", default = true)
     private val lookHint = Flag("look_hint_due", default = true)
     private val carLyrics = Flag("lyrics_in_car", default = false)
+    private val releaseChecks = Flag("check_for_releases", default = true)
 
     private val speakerDelay = MutableStateFlow(settings.getInt(SPEAKER_DELAY_KEY, 0).coerceIn(speakerDelayRange))
 
@@ -88,6 +92,7 @@ class Preferences(private val settings: Settings) {
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
     val useAsSpeaker: StateFlow<Boolean> = deviceAsSpeaker.value
     val autoSignIn: StateFlow<Boolean> = signInOnStart.value
+    val checkForReleases: StateFlow<Boolean> = releaseChecks.value
 
     /* Whether the line that is sung stands in for the artist on the player a car draws. */
     val lyricsInCar: StateFlow<Boolean> = carLyrics.value
@@ -120,6 +125,11 @@ class Preferences(private val settings: Settings) {
     fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
     fun lookHintGiven() = lookHint.set(false)
     fun setLyricsInCar(on: Boolean) = carLyrics.set(on)
+    fun setCheckForReleases(on: Boolean) = releaseChecks.set(on)
+
+    /* Remembers `installed` too, so an update is told of once. */
+    fun takeVersionChange(installed: String): VersionChange =
+        versionChange(settings.getStringOrNull(LAST_VERSION_KEY), installed).also { settings.putString(LAST_VERSION_KEY, installed) }
 
     fun stepSpeakerDelay(up: Boolean) {
         val next = (speakerDelay.value + if (up) SPEAKER_DELAY_STEP_MS else -SPEAKER_DELAY_STEP_MS).coerceIn(speakerDelayRange)

@@ -104,6 +104,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.FocusedItem
 import com.skullpluggery.casaamp.ui.common.HeroDetails
+import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
@@ -153,6 +154,7 @@ class HomeHeroActions(val openPlaying: () -> Unit, val playPause: () -> Unit, va
 class HomeHeroPlace internal constructor(private val list: LazyListState, internal val pager: PagerState) {
     internal var height by mutableIntStateOf(0)
     internal var controls by mutableIntStateOf(0)
+    internal var underBars by mutableIntStateOf(0)
     internal val words = mutableStateMapOf<Int, IntSize>()
     internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
     internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
@@ -173,7 +175,7 @@ class HomeHeroPlace internal constructor(private val list: LazyListState, intern
     internal val inView: Boolean? get() = when {
         gone -> false
         height == 0 -> null
-        else -> heroInView(height, controls, scrolled, viewport = list.layoutInfo.viewportSize.height)
+        else -> heroInView(height, controls, scrolled, viewport = list.layoutInfo.viewportSize.height - underBars)
     }
 }
 
@@ -207,7 +209,10 @@ fun rememberHomeHeroPlace(list: LazyListState, pages: List<HeroPage>): Pair<Home
         if (moved) pager.requestScrollToPage(page)
         known.pages = pages
     }
-    return remember(list, pager) { HomeHeroPlace(list, pager) } to page
+    val place = remember(list, pager) { HomeHeroPlace(list, pager) }
+    val under = with(LocalDensity.current) { LocalUnderBars.current.run { top + bottom }.roundToPx() }
+    SideEffect { place.underBars = under }
+    return place to page
 }
 
 @Composable

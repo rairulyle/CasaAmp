@@ -78,6 +78,7 @@ import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ServerPicker
@@ -85,6 +86,7 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.reaching
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.rememberStrings
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
@@ -309,7 +311,8 @@ private fun Categories(
 ) {
     val selectedFocus = remember { FocusRequester() }
     val strings = rememberStrings()
-    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().then(if (LocalWindowLayout.current.television) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(top = ScrollRoom)) {
+    val under = LocalUnderBars.current.copy(top = 0.dp)
+    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().then(if (LocalWindowLayout.current.television) Modifier else Modifier.reaching(under).verticalScroll(rememberScrollState())).padding(top = ScrollRoom, bottom = under.bottom)) {
         SettingsCategory.entries.groupBy { it.section }.forEach { (section, categories) ->
             section.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(top = CasaSpace.control, bottom = headingGap)) }
             categories.forEach { category ->
@@ -377,7 +380,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
     }
     val listState = rememberLazyListState()
     val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
-    AlignedScrolling(listState) { endRoom ->
+    AlignedScrolling(listState) { room ->
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -386,7 +389,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                 .focusRestorer(lastRowFocus)
                 .focusGroup()
                 .scrollEdges(CasaSpace.medium, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
-            contentPadding = PaddingValues(start = focusRoom, top = ScrollRoom, end = focusRoom, bottom = endRoom(ExpandableRowHeight)),
+            contentPadding = PaddingValues(start = focusRoom, top = room.top, end = focusRoom, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
             items(category.groups.filter { group -> group.settings.any { it.isShown(values) } }) { group ->

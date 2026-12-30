@@ -627,19 +627,19 @@ internal fun CardGrid(
         show = { state.scrollToItem(it + inFront) },
         focus = paged::focus,
     )
-    AlignedScrolling(state, pinned = true) { endRoom ->
+    AlignedScrolling(state, pinned = true) { room ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.medium, state::bottomCut)
+                .scrollEdges(CasaSpace.medium, bottomCut = state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = ScrollRoom,
+                top = room.top,
                 end = endOf(indexed != null),
-                bottom = endRoom(with(LocalDensity.current) { rowHeight.toDp() }),
+                bottom = room.end(with(LocalDensity.current) { rowHeight.toDp() }),
             ),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
@@ -701,18 +701,18 @@ private fun TrackList(
         show = { state.scrollToItem(it + inFront) },
         focus = paged::focus,
     )
-    AlignedScrolling(state, pinned = true) { endRoom ->
+    AlignedScrolling(state, pinned = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, state::bottomCut)
+                .scrollEdges(CasaSpace.small, bottomCut = state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
-                top = ScrollRoom,
+                top = room.top,
                 end = endOf(tab.indexed),
-                bottom = endRoom(ExpandableRowHeight),
+                bottom = room.end(ExpandableRowHeight),
             ),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
         ) {

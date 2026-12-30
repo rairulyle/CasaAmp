@@ -18,10 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.HomeHero
@@ -38,10 +36,8 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
-import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.ShelfLink
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
-import com.skullpluggery.casaamp.ui.common.bleedToBottom
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
@@ -55,12 +51,9 @@ import com.skullpluggery.casaamp.ui.tv.frame.HeroInViewEffect
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroBackground
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroItem
-import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.NoHeroEffect
 import com.skullpluggery.casaamp.ui.tv.frame.SuggestedItemEffect
-import com.skullpluggery.casaamp.ui.tv.frame.playerRoom
 import com.skullpluggery.casaamp.ui.tv.frame.rememberHomeHeroPlace
-import com.skullpluggery.casaamp.ui.tv.frame.roomUnderPlayer
 import com.skullpluggery.casaamp.ui.tv.item.Playing
 
 private const val SKELETON_SHELVES = 3
@@ -139,68 +132,61 @@ private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow:
 
 @Composable
 private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, hero: OwnHero) {
-    val frame = LocalFrame.current
     val memory = rememberFocusMemory()
     val restoreKey = memory.savedKey { key -> key == HERO_KEY || shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
     val pages = hero.shows?.pages.orEmpty()
     val (place, page) = rememberHomeHeroPlace(state, pages)
-    val layout = LocalWindowLayout.current
-    val overPlayer = layout.bars == BarArrangement.TWO_AT_BOTTOM
-    val roomForPlayer = with(LocalDensity.current) { playerRoom(layout).toPx() }
-    val covered = { if (overPlayer) frame.playerRisen * roomForPlayer else 0f }
     if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place, page)
     SuggestedItemEffect(pages.getOrNull(page), hero.focused)
     ReportScroll(state)
     Box(modifier = Modifier.fillMaxSize()) {
         hero.shows?.let { HomeHeroBackground(it, hero.playing, baseUrl, place, page, hero.focused) }
-        Box(modifier = if (overPlayer) Modifier.bleedToBottom(roomUnderPlayer(layout, frame.bottomBarHeight)) else Modifier) {
-            AlignedScrolling(state, pinned = true) { endRoom ->
-                LazyColumn(
-                    state = state,
-                    modifier = Modifier
-                        .bleedToEnd(LocalWindowLayout.current.edges.end)
-                        .fillMaxSize()
-                        .scrollEdges(shelfSpacing, bottomCut = { state.bottomCut(covered()) }, covered = covered)
-                        .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
-                    contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(with(LocalDensity.current) { shelfHeight.toDp() }) + if (overPlayer) playerRoom(layout) else 0.dp),
-                    verticalArrangement = Arrangement.spacedBy(shelfSpacing),
-                ) {
-                    hero.shows?.let { shows ->
-                        item(key = HERO_KEY, contentType = HERO_KEY) {
-                            HomeHeroItem(shows, hero.silentHere, hero.playing, place, page, hero.actions.leaving { memory.opened(HERO_KEY) }, memory.child(HERO_KEY, restoreKey))
-                        }
+        AlignedScrolling(state, pinned = true, underTopBar = true) { room ->
+            LazyColumn(
+                state = state,
+                modifier = Modifier
+                    .bleedToEnd(LocalWindowLayout.current.edges.end)
+                    .fillMaxSize()
+                    .scrollEdges(shelfSpacing, underTopBar = true, bottomCut = state::bottomCut)
+                    .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
+                contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { shelfHeight.toDp() })),
+                verticalArrangement = Arrangement.spacedBy(shelfSpacing),
+            ) {
+                hero.shows?.let { shows ->
+                    item(key = HERO_KEY, contentType = HERO_KEY) {
+                        HomeHeroItem(shows, hero.silentHere, hero.playing, place, page, hero.actions.leaving { memory.opened(HERO_KEY) }, memory.child(HERO_KEY, restoreKey))
                     }
-                    if (shelves.isEmpty()) {
-                        item(key = EMPTY_KEY) { Text(text = stringResource(R.string.home_empty), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(CasaSpace.control)) }
-                    }
-                    items(shelves, key = { it.key }, contentType = { it.type }) { shelf ->
-                        if (shelf.items is Loadable.Ready) {
-                            val titleKey = titleKey(shelf.key)
-                            MediaShelf(
-                                title = shelf.title,
-                                items = shelf.items.value,
-                                baseUrl = baseUrl,
-                                onItem = { item ->
-                                    memory.opened(shelf.key)
-                                    onItem(item)
-                                },
-                                titleLink = shelf.onTitle?.let { open ->
-                                    ShelfLink(
-                                        open = {
-                                            memory.opened(titleKey)
-                                            open()
-                                        },
-                                        takesFocusBack = { restoreKey == titleKey && !memory.holdsFocus },
-                                        modifier = memory.child(titleKey, restoreKey, leftAs = shelf.key),
-                                    )
-                                },
-                                rowModifier = memory.child(shelf.key, restoreKey),
-                            )
-                        } else {
-                            SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })
-                        }
+                }
+                if (shelves.isEmpty()) {
+                    item(key = EMPTY_KEY) { Text(text = stringResource(R.string.home_empty), style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(CasaSpace.control)) }
+                }
+                items(shelves, key = { it.key }, contentType = { it.type }) { shelf ->
+                    if (shelf.items is Loadable.Ready) {
+                        val titleKey = titleKey(shelf.key)
+                        MediaShelf(
+                            title = shelf.title,
+                            items = shelf.items.value,
+                            baseUrl = baseUrl,
+                            onItem = { item ->
+                                memory.opened(shelf.key)
+                                onItem(item)
+                            },
+                            titleLink = shelf.onTitle?.let { open ->
+                                ShelfLink(
+                                    open = {
+                                        memory.opened(titleKey)
+                                        open()
+                                    },
+                                    takesFocusBack = { restoreKey == titleKey && !memory.holdsFocus },
+                                    modifier = memory.child(titleKey, restoreKey, leftAs = shelf.key),
+                                )
+                            },
+                            rowModifier = memory.child(shelf.key, restoreKey),
+                        )
+                    } else {
+                        SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })
                     }
                 }
             }

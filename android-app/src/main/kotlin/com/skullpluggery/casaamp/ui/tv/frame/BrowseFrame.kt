@@ -24,11 +24,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.ContentScroll
 import com.skullpluggery.casaamp.ui.common.LocalContentScroll
+import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.UnderBars
+import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -39,6 +45,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val CONTENT_FOCUS_POLL_MILLIS = 100L
 private const val CONTENT_FOCUS_GIVE_UP_MILLIS = 5_000L
+
+/* Under the title and the buttons that stand over a page on nothing of their own, it ends; under a bar it goes on. A keyboard
+   lies over the bars at the bottom, and the page ends above it. */
+internal fun underBars(layout: WindowLayout, topBar: Dp, bottomBars: Dp, keyboard: Boolean) =
+    UnderBars(top = if (layout.sectionsBelow) 0.dp else topBar, bottom = if (keyboard) 0.dp else bottomBars)
 
 /* A browse screen under the top bar. Opening it puts focus in its content, unless the bar opened it, in which
    case focus stays on the bar until Down. Back follows `backAction`: the content's list reports whether it is
@@ -128,7 +139,11 @@ fun BrowseFrame(
         }
     }
 
-    CompositionLocalProvider(LocalContentScroll provides scroll) {
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    val keyboard by remember(density, ime) { derivedStateOf { with(density) { ime.getBottom(this).toDp() } > frame.bottomBarHeight } }
+    val under = underBars(layout, frame.barHeight, frame.bottomBarHeight, keyboard)
+    CompositionLocalProvider(LocalContentScroll provides scroll, LocalUnderBars provides under) {
         Box(
             modifier = Modifier
                 .fillMaxSize()

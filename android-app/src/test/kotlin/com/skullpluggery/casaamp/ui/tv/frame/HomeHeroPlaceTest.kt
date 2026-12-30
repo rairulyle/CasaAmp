@@ -5,7 +5,7 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
-import com.skullpluggery.casaamp.ui.common.SystemText
+import com.skullpluggery.casaamp.ui.common.UnderBars
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,11 +43,12 @@ class HomeHeroPlaceTest {
     @Test fun everyOtherKeyIsLeftToTheScreen() =
         listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter, Key.Enter, Key.Back, Key.MediaPlayPause).forEach { assertNull(heroPageTo(page = 1, pages = 6, it)) }
 
-    @Test fun theListKeepsItsPlaceWhetherOrNotThereIsACompactPlayer() = listOf(1f, 1.5f, 2f).forEach { scale ->
-        val phone = WindowLayout(411.dp, 914.dp, television = false, fontScale = scale, textScale = SystemText(scale))
-        val without = destinationsRoom(phone)
-        assertEquals(0.dp, roomUnderPlayer(phone, bottomBar = without))
-        assertEquals(playerRoom(phone), roomUnderPlayer(phone, bottomBar = without + playerRoom(phone)))
-        assertEquals(0.dp, roomUnderPlayer(phone, bottomBar = 0.dp))
+    @Test fun aPageGoesOnUnderEveryBarButNotUnderATitleNorAKeyboard() {
+        val phone = WindowLayout(411.dp, 914.dp, television = false)
+        assertEquals(UnderBars(top = 0.dp, bottom = 160.dp), underBars(phone, topBar = 100.dp, bottomBars = 160.dp, keyboard = false))
+        assertEquals(UnderBars(), underBars(phone, topBar = 100.dp, bottomBars = 160.dp, keyboard = true))
+        listOf(WindowLayout(914.dp, 411.dp, television = false), WindowLayout(960.dp, 540.dp, television = true)).forEach {
+            assertEquals(UnderBars(top = 100.dp), underBars(it, topBar = 100.dp, bottomBars = 0.dp, keyboard = false), "$it")
+        }
     }
 }

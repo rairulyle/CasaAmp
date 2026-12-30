@@ -32,10 +32,12 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.bottomCut
+import com.skullpluggery.casaamp.ui.common.reaching
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.scrolledByKeys
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -119,6 +121,7 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
 @Composable
 internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modifier) -> Unit)? = null, content: LazyListScope.() -> Unit) {
     val listState = rememberLazyListState()
+    val under = LocalUnderBars.current.copy(top = 0.dp)
     ReportScroll(listState)
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.control)) {
         FlowRow(
@@ -135,9 +138,10 @@ internal fun ReadingPage(title: String, spacing: Dp, action: (@Composable (Modif
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .scrollEdges(CasaSpace.large, listState::bottomCut)
+                .reaching(under)
+                .scrollEdges(CasaSpace.large, bottomCut = listState::bottomCut)
                 .scrolledByKeys(listState),
-            contentPadding = PaddingValues(bottom = LocalWindowLayout.current.edges.bottom),
+            contentPadding = PaddingValues(bottom = maxOf(under.bottom + ScrollRoom, LocalWindowLayout.current.edges.bottom)),
             verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,
         )

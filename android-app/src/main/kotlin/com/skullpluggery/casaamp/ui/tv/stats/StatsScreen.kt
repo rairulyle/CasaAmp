@@ -56,7 +56,6 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
-import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SkeletonLine
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.StatsContent
@@ -109,15 +108,15 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
     val restoreKey = memory.savedKey { key -> key == PERIODS_KEY || shelves.any { it.key == key } }
     val state = rememberLazyListState()
     ReportScroll(state)
-    AlignedScrolling(state) { endRoom ->
+    AlignedScrolling(state, underTopBar = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.medium, state::bottomCut)
+                .scrollEdges(CasaSpace.medium, underTopBar = true, bottomCut = state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
-            contentPadding = PaddingValues(top = ScrollRoom, bottom = endRoom(0.dp)),
+            contentPadding = PaddingValues(top = room.top, bottom = room.end(0.dp)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
             item(key = PERIODS_KEY, contentType = PERIODS_KEY) {

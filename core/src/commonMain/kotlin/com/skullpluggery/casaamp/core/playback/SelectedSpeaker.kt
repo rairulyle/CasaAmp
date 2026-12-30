@@ -73,6 +73,9 @@ private val aloneWait = 5.seconds
 
 private const val END_OF_TRACK_VERSION = "2.11.0"
 
+/* The first version known to give a playing group another leader when its leader is taken out; one without that stops them all. */
+private const val HAND_OVER_VERSION = "2.10.16"
+
 /* The next chapter is waited for by the position of now, which the server can move without a word, by another speed for
    instance: so it is looked at again now and then. */
 private val chapterWait = 30.seconds
@@ -433,9 +436,9 @@ class SelectedSpeaker(
 
     suspend fun resumeOwn() = onOwn { transport.resume(it) }
 
-    /** For the user; `resumeOwn` is for the app itself. */
+    /** For the user; `resumeOwn` is for the app itself. What plays already is left alone: resuming it would start it afresh. */
     suspend fun playOwn() = onOwn {
-        if (!it.isStarting) {
+        if (!it.isStarting && !it.isPlaying) {
             asked(it.player)
             transport.resume(it)
         }
@@ -455,16 +458,25 @@ class SelectedSpeaker(
 
     suspend fun cycleRepeatOwn() = onOwn { transport.cycleRepeat(it) }
 
-    /** Takes this device out of the group it follows, or the others out of the group it leads. Returns once it is alone;
-     *  false when that does not show in time. */
-    suspend fun leaveOthers(): Boolean {
+    /** Takes this device out of its group without silencing the others, and returns once it is alone. A group it leads goes on
+     *  without it, with its queue; only one that does not play is dissolved instead, where this device `keepsQueue`. False
+     *  when it cannot leave like that, and nothing was changed, or when that does not show in time. */
+    suspend fun leaveOthers(keepsQueue: Boolean = false): Boolean {
         val source = ownSource() ?: return false
-        val ownId = source.player.playerId
-        if (!isTogether(ownId, players.players.value)) return true
-        val leaving = if (source.playsAlong) listOf(ownId) else followersOf(source.player)
-        players.setMembers(source.leader.playerId, remove = leaving)
-        return withTimeoutOrNull(aloneWait) { players.players.first { !isTogether(ownId, it) } } != null
+        val own = source.player
+        if (!isTogether(own.playerId, players.players.value)) return true
+        val followed = followedBy(own)
+        if (followed == null && source.isPlaying && !(handsOver() && source.activeQueue?.queueId == own.playerId)) return false
+        val leaving = if (followed == null && keepsQueue && !source.isPlaying) followersOf(own) else listOf(own.playerId)
+        try {
+            players.setMembers(followed ?: own.playerId, remove = leaving)
+        } catch (_: MaException) {
+            return false
+        }
+        return withTimeoutOrNull(aloneWait) { players.players.first { !isTogether(own.playerId, it) } } != null
     }
+
+    private fun handsOver() = (session.state.value as? SessionState.Ready)?.server?.isAtLeast(HAND_OVER_VERSION) == true
 
     suspend fun toggleShuffle() {
         selectedSource()?.let { transport.toggleShuffle(it) }

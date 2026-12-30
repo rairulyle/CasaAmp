@@ -1,3 +1,8 @@
+/*
+ * Contains an arrangement adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
+ * 079c5e5d62fab52bf21e2bcc5acfa12a40e1fb75, directory app/src/main/kotlin/com/mochyy/mochymusic/car/, files CarLyrics.kt and
+ * CarLyricsPlayer.kt (the line that is sung in the artist's place, and the artist beside the title), licensed under the GNU General Public License, version 3. The rest is CasaAmp's own.
+ */
 package com.skullpluggery.casaamp.playback
 
 import android.net.Uri
@@ -79,7 +84,7 @@ fun sessionPlayerStateOf(
    service in the foreground only for a moment after the press. A line of the lyrics takes the artist's place. */
 internal fun SessionPlayerState.asAsked(asked: Boolean, starting: CarNode.Play?, line: String?): SessionPlayerState {
     if (asked && !playWhenReady) {
-        val shown = starting?.let { SessionTrack(id = it.uri, title = it.title, artist = it.byline, artworkUrl = null, durationMs = null) } ?: track ?: return this
+        val shown = starting?.let { SessionTrack(id = listOf(it.title, it.byline).joinToString("\n"), title = it.title, artist = it.byline, artworkUrl = null, durationMs = null) } ?: track ?: return this
         return SessionPlayerState(Player.STATE_BUFFERING, playWhenReady = true, shown, if (shown == track) commands else transportCommands)
     }
     val sung = track?.takeIf { line != null } ?: return this
@@ -103,7 +108,10 @@ class MaSessionPlayer(
     private val starting: StateFlow<CarNode.Play?>,
     private val line: StateFlow<String?>,
     /* False where the play is left to this player: nothing was chosen, and there is no car to look after the speakers for. */
-    private val start: (MediaItem?) -> Boolean,
+    private val startAsked: (MediaItem?) -> Boolean,
+    private val pauseAsked: () -> Boolean,
+    /* Everyone who holds the session reads the address of the picture: the server's own must not be in it. */
+    private val pictureOf: (String) -> Uri,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var shown: SessionPlayerState? = null
 
@@ -145,9 +153,8 @@ class MaSessionPlayer(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        val item = chosen
-        chosen = null
-        if (playWhenReady && start(item)) return Futures.immediateVoidFuture()
+        val taken = if (playWhenReady) startAsked(chosen.also { chosen = null }) else pauseAsked()
+        if (taken) return Futures.immediateVoidFuture()
         return send(SettableFuture.create()) { if (playWhenReady) speaker.playOwn() else speaker.pauseOwn() }
     }
 
@@ -197,7 +204,7 @@ class MaSessionPlayer(
         val metadata = MediaMetadata.Builder()
             .setTitle(track.title)
             .setArtist(track.artist)
-            .setArtworkUri(track.artworkUrl?.let(Uri::parse))
+            .setArtworkUri(track.artworkUrl?.let(pictureOf))
             .build()
         return MediaItemData.Builder(track.id)
             .setMediaMetadata(metadata)

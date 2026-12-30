@@ -66,10 +66,13 @@ internal fun playsWithOthers(playerId: String?, all: List<Player>): Boolean {
     return all.any { it.playerId in members && it.playerId != playerId && it.available }
 }
 
+/* The id of the group or the speaker it plays along with, which this user may not be shown. */
+internal fun followedBy(player: Player): String? = listOf(player.activeGroup, player.syncedTo).firstOrNull { !it.isNullOrEmpty() && it != player.playerId }
+
 /* Also with a speaker that is away: it would play along again once it is back. */
 internal fun isTogether(playerId: String, all: List<Player>): Boolean {
     val player = all.firstOrNull { it.playerId == playerId } ?: return false
-    return groupLeaderOf(player, all).playerId != playerId || followersOf(player).isNotEmpty()
+    return followedBy(player) != null || followersOf(player).isNotEmpty()
 }
 
 internal fun playTogether(playerId: String?, otherId: String?, all: List<Player>): Boolean {

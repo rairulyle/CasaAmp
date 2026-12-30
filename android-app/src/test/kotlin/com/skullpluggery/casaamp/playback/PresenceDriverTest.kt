@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.playback
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -69,6 +70,21 @@ class PresenceDriverTest {
         h.asked.value = false
         advanceTimeBy(1)
         assertEquals(absent, h.presence)
+    }
+
+    @Test
+    fun whatIsAskedForInTheBackgroundKeepsTheSpeakerUntilItSoundsAndAfter() = test { h ->
+        advanceTimeBy(30_001)
+        h.asked.value = true
+        advanceTimeBy(20_000)
+        val seen = mutableListOf<Presence>()
+        backgroundScope.launch { h.driver.presence.collect { seen += it } }
+        h.serviceInForeground.value = true
+        h.isPlaying.value = true
+        h.asked.value = false
+        advanceTimeBy(600_000)
+        assertEquals(listOf(present), seen, "never let go in between")
+        assertEquals(0, h.pauses)
     }
 
     @Test

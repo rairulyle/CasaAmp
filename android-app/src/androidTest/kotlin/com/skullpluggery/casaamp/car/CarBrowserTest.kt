@@ -27,6 +27,7 @@ import kotlin.test.assertTrue
 /* A car is a platform media browser: this is what one sees of an app nobody is signed in to. */
 class CarBrowserTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val ids = GlobalContext.get().get<CarIds>()
     private val connected = CompletableFuture<Boolean>()
     private lateinit var browser: MediaBrowser
 
@@ -64,13 +65,13 @@ class CarBrowserTest {
     @Test
     fun theRootHasTheTabs() {
         val tabs = childrenOf(browser.root).orEmpty()
-        assertEquals(carTabs.map { it.id }, tabs.map { it.mediaId })
+        assertEquals(carTabs, tabs.map { ids.nodeOf(checkNotNull(it.mediaId)) })
         assertTrue(tabs.all { it.isBrowsable && !it.isPlayable && it.description.iconUri != null })
     }
 
     @Test
     fun signedOutTheCarSaysWhatToDo() {
-        assertNull(childrenOf(carTabs.first().id))
+        assertNull(childrenOf(ids.idOf(carTabs.first())))
         val controller = MediaController(context, browser.sessionToken)
         /* The system hands the state on a moment after the list. */
         val state = generateSequence { controller.playbackState }.take(20).onEach { if (it.state != PlaybackState.STATE_ERROR) Thread.sleep(100) }

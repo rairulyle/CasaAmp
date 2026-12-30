@@ -10,17 +10,19 @@ enum class CarAct { START, PAUSE, CHANGE }
 enum class CarMove {
     GO,
 
-    /* This device leaves its group, or lets the others go, and then does it alone. */
+    /* This device leaves its group, which goes on without it, and then does it alone. */
     ALONE,
 
-    /* It only leaves: the others play on. */
+    /* It leaves its group, which goes on without it: that silences this device and no other. */
     LEAVE,
+
+    /* The others would hear it. */
     REFUSE,
     UNAVAILABLE,
 }
 
-/* A car plays on this device, whose sound it takes over, and never starts or changes the music of another speaker: nobody at
-   home hears what is chosen on the road. Which speaker the app has selected does not matter, and is left as it is. */
+/* A car plays on this device, whose sound it takes over, and never starts, changes or stops the music of another speaker:
+   nobody at home hears what is chosen on the road. Which speaker the app has selected does not matter, and is left as it is. */
 fun carMoveOf(act: CarAct, ownId: String?, players: List<Player>): CarMove {
     val own = players.firstOrNull { it.playerId == ownId && it.available } ?: return CarMove.UNAVAILABLE
     return when {

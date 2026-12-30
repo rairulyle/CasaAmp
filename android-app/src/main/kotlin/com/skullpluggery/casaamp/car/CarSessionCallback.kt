@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.Process
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -41,7 +40,6 @@ import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.playback.playbackLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 private const val LIKE = "com.skullpluggery.casaamp.LIKE"
@@ -52,23 +50,21 @@ private const val SKIP_FORWARD = "com.skullpluggery.casaamp.SKIP_FORWARD"
 
 private val customCommands by lazy { listOf(LIKE, SHUFFLE, REPEAT, SKIP_BACK, SKIP_FORWARD).map { SessionCommand(it, Bundle.EMPTY) } }
 
-/* Android Auto, its own tester, and the assistants that play by voice. */
+internal const val ANDROID_AUTO = "com.google.android.projection.gearhead"
+
+/* Android Auto, and the assistants that play by voice. */
 private val carPackages = setOf(
-    "com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
+    ANDROID_AUTO, "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
 )
+
+/* A name alone proves nothing: it has to be the caller's own, and that of an app that came with the device. */
+internal fun isCarApp(name: String, packagesOfCaller: () -> List<String>, isSystemApp: (String) -> Boolean): Boolean =
+    name in carPackages && name in packagesOfCaller() && isSystemApp(name)
 
 private val steps = setOf(
     Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
     Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
 )
-
-/* Null for a command that changes nothing that plays, and for a start: the player hands that over itself, with what was chosen. */
-internal fun actOf(command: Int, playing: Boolean): CarAct? = when (command) {
-    Player.COMMAND_PLAY_PAUSE -> CarAct.PAUSE.takeIf { playing }
-    Player.COMMAND_STOP -> CarAct.PAUSE
-    in steps -> CarAct.CHANGE
-    else -> null
-}
 
 private val log = playbackLog("Car")
 
@@ -79,7 +75,8 @@ internal class CarSessionCallback(
     private val context: Context,
     private val car: CarPlayback,
     private val tree: CarTree,
-    private val inCar: StateFlow<Boolean>,
+    private val ids: CarIds,
+    private val fromCar: (ControllerInfo) -> Boolean,
     private val toggleLike: suspend () -> Unit,
     private val scope: CoroutineScope,
 ) : MediaLibrarySession.Callback {
@@ -99,22 +96,22 @@ internal class CarSessionCallback(
         )
     }
 
-    private fun isCar(controller: ControllerInfo): Boolean {
-        if (controller.packageName !in carPackages) return false
-        val packages = context.packageManager
-        val isItsOwn = controller.uid == Process.myUid() || packages.getPackagesForUid(controller.uid).orEmpty().contains(controller.packageName)
-        return isItsOwn && try {
-            packages.getApplicationInfo(controller.packageName, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
-        } catch (_: PackageManager.NameNotFoundException) {
-            false
-        }
-    }
+    private fun isCar(controller: ControllerInfo): Boolean = isCarApp(
+        controller.packageName,
+        packagesOfCaller = { context.packageManager.getPackagesForUid(controller.uid).orEmpty().toList() },
+        isSystemApp = { name ->
+            try {
+                context.packageManager.getApplicationInfo(name, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        },
+    )
 
+    /* A play and a pause are one command here, so the player looks after those, which knows which one it is. */
     override fun onPlayerCommandRequest(session: MediaSession, controller: ControllerInfo, playerCommand: Int): Int {
-        val act = actOf(playerCommand, session.player.playWhenReady) ?: return SessionResult.RESULT_SUCCESS
-        val givesUp = act == CarAct.PAUSE && car.asked.value
-        if (!givesUp && (!inCar.value || car.moveFor(act) == CarMove.GO)) return SessionResult.RESULT_SUCCESS
-        if (act == CarAct.PAUSE) car.pause() else car.change {}
+        if (playerCommand !in steps || !fromCar(controller) || car.moveFor(CarAct.CHANGE) == CarMove.GO) return SessionResult.RESULT_SUCCESS
+        car.change {}
         return SessionResult.RESULT_INFO_SKIPPED
     }
 
@@ -137,7 +134,7 @@ internal class CarSessionCallback(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))?.takeIf { askOf(it) != null }
+        val chosen = mediaItems.getOrNull(startIndex.coerceAtLeast(0))?.takeIf { askOf(it, ids) != null }
             ?: return Futures.immediateFailedFuture(UnsupportedOperationException())
         return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(chosen), 0, 0))
     }
@@ -146,7 +143,7 @@ internal class CarSessionCallback(
         Futures.immediateFuture(LibraryResult.ofItem(tree.root(), LibraryParams.Builder().setExtras(tree.styles()).build()))
 
     override fun onGetItem(session: MediaLibrarySession, browser: ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
-        Futures.immediateFuture(CarNode.of(mediaId)?.let { LibraryResult.ofItem(tree.itemOf(it), null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+        Futures.immediateFuture(ids.nodeOf(mediaId)?.let { LibraryResult.ofItem(tree.itemOf(it), null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
 
     override fun onGetChildren(
         session: MediaLibrarySession,
@@ -156,7 +153,7 @@ internal class CarSessionCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        val node = CarNode.of(parentId) as? CarNode.Folder ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+        val node = ids.nodeOf(parentId) as? CarNode.Folder ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
         return scope.listed(node, params) { tree.itemsOf(car.children(node)).pageOf(page, pageSize) }
     }
 

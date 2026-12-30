@@ -1,12 +1,14 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.model.Player
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class PlaybackMessageTest {
@@ -79,5 +81,12 @@ class PlaybackMessageTest {
     fun anOpenPanelTakesTheMessageFromTheScreenUnderIt() {
         val failed = PlaybackMessage(R.string.playback_failed, MessageTone.Error)
         assertNull(shownMessage(failed, noticeShown = false, panelOpen = true))
+    }
+
+    @Test
+    fun everyTroubleOfAnAssistantIsSaid() {
+        val messages = CarTrouble.entries.map(::troubleMessage)
+        assertEquals(CarTrouble.entries.size, messages.map { it.text }.distinct().size)
+        assertTrue(messages.all { it.tone == MessageTone.Error })
     }
 }

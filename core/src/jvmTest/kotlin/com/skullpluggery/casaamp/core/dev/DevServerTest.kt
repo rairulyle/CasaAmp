@@ -766,6 +766,28 @@ class DevServerTest {
     }
 
     @Test
+    fun aGroupGoesOnWithoutItsLeader() = devTest {
+        signIn()
+        players.setMembers(DevWorld.LIVING_ROOM, add = listOf(DevWorld.KITCHEN, DevWorld.BEDROOM))
+        queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.state == PlaybackState.PLAYING }
+        players.setMembers(DevWorld.LIVING_ROOM, remove = listOf(DevWorld.LIVING_ROOM))
+        val moved = queues.queues.awaitFirst { it[DevWorld.LIVING_ROOM]?.itemCount == 0 }
+        val heir = players.players.awaitFirst { all -> all.any { it.groupMembers.size == 2 && DevWorld.LIVING_ROOM !in it.groupMembers } }.first { it.groupMembers.size == 2 }
+        assertEquals(setOf(DevWorld.KITCHEN, DevWorld.BEDROOM), heir.groupMembers.toSet())
+        assertEquals(PlaybackState.IDLE, moved.getValue(DevWorld.LIVING_ROOM).state)
+        assertEquals(14, queues.queues.awaitFirst { it[heir.playerId]?.state == PlaybackState.PLAYING }.getValue(heir.playerId).itemCount)
+    }
+
+    @Test
+    fun aGroupThatIsIdleEndsWithItsLeader() = devTest {
+        signIn()
+        players.setMembers(DevWorld.KITCHEN, add = listOf(DevWorld.LIVING_ROOM))
+        players.players.awaitFirst { all -> all.any { it.syncedTo == DevWorld.KITCHEN } }
+        players.setMembers(DevWorld.KITCHEN, remove = listOf(DevWorld.KITCHEN))
+        players.players.awaitFirst { all -> all.isNotEmpty() && all.all { it.syncedTo == null && it.groupMembers.isEmpty() } }
+    }
+
+    @Test
     fun transferMovesTheQueue() = devTest {
         signIn()
         speaker.nowPlaying.awaitFirst { it?.isPlaying == true }

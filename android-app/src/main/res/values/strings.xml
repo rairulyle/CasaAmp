@@ -574,7 +574,10 @@
     <string name="car_failed">That didn\'t work.</string>
     <string name="car_nothing_found">Nothing found.</string>
     <string name="car_not_on_this_device">This device can\'t play right now. Open CasaAmp to see why.</string>
-    <string name="car_plays_with_others">This device is still playing with other speakers. Open CasaAmp to change that.</string>
+    <string name="car_plays_with_others">Playing with other speakers. Open CasaAmp to change that.</string>
+    <string name="playback_sign_in">Sign in to play music.</string>
+    <string name="playback_not_here">Can\'t play on this device. Check \"Use this device as a speaker\" in Settings.</string>
+    <string name="playback_with_others">Still playing with other speakers.</string>
     <string name="car_empty">Nothing here.</string>
     <string name="car_lyrics">Lyrics</string>
     <string name="car_lyrics_on_player">Lyrics on the player</string>

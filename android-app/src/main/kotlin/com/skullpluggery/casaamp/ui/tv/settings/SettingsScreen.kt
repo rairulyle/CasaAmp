@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.ui.tv.settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -24,14 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -40,7 +40,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -48,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -77,6 +78,9 @@ import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
+import com.skullpluggery.casaamp.ui.common.ChangingText
+import com.skullpluggery.casaamp.ui.common.ComingRow
+import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -86,6 +90,7 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel.AddressCheck
 import com.skullpluggery.casaamp.ui.common.VoiceButton
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.reaching
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
 import com.skullpluggery.casaamp.ui.common.rememberStrings
@@ -255,7 +260,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 }
                 .leftOnlyUpOrAcross(focusBar),
         ) {
-            rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, place, focus = rowsFocus) }
+            rowStates.SaveableStateProvider(category.name) { CategoryRows(category, values, actions, place, Modifier.focusRequester(rowsFocus)) }
         }
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
@@ -333,11 +338,12 @@ private fun Categories(
 
 @Composable
 private fun CategoryRow(category: SettingsCategory, summary: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val lit by animateFloatAsState(if (selected) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "category")
     CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
-        colors = CasaFocus.colors(container = if (selected) CasaTheme.colors.fill else Color.Transparent),
+        colors = CasaFocus.colors(container = CasaTheme.colors.fill.let { it.copy(alpha = it.alpha * lit) }),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {
@@ -349,68 +355,78 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
             SettingIcon(if (category == SettingsCategory.ThisDevice && !LocalWindowLayout.current.television) AppIcons.Devices else category.icon)
             Column {
                 Text(text = stringResource(category.label), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = summary,
-                    style = CasaType.caption,
-                    color = CasaTheme.colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                ChangingText(text = summary, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1)
             }
         }
     }
 }
 
-/* Where the focus goes from a row that leaves because of what was done on it. */
-private val Setting.focusedOnceGone: Setting?
-    get() = when (this) {
-        Setting.RemoveAccount -> Setting.SignOut
-        Setting.ClientCertificate -> Setting.ServerAddress
-        else -> null
-    }
-
 @Composable
-private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, place: SettingsPlace, focus: FocusRequester) {
-    val lastRowFocus = remember { FocusRequester() }
-    LaunchedEffect(Setting.RemoveAccount.isShown(values), Setting.ClientCertificate.isShown(values)) {
-        val next = place.lastRow(category).takeUnless { it.isShown(values) }?.focusedOnceGone ?: return@LaunchedEffect
-        place.focused(next)
-        withFrameNanos {}
-        lastRowFocus.tryRequestFocus()
+private fun CategoryRows(category: SettingsCategory, values: SettingsValues, actions: SettingsActions, place: SettingsPlace, modifier: Modifier) {
+    val rowFocus = remember { category.settings.associateWith { FocusRequester() } }
+    val lastRow = place.lastRow(category)
+    val lastRowShown = lastRow.isShown(values)
+    val wasShown = remember { booleanArrayOf(lastRowShown) }
+    /* At once, as a key in the next frame would find nothing under focus and start from the top bar. */
+    SideEffect {
+        if (wasShown[0] && !lastRowShown) lastRow.givesFocusTo(values)?.let { rowFocus.getValue(it).tryRequestFocus() }
+        wasShown[0] = lastRowShown
     }
     val listState = rememberLazyListState()
     val longestFade = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
     AlignedScrolling(listState) { room ->
         LazyColumn(
             state = listState,
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
-                .focusRequester(focus)
-                .focusRestorer(lastRowFocus)
+                .focusRestorer(rowFocus.getValue(lastRow))
                 .focusGroup()
                 .scrollEdges(CasaSpace.medium, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
             contentPadding = PaddingValues(start = focusRoom, top = room.top, end = focusRoom, bottom = room.end(ExpandableRowHeight)),
-            verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),
         ) {
-            items(category.groups.filter { group -> group.settings.any { it.isShown(values) } }) { group ->
-                val apart = group.heading == null && group != category.groups.first()
-                Column(modifier = Modifier.padding(top = if (apart) CasaSpace.medium else 0.dp)) {
-                    group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
-                    SettingRowGroup {
-                        group.settings.filter { it.isShown(values) }.forEachIndexed { index, setting ->
-                            if (index > 0) SettingDivider()
-                            SettingItem(
-                                setting = setting,
-                                values = values,
-                                actions = actions,
-                                modifier = Modifier
-                                    .onFocusChanged { if (it.hasFocus) place.focused(setting) }
-                                    .then(if (setting == place.lastRow(category)) Modifier.focusRequester(lastRowFocus) else Modifier),
-                            )
+            items(category.groups) { group ->
+                val gap = when {
+                    group == category.groups.first() -> 0.dp
+                    group.heading == null -> CasaSpace.medium * 2
+                    else -> CasaSpace.medium
+                }
+                val shown = group.settings.any { it.isShown(values) }
+                val shownValues = lastOf(values.takeIf { shown }) ?: values
+                ComingRow(visible = shown, gap = gap) {
+                    Column {
+                        group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
+                        SettingRowGroup {
+                            group.settings.forEachIndexed { index, setting ->
+                                ComingSetting(setting, above = group.settings.take(index), shownValues) { rowValues ->
+                                    SettingItem(
+                                        setting = setting,
+                                        values = rowValues,
+                                        actions = actions,
+                                        modifier = Modifier
+                                            .onFocusChanged { if (it.hasFocus) place.focused(setting) }
+                                            .focusRequester(rowFocus.getValue(setting)),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/* A row that is on its way out says what it said last: what it shows can be gone already. */
+@Composable
+private fun ComingSetting(setting: Setting, above: List<Setting>, values: SettingsValues, row: @Composable (SettingsValues) -> Unit) {
+    val shown = setting.isShown(values)
+    val shownValues = lastOf(values.takeIf { shown }) ?: values
+    var focused by remember { mutableStateOf(false) }
+    /* A focused row and its ring stand over the line of the one under it. */
+    ComingRow(visible = shown, modifier = Modifier.zIndex(if (focused) 1f else 0f).onFocusChanged { focused = it.hasFocus }) {
+        Column {
+            ComingRow(visible = above.any { it.isShown(values) }) { SettingDivider() }
+            row(shownValues)
         }
     }
 }
@@ -500,14 +516,16 @@ internal fun speakerNameNote(values: SettingsValues): Pair<Int, Boolean>? = when
 private fun SpeakerNameField(edit: SettingEdit) {
     val voice = rememberVoiceInput(prompt = stringResource(R.string.settings_speaker_name_voice_prompt), field = edit.text) { edit.text.setTextAndPlaceCursorAtEnd(it) }
     Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-        CasaTextField(
-            state = edit.text,
-            focusRequester = edit.focus,
-            placeholder = if (voice.listening) stringResource(R.string.voice_listening) else null,
-            onImeAction = edit.confirm,
-            modifier = Modifier.weight(1f),
-        )
-        SaveButton(edit)
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            CasaTextField(
+                state = edit.text,
+                focusRequester = edit.focus,
+                placeholder = if (voice.listening) stringResource(R.string.voice_listening) else null,
+                onImeAction = edit.confirm,
+                modifier = Modifier.weight(1f),
+            )
+            SaveButton(edit, gap = CasaSpace.control)
+        }
         VoiceButton(voice, contentDescription = stringResource(R.string.settings_speaker_name_by_voice), fieldFocus = edit.focus)
     }
     edit.note()
@@ -561,7 +579,7 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
                 onPicked = { edit.focus.tryRequestFocus() },
                 noneFound = stringResource(R.string.settings_address_none_found),
                 onImeAction = edit.confirm,
-                besideField = { SaveButton(edit) },
+                besideField = { SaveButton(edit, gap = CasaSpace.medium) },
                 underField = edit.note,
             )
         },
@@ -610,21 +628,19 @@ private fun ClientCertificateRow(values: SettingsValues, actions: SettingsAction
 private fun RemoveAccountRow(accounts: AccountsViewModel.Ui, onRemove: (String) -> Unit, modifier: Modifier) {
     val firstFocus = remember { FocusRequester() }
     SettingChoices(Setting.RemoveAccount.icon, stringResource(Setting.RemoveAccount.label), firstFocus, modifier) { close ->
-        accounts.removable.forEachIndexed { index, account ->
-            key(account.id) {
-                ConfirmedRow(
-                    icon = AppIcons.Person,
-                    label = account.name,
-                    detail = account.host.takeIf { accounts.severalServers },
-                    question = stringResource(R.string.settings_remove_account_confirm, account.name),
-                    help = stringResource(R.string.settings_remove_account_confirm_help),
-                    onConfirmed = {
-                        close()
-                        onRemove(account.id)
-                    },
-                    modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                )
-            }
+        ComingRows(accounts.removable, key = { it.id }, gap = 0.dp) { account ->
+            ConfirmedRow(
+                icon = AppIcons.Person,
+                label = account.name,
+                detail = account.host.takeIf { accounts.severalServers },
+                question = stringResource(R.string.settings_remove_account_confirm, account.name),
+                help = stringResource(R.string.settings_remove_account_confirm_help),
+                onConfirmed = {
+                    close()
+                    onRemove(account.id)
+                },
+                modifier = if (account.id == accounts.removable.firstOrNull()?.id) Modifier.focusRequester(firstFocus) else Modifier,
+            )
         }
     }
 }

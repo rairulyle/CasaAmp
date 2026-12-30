@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -31,11 +33,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -43,14 +47,18 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
+import com.skullpluggery.casaamp.ui.common.ChangingText
+import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
@@ -58,12 +66,14 @@ import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private val stepperBesideFrom = 320.dp
 private val rowIconSize = 24.dp
+private const val HALF_TURN = 180f
 
 /** A line under a row: what it is doing in the secondary colour, or why something failed in the error colour. */
 class RowNote(val text: String, val isError: Boolean = false)
@@ -115,17 +125,11 @@ fun SettingRow(
         ) {
             SettingIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = CasaType.body, maxLines = lines, overflow = TextOverflow.Ellipsis)
-                detail?.let {
-                    Text(
-                        text = it,
-                        style = CasaType.caption,
-                        color = CasaTheme.colors.textSecondary,
-                        maxLines = lines,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                ChangingText(text = label, style = CasaType.body, maxLines = lines)
+                ComingRow(visible = detail != null) {
+                    lastOf(detail)?.let { ChangingText(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = lines) }
                 }
-                note?.let { Note(it) }
+                ComingNote(note)
             }
             end()
         }
@@ -165,23 +169,24 @@ fun SettingStepRow(
 }
 
 @Composable
-fun SettingIcon(icon: AppIcon) {
-    CasaIcon(icon = icon, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = Modifier.size(rowIconSize))
+fun SettingIcon(icon: AppIcon, modifier: Modifier = Modifier) {
+    CasaIcon(icon = icon, contentDescription = null, tint = CasaTheme.colors.textSecondary, modifier = modifier.size(rowIconSize))
 }
 
 @Composable
-fun OpensInPlace(open: Boolean) = SettingIcon(if (open) AppIcons.Collapse else AppIcons.Expand)
+fun OpensInPlace(open: Boolean) {
+    val turned by animateFloatAsState(if (open) HALF_TURN else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "opensInPlace")
+    SettingIcon(AppIcons.Expand, Modifier.graphicsLayer { rotationZ = turned })
+}
 
 @Composable
 fun OpensScreen() = SettingIcon(AppIcons.OpensPage)
 
 @Composable
-private fun Note(note: RowNote) {
-    Text(
-        text = note.text,
-        style = CasaType.caption,
-        color = if (note.isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary,
-    )
+private fun ComingNote(note: RowNote?, modifier: Modifier = Modifier, gap: Dp = 0.dp) = ComingRow(visible = note != null, gap = gap) {
+    lastOf(note)?.let {
+        ChangingText(text = it.text, style = CasaType.caption, color = if (it.isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary, modifier = modifier)
+    }
 }
 
 /* What a row's open editor gives its field. `unsaved` is whether the text differs from the value; `note` goes right
@@ -198,9 +203,9 @@ class SettingEdit(
 internal fun unsavedText(text: String, value: String, sent: String?): String? =
     text.trim().takeIf { it.isNotEmpty() && it != value && it != sent?.trim() }
 
+/* `gap` is the space before it, which comes and goes with it. */
 @Composable
-fun SaveButton(edit: SettingEdit) {
-    if (!edit.unsaved) return
+fun SaveButton(edit: SettingEdit, gap: Dp = 0.dp) = ComingBeside(visible = edit.unsaved, gap = gap) {
     CasaIconButton(
         icon = AppIcons.Check,
         contentDescription = stringResource(R.string.settings_save),
@@ -275,10 +280,7 @@ fun SettingEditRow(
             end = { OpensInPlace(open = editing) },
         )
         ComingRow(visible = editing) {
-            Column(
-                modifier = Modifier.padding(CasaSpace.small),
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            ) {
+            Column(modifier = Modifier.padding(CasaSpace.small)) {
                 val confirm = {
                     val entered = text.text.toString()
                     sent = entered
@@ -287,7 +289,7 @@ fun SettingEditRow(
                 val shown = refused?.takeIf { wasRefused }?.let { RowNote(it, isError = true) } ?: note ?: help?.let { RowNote(it) }
                 field(
                     SettingEdit(text, fieldFocus, confirm, unsaved = text.text.toString() != value) {
-                        shown?.let { Box(modifier = Modifier.padding(horizontal = CasaSpace.medium)) { Note(it) } }
+                        ComingNote(shown, Modifier.padding(horizontal = CasaSpace.medium), gap = CasaSpace.small)
                     },
                 )
             }

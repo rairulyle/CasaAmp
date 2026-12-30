@@ -104,3 +104,12 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.CheckForReleases, Setting.CheckNow -> values.releases != null
     else -> true
 }
+
+/* Where the focus goes from a row that is not shown any more: after what was done on it, or just before a key reached it. */
+internal fun Setting.givesFocusTo(values: SettingsValues): Setting? = when (this) {
+    Setting.MatchOutput -> if (values.useAsSpeaker) Setting.StreamFormat else Setting.UseAsSpeaker
+    Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> Setting.UseAsSpeaker
+    Setting.RemoveAccount -> Setting.SignOut
+    Setting.ClientCertificate -> Setting.ServerAddress
+    else -> null
+}

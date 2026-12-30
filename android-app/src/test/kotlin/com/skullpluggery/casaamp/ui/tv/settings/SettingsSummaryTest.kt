@@ -84,6 +84,18 @@ class SettingsSummaryTest {
     }
 
     @Test
+    fun aRowThatGoesGivesFocusToOneThatIsStillShown() {
+        val all = values.copy(clientCertificate = "listener")
+        val without = listOf(all.copy(useAsSpeaker = false), all.copy(streamFormat = StreamFormat.SMALLER), all.copy(clientCertificate = null))
+        without.forEach { now ->
+            val gone = Setting.entries.filter { it.isShown(all) && !it.isShown(now) }
+            assertEquals(emptyList(), gone.filterNot { it.givesFocusTo(now)?.isShown(now) == true })
+        }
+        assertEquals(Setting.StreamFormat, Setting.MatchOutput.givesFocusTo(all))
+        assertEquals(Setting.SignOut, Setting.RemoveAccount.givesFocusTo(all))
+    }
+
+    @Test
     fun theCertificateRowShowsOnlyWhereThereIsOneOrTheServerWantsOne() {
         assertEquals(false, Setting.ClientCertificate.isShown(values))
         assertEquals(true, Setting.ClientCertificate.isShown(values.copy(clientCertificate = "listener")))

@@ -2,6 +2,8 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -48,12 +50,15 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -189,7 +194,7 @@ internal fun SettingChoices(
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open) },
         )
-        if (open) {
+        ComingRow(visible = open) {
             Column(modifier = Modifier.then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 choices(close)
             }
@@ -200,6 +205,7 @@ internal fun SettingChoices(
 @Composable
 private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
+    val lit by animateFloatAsState(if (current) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "look")
     CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
@@ -229,7 +235,7 @@ private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, 
                 icon = AppIcons.Check,
                 contentDescription = if (current) stringResource(R.string.settings_look_current) else null,
                 tint = if (focused) CasaTheme.colors.text else CasaTheme.colors.accent,
-                modifier = Modifier.size(iconSize).alpha(if (current) 1f else 0f),
+                modifier = Modifier.size(iconSize).alpha(lit),
             )
         }
     }

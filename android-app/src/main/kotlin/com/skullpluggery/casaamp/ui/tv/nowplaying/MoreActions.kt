@@ -12,7 +12,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
@@ -87,9 +86,6 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 private const val DIM = 0.98f
 private const val RISE_MILLIS = 260
-private const val LEAVE_MILLIS = 160
-private const val STEP_MILLIS = 30
-private const val START_SCALE = 0.8f
 private val riseBy = 24.dp
 private val circleSize = 40.dp
 private val circleIconSize = 22.dp
@@ -168,20 +164,16 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
 
 @Composable
 private fun Modifier.risen(transition: Transition<EnterExitState>, order: Int, motion: Boolean): Modifier {
-    val shown by transition.animateFloat(
-        transitionSpec = {
-            when {
-                !motion -> snap()
-                targetState == EnterExitState.Visible -> tween(RISE_MILLIS, order * STEP_MILLIS, FastOutSlowInEasing)
-                else -> tween(LEAVE_MILLIS)
-            }
-        },
+    val come = moreRowCome(order)
+    val stays by transition.animateFloat(
+        transitionSpec = { if (!motion || targetState == EnterExitState.Visible) snap() else moreLeaves },
         label = "moreRow",
-    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    ) { if (it == EnterExitState.PostExit) 0f else 1f }
     return graphicsLayer {
-        alpha = shown
+        val shown = come.value * stays
+        alpha = shown.coerceIn(0f, 1f)
         translationY = (1f - shown) * riseBy.toPx()
-        scaleX = START_SCALE + (1f - START_SCALE) * shown
+        scaleX = MORE_START_SCALE + (1f - MORE_START_SCALE) * shown
         scaleY = scaleX
     }
 }

@@ -52,7 +52,10 @@ import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ChangingText
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -106,20 +109,24 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAd
             modifier = Modifier.fillMaxWidth().heightIn(min = messageHeight).semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.TopCenter,
         ) {
-            ui.failure?.let { failure ->
-                Text(text = failureText(failure, ui.accounts, onChooseCertificate != null), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
+            val failure = lastOf(ui.failure)
+            ComingRow(visible = ui.failure != null) {
+                failure?.let {
+                    Text(text = failureText(it, ui.accounts, onChooseCertificate != null), style = CasaType.caption, color = CasaTheme.colors.error, textAlign = TextAlign.Center)
+                }
             }
         }
-        if (ui.failure?.error == SignInError.LOCAL_NETWORK && !ui.busy) {
+        ComingRow(visible = ui.failure?.error == SignInError.LOCAL_NETWORK && !ui.busy) {
             FormButton(text = stringResource(R.string.local_network_allow), onClick = LocalNetworkFixer.current)
         }
-        ui.certificateWantedBy?.takeIf { onChooseCertificate != null }?.let { account ->
+        val wantedBy = lastOf(ui.certificateWantedBy)
+        ComingRow(visible = ui.certificateWantedBy != null && onChooseCertificate != null) {
             FormButton(
                 text = stringResource(R.string.client_certificate_choose),
                 onClick = {
                     // The pill goes away once a certificate is chosen.
                     startFocus.tryRequestFocus()
-                    onChooseCertificate?.invoke(account)
+                    wantedBy?.let { onChooseCertificate?.invoke(it) }
                 },
             )
         }
@@ -193,7 +200,7 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
         below = {
             if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
             // Always there, so the screen does not move when a status comes or goes.
-            Line(text = status, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
+            ChangingText(text = status, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, modifier = Modifier.padding(horizontal = CasaSpace.small))
         },
     ) {
         Avatar(account = account, initialStyle = CasaType.hero)

@@ -61,9 +61,9 @@ class WindowLayoutTest {
         assertNull(halfBelow.heroBottom)
     }
 
-    @Test fun onATvHomeAndLibraryKeepTheFocusedItemsHero() {
-        assertTrue(showsFocusedHero(Destination.Home, tv) && showsFocusedHero(Destination.Library, tv))
-        listOf(Destination.Search, Destination.NowPlaying, null).forEach { assertFalse(showsFocusedHero(it, tv) || showsHero(it, tv), "$it") }
+    @Test fun onATvOnlyHomeHasTheFocusedItemsHero() {
+        assertTrue(showsFocusedHero(Destination.Home, tv))
+        listOf(Destination.Library, Destination.Search, Destination.NowPlaying, null).forEach { assertFalse(showsFocusedHero(it, tv) || showsHero(it, tv), "$it") }
     }
 
     @Test fun byTouchHomeHasAHeroOfItsOwnInEveryWindow() {
@@ -73,9 +73,7 @@ class WindowLayoutTest {
         }
     }
 
-    @Test fun byTouchLibraryHasAHeroOnlyWhereItLeavesRoom() {
-        assertEquals(listOf(true, false, false, false, false, false), phones.map { showsHero(Destination.Library, it) })
-    }
+    @Test fun libraryHasNoHeroInAnyWindow() = (phones + tv).forEach { assertFalse(showsHero(Destination.Library, it), "$it") }
 
     @Test fun homesOwnHeroLeavesAShelfInView() {
         phones.forEach { assertTrue(it.height - it.homeHeroHeight >= 130.dp, "$it") }

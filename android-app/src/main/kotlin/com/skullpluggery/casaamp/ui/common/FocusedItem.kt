@@ -75,22 +75,21 @@ fun NowPlaying.hero(): Hero? {
     )
 }
 
-private val heroScreens = setOf<NavKey>(Destination.Home, Destination.Library)
-
 /* Where the focused item's artwork and name stand at the top. Home has a hero of its own on a device used by touch. */
-fun showsFocusedHero(top: NavKey?, layout: WindowLayout): Boolean =
-    if (layout.television) top in heroScreens else top == Destination.Library && layout.heroBottom != null
+fun showsFocusedHero(top: NavKey?, layout: WindowLayout): Boolean = top == Destination.Home && layout.television
 
 /* Where a hero's large image is drawn, whichever hero it is. */
 fun showsHero(top: NavKey?, layout: WindowLayout): Boolean = showsFocusedHero(top, layout) || top == Destination.Home
 
-private fun followsTheItemInView(top: NavKey?) = top in heroScreens || top == Destination.Search || top is Destination.Item
+private val followsFocus = setOf<NavKey>(Destination.Home, Destination.Library, Destination.Search)
+
+private fun followsTheItemInView(top: NavKey?) = top in followsFocus || top is Destination.Item
 
 /* The artwork the screen's colours come from. */
 fun artworkInView(top: NavKey?, colours: String?, playing: String?): String? =
     if (followsTheItemInView(top)) colours ?: playing else playing
 
-/* Decides the hero of Home and Library, and the colours of Search, from the card or row under focus, and the colours
+/* Decides the hero of Home, and the colours of Library and Search, from the card or row under focus, and the colours
    of an item's page from the item. Nothing happens until focus has rested on a card for HERO_SETTLE, so moving along
    a shelf loads nothing. `target` is the hero to load; `shown` follows it once both its image and its palette are
    ready (or COLOURS_WAIT after the image), so its name, its colours and its picture change together, and the previous
@@ -117,7 +116,6 @@ class FocusedItem(
 
     private var focusedItem: MediaItem? = null
     private var focusOwner: Any? = null
-    private var focusShowsQuality = false
     private var page: Page? = null
     private var playingHero: Hero? = null
     private var settling: Job? = null
@@ -131,10 +129,9 @@ class FocusedItem(
        kept, so the playlist is asked again, after a reconnect for instance. */
     private val playlistArt = mutableMapOf<String, MediaImage?>()
 
-    override fun focused(item: MediaItem, owner: Any, showsQuality: Boolean) {
+    override fun focused(item: MediaItem, owner: Any) {
         focusedItem = item
         focusOwner = owner
-        focusShowsQuality = showsQuality
         if (page == null) settle()
     }
 
@@ -258,12 +255,12 @@ class FocusedItem(
             delay(after)
             val open = page?.item
             val item = open ?: focusedItem
-            val hero = item?.let { heroOf(it, withQuality = it.hasFormat && (open != null || !focusShowsQuality)) }
+            val hero = item?.let { heroOf(it, withQuality = it.hasFormat) }
             followsPlaying = item == null
             show(hero ?: playingHero)
         }
         settling = settled
-        val item = focusedItem?.takeIf { it.hasFormat && page == null && _heroOnTop.value && !focusShowsQuality } ?: return
+        val item = focusedItem?.takeIf { it.hasFormat && page == null && _heroOnTop.value } ?: return
         lookingUpQuality = scope.launch {
             betterQuality(item).filterNotNull().collect { found ->
                 settled.join()
@@ -328,17 +325,16 @@ private class Page(val uri: String, val item: MediaItem)
 
 /* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {
-    /* `owner` is the card or row itself: one item can stand in two shelves, and its data can change while it has focus.
-       `showsQuality` is for one that shows the item's quality itself, so the hero does not repeat it. */
-    fun focused(item: MediaItem, owner: Any, showsQuality: Boolean = false)
+    /* `owner` is the card or row itself: one item can stand in two shelves, and its data can change while it has focus. */
+    fun focused(item: MediaItem, owner: Any)
     fun unfocused(owner: Any)
 }
 
 val LocalFocusReporter = staticCompositionLocalOf<FocusReporter?> { null }
 
 @Composable
-fun Modifier.reportsFocus(item: MediaItem, showsQuality: Boolean = false): Modifier {
+fun Modifier.reportsFocus(item: MediaItem): Modifier {
     val reporter = LocalFocusReporter.current ?: return this
     val owner = remember { Any() }
-    return onFocusChanged { if (it.hasFocus) reporter.focused(item, owner, showsQuality) else reporter.unfocused(owner) }
+    return onFocusChanged { if (it.hasFocus) reporter.focused(item, owner) else reporter.unfocused(owner) }
 }

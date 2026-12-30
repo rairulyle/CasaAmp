@@ -69,6 +69,7 @@ class LyricsUse {
     val lines = FocusRequester()
     val timing = FocusRequester()
     var focused by mutableStateOf(false)
+    var linesFocused by mutableStateOf(false)
     var timingFocused by mutableStateOf(false)
     var touches by mutableIntStateOf(0)
     val touch: () -> Unit = { touches++ }
@@ -126,7 +127,10 @@ internal fun Modifier.linesByKeys(state: LinesState, count: Int, use: LyricsUse,
     val throttle = rememberKeyThrottle(LINE_REPEAT_MILLIS)
     val takesFocus = !byTouch()
     return this
-        .onFocusChanged { if (!it.isFocused) state.leave() }
+        .onFocusChanged {
+            use.linesFocused = it.isFocused
+            if (!it.isFocused) state.leave()
+        }
         .focusRequester(use.lines)
         .focusProperties { canFocus = takesFocus }
         .onKeyEvent { event ->

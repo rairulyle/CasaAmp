@@ -53,7 +53,6 @@ class BarFontTest {
         }
     }
 
-    /* The bar, its parts and the space between them have the sizes of Mochy Music's. */
     @Test fun theOneBarIsOneRowOfEvenPlaces() {
         assertEquals(268.dp, DestinationsWidth)
         assertEquals(BarHeight, DestinationWidth + DestinationGap)

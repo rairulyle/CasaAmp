@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -81,6 +82,7 @@ class ItemQualities(
 ) {
     private val streams = MutableStateFlow(Recent<Pair<String, String>, Streamed>())
     private val kept = MutableStateFlow(Recent<AccountItem, QualityLine?>())
+    private val credits = MutableStateFlow(Recent<Pair<String, String>, List<MediaItem>>())
     private val running = MutableStateFlow<Set<AccountItem>>(emptySet())
     private val permits = Semaphore(LOOKUPS_AT_ONCE)
 
@@ -100,6 +102,21 @@ class ItemQualities(
 
     /* The same as it becomes known. It asks the server nothing itself: `follow` does, for the rows in view. */
     fun badges(item: MediaItem, plays: Boolean = false): Flow<QualityTier?> = changes { badge(item, plays) }
+
+    /* `item` with its artists, where a list names it without them, as the server's played ones do: what was looked up for its
+       quality says them too. */
+    fun credited(item: MediaItem): MediaItem {
+        val artists = item.artists.ifEmpty { account()?.let { credits.value[it to item.uri] }.orEmpty() }
+        return if (artists == item.artists) item else item.copy(artists = artists)
+    }
+
+    /* The same as it becomes known. It asks the server nothing itself. */
+    fun credits(item: MediaItem): Flow<MediaItem> = credits.map { credited(item) }.distinctUntilChanged()
+
+    private fun learnCredits(uri: String, item: MediaItem) {
+        val account = account() ?: return
+        if (item.artists.isNotEmpty()) credits.update { it.with(account to uri, item.artists) }
+    }
 
     /* What is known of it, and what is still found out. The caller cancels this when focus moves on, so passing over an
        item asks the server nothing. */
@@ -155,7 +172,10 @@ class ItemQualities(
             val asked = untold.associateBy { it.uri }
             (lookups.keys - asked.keys).forEach { lookups.remove(it)?.cancel() }
             delay(VIEW_REST)
-            told.forEach { learn(it, listedQualityOf(it, providers.value)) }
+            told.forEach {
+                learn(it, listedQualityOf(it, providers.value))
+                learnCredits(it.uri, it)
+            }
             asked.filterKeys { lookups[it]?.isActive != true }.forEach { (uri, item) ->
                 val key = keyOf(item)?.takeIf { it !in kept.value } ?: return@forEach
                 lookups[uri] = launch { permits.withPermit { lookUp(key, item) } }
@@ -187,6 +207,7 @@ class ItemQualities(
 
     private suspend fun ask(item: MediaItem, key: AccountItem): QualityLine? {
         val full = if (item.isShortForm) unlessRefused { library.item(item.mediaType, item.itemId, item.provider) } ?: return kept.value[key] else item
+        learnCredits(item.uri, full)
         return keepUnlessKnown(key, qualityOf(full, key.providers))
     }
 

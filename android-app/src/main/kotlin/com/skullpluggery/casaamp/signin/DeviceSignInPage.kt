@@ -26,6 +26,7 @@ data class DeviceSignInTexts(
     val with: (method: String) -> String,
     val back: String,
     val backToApp: String,
+    val privateTab: String,
 )
 
 class DeviceSignInPage(val html: String, val contentSecurityPolicy: String)
@@ -97,7 +98,10 @@ private val script = """
     })();
 """.trimIndent()
 
-private val goBack = "location.replace(document.getElementById('a').href);"
+/* The address may hold a token, and stays in the tab for as long as that is open. */
+private val forgetAddress = "history.replaceState(null, '', '/');"
+
+private val goBack = "$forgetAddress\nlocation.replace(document.getElementById('a').href);"
 
 private fun sha256(text: String) = "'sha256-" + Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray())) + "'"
 
@@ -153,7 +157,7 @@ fun afterReturnPage(texts: DeviceSignInTexts, appLink: String? = null): DeviceSi
         appLink?.let { "<a id=\"a\" href=\"${it.escapeHtml()}\">${texts.backToApp.escapeHtml()}</a>" },
         "</main>",
     ),
-    script = goBack.takeIf { appLink != null },
+    script = if (appLink != null) goBack else forgetAddress,
     connectTo = "'none'",
 )
 
@@ -202,6 +206,6 @@ fun deviceSignInPage(
         "<p class=\"server\">${serverName.escapeHtml()}<span>${serverBaseUrl.escapeHtml()}</span></p>",
     ) + form.takeIf { offer.password }.orEmpty() +
         offer.inBrowser.mapIndexed { number, method -> "<a href=\"/$code/with/$number\">${texts.with(method.name).escapeHtml()}</a>" } +
-        listOfNotNull("</main>", "<script type=\"application/json\" id=\"casaamp\">$config</script>".takeIf { offer.password })
+        listOfNotNull("<p>${texts.privateTab.escapeHtml()}</p>".takeIf { offer.inBrowser.isNotEmpty() }, "</main>", "<script type=\"application/json\" id=\"casaamp\">$config</script>".takeIf { offer.password })
     return page(texts, body, script.takeIf { offer.password }, connectTo = "'self' $serverBaseUrl")
 }

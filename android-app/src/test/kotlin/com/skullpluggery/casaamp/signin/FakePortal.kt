@@ -9,7 +9,7 @@ class FakePortal : SignInPortal {
     private var onOutcome: ((SignInPortal.Outcome) -> Unit)? = null
     private var codes = 0
 
-    override suspend fun open(host: String, page: (code: String) -> DeviceSignInPage?, links: BrowserLinks, onOutcome: (SignInPortal.Outcome) -> Unit): SignInPortal.Opened? {
+    override suspend fun open(host: String, page: (code: String) -> DeviceSignInPage, links: BrowserLinks, onOutcome: (SignInPortal.Outcome) -> Unit): SignInPortal.Opened? {
         hosts += host
         if (refuse) return null
         val code = "CODE%04d".format(++codes)

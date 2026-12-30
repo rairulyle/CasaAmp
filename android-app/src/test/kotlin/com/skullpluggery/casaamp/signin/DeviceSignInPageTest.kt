@@ -27,6 +27,7 @@ val testTexts = DeviceSignInTexts(
     with = { "Sign in with $it" },
     back = "You can go back to CasaAmp now.",
     backToApp = "Go back to CasaAmp",
+    privateTab = "Open this page in a private tab.",
 )
 
 class DeviceSignInPageTest {
@@ -65,10 +66,24 @@ class DeviceSignInPageTest {
 
     @Test fun aBrowserThatCameBackIsSentToTheAppOnlyOnItsOwnDevice() {
         val elsewhere = afterReturnPage(testTexts)
-        assertFalse("<a" in elsewhere.html || "<script" in elsewhere.html)
+        assertFalse("<a" in elsewhere.html)
+        assertEquals("history.replaceState(null, '', '/');", scriptOf(elsewhere.html))
+        assertScriptAllowed(elsewhere)
         val here = afterReturnPage(testTexts, "com.example.app://sign-in/word")
         assertTrue("<a id=\"a\" href=\"com.example.app://sign-in/word\">Go back to CasaAmp</a>" in here.html)
         assertTrue("connect-src 'none'" in here.contentSecurityPolicy)
+        assertTrue(scriptOf(here.html).startsWith("history.replaceState(null, '', '/');"))
+        assertScriptAllowed(here)
+    }
+
+    private fun assertScriptAllowed(page: DeviceSignInPage) {
+        val hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(scriptOf(page.html).toByteArray()))
+        assertTrue("script-src 'sha256-$hash';" in page.contentSecurityPolicy)
+    }
+
+    @Test fun suggestsAPrivateTabOnlyWhereABrowserSignsIn() {
+        assertTrue(testTexts.privateTab in pageFor(homeAssistant).html)
+        assertFalse(testTexts.privateTab in pageFor(SignInOffer()).html)
     }
 
     @Test fun escapesTheServerNameAndAddress() {

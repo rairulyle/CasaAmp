@@ -56,9 +56,11 @@ class DeviceSignInServerTest {
         checkNotNull(server.open("127.0.0.1", { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }, links) { outcomes += it })
     }
 
+    private var awaited = false
     private val returns = CopyOnWriteArrayList<String>()
     private val links = object : BrowserLinks {
         override val afterReturn = afterReturnPage(testTexts)
+        override val awaited get() = this@DeviceSignInServerTest.awaited
 
         override suspend fun start(method: Int, returnAddress: String) = "https://ha.example.com/authorize?back=$returnAddress".takeIf { method == 0 }
 
@@ -88,23 +90,25 @@ class DeviceSignInServerTest {
         assertEquals(listOf<SignInPortal.Outcome>(SignInPortal.Outcome.Expired), outcomes)
     }
 
-    @Test fun withoutAPageItOnlyTakesABrowserBack() {
-        val waits = mutableListOf<Boolean>()
-        val door = LoopbackDoor(server, { afterReturnPage(testTexts, "com.example.app://sign-in/word") }, waits::add)
-        assertEquals(emptyList(), waits)
-        val seen = CopyOnWriteArrayList<Pair<String, String>>()
-        val address = runBlocking { door.open { secret, query -> ({ seen += secret to query; Unit }).takeIf { secret == "secret" } } }!!
-        val port = address.substringAfter("127.0.0.1:").substringBefore('/').toInt()
-        val path = "/" + address.substringAfter("$port/")
-        val code = path.split('/')[1]
-        assertEmpty404(get(port, "/$code"))
-        assertEmpty404(get(port, "/$code/with/0"))
-        assertEmpty404(get(port, "$path/made-up?code=stolen"))
-        assertTrue("com.example.app://sign-in/word" in get(port, "$path/secret?code=tok").body)
-        await { seen.toList() == listOf("secret" to "code=tok") }
-        door.close()
-        assertClosed(port)
-        assertEquals(listOf(true, false), waits)
+    /* As when a phone was sent to Home Assistant from the page of a television. */
+    @Test fun thePortIsKeptAfterThePageWhileABrowserMayStillComeBack() {
+        val ends = listOf<(SignInPortal.Opened) -> Unit>(
+            { server.close() },
+            { opened -> repeat(MAX_WRONG_REQUESTS) { get(opened.port, "/${otherCode(opened.code)}") } },
+        )
+        ends.forEach { end ->
+            returns.clear()
+            awaited = true
+            val opened = open()
+            end(opened)
+            assertPortHeld(opened.port)
+            repeat(MAX_WRONG_REQUESTS * 2) { assertEmpty404(get(opened.port, "/${opened.code}")) }
+            assertPortHeld(opened.port)
+            assertTrue(testTexts.back in get(opened.port, "/${opened.code}/return/secret?code=late").body)
+            await { returns.toList() == listOf("code=late") }
+            skipped += CODE_LIFETIME.inWholeMilliseconds + 1
+            assertClosed(opened.port)
+        }
     }
 
     /* Raw requests, so any method and path shape can be sent as written. */
@@ -213,7 +217,7 @@ class DeviceSignInServerTest {
 
     @Test fun rejectsABodyOverEightKilobytes() {
         val opened = open()
-        val big = """{"token":"${"a".repeat(MAX_TOKEN_BODY_BYTES)}"}"""
+        val big = """{"token":"${"a".repeat(MAX_BODY_BYTES)}"}"""
         assertEmpty404(postToken(opened.port, opened.code, big))
         assertEquals(emptyList(), outcomes)
         assertEquals(204, postToken(opened.port, opened.code, """{"token":"$TOKEN"}""").status)
@@ -519,7 +523,7 @@ class DeviceSignInServerTest {
         val token = """{"token":"$TOKEN"}"""
         listOf(
             "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\n\r\n$token",
-            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${MAX_TOKEN_BODY_BYTES + 1}\r\n\r\n$token",
+            "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ${MAX_BODY_BYTES + 1}\r\n\r\n$token",
             "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: ten\r\n\r\n$token",
             "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: -1\r\n\r\n$token",
             "POST /$code/token HTTP/1.1\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n${token.length.toString(16)}\r\n$token\r\n0\r\n\r\n",

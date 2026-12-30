@@ -5,7 +5,10 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.server.CheckedServer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -30,21 +33,34 @@ class SignInFlowsTest {
     private val place = CheckedServer("https://music.example.com", "Home", "srv")
     private val homeAssistant = BrowserMethod("homeassistant", "Home Assistant")
 
+    /* `onReturn` stays after a close, as the real door's does; `isOpen` tells whether anyone still waits. */
     private class Door : ReturnDoor {
         var onReturn: ((String, String) -> (() -> Unit)?)? = null
+        var onLost: () -> Unit = {}
         var refuses = false
+        var isOpen = false
 
-        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String? {
+        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?, onLost: () -> Unit): OpenDoor? {
             if (refuses) return null
             this.onReturn = onReturn
-            return RETURN
-        }
+            this.onLost = onLost
+            isOpen = true
+            return object : OpenDoor {
+                override val address = RETURN
 
-        override fun close() {
-            onReturn = null
+                override fun close() {
+                    isOpen = false
+                }
+            }
         }
 
         fun comesBack(secret: String, query: String) = onReturn!!(secret, query)?.invoke() != null
+    }
+
+    private val ended = mutableListOf<String>()
+
+    private fun end(handover: Handover) {
+        ended += handover.token
     }
 
     private fun json(text: String) = Reply.Ok(maJson.parseToJsonElement(text))
@@ -86,7 +102,7 @@ class SignInFlowsTest {
     @Test fun aReleasedServerHandsTheBrowserTheToken() = runTest {
         val server = FakeMaServer().apply { startsInBrowser(state = null) }
         val door = Door()
-        val signIn = BrowserSignIn(calls(server), door, backgroundScope)
+        val signIn = BrowserSignIn(calls(server), door, backgroundScope, ::end)
         signIn.start(place, homeAssistant)
         assertIs<BrowserSignIn.State.Starting>(signIn.state.value)
         settle()
@@ -100,7 +116,7 @@ class SignInFlowsTest {
         assertEquals(place to "tok-1", handover.server to handover.token)
         settle()
         assertEquals(BrowserSignIn.State.Off, signIn.state.value)
-        assertNull(door.onReturn)
+        assertFalse(door.isOpen)
     }
 
     @Test fun aNewerServerHandsTheBrowserACodeThatOnlyThisAppCanUse() = runTest {
@@ -109,7 +125,7 @@ class SignInFlowsTest {
             on("auth/exchange") { json("""{"success":true,"access_token":"tok-2"}""") }
         }
         val door = Door()
-        val signIn = BrowserSignIn(calls(server), door, backgroundScope)
+        val signIn = BrowserSignIn(calls(server), door, backgroundScope, ::end)
         signIn.start(place, homeAssistant)
         settle()
         assertFalse(assertIs<BrowserSignIn.State.Waiting>(signIn.state.value).bringsToken)
@@ -126,7 +142,7 @@ class SignInFlowsTest {
     @Test fun aForgedReturnIsRefusedAndTheSignInGoesOnWaiting() = runTest {
         val server = FakeMaServer(HELLO_DEV).apply { startsInBrowser() }
         val door = Door()
-        val signIn = BrowserSignIn(calls(server), door, backgroundScope)
+        val signIn = BrowserSignIn(calls(server), door, backgroundScope, ::end)
         signIn.start(place, homeAssistant)
         settle()
         assertFalse(door.comesBack("made-up", "code=stolen&state=n.state"))
@@ -139,7 +155,7 @@ class SignInFlowsTest {
     @Test fun aReturnCountsOnce() = runTest {
         val server = FakeMaServer().apply { startsInBrowser(state = null) }
         val door = Door()
-        BrowserSignIn(calls(server), door, backgroundScope).start(place, homeAssistant)
+        BrowserSignIn(calls(server), door, backgroundScope, ::end).start(place, homeAssistant)
         settle()
         assertTrue(door.comesBack(server.secret(), "code=tok-1"))
         assertFalse(door.comesBack(server.secret(), "code=tok-2"))
@@ -147,12 +163,12 @@ class SignInFlowsTest {
 
     @Test fun aSignInInTheBrowserEndsForEveryReason() = runTest {
         suspend fun ends(server: FakeMaServer, door: Door = Door(), then: suspend (Door) -> Unit): BrowserSignIn.State {
-            val signIn = BrowserSignIn(calls(server), door, backgroundScope)
+            val signIn = BrowserSignIn(calls(server), door, backgroundScope, ::end)
             signIn.start(place, homeAssistant)
             settle()
             then(door)
             settle()
-            assertNull(door.onReturn)
+            assertFalse(door.isOpen)
             return signIn.state.value
         }
         val coded = FakeMaServer(HELLO_DEV).apply { startsInBrowser() }
@@ -172,13 +188,119 @@ class SignInFlowsTest {
     @Test fun aCanceledSignInInTheBrowserTakesNoReturn() = runTest {
         val server = FakeMaServer().apply { startsInBrowser(state = null) }
         val door = Door()
-        val signIn = BrowserSignIn(calls(server), door, backgroundScope)
+        val signIn = BrowserSignIn(calls(server), door, backgroundScope, ::end)
         signIn.start(place, homeAssistant)
         settle()
         signIn.cancel()
         settle()
         assertEquals(BrowserSignIn.State.Off, signIn.state.value)
-        assertNull(door.onReturn)
+        assertFalse(door.isOpen)
+    }
+
+    private fun TestScope.waiting(server: FakeMaServer, door: Door, scope: CoroutineScope = backgroundScope): BrowserSignIn =
+        BrowserSignIn(calls(server), door, scope, ::end).also {
+            it.start(place, homeAssistant)
+            settle()
+            assertIs<BrowserSignIn.State.Waiting>(it.state.value)
+        }
+
+    @Test fun anAddressThatIsLostEndsTheSignIn() = runTest {
+        val door = Door()
+        val signIn = waiting(FakeMaServer().apply { startsInBrowser(state = null) }, door)
+        door.onLost()
+        settle()
+        assertEquals<BrowserSignIn.State>(BrowserSignIn.State.Stopped(SignInStop.FAILED), signIn.state.value)
+    }
+
+    @Test fun aTokenThatComesAfterCancelOrTooLateIsEnded() = runTest {
+        val server = FakeMaServer().apply { startsInBrowser(state = null) }
+        val door = Door()
+        listOf<(BrowserSignIn) -> Unit>({ it.cancel() }, { advanceTimeBy(browserSignInLifetime + 1.seconds) }).forEachIndexed { late, ends ->
+            val signIn = waiting(server, door)
+            ends(signIn)
+            settle()
+            assertFalse(door.isOpen)
+            assertTrue(door.comesBack(server.secret(), "code=late-$late"))
+            assertFalse(door.comesBack(server.secret(), "code=again"))
+        }
+        assertEquals(listOf("late-0", "late-1"), ended)
+    }
+
+    @Test fun aTokenThatComesInTheMomentOfCancelIsEnded() = runTest {
+        val server = FakeMaServer().apply { startsInBrowser(state = null) }
+        val door = Door()
+        val signIn = waiting(server, door)
+        assertTrue(door.comesBack(server.secret(), "code=crossed"))
+        signIn.cancel()
+        settle()
+        assertEquals(listOf("crossed"), ended)
+    }
+
+    @Test fun aCodeExchangedWhileItIsCanceledIsEnded() = runTest {
+        val server = FakeMaServer(HELLO_DEV).apply { startsInBrowser() }
+        val door = Door()
+        val signIn = waiting(server, door)
+        server.on("auth/exchange") {
+            signIn.cancel()
+            json("""{"success":true,"access_token":"exchanged"}""")
+        }
+        assertTrue(door.comesBack(server.secret(), "code=c&state=n.state"))
+        settle()
+        assertEquals(listOf("exchanged"), ended)
+        assertEquals(BrowserSignIn.State.Off, signIn.state.value)
+    }
+
+    @Test fun aTokenNobodyTakesIsEndedWithItsScreen() = runTest {
+        val server = FakeMaServer().apply { startsInBrowser(state = null) }
+        val door = Door()
+        val screen = CoroutineScope(backgroundScope.coroutineContext + Job())
+        waiting(server, door, screen)
+        assertTrue(door.comesBack(server.secret(), "code=untaken"))
+        settle()
+        assertTrue(ended.isEmpty())
+        screen.cancel()
+        settle()
+        assertEquals(listOf("untaken"), ended)
+    }
+
+    @Test fun aTokenGivenBeforeCancelIsNotWantedAfterIt() = runTest {
+        val server = FakeMaServer().apply { startsInBrowser(state = null) }
+        val door = Door()
+        val signIn = waiting(server, door)
+        assertTrue(door.comesBack(server.secret(), "code=tok"))
+        settle()
+        signIn.cancel()
+        assertFalse(signIn.tokens.first().isWanted)
+    }
+
+    @Test fun anApprovalThatArrivesWhileItIsCanceledIsEnded() = runTest {
+        val server = approving()
+        lateinit var signIn: ApprovalSignIn
+        server.on("auth/device/poll") {
+            signIn.cancel()
+            json("""{"success":true,"status":"approved","access_token":"approved"}""")
+        }
+        signIn = approval(server)
+        advanceTimeBy(3.seconds)
+        runCurrent()
+        assertEquals(listOf("approved"), ended)
+        assertEquals(ApprovalSignIn.State.Off, signIn.state.value)
+        advanceTimeBy(1.minutes)
+        assertEquals(1, server.asked("auth/device/poll").size)
+    }
+
+    @Test fun anotherServerAtTheAddressIsNotAskedForTheApproval() = runTest {
+        val server = approving(lifetime = 20)
+        val signIn = approval(server)
+        server.helloJson = HELLO_DEV.replace("\"srv\"", "\"other\"")
+        server.drop()
+        advanceTimeBy(15.seconds)
+        runCurrent()
+        assertTrue(server.openCount >= 2)
+        assertTrue(server.asked("auth/device/poll").isEmpty())
+        advanceTimeBy(10.seconds)
+        runCurrent()
+        assertEquals<ApprovalSignIn.State>(ApprovalSignIn.State.Stopped(SignInStop.EXPIRED), signIn.state.value)
     }
 
     private var status = "pending"
@@ -193,7 +315,7 @@ class SignInFlowsTest {
     }
 
     private fun TestScope.approval(server: FakeMaServer) =
-        ApprovalSignIn(calls(server), backgroundScope, testScheduler.timeSource).also {
+        ApprovalSignIn(calls(server), backgroundScope, ::end, testScheduler.timeSource).also {
             it.start(place)
             assertEquals(ApprovalSignIn.State.Starting, it.state.value)
             settle()
@@ -262,7 +384,7 @@ class SignInFlowsTest {
     @Test fun aSignInThatCannotStartFails() = runTest {
         val server = approving().apply { on("auth/device/start") { Reply.Fail(19, "Too many sign-ins of devices are pending") } }
         assertEquals<ApprovalSignIn.State>(ApprovalSignIn.State.Stopped(SignInStop.FAILED), approval(server).state.value)
-        assertEquals<ApprovalSignIn.State>(ApprovalSignIn.State.Stopped(SignInStop.FAILED), ApprovalSignIn(calls(FakeMaServer().apply { refuse = true }), backgroundScope).also {
+        assertEquals<ApprovalSignIn.State>(ApprovalSignIn.State.Stopped(SignInStop.FAILED), ApprovalSignIn(calls(FakeMaServer().apply { refuse = true }), backgroundScope, ::end).also {
             it.start(place)
             advanceTimeBy(1.minutes)
             runCurrent()

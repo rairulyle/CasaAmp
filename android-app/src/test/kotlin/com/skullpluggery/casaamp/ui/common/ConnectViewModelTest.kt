@@ -14,7 +14,9 @@ import com.skullpluggery.casaamp.core.session.ApprovalSignIn
 import com.skullpluggery.casaamp.core.session.BrowserSignIn
 import com.skullpluggery.casaamp.core.network.LocalNetworkAccess
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
+import com.skullpluggery.casaamp.core.session.Handover
 import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.OpenDoor
 import com.skullpluggery.casaamp.core.session.ReturnDoor
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
@@ -129,16 +131,21 @@ class ConnectViewModelTest {
     private data class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
 
     private var hasBrowser = true
+    private var browserCanKeepNothing = true
     private val door = object : ReturnDoor {
         var onReturn: ((String, String) -> (() -> Unit)?)? = null
+        var isOpen = false
 
-        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?): String {
+        override suspend fun open(onReturn: (secret: String, query: String) -> (() -> Unit)?, onLost: () -> Unit): OpenDoor {
             this.onReturn = onReturn
-            return "http://127.0.0.1:40009/CODE0009/return"
-        }
+            isOpen = true
+            return object : OpenDoor {
+                override val address = "http://127.0.0.1:40009/return"
 
-        override fun close() {
-            onReturn = null
+                override fun close() {
+                    isOpen = false
+                }
+            }
         }
     }
 
@@ -189,6 +196,7 @@ class ConnectViewModelTest {
         val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
         session.start()
         val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test")
+        val end = { unused: Handover -> session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token) }
         val viewModel = ConnectViewModel(
             session = session,
             serverSource = { emptyFlow() },
@@ -198,10 +206,11 @@ class ConnectViewModelTest {
                 if (server.wantsCertificate) throw ClientCertificateRequiredException()
                 ServerInfo("srv", "2.10.16", 65, "Home")
             },
-            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, calls, scope, dispatcher) },
-            newBrowserSignIn = { scope -> BrowserSignIn(calls, door, scope) },
+            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, calls, end, scope, dispatcher) },
+            newBrowserSignIn = { scope -> BrowserSignIn(calls, door, scope, end) },
             calls = calls,
             hasBrowser = hasBrowser,
+            browserCanKeepNothing = { browserCanKeepNothing },
             deviceName = "CasaAmp on Test",
             savedState = savedState,
             localNetwork = localNetwork,
@@ -282,7 +291,35 @@ class ConnectViewModelTest {
         settle()
         assertIs<SessionState.Ready>(session.state.value)
         assertEquals(listOf("listener"), session.accounts.value.map { it.username })
-        assertEquals(null, door.onReturn)
+        assertEquals(false, door.isOpen)
+    }
+
+    @Test fun aTokenThatComesAfterCancelOrTogetherWithItSignsNobodyInAndIsEnded() = runTest(dispatcher) {
+        listOf(true, false).forEach { cancelFirst ->
+            val (viewModel, session, server) = offering(133, homeAssistant)
+            viewModel.signInWith(viewModel.ways.value.offer.inBrowser.single())
+            settle()
+            val comesBack = { door.onReturn!!(server.returnUrl.substringAfterLast('/'), "code=$GOOD_TOKEN")!!() }
+            if (cancelFirst) viewModel.cancelOtherWay().also { settle(); comesBack() } else comesBack().also { viewModel.cancelOtherWay() }
+            settle()
+            assertIs<SessionState.SignedOut>(session.state.value)
+            assertEquals(listOf("auth", "auth/logout"), server.commands.takeLast(2))
+        }
+    }
+
+    @Test fun aBrowserThatKeepsTheSignInIsSpokenOf() = runTest(dispatcher) {
+        listOf(true, false).forEach { canKeepNothing ->
+            browserCanKeepNothing = canKeepNothing
+            val viewModel = offering(133, homeAssistant).viewModel
+            assertEquals(false, viewModel.ways.value.browserKeepsSignIn)
+            viewModel.signInWith(viewModel.ways.value.offer.inBrowser.single())
+            settle()
+            assertEquals(!canKeepNothing, viewModel.ways.value.browserKeepsSignIn)
+        }
+        val coded = offering(147, homeAssistant).viewModel
+        coded.signInWith(coded.ways.value.offer.inBrowser.single())
+        settle()
+        assertEquals(false, coded.ways.value.browserKeepsSignIn)
     }
 
     @Test fun aSignInInTheBrowserThatIsCanceledTakesNoReturn() = runTest(dispatcher) {
@@ -291,7 +328,7 @@ class ConnectViewModelTest {
         settle()
         viewModel.cancelOtherWay()
         settle()
-        assertEquals(null, door.onReturn)
+        assertEquals(false, door.isOpen)
         assertEquals(BrowserSignIn.State.Off, viewModel.ways.value.browser)
     }
 

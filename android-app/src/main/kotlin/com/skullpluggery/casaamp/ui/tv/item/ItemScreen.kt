@@ -714,10 +714,11 @@ private fun LikeButton(item: MediaItem, onClick: () -> Unit, modifier: Modifier 
 
 @Composable
 private fun ArtAndDetails(modifier: Modifier, content: @Composable (detailsModifier: Modifier) -> Unit) {
-    if (LocalWindowLayout.current.compact) {
+    val layout = LocalWindowLayout.current
+    if (layout.compact) {
         Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CasaSpace.large)) { content(Modifier.fillMaxWidth()) }
     } else {
-        Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(CasaSpace.large), verticalAlignment = Alignment.Bottom) { content(Modifier.weight(1f)) }
+        Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(layout.itemArtGap), verticalAlignment = Alignment.Bottom) { content(Modifier.weight(1f)) }
     }
 }
 

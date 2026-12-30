@@ -30,7 +30,7 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
-| half open, as a book | the compact player, the panels and Settings' two panes each keep to one side, and so do the destinations in a low book, else two of them stand on each side; signing in has the form in one half and the other ways in the other; Library has as many columns on each side |
+| half open, as a book | the compact player, the panels and Settings' two panes each keep to one side, and so do the destinations in a low book, else two of them stand on each side; signing in has the form in one half and the other ways in the other; Library has as many columns on each side, and an item's words begin in the second half |
 | Library | as many columns as fit cards of a TV's size, at least two |
 | an item's page | the artwork gives way to the buttons: smaller in a compact window under 720 dp high, so Play is in view, and beside the text as large as leaves Play, Shuffle, the heart and the menu one row |
 

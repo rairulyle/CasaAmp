@@ -13,12 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,45 +51,17 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     secondLine: String = track.artistNames,
 ) {
-    val rowFocus = remember { FocusRequester() }
-    val firstActionFocus = remember { FocusRequester() }
-    var actionsOpen by remember { mutableStateOf(false) }
     val playBlock = remember { PlayBlock() }
-    val act: ((MediaItem) -> Unit) -> () -> Unit = { action ->
-        {
-            action(track)
-            playBlock.start()
-            rowFocus.requestFocus()
-        }
-    }
-    /* The row takes focus first: it closes the actions, and is what Back comes back to. */
-    val open: (MediaItem) -> Unit = { item ->
-        playBlock.start()
-        rowFocus.requestFocus()
-        actions.openPage(item)
-    }
-    ExpandableRow(
-        expanded = actionsOpen,
-        onExpandedChange = { actionsOpen = it },
-        canExpand = true,
+    MenuListRow(
+        hasActions = true,
         onClick = { playBlock.unlessBlocked(onClick) },
-        rowFocus = rowFocus,
-        firstActionFocus = firstActionFocus,
-        modifier = modifier.reportsFocus(track),
         menu = { close ->
             ItemMenu(track, actions) {
                 playBlock.start()
                 close()
             }
         },
-        actions = {
-            RefreshLike(track, actions.refreshLike)
-            RowActions(
-                actions = actionsFor(track, LocalLikes.current, checkedOffer(track, actions), actions, act, open),
-                firstFocus = firstActionFocus,
-                rowFocus = rowFocus,
-            )
-        },
+        modifier = modifier.reportsFocus(track),
     ) { focused ->
         TrackRowContent(track = track, artUrl = artUrl, number = number, secondLine = secondLine, focused = focused)
     }
@@ -124,7 +94,7 @@ private fun TrackRowContent(track: MediaItem, artUrl: String?, number: Int?, sec
         if (track.duration > 0) {
             Text(text = formatTime(track.duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textTertiary)
         }
-        RowChevron(visible = focused)
+        RowMore(focused)
     }
 }
 

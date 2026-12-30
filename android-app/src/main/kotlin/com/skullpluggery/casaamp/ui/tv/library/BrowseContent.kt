@@ -60,19 +60,18 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
-import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaActions
 import com.skullpluggery.casaamp.ui.common.MediaCard
+import com.skullpluggery.casaamp.ui.common.MenuListRow
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.RowAction
-import com.skullpluggery.casaamp.ui.common.RowActions
-import com.skullpluggery.casaamp.ui.common.RowChevron
+import com.skullpluggery.casaamp.ui.common.RowMore
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -135,16 +134,15 @@ internal fun folderActions(
     empty: EmptyItems,
     actions: MediaActions,
     play: (MediaItem) -> Unit,
-    act: ((MediaItem) -> Unit) -> () -> Unit = { action -> { action(folder) } },
 ): List<RowAction> =
     if (!folder.isPlayable || empty.contentsOf(folder) == Contents.NONE) {
         emptyList()
     } else {
         listOf(
-            RowAction(Icons.Rounded.PlayArrow, R.string.action_play, act(play)),
-            playNextAction(act(actions.playNext)),
-            addToQueueAction(act(actions.addToQueue)),
-            shuffleAction(act(actions.shuffle)),
+            RowAction(Icons.Rounded.PlayArrow, R.string.action_play, { play(folder) }),
+            playNextAction { actions.playNext(folder) },
+            addToQueueAction { actions.addToQueue(folder) },
+            shuffleAction { actions.shuffle(folder) },
         )
     }
 
@@ -296,14 +294,14 @@ private fun BrowseList(
                 when {
                     line.cards -> CardLine(line.items, columns, baseUrl, paged, top)
                     item.mediaType == MediaType.FOLDER ->
-                        FolderRow(item, onOpen = { paged.open(item) }, itemActions, actions.playFolder, modifier = paged.item(item).groupLeadsUp(top))
+                        FolderRow(item, onOpen = { paged.open(item) }, itemActions, actions.playFolder, modifier = paged.item(item).leadsUp(top))
                     else -> TrackRow(
                         track = item,
                         artUrl = remember(baseUrl, item) { artworkUrl(baseUrl, item.art, ArtSize.S160) },
                         number = null,
                         onClick = { paged.open(item) },
                         actions = itemActions,
-                        modifier = paged.item(item).groupLeadsUp(top),
+                        modifier = paged.item(item).leadsUp(top),
                         secondLine = item.byline,
                     )
                 }
@@ -334,33 +332,18 @@ private fun CardLine(cards: List<MediaItem>, columns: Int, baseUrl: String, page
 /* A folder with something to play has its actions where a track has them; OK opens it all the same. */
 @Composable
 private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActions, play: (MediaItem) -> Unit, modifier: Modifier) {
-    val rowFocus = remember { FocusRequester() }
-    val firstActionFocus = remember { FocusRequester() }
-    var actionsOpen by remember { mutableStateOf(false) }
     val playBlock = remember { PlayBlock() }
     val inMenu = folderActions(folder, LocalEmptyItems.current, actions, play)
-    val inRow = folderActions(folder, LocalEmptyItems.current, actions, play) { action ->
-        {
-            action(folder)
-            playBlock.start()
-            rowFocus.requestFocus()
-        }
-    }
-    ExpandableRow(
-        expanded = actionsOpen,
-        onExpandedChange = { actionsOpen = it },
-        canExpand = inRow.isNotEmpty(),
+    MenuListRow(
+        hasActions = inMenu.isNotEmpty(),
         onClick = { playBlock.unlessBlocked(onOpen) },
-        rowFocus = rowFocus,
-        firstActionFocus = firstActionFocus,
-        modifier = modifier.reportsFocus(folder),
         menu = { close ->
             ActionMenu(inMenu) {
                 playBlock.start()
                 close()
             }
         },
-        actions = { RowActions(actions = inRow, firstFocus = firstActionFocus, rowFocus = rowFocus) },
+        modifier = modifier.reportsFocus(folder),
     ) { focused ->
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = CasaSpace.small),
@@ -376,7 +359,7 @@ private fun FolderRow(folder: MediaItem, onOpen: () -> Unit, actions: MediaActio
                 }
             }
             RowText(tier = null, focused = focused, title = folder.name, details = "", modifier = Modifier.weight(1f))
-            if (inRow.isNotEmpty()) RowChevron(visible = focused)
+            if (inMenu.isNotEmpty()) RowMore(focused)
         }
     }
 }

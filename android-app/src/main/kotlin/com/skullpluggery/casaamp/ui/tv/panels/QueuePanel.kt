@@ -74,8 +74,8 @@ import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
-import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.MenuListRow
 import com.skullpluggery.casaamp.ui.common.PartyLabel
 import com.skullpluggery.casaamp.ui.common.PlayBlock
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -83,8 +83,7 @@ import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlayingMark
 import com.skullpluggery.casaamp.ui.common.QualitiesInView
 import com.skullpluggery.casaamp.ui.common.RowAction
-import com.skullpluggery.casaamp.ui.common.RowActions
-import com.skullpluggery.casaamp.ui.common.RowChevron
+import com.skullpluggery.casaamp.ui.common.RowMore
 import com.skullpluggery.casaamp.ui.common.RowText
 import com.skullpluggery.casaamp.ui.common.SourcePreviewFrame
 import com.skullpluggery.casaamp.ui.common.TextLinkRoom
@@ -93,7 +92,6 @@ import com.skullpluggery.casaamp.ui.common.pageActions
 import com.skullpluggery.casaamp.ui.common.previewLine
 import com.skullpluggery.casaamp.ui.common.previewSources
 import com.skullpluggery.casaamp.ui.common.rememberConfirming
-import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SettingSwitch
@@ -404,8 +402,6 @@ private fun QueueRow(
     modifier: Modifier = Modifier,
 ) {
     val rowFocus = remember { FocusRequester() }
-    val firstActionFocus = remember { FocusRequester() }
-    var actionsOpen by remember { mutableStateOf(false) }
     val pages = item.mediaItem?.let { pageActions(it, page = null, onOpenPage) }.orEmpty()
 
     LaunchedEffect(focusRequested) {
@@ -422,29 +418,17 @@ private fun QueueRow(
         RowAction(Icons.Rounded.Close, R.string.queue_remove, onRemove),
     ) + pages
 
-    ExpandableRow(
-        expanded = actionsOpen,
-        onExpandedChange = { actionsOpen = it },
-        canExpand = placement == Placement.Upcoming,
+    MenuListRow(
+        hasActions = placement == Placement.Upcoming,
+        onClick = onPlay,
         menu = { close ->
             ActionMenu(rowActions.filter { it.enabled }) {
                 onMenuDone()
                 close()
             }
         },
-        onClick = onPlay,
-        rowFocus = rowFocus,
-        firstActionFocus = firstActionFocus,
-        modifier = modifier,
+        modifier = modifier.focusRequester(rowFocus),
         container = if (placement == Placement.Current) CasaTheme.colors.fill else Color.Transparent,
-        actions = {
-            RowActions(
-                actions = rowActions,
-                firstFocus = firstActionFocus,
-                rowFocus = rowFocus,
-                labelBelow = pages.isNotEmpty(),
-            )
-        },
     ) { focused ->
         QueueRowContent(item = item, artUrl = artUrl, mark = mark, placement = placement, focused = focused, tier = badgeOf(item.mediaItem, plays = placement == Placement.Current))
     }
@@ -472,15 +456,14 @@ private fun QueueRowContent(item: QueueItem, artUrl: String?, mark: PartyMark?, 
             detailsColor = if (placement == Placement.Played) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
             mark = mark?.let { { PartyLabel(it) } },
         )
-        /* The narrow panel has room for one of them: the duration, or under focus the sign that Right opens actions. */
-        when {
-            placement == Placement.Current -> PlayingMark()
-            focused && placement == Placement.Upcoming -> RowChevron(visible = true)
-            else -> item.duration?.takeIf { it > 0 }?.let {
+        if (placement == Placement.Current) {
+            PlayingMark()
+        } else {
+            item.duration?.takeIf { it > 0 }?.let {
                 Text(text = formatTime(it.toDouble()), style = CasaType.caption, color = CasaTheme.colors.textTertiary)
             }
         }
-        if (showsPointerControls() && placement == Placement.Upcoming) RowChevron(visible = true)
+        if (placement == Placement.Upcoming) RowMore(focused)
     }
 }
 

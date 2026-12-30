@@ -41,7 +41,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -542,20 +541,6 @@ private fun Modifier.leadsBack(to: FocusRequester?): Modifier = if (to != null) 
 
 private fun Modifier.leadsOn(to: FocusRequester?): Modifier = if (to != null) focusProperties { end = to } else this
 
-/* `up` is not asked of a group, which a track's row with its actions is. */
-internal fun Modifier.groupLeadsUp(to: FocusRequester?): Modifier =
-    if (to != null) {
-        focusProperties {
-            onExit = {
-                if (requestedFocusDirection == FocusDirection.Up) {
-                    if (to === FocusRequester.Cancel) cancelFocusChange() else to.tryRequestFocus()
-                }
-            }
-        }
-    } else {
-        this
-    }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CardGrid(
@@ -679,7 +664,7 @@ private fun TrackList(
                     number = null,
                     onClick = { paged.open(track) },
                     actions = trackActions,
-                    modifier = paged.item(track).groupLeadsUp(if (index == 0) paged.above(sortFocus) else null),
+                    modifier = paged.item(track).leadsUp(if (index == 0) paged.above(sortFocus) else null),
                 )
             }
             if (paged.showsFooter) {

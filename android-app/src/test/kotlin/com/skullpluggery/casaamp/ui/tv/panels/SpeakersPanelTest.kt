@@ -31,16 +31,12 @@ class SpeakersPanelTest {
         assertNull(settingsShownFor(rows, offered = false, OpenSpeakerSettings("kitchen")))
     }
 
-    @Test fun inANarrowPanelNoClosedRowShowsItsLevel() {
+    @Test fun thePanelsWidthAndNotTheDeviceDecidesWhetherClosedRowsShowTheirLevel() {
         val unfolded = WindowLayout(841.dp, 701.dp, television = false)
         val halfOpen = unfolded.copy(hinge = Hinge(upright = true, start = 410.dp, end = 431.dp))
-        listOf(phone, unfolded, halfOpen, WindowLayout(914.dp, 411.dp, television = false)).forEach { assertFalse(rowsShowLevel(it, buttons = true), "$it") }
-    }
-
-    @Test fun inAWidePanelEveryClosedRowDoes() = assertTrue(rowsShowLevel(tablet, buttons = true))
-
-    @Test fun withoutButtonsInTheRowsEveryLevelShows() {
-        listOf(phone, tablet, WindowLayout(960.dp, 540.dp, television = true)).forEach { assertTrue(rowsShowLevel(it, buttons = false), "$it") }
+        val tv = WindowLayout(960.dp, 540.dp, television = true)
+        listOf(phone, unfolded, halfOpen, WindowLayout(914.dp, 411.dp, television = false), tv).forEach { assertFalse(rowsShowLevel(it), "$it") }
+        listOf(tablet, tv.copy(width = 1280.dp)).forEach { assertTrue(rowsShowLevel(it), "$it") }
     }
 
     @Test fun everyChannelChoiceHasItsOwnWords() =

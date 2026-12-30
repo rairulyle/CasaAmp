@@ -21,12 +21,18 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
@@ -93,6 +100,11 @@ private val closeIconSize = 24.dp
 
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2
+
+/* Where a panel's content ends: above the keyboard, so that what it would cover scrolls into view. A television moves the
+   whole window for its keyboard. */
+internal fun panelFloor(edge: Dp, keyboard: WindowInsets, television: Boolean): WindowInsets =
+    WindowInsets(bottom = edge).let { if (television) it else it.union(keyboard.only(WindowInsetsSides.Bottom)) }
 
 /* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a compact window there is
    nothing beside it, so it has a button there. */
@@ -169,8 +181,8 @@ fun SidePanel(
                             start = if (layout.compact) layout.edges.start else CasaSpace.large,
                             end = if (layout.compact) layout.edges.end else layout.textEdges.end,
                             top = layout.edges.top,
-                            bottom = layout.edges.bottom,
-                        ),
+                        )
+                        .windowInsetsPadding(panelFloor(layout.edges.bottom, WindowInsets.ime, layout.television)),
                 ) {
                     PanelHeader(title = title, subtitle = subtitle, action = action) {
                         if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)

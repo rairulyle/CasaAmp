@@ -30,6 +30,14 @@ class DiagnosticsViewModel(
         if (taking == null) taking = viewModelScope.launch { _report.value = take(window, ask()) }
     }
 
+    /** The next visit takes a report anew: for a page whose model outlives it. */
+    fun forget() {
+        taking?.cancel()
+        taking = null
+        _report.value = null
+        _includeTitles.value = false
+    }
+
     fun toggleTitles() = _includeTitles.update { !it }
 
     fun left() = reported()

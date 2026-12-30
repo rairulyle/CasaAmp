@@ -140,6 +140,8 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
 import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
 import com.skullpluggery.casaamp.ui.tv.connect.OtherWaysActions
+import com.skullpluggery.casaamp.ui.tv.connect.SignedOutReport
+import com.skullpluggery.casaamp.ui.tv.connect.WithProblemLink
 import com.skullpluggery.casaamp.ui.tv.frame.AsksForLocalNetwork
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
 import com.skullpluggery.casaamp.ui.tv.frame.BarFacts
@@ -254,6 +256,7 @@ fun CasaAmpRoot() {
     val colours by heroes.focused.colours.collectAsStateWithLifecycle()
     var top by remember { mutableStateOf<NavKey?>(null) }
     val signedOut = state is SessionState.SignedOut
+    var reporting by remember(signedOut) { mutableStateOf(false) }
     val artUrl = artworkInView(top, colours, playingArt).takeUnless { signedOut }
     /* Around the theme too: it asks again for the artwork its colours come from. */
     CompositionLocalProvider(LocalConnection provides (state as? SessionState.Ready)?.seq) { CasaTheme(spec = Themes.dynamic, artUrl = artUrl, reduceEffects = reduceEffects, colorSource = colorSource) {
@@ -268,8 +271,9 @@ fun CasaAmpRoot() {
                         !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
                             SignedInRoot(playback, heroes, accounts, onTop = { top = it })
                         }
-                        signingIn -> ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() })
-                        else -> AccountsRoute(accounts, onClose = {})
+                        reporting -> SignedOutReport(koinViewModel(), onClose = { reporting = false })
+                        signingIn -> WithProblemLink(onReport = { reporting = true }) { ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() }) }
+                        else -> WithProblemLink(onReport = { reporting = true }) { AccountsRoute(accounts, onClose = {}) }
                     }
                 }
             } } }

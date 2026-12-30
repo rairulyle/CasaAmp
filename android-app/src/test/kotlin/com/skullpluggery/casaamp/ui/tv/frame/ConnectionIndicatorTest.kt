@@ -1,15 +1,33 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.Hinge
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.tv.library.tabsHeight
+import com.skullpluggery.casaamp.ui.tv.nowplaying.PrimaryPlace
+import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
+import com.skullpluggery.casaamp.ui.tv.nowplaying.columnPlan
 import com.skullpluggery.casaamp.ui.tv.nowplaying.handleBottom
+import com.skullpluggery.casaamp.ui.tv.nowplaying.heightOf
+import com.skullpluggery.casaamp.ui.tv.nowplaying.holdsLyricsCard
+import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
+import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsControlsWidth
+import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsHeaderBottom
+import com.skullpluggery.casaamp.ui.tv.nowplaying.stackGap
+import com.skullpluggery.casaamp.ui.tv.nowplaying.stackHeight
+import com.skullpluggery.casaamp.ui.tv.nowplaying.withLyricsCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,7 +46,36 @@ class ConnectionIndicatorTest {
         WindowLayout(1280.dp, 800.dp, television = false),
     ).flatMap { layout -> listOf(1f, 1.3f, 2f).map { layout.copy(fontScale = it, textScale = SystemText(it)) } }
 
-    private fun barBottom(layout: WindowLayout): Dp = layout.edges.top + BarItemHeight
+    private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
+
+    private fun barBottom(layout: WindowLayout): Dp = layout.edges.top + maxOf(BarItemHeight, miniPlayerFit(layout).height)
+
+    private fun bottomBar(layout: WindowLayout): Dp = if (layout.sectionsBelow) playerRoom(layout) + destinationsRoom(layout) else 0.dp
+
+    /* Search's field is no higher than the tabs, and stands in their place. */
+    private fun tabsBottom(layout: WindowLayout): Dp = barBottom(layout) + BarGap + ScrollRoom + tabsHeight + if (layout.chipsBelowTabs) tabsHeight + CasaSpace.small else 0.dp
+
+    /* What a pill of any width lies in. */
+    private fun pill(layout: WindowLayout, over: PillOver, panelOpen: Boolean = false): DpRect {
+        val place = pillPlace(layout, over, bottomBar(layout), panelOpen)
+        val top = if (place.atTop) place.away else layout.height - place.away - pillHeight(layout)
+        return DpRect(place.start, top, layout.width - place.end, top + pillHeight(layout))
+    }
+
+    private fun inMargin(layout: WindowLayout) = pillHeight(layout) <= layout.edges.top - layout.insets.top
+
+    /* The top of the highest thing over the bar: the title, or the pills beside or over it. */
+    private fun controlsTop(look: NowPlayingLook, layout: WindowLayout): Dp {
+        val plan = columnPlan(look, music, layout)
+        val underWords = plan.gap + ProgressBarHeight + layout.timesHeight + if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
+        val words = layout.heightOf(plan.words)
+        val high = when (plan.place) {
+            PrimaryPlace.Row -> words
+            PrimaryPlace.Stack -> words + stackGap + stackHeight(music.size + 1)
+            PrimaryPlace.StackBeside -> maxOf(words, stackHeight(music.size + 1) + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp)
+        }
+        return layout.height - layout.edges.bottom - underWords - high
+    }
 
     @Test fun whileTheNoticeShowsTheSpeakerControlSaysNothingOfItsOwn() =
         ConnectionNotice.entries.forEach { notice ->
@@ -51,18 +98,49 @@ class ConnectionIndicatorTest {
         assertEquals(R.string.error_client_certificate, wordsOf(ConnectionNotice.CERTIFICATE_WANTED))
     }
 
-    @Test fun thePillNeverLiesOverTheBarOrTheSystemsBar() = layouts.forEach { layout ->
-        val top = topPillTop(layout, barBottom(layout))
-        val bottom = top + topPillHeight(layout)
-        assertTrue(top >= layout.insets.top, "$top in $layout")
-        assertTrue(bottom <= layout.edges.top || top >= barBottom(layout), "$top to $bottom in $layout")
+    @Test fun onAPageThePillCoversNoBarNoTabsNoFieldAndNoCompactPlayer() = layouts.forEach { layout ->
+        val pill = pill(layout, PillOver.PAGE)
+        assertTrue(pill.top >= layout.insets.top, "$pill in $layout")
+        if (inMargin(layout)) return@forEach assertTrue(pill.bottom <= layout.edges.top, "$pill in $layout")
+        assertTrue(pill.top >= tabsBottom(layout), "$pill in $layout")
+        assertTrue(pill.bottom <= layout.height - maxOf(bottomBar(layout), layout.edges.bottom), "$pill in $layout")
     }
 
-    @Test fun onATelevisionThePillStandsInTheMarginAboveTheBar() {
-        assertTrue(topPillTop(television, barBottom(television)) + topPillHeight(television) <= CasaSpace.edgeVertical)
+    @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = layouts.filter { !it.television || inMargin(it) }.forEach { window ->
+        listOfNotNull(window, window.withLyricsCard().takeIf { !window.television && window.holdsLyricsCard }).forEach { player ->
+            NowPlayingLook.entries.forEach { look ->
+                val pill = pill(window, PillOver.PLAYER)
+                val case = "$look $pill in $player"
+                if (inMargin(window)) return@forEach assertTrue(pill.bottom <= window.edges.top, case)
+                assertTrue(pill.top >= window.insets.top + handleBottom, case)
+                assertTrue(if (window.artAbove) pill.bottom <= controlsTop(look, player) else pill.right <= window.artMaxWidth, case)
+            }
+        }
     }
 
-    @Test fun withoutABarThePillStaysClearOfTheSheetsHandle() {
-        assertTrue(topPillTop(phone, barBottom = null) >= phone.insets.top + handleBottom)
+    @Test fun onTheLyricsPageThePillStandsUnderTheNamesOrBesideTheWords() = layouts.filterNot(::inMargin).forEach { layout ->
+        val pill = pill(layout, PillOver.LYRICS)
+        if (layout.lyricsBeside) assertTrue(pill.right <= layout.lyricsControlsWidth, "$pill in $layout") else assertTrue(pill.top >= lyricsHeaderBottom(layout), "$pill in $layout")
+    }
+
+    @Test fun thePillKeepsBesideAPanelAndToTheBottomOfOneThatFillsTheWindow() = layouts.filterNot(::inMargin).forEach { layout ->
+        PillOver.entries.forEach { over ->
+            val pill = pill(layout, over, panelOpen = true)
+            if (layout.compact) assertEquals(layout.height - layout.edges.bottom, pill.bottom, "$over $layout") else assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
+            assertTrue(pill.right - pill.left >= TouchTarget * 3, "$over $pill in $layout")
+        }
+    }
+
+    @Test fun thePillKeepsToOneSideOfAFold() {
+        val book = WindowLayout(841.dp, 701.dp, television = false, insets = Edges(top = 24.dp), hinge = Hinge(upright = true, start = 411.dp, end = 430.dp))
+        PillOver.entries.forEach { over -> assertTrue(pill(book, over).right <= 411.dp, "$over") }
+    }
+
+    /* A television's text grows to 1.3 at most. */
+    @Test fun onATelevisionThePillStandsInTheMarginAboveTheBar() = layouts.filter { it.television && it.fontScale <= 1.3f }.forEach { layout ->
+        PillOver.entries.forEach { over ->
+            assertTrue(pill(layout, over).top >= 0.dp && pill(layout, over).bottom <= CasaSpace.edgeVertical, "$over $layout")
+            assertEquals(pill(layout, over), pill(layout, over, panelOpen = true))
+        }
     }
 }

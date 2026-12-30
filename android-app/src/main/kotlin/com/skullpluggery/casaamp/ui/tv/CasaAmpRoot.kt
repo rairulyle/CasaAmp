@@ -145,13 +145,16 @@ import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalHero
+import com.skullpluggery.casaamp.ui.tv.frame.MessageArea
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
+import com.skullpluggery.casaamp.ui.tv.frame.PillOver
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerSheetHost
 import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
+import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
@@ -517,12 +520,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
                 FocusedHeroImage(target = if (heroOnTop) heroTarget.takeUnless { ownHero } else heroShown, shown = heroShown, visible = focusedHero, onLoaded = heroes.focused::ready, onFailed = heroes.focused::failed)
                 SignedInNavigation(backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, player = player, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null })
-                if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, panelOpen = panel != null, onPress)
+                if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, player)
-            val barBottom = frame.barBottom.takeIf { page !in fullScreens && top != Destination.NowPlaying }
-            /* The account picker tells itself how signing in goes. */
-            ConnectionPill(notice.takeUnless { top == Destination.Accounts }, barBottom, Modifier.align(Alignment.TopCenter))
             QueuePanelRoute(
                 visible = panel == Panel.Queue,
                 playback = playback,
@@ -544,7 +544,19 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 },
                 onClose = closePanel,
             )
-            VolumeIndicator(hidden = panel != null && panelShowsLevel, barBottom = barBottom, modifier = Modifier.align(Alignment.TopCenter))
+            val pillOver = if (top != Destination.NowPlaying) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
+            val place = pillPlace(layout, pillOver, frame.bottomBarHeight, panelOpen = panel != null)
+            /* Now playing shows it among its own parts. */
+            val pageMessage = shownMessage(message, noticeShown = notice != null, panelOpen = panel != null).takeUnless { page in fullScreens || top == Destination.NowPlaying }
+            if (place.atTop) {
+                MessageChip(pageMessage, Modifier.align(Alignment.BottomEnd).padding(start = layout.edges.start, end = layout.edges.end, bottom = maxOf(frame.bottomBarHeight, layout.edges.bottom)))
+            }
+            MessageArea(place) {
+                if (!place.atTop) MessageChip(pageMessage)
+                /* The account picker tells itself how signing in goes. */
+                ConnectionPill(notice.takeUnless { top == Destination.Accounts || panel != null && layout.compact })
+                VolumeIndicator(hidden = panel != null && panelShowsLevel)
+            }
         }
     }
 }
@@ -558,7 +570,6 @@ private fun BarArea(
     frame: FrameState,
     offersStats: Boolean,
     notice: ConnectionNotice?,
-    panelOpen: Boolean,
     onPress: (BarItem) -> Unit,
 ) {
     val playing by audio.playing.collectAsStateWithLifecycle()
@@ -567,7 +578,6 @@ private fun BarArea(
     val chosen by playback.selected.collectAsStateWithLifecycle()
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val speaker = speakerFace(notice, chosen, noSpeaker)
-    val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val layout = LocalWindowLayout.current
@@ -610,11 +620,6 @@ private fun BarArea(
                 BottomBar(section, track, position, playerShown, tier = playing?.quality?.tier, silentHere = silentHere, offersStats = offersStats, frame = frame, onPress = onPress, onPlayPause = playPause)
             }
         }
-        val chipBottom = if (layout.sectionsBelow) frame.bottomBarHeight else layout.edges.bottom
-        MessageChip(
-            message = shownMessage(message, noticeShown = notice != null, panelOpen),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(start = layout.edges.start, end = layout.edges.end, bottom = chipBottom),
-        )
     }
 }
 
@@ -1049,6 +1054,7 @@ private fun NowPlayingRoute(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val message by playback.message.collectAsStateWithLifecycle()
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
+    val frame = LocalFrame.current
     val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
@@ -1093,6 +1099,10 @@ private fun NowPlayingRoute(
     ) { shown ->
         val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, noticeShown, panelOpen)).on(shown)
         WithLyrics(shown.look, facts.state, lyricsShown, facts.position, actions) { lyricsOpen ->
+            DisposableEffect(frame, lyricsOpen) {
+                frame.lyricsOpen = lyricsOpen
+                onDispose { frame.lyricsOpen = false }
+            }
             NowPlayingScreen(
                 look = shown.look,
                 state = facts.state,

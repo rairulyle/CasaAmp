@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.session.MediaSession.Token as MediaSessionToken
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
@@ -11,22 +12,52 @@ import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.ListenableFuture
 import com.skullpluggery.casaamp.MainActivity
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.car.CarConnected
+import com.skullpluggery.casaamp.car.CarSessionCallback
+import com.skullpluggery.casaamp.car.CarTree
+import com.skullpluggery.casaamp.car.askOf
+import com.skullpluggery.casaamp.car.buttonOf
+import com.skullpluggery.casaamp.core.api.MaClient
+import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.car.CarAct
+import com.skullpluggery.casaamp.core.car.CarLyrics
+import com.skullpluggery.casaamp.core.car.CarMove
+import com.skullpluggery.casaamp.core.car.CarPlayback
+import com.skullpluggery.casaamp.core.car.carButtonsOf
+import com.skullpluggery.casaamp.core.car.carTabs
+import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.prefs.Preferences
+import com.skullpluggery.casaamp.core.session.MaSession
+import com.skullpluggery.casaamp.core.session.accountEnds
+import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.di.serviceInForeground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -41,14 +72,22 @@ private val log = playbackLog("Service")
    media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
    after a pause, so a resume within that time needs no new promotion. */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+@kotlin.OptIn(ExperimentalCoroutinesApi::class)
+class PlaybackService : MediaLibraryService() {
     private val speaker: SelectedSpeaker by inject()
     private val localSpeaker: LocalSpeaker by inject()
     private val presence: PresenceDriver by inject()
     private val appScope: CoroutineScope by inject()
     private val inForeground: MutableStateFlow<Boolean> by inject(serviceInForeground)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var session: MediaSession? = null
+    private val car: CarPlayback by inject()
+    private val carLyrics: CarLyrics by inject()
+    private val carConnected: CarConnected by inject()
+    private val maSession: MaSession by inject()
+    private val client: MaClient by inject()
+    private val likes: Likes by inject()
+    private val preferences: Preferences by inject()
+    private var session: MediaLibrarySession? = null
     private var stopWatch: Job? = null
     private var lastStartId = 0
     private var wifiLock: WifiManager.WifiLock? = null
@@ -81,7 +120,14 @@ class PlaybackService : MediaSessionService() {
                 }
             },
         )
-        val built = MediaSession.Builder(this, MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope))
+        val ownInCar = combine(carConnected.connected, speaker.ownNowPlaying) { inCar, now -> now.takeIf { inCar } }
+        val like = PlayingLikes(client, likes, ownInCar, mainScope)
+        val line = combine(carConnected.connected, preferences.lyricsInCar, Boolean::and)
+            .flatMapLatest { wanted -> if (wanted) carLyrics.line else flowOf(null) }
+            .stateIn(mainScope, SharingStarted.Eagerly, null)
+        val player = MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked)
+        val callback = CarSessionCallback(this, car, CarTree(this) { maSession.state.value.baseUrl }, carConnected.connected, { toggleLike(like) }, mainScope)
+        val built = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
             )
@@ -89,10 +135,36 @@ class PlaybackService : MediaSessionService() {
             .build()
         session = built
         addSession(built)
+        platformToken.value = built.platformToken
         mainScope.launch { localSpeaker.isStreaming.collect(::keepAwake) }
+        mainScope.launch { car.troubles.collect { callback.tell(built, it) } }
+        /* The notification shows these too, so it has them only while a car is there to need them. */
+        mainScope.launch {
+            combine(ownInCar, like.current, likes.known, ::carButtonsOf).distinctUntilChanged().collect { buttons ->
+                built.setMediaButtonPreferences(buttons.map { buttonOf(this@PlaybackService, it) })
+            }
+        }
+        mainScope.launch {
+            merge(maSession.state.newConnections().map {}, accountEnds(maSession.state, maSession.accounts))
+                .collect { carTabs.forEach { built.notifyChildrenChanged(it.id, Int.MAX_VALUE, null) } }
+        }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    private fun startAsked(item: MediaItem?): Boolean {
+        when {
+            item != null -> askOf(item)?.let(car::start)
+            carConnected.connected.value && car.moveFor(CarAct.START) != CarMove.GO -> car.resume()
+            else -> return false
+        }
+        return true
+    }
+
+    private suspend fun toggleLike(like: PlayingLikes) {
+        val shown = like.current.value ?: return
+        attempt { like.toggle(shown) }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -129,6 +201,7 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         session = null
+        platformToken.value = null
         NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
@@ -174,6 +247,9 @@ class PlaybackService : MediaSessionService() {
             ?.also { wifiLock = it }
 
     companion object {
+        /* For the car's own screens, which show the player of this session. */
+        val platformToken = MutableStateFlow<MediaSessionToken?>(null)
+
         fun start(context: Context) {
             try {
                 context.startService(Intent(context, PlaybackService::class.java))

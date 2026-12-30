@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.car
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.players.PlayersRepository
@@ -36,7 +37,8 @@ enum class CarTrouble { SIGNED_OUT, NOT_CONNECTED, NOT_ON_THIS_DEVICE, PLAYS_WIT
 class CarTroubleException(val trouble: CarTrouble) : Exception(trouble.name)
 
 sealed interface CarAsk {
-    data class Item(val node: CarNode) : CarAsk
+    /* `shuffled` is for a page as a whole. */
+    data class Item(val node: CarNode, val shuffled: Boolean = false) : CarAsk
 
     /* `wanted` is the kind of thing the car heard asked for, where it knows. Without words, anything will do. */
     data class Spoken(val query: String, val wanted: MediaType? = null) : CarAsk
@@ -79,7 +81,7 @@ class CarPlayback(
             ask is CarAsk.Spoken && ask.query.isNotBlank() -> found(ask)
             else -> null
         }
-        if (node == null) goOnOrSuggest(ownId) else play(node, ownId)
+        if (node == null) goOnOrSuggest(ownId) else play(node, ownId, shuffled = (ask as? CarAsk.Item)?.shuffled == true)
     }
 
     /** Goes on with what this device played last. */
@@ -180,13 +182,13 @@ class CarPlayback(
         play(catalog.children(CarNode.Home).firstOrNull()?.node ?: throw CarTroubleException(CarTrouble.NOTHING_FOUND), ownId)
     }
 
-    private suspend fun play(node: CarNode, ownId: String) {
+    private suspend fun play(node: CarNode, ownId: String, shuffled: Boolean = false) {
         val started = when (node) {
             is CarNode.Play -> {
                 val page = node.page
                 if (page == null) playAlone(node.uri, node.type, ownId) else speaker.playOnPage(page.type, page.uri, node.uri, on = ownId) { catalog.listedOn(page) }
             }
-            is CarNode.Page -> playAlone(node.uri, node.type, ownId)
+            is CarNode.Page -> speaker.playMedia(listOf(node.uri), PlayOption.REPLACE, shuffled = shuffled, on = ownId)
             is CarNode.Kind, CarNode.Home, CarNode.Library, CarNode.Root -> throw CarTroubleException(CarTrouble.NOTHING_FOUND)
         }
         if (!started) throw CarTroubleException(CarTrouble.NOT_ON_THIS_DEVICE)

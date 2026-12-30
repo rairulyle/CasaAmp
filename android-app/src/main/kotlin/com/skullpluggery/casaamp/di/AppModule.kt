@@ -10,12 +10,16 @@ import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.KtorSocketFactory
+import com.skullpluggery.casaamp.car.CarConnected
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.NetworkCost
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
+import com.skullpluggery.casaamp.core.car.CarCatalog
+import com.skullpluggery.casaamp.core.car.CarLyrics
+import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
@@ -97,6 +101,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -246,6 +251,7 @@ val appModule = module {
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .stateIn(scope, SharingStarted.Eagerly, false),
             playing = get<LocalSpeaker>().isPlaying,
+            asked = combine(get<CarConnected>().connected, get<CarPlayback>().asked, Boolean::or).stateIn(scope, SharingStarted.Eagerly, false),
             signedIn = get<MaSession>().state.map { it !is SessionState.SignedOut }.stateIn(scope, SharingStarted.Eagerly, false),
             useAsSpeaker = get<Preferences>().useAsSpeaker,
             serviceInForeground = get<MutableStateFlow<Boolean>>(serviceInForeground),
@@ -354,6 +360,19 @@ val appModule = module {
         )
     }
     single { VolumeKeys(get(), get()) }
+    single { CarConnected(androidContext(), get()) }
+    single {
+        val preferences = get<Preferences>().accounts
+        CarCatalog(get(), { get<ProvidersRepository>().names.value }) { preferences.of(get<MaSession>().accountId) }
+    }
+    single { CarPlayback(get(), get(), get(), get(), verify = { get<MaClient>().verify() }, scope = get()) }
+    single {
+        val selected = get<SelectedSpeaker>()
+        val preferences = get<Preferences>().accounts
+        CarLyrics(selected.ownNowPlaying, { selected.ownPosition() }, get<LyricsRepository>()::lyrics) { itemId, provider ->
+            preferences.of(get<MaSession>().accountId).lyricsShift(itemId, provider)
+        }
+    }
     /* The session is looked up only when a connection is made: it needs the clients that need this. */
     single { ServerTls(AndroidClientKeys(androidContext())) { endpoint -> get<MaSession>().certificateFor(endpoint) } }
 }

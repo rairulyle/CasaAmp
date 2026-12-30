@@ -29,7 +29,7 @@ private val log = playbackLog("Presence")
 
 private val absent = Presence(wanted = false, serviceRunning = false)
 
-private data class Inputs(val foreground: Boolean, val playing: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
+private data class Inputs(val foreground: Boolean, val playing: Boolean, val asked: Boolean, val backgroundedAt: Long, val stoppedAt: Long?)
 
 /* The service may only be started while the app is visible, so it is started when it becomes wanted
    in front, never from the background. */
@@ -37,6 +37,7 @@ private data class Inputs(val foreground: Boolean, val playing: Boolean, val bac
 class PresenceDriver(
     foreground: StateFlow<Boolean>,
     playing: StateFlow<Boolean>,
+    asked: StateFlow<Boolean>,
     signedIn: StateFlow<Boolean>,
     useAsSpeaker: StateFlow<Boolean>,
     serviceInForeground: StateFlow<Boolean>,
@@ -45,12 +46,13 @@ class PresenceDriver(
     startService: () -> Unit,
     private val pauseUnprotected: () -> Unit,
 ) {
-    val presence: StateFlow<Presence> = combine(foreground, playing, ::Pair)
-        .runningFold(null as Inputs?) { previous, (isForeground, isPlaying) ->
+    val presence: StateFlow<Presence> = combine(foreground, playing, asked, ::Triple)
+        .runningFold(null as Inputs?) { previous, (isForeground, isPlaying, isAsked) ->
             val at = now()
             Inputs(
                 foreground = isForeground,
                 playing = isPlaying,
+                asked = isAsked,
                 backgroundedAt = if (previous == null || (previous.foreground && !isForeground)) at else previous.backgroundedAt,
                 stoppedAt = if (previous?.playing == true && !isPlaying) at else previous?.stoppedAt,
             )
@@ -72,6 +74,7 @@ class PresenceDriver(
     init {
         mapOf(
             "app foreground" to foreground,
+            "asked for from outside" to asked,
             "speaker wanted" to presence.map { it.wanted },
             "service wanted" to serviceWanted,
             "service foreground" to serviceInForeground,
@@ -106,6 +109,7 @@ class PresenceDriver(
     private fun Inputs.at(time: Long) = PresenceInput(
         foreground = foreground,
         playing = playing,
+        asked = asked,
         msSinceBackgrounded = time - backgroundedAt,
         msSincePlaybackStopped = stoppedAt?.let { time - it } ?: Long.MAX_VALUE,
     )

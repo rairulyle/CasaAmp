@@ -92,6 +92,8 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.FittedQualityMark
 import com.skullpluggery.casaamp.ui.common.FittedText
+import com.skullpluggery.casaamp.ui.common.FormatLevel
+import com.skullpluggery.casaamp.ui.common.LinkRoom
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
@@ -298,7 +300,11 @@ private class TrackView(
 
     fun qualityFocus(plan: ColumnPlan): FocusRequester? = quality.focus.takeIf { plan.words.quality && quality.focusable(track) }
 
-    fun belowWords(plan: ColumnPlan): FocusRequester = qualityFocus(plan) ?: barFocus.takeIf { seekable } ?: speakerFocus
+    fun belowWords(plan: ColumnPlan): FocusRequester = qualityFocus(plan) ?: belowQuality(plan)
+
+    fun belowQuality(plan: ColumnPlan): FocusRequester = barFocus.takeIf { seekable } ?: speaker(plan)
+
+    fun speaker(plan: ColumnPlan): FocusRequester = if (plan.speaker) speakerFocus else FocusRequester.Default
 }
 
 /* The artwork's place in the column arrangement: at the left, or above in an upright window. A cover is drawn behind the
@@ -325,9 +331,13 @@ private fun ArtAndColumn(look: NowPlayingLook, art: @Composable (TurntableFit, M
             }
             column(Modifier.weight(1f).fillMaxHeight().padding(start = layout.book.end - layout.book.start + CasaSpace.large, end = end, top = top, bottom = bottom))
         }
-        !layout.artShown -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
+        !(if (vinyl != null && layout.artAbove) layout.vinylAbove else layout.artShown) -> column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
+        vinyl != null && layout.artAbove -> Box(modifier = Modifier.fillMaxSize()) {
+            art(fit, vinyl.modifier)
+            column(Modifier.fillMaxSize().padding(start = start, end = end, top = top, bottom = bottom))
+        }
         layout.artAbove -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            art(fit, vinyl?.modifier ?: Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
+            art(fit, Modifier.heightIn(max = layout.artMaxHeight + top).fillMaxSize())
             column(Modifier.weight(1f).fillMaxWidth().padding(start = start, end = end, top = CasaSpace.medium, bottom = bottom))
         }
         else -> Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -392,6 +402,12 @@ private fun TrackView.PlayerColumn(look: NowPlayingLook, modifier: Modifier) {
                 Spacer(modifier = Modifier.height(stackGap))
                 TitleAndQuality(plan)
             }
+            PrimaryPlace.PillRow -> {
+                Box(modifier = free) { ColumnMessage() }
+                buttons.PillRow(more, Modifier.restsWhenUnused())
+                Spacer(modifier = Modifier.height(pillRowGap))
+                TitleAndQuality(plan)
+            }
             PrimaryPlace.StackBeside -> {
                 Row(modifier = free, horizontalArrangement = Arrangement.spacedBy(BesideGap), verticalAlignment = Alignment.Bottom) {
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -424,10 +440,10 @@ private fun TrackView.TitleAndQuality(plan: ColumnPlan) {
 }
 
 @Composable
-private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan))
+private fun TrackView.ColumnTitle(plan: ColumnPlan) = Title(fits = plan.words.title, blockLines = minOf(plan.words.lines, TITLE_MAX_LINES + LocalWindowLayout.current.nameRows), withNames = plan.words.names, nameStyle = plan.words.nameStyle, titleGap = plan.words.titleGap, below = belowWords(plan), badge = if (plan.words.badge) ({ Quality(below = belowQuality(plan), alone = false, gap = 0.dp, badge = true) }) else null)
 
 @Composable
-private fun TrackView.ColumnQuality(plan: ColumnPlan) = Quality(below = barFocus.takeIf { seekable } ?: speakerFocus, alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
+private fun TrackView.ColumnQuality(plan: ColumnPlan) = Quality(below = belowQuality(plan), alone = plan.place == PrimaryPlace.Row, gap = plan.gap)
 
 @Composable
 private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
@@ -443,12 +459,12 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
             onSkip = actions.skip,
             onSeek = actions.seek,
             scrub = scrub,
-            down = speakerFocus,
+            down = speaker(plan),
             modifier = Modifier.padding(top = plan.gap).neverHeld().okOrLooks {}.focusRequester(barFocus).focusProperties { qualityFocus(plan)?.let { up = it } },
         )
     }
     TimesAndSpeaker(
-        below = LocalWindowLayout.current.speakerBelowTimes,
+        below = plan.speaker && LocalWindowLayout.current.speakerBelowTimes,
         centred = plan.times.centred,
         modifier = Modifier.padding(top = plan.times.gap),
         start = {
@@ -459,6 +475,7 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
         },
         end = { if (duration != null) Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary) },
         speaker = {
+            if (!plan.speaker) return@TimesAndSpeaker
             val placed = (if (row) Modifier else Modifier.aboveLyricsCard()).focusProperties {
                 if (seekable) up = barFocus
                 if (row) down = playPauseFocus
@@ -524,6 +541,7 @@ private fun TrackView.Title(
     nameStyle: TextStyle,
     titleGap: Dp,
     below: FocusRequester,
+    badge: (@Composable () -> Unit)?,
 ) {
     /* Written while measuring and read only when Down is pressed. */
     val stackedNames = remember { AtomicBoolean() }
@@ -548,21 +566,25 @@ private fun TrackView.Title(
                         .focusProperties { if (!(stackedNames.get() && linkBelow)) down = below },
                 )
             }
+            if (badge != null) Box(modifier = Modifier.padding(start = CasaSpace.small)) { badge() }
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val mark = if (badge == null) null else measurables.last().measure(loose)
+        val markWidth = mark?.width ?: 0
         val ringRoom = TextLinkRoom.roundToPx()
         val lineRoom = loose.maxWidth + ringRoom
         val title = measurables[0].measure(loose)
         val titleLines = (title.height / CasaType.trackTitle.lineHeight.toPx()).roundToInt().coerceIn(1, TITLE_MAX_LINES)
         val dot = measurables[1].measure(loose)
-        val links = measurables.drop(2)
+        val links = measurables.drop(2).take(names.size)
         val widths = links.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val stacked = namesInRows(widths, dot.width, lineRoom, free = blockLines - titleLines)
+        val stacked = namesInRows(widths, dot.width, lineRoom - markWidth, free = blockLines - titleLines)
         stackedNames.set(stacked)
-        val shares = if (links.size < 2 || stacked) widths.map { minOf(it, lineRoom) } else sharedWidths(lineRoom - dot.width, widths[0], widths[1]).toList()
+        val shares = if (links.size < 2 || stacked) widths.mapIndexed { i, it -> minOf(it, if (i == widths.lastIndex) lineRoom - markWidth else lineRoom) } else sharedWidths(lineRoom - markWidth - dot.width, widths[0], widths[1]).toList()
         val placed = links.zip(shares) { name, share -> name.measure(loose.copy(maxWidth = share)) }
-        val lines = if (stacked) placed.map { listOf(it) } else listOf(if (placed.size == 2) listOf(placed[0], dot, placed[1]) else placed).filter { it.isNotEmpty() }
+        val rows = if (stacked) placed.map { listOf(it) } else listOf(if (placed.size == 2) listOf(placed[0], dot, placed[1]) else placed)
+        val lines = (rows.dropLast(1) + listOf(rows.last() + listOfNotNull(mark))).filter { it.isNotEmpty() }
         val width = maxOf(title.width, lines.maxOfOrNull { line -> line.sumOf { it.width } - ringRoom } ?: 0).coerceAtMost(loose.maxWidth)
         val namesTop = title.height + titleGap.roundToPx()
         layout(width, namesTop + lines.sumOf { line -> line.maxOf { it.height } }) {
@@ -586,7 +608,7 @@ class QualityLineShown(val line: QualityLine?, val focus: FocusRequester, val op
 
 /* What really plays, under the title, shown at rest and never moving. It opens the audio path. For a queue its room is kept while the next stream is not known yet, so the title stays put. */
 @Composable
-private fun TrackView.Quality(below: FocusRequester, alone: Boolean, gap: Dp) {
+private fun TrackView.Quality(below: FocusRequester, alone: Boolean, gap: Dp, badge: Boolean = false) {
     val line = quality.line
     if (!quality.focusable(track)) return
     CasaSurface(
@@ -594,8 +616,8 @@ private fun TrackView.Quality(below: FocusRequester, alone: Boolean, gap: Dp) {
         modifier = Modifier
             .okOrLooks(quality.open)
             .padding(top = gap)
-            .offset(x = -CasaSpace.small)
-            .height(LocalWindowLayout.current.qualityHeight)
+            .offset(x = if (badge) 0.dp else -CasaSpace.small)
+            .height(LocalWindowLayout.current.run { if (badge) lineOf(CasaType.body) + LinkRoom else qualityHeight })
             .focusRequester(quality.focus)
             .focusProperties {
                 if (alone) right = FocusRequester.Cancel
@@ -607,7 +629,7 @@ private fun TrackView.Quality(below: FocusRequester, alone: Boolean, gap: Dp) {
         scale = CasaFocus.scale,
     ) {
         Box(modifier = Modifier.fillMaxHeight().padding(horizontal = CasaSpace.small), contentAlignment = Alignment.CenterStart) {
-            line?.let { FittedQualityMark(it, style = CasaType.body) }
+            line?.let { FittedQualityMark(it, style = CasaType.body, from = if (badge) FormatLevel.NONE else FormatLevel.FULL) }
         }
     }
 }

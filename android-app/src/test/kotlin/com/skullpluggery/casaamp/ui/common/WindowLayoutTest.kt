@@ -97,7 +97,9 @@ class WindowLayoutTest {
 
     @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
         assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
-        assertTrue(phones.none { it.deckInHalf }, "only a TV's turntable fills the window's side")
+        phones.filter { it.deckInHalf }.forEach { assertTrue(!it.artAbove && it.height >= it.width / 2, "$it") }
+        assertTrue(Folds.wide.deckInHalf)
+        assertFalse(Folds.coverSideways.deckInHalf, "too low for a turntable as wide as its half")
     }
 
     @Test fun theTextBesideOrUnderTheArtworkKeepsItsRoom() {

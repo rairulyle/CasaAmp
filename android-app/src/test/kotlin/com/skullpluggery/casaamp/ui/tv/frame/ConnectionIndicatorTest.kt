@@ -22,15 +22,14 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.library.tabsHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PrimaryPlace
 import com.skullpluggery.casaamp.ui.tv.nowplaying.ProgressBarHeight
+import com.skullpluggery.casaamp.ui.tv.nowplaying.barHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.columnPlan
+import com.skullpluggery.casaamp.ui.tv.nowplaying.pillsAndWords
 import com.skullpluggery.casaamp.ui.tv.nowplaying.handleBottom
-import com.skullpluggery.casaamp.ui.tv.nowplaying.heightOf
 import com.skullpluggery.casaamp.ui.tv.nowplaying.holdsLyricsCard
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsControlsWidth
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsHeaderBottom
-import com.skullpluggery.casaamp.ui.tv.nowplaying.stackGap
-import com.skullpluggery.casaamp.ui.tv.nowplaying.stackHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.withLyricsCard
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,14 +72,8 @@ class ConnectionIndicatorTest {
     /* The top of the highest thing over the bar: the title, or the pills beside or over it. */
     private fun controlsTop(look: NowPlayingLook, layout: WindowLayout): Dp {
         val plan = columnPlan(look, music, layout)
-        val underWords = plan.gap + ProgressBarHeight + layout.timesHeight + if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
-        val words = layout.heightOf(plan.words)
-        val high = when (plan.place) {
-            PrimaryPlace.Row -> words
-            PrimaryPlace.Stack -> words + stackGap + stackHeight(music.size + 2)
-            PrimaryPlace.StackBeside -> maxOf(words, stackHeight(music.size + 2) + if (plan.qualityBelow) plan.gap + layout.qualityHeight else 0.dp)
-        }
-        return layout.height - layout.edges.bottom - underWords - high
+        val row = if (plan.place == PrimaryPlace.Row) plan.gap + plan.transport else 0.dp
+        return layout.height - layout.edges.bottom - row - layout.barHeight(plan.words, plan.speaker) - layout.pillsAndWords(plan.place, plan.words, plan.qualityBelow)
     }
 
     @Test fun whileTheNoticeShowsTheSpeakerControlSaysNothingOfItsOwn() =
@@ -163,8 +156,8 @@ class ConnectionIndicatorTest {
     }
 
     @Test fun inNowPlayingThePillStandsOnTheArtworkClearOfTheHandleTheTitleAndTheControls() = shown.forEach { window ->
-        listOfNotNull(window, window.withLyricsCard().takeIf { window.holdsLyricsCard }).forEach { player ->
-            NowPlayingLook.entries.forEach { look ->
+        NowPlayingLook.entries.forEach { look ->
+            listOfNotNull(window, window.withLyricsCard().takeIf { window.holdsLyricsCard(look) }).forEach { player ->
                 val pill = pill(window, PillOver.PLAYER)
                 val case = "$look $pill in $player"
                 assertTrue(pill.top >= window.handleTop + handleBottom, case)

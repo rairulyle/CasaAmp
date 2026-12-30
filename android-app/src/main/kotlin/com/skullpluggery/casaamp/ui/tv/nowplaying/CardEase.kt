@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -24,8 +25,8 @@ internal val WindowLayout.withoutLyricsCard: WindowLayout
 
 /* The card's room is kept for a song without lyrics as well: the buttons must not move from under a finger that presses Next
    again. */
-internal fun WindowLayout.keepingCardRoom(canHaveLyrics: Boolean, lyricsOn: Boolean): WindowLayout =
-    if (canHaveLyrics && lyricsOn && holdsLyricsCard) withLyricsCard() else this
+internal fun WindowLayout.keepingCardRoom(look: NowPlayingLook, canHaveLyrics: Boolean, lyricsOn: Boolean): WindowLayout =
+    copy(deck = look == NowPlayingLook.VINYL).run { if (canHaveLyrics && lyricsOn && holdsLyricsCard(look)) withLyricsCard() else this }
 
 /* How much of the lyrics' card's room is taken so far, 0 to 1. The player is laid out for the next track at once, and only
    drawn on its way there: no size is measured, and no picture loaded, for what lies between. */
@@ -68,12 +69,12 @@ internal fun columnLift(taken: Float, card: Dp): Dp = card - lyricsCardTakes * t
 /* On the card itself: it shows once the text has made way for it. */
 internal fun Modifier.cardComesIn(ease: CardEase): Modifier = graphicsLayer { alpha = smoothStep(ease.taken * 2 - 1) }
 
-/* The height a turntable above the text is drawn for: it grows and shrinks from its size for the last track to the one for
+/* The height a turntable above the text is drawn with: it grows and shrinks from its size for the last track to the one for
    this. Null where the card does not change it. */
 @Composable
 internal fun easedTurntableHeight(ease: CardEase, layout: WindowLayout): (() -> Float)? {
-    if (layout.hinge != null || !layout.artAbove || !layout.artShown) return null
+    if (!layout.vinylAbove) return null
     val plain = layout.withoutLyricsCard
-    val (without, with) = with(LocalDensity.current) { listOf(plain, plain.withLyricsCard()).map { it.vinylHeight.toPx() } }
+    val (without, with) = with(LocalDensity.current) { listOf(plain, plain.withLyricsCard()).map { it.vinylColumn.turntable.toPx() } }
     return remember(ease, without, with) { { lerp(without, with, ease.taken) } }
 }

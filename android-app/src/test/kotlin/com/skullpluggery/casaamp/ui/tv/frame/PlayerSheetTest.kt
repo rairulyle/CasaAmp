@@ -14,6 +14,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -205,7 +206,7 @@ class PlayerSheetTest {
         val sheet = moving()
         repeat(5) { gesture ->
             sheet.taken(900f)
-            repeat(3) { sheet.inTurn { pull(0.01f) } }
+            repeat(3) { sheet.pull(0.01f) }
             assertEquals(0.03f, sheet.offset, 1e-4f, "gesture $gesture")
             sheet.inTurn { letGo(0f, fast, far, motion = true) { error("closed") } }
             advanceUntilIdle()
@@ -217,7 +218,7 @@ class PlayerSheetTest {
         val sheet = moving()
         repeat(8) { gesture ->
             sheet.taken(900f)
-            repeat(3) { sheet.inTurn { pull(0.02f) } }
+            repeat(3) { sheet.pull(0.02f) }
             sheet.inTurn { letGo(0f, fast, far, motion = true) { false } }
             advanceTimeBy(20L + gesture * 16)
         }
@@ -228,9 +229,49 @@ class PlayerSheetTest {
     @Test fun itGoesBackWhenWhatTheFingerHeldIsGone() = runTest {
         val sheet = moving()
         sheet.taken(900f)
-        sheet.inTurn { pull(0.03f) }
+        sheet.pull(0.03f)
         sheet.inTurn { dropped(motion = true) }
         advanceUntilIdle()
+        assertTrue(sheet.covers)
+    }
+
+    @Test fun aFingerThatTakesItBeforeItSetsOutKeepsIt() = runTest {
+        val sheet = moving()
+        val asked = launch(frames) { sheet.settle(open = false, motion = true) }
+        advanceTimeBy(20)
+        assertEquals(0f, sheet.offset)
+        sheet.taken(900f)
+        advanceTimeBy(1_000)
+        assertEquals(0f, sheet.offset, "it slid from under the finger")
+        assertTrue(asked.isCompleted)
+        sheet.inTurn { dropped(motion = true) }
+        advanceUntilIdle()
+        assertTrue(sheet.gone)
+    }
+
+    @Test fun aFingerTakesItOnItsWayAndHoldsItThere() = runTest {
+        val sheet = moving()
+        launch(frames) { sheet.settle(open = false, motion = true) }
+        advanceTimeBy(200)
+        val at = sheet.offset
+        assertTrue(at in 0.05f..0.95f, "$at")
+        sheet.taken(900f)
+        advanceTimeBy(1_000)
+        assertEquals(at, sheet.offset)
+        sheet.inTurn { dropped(motion = true) }
+        advanceUntilIdle()
+        assertTrue(sheet.gone)
+    }
+
+    @Test fun aHardFlingNeverCarriesItPastItsPlace() = runTest {
+        val sheet = moving()
+        sheet.taken(900f)
+        sheet.pull(0.05f)
+        sheet.inTurn { letGo(-40f, fast, far, motion = true) { error("closed") } }
+        repeat(60) {
+            advanceTimeBy(16)
+            assertTrue(sheet.offset >= 0f)
+        }
         assertTrue(sheet.covers)
     }
 }

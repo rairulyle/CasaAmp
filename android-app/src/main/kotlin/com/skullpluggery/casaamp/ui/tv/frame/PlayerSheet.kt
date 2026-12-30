@@ -9,8 +9,9 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -48,6 +49,8 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.held
+import com.skullpluggery.casaamp.ui.common.settleAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -67,7 +70,7 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         private set
 
     /* How far down it is, as a part of its height. */
-    private val down = Animatable(if (open) 0f else 1f).apply { updateBounds(0f, 1f) }
+    private val down = AnchoredDraggableState(open, DraggableAnchors { true at 0f; false at 1f })
     private var letGoAt = 0f
     private var held by mutableStateOf(false)
 
@@ -77,12 +80,12 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
     internal var from by mutableStateOf<Rect?>(null)
         private set
 
-    val covers by derivedStateOf { down.value <= 0f }
-    val gone by derivedStateOf { !this.open && !held && down.value >= 1f }
-    internal val offset: Float get() = down.value
+    val covers by derivedStateOf { offset <= 0f }
+    val gone by derivedStateOf { !this.open && !held && offset >= 1f }
+    internal val offset: Float get() = down.requireOffset()
 
     /* Asked for or away, or taken by a finger, and still where it was. */
-    internal val setsOut: Boolean get() = held || down.value == if (this.open) 1f else 0f
+    internal val setsOut: Boolean get() = held || offset == if (this.open) 1f else 0f
 
     suspend fun settle(open: Boolean, motion: Boolean) {
         this.open = open
@@ -91,12 +94,10 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         letGoAt = 0f
         /* What it becomes is composed and laid out first: as part of the first frames of the motion it would make them late, and
            what is on its way would jump. */
-        if (motion && setsOut) repeat(FRAMES_TO_GET_READY) { withFrameNanos { } }
-        glide(speed, motion)
+        glide(speed, motion) { if (motion && setsOut) repeat(FRAMES_TO_GET_READY) { withFrameNanos { } } }
     }
 
-    /* What a finger does to it, one after the other as it came: a pull that only waited its turn would come after the finger had
-       let go, stop the sheet on its way and leave it there. It goes on when what the finger was on is no longer there. */
+    /* It goes on when what the finger was on is no longer there. */
     internal fun inTurn(move: suspend PlayerSheet.() -> Unit) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { move() }
     }
@@ -108,7 +109,7 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         glide(0f, motion)
     }
 
-    private val atRest get() = down.value == 0f || down.value == 1f
+    private val atRest get() = offset == 0f || offset == 1f
 
     /* The way a finger moves it, in pixels: to the compact player where that is at the bottom, else down the window. */
     internal fun way(height: Float): Float = compactBelow(height)?.top ?: height
@@ -118,11 +119,12 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
     /* `height` is the window's. Down into a compact player at the top a finger could not pull it. */
     internal fun taken(height: Float, motion: Boolean = true) {
         held = true
+        down.held(scope)
         if (atRest) from = compactBelow(height).takeIf { motion }
     }
 
-    internal suspend fun pull(by: Float) {
-        if (open) down.snapTo(down.value + by)
+    internal fun pull(by: Float) {
+        if (open) down.dispatchRawDelta(by)
     }
 
     /* `speed` is in ways a second. `leave` says whether it may go; else it springs back. */
@@ -130,29 +132,29 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         held = false
         if (!open) return
         letGoAt = speed
-        if (pulledAway(down.value, speed, fast, far) && leave()) return
+        if (pulledAway(offset, speed, fast, far) && leave()) return
         letGoAt = 0f
         glide(speed, motion)
     }
 
     /* Out of the compact player, by a finger on that. */
-    internal suspend fun pullOut(by: Float) {
-        if (!open) down.snapTo(down.value + by)
+    internal fun pullOut(by: Float) {
+        if (!open) down.dispatchRawDelta(by)
     }
 
     internal suspend fun letGoOut(speed: Float, fast: Float, far: Float, motion: Boolean, enter: () -> Unit) {
         held = false
         if (open) return
-        if (pulledAway(1f - down.value, -speed, fast, far)) {
+        if (pulledAway(1f - offset, -speed, fast, far)) {
             letGoAt = speed
             return enter()
         }
         glide(speed, motion)
     }
 
-    private suspend fun glide(speed: Float, motion: Boolean) {
-        val target = if (open) 0f else 1f
-        if (motion) down.animateTo(target, CasaMotion.sheetSettles(sheetPace(target - down.value, speed)), initialVelocity = speed) else down.snapTo(target)
+    private suspend fun glide(speed: Float, motion: Boolean, ready: suspend () -> Unit = {}) {
+        val left = (if (open) 0f else 1f) - offset
+        down.settleAt(open, CasaMotion.sheetSettles(sheetPace(left, speed)).takeIf { motion }, speed, ready)
     }
 }
 
@@ -270,7 +272,7 @@ fun Modifier.pulledDown(leave: () -> Boolean): Modifier {
     DisposableEffect(sheet) { onDispose { sheet.inTurn { dropped(motion) } } }
     return draggable(
         orientation = Orientation.Vertical,
-        state = rememberDraggableState { by -> sheet.inTurn { pull(by / way(height)) } },
+        state = rememberDraggableState { by -> sheet.pull(by / sheet.way(height)) },
         onDragStarted = { sheet.taken(height, motion) },
         onDragStopped = { speed -> sheet.way(height).let { way -> sheet.inTurn { letGo(speed / way, fast / way, far / way, motion, leave) } } },
     )
@@ -287,7 +289,7 @@ internal fun Modifier.pulledOut(sheet: PlayerSheet?, enter: () -> Unit): Modifie
     DisposableEffect(sheet) { onDispose { sheet.inTurn { dropped(motion) } } }
     return draggable(
         orientation = Orientation.Vertical,
-        state = rememberDraggableState { by -> sheet.inTurn { pullOut(by / way(height)) } },
+        state = rememberDraggableState { by -> sheet.pullOut(by / sheet.way(height)) },
         onDragStarted = { sheet.taken(height, motion) },
         onDragStopped = { speed -> sheet.way(height).let { way -> sheet.inTurn { letGoOut(speed / way, fast / way, far / way, motion, enter) } } },
     )

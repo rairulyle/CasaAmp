@@ -58,7 +58,7 @@ class PagedList<T>(
                     items = it.items + it.newOf(page),
                     loading = false,
                     endReached = page.rawSize < pageSize,
-                    offset = current.offset + page.rawSize,
+                    offset = it.offset + page.rawSize,
                 )
             }
         } finally {
@@ -88,6 +88,13 @@ class PagedList<T>(
         } finally {
             loadingBefore.unlock()
         }
+    }
+
+    /* Of an item that the server's list no longer has. */
+    fun remove(gone: (T) -> Boolean) = _state.update { state ->
+        val left = state.items.filterNot(gone)
+        val before = state.items.take(state.addedBefore).count(gone)
+        state.copy(items = left, offset = state.offset - (state.items.size - left.size), addedBefore = state.addedBefore - before)
     }
 
     private fun State<T>.newOf(page: Page<T>): List<T> {

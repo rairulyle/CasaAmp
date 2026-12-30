@@ -47,18 +47,13 @@ Mochy Music
     slab it stands on, and the stylus reach and angle that put the stylus on a
     groove, from app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/
     TurntableArt.kt, TurntableArm.kt and DiscCover.kt (the arm's size against
-    the record); and, for the turntable without a plinth, the pill-shaped slab
-    under the arm, from drawArmBase in TurntableArt.kt.
+    the record).
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/Turntable.kt
     the plinth's finish (a soft shadow of widening copies, a diagonal gradient
     and an edge that catches the light), from drawArmBase in TurntableArt.kt,
     the noise function of its brushed grain, from hash in TurntableArt.kt, and
-    the framing (a record larger than its box, running off the edges), from
-    discGeometryFor in DiscCover.kt. For the turntable without a plinth: where
-    the arm stands beside the record, from TurntableArm.kt, the shadow under the
-    record, from DiscCover.kt, and how it is sized and placed in a narrow and in
-    a wide window, from turntableStageWidth and turntableLeftOffset in
-    DiscCoverStack.kt.
+    the framing (a record that may run off the window's edge), from
+    discGeometryFor in DiscCover.kt.
   theme/src/main/kotlin/com/skullpluggery/casaamp/theme/VinylRecord.kt
     the record's surface (grooves, the light on them, track gaps, run-out and
     lip), from drawVinyl in TurntableArt.kt, and the size of its label, from
@@ -113,10 +108,6 @@ Mochy Music
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
   SheetHandle.kt
     the handle at the top of the player and of the lyrics, from PlayerHandle.kt.
-  android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying/
-  VinylPlace.kt
-    (the same commit) where the record starts under the window's top edge, from
-    customize/DiscCover.kt and customize/DiscCoverStack.kt in that directory.
   android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame/PlayerSheet.kt
     (the same commit) the corner and the hairline of the player's sheet, from
     app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt.

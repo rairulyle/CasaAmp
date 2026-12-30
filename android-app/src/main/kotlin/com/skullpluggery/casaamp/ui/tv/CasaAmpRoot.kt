@@ -105,6 +105,7 @@ import com.skullpluggery.casaamp.ui.common.LocalLibraryMembers
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.LocalListened
 import com.skullpluggery.casaamp.ui.common.LocalMessageShown
+import com.skullpluggery.casaamp.ui.common.LocalNewPlaylist
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
@@ -188,6 +189,7 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.on
 import com.skullpluggery.casaamp.ui.tv.panels.AboutPanel
 import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
+import com.skullpluggery.casaamp.ui.tv.panels.NewPlaylistPanel
 import com.skullpluggery.casaamp.ui.tv.panels.NewReleasePanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
 import com.skullpluggery.casaamp.ui.tv.panels.QueuePanel
@@ -323,7 +325,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewRelease, ReleasePage }
+private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewPlaylist, NewRelease, ReleasePage }
 
 /* An entry leaving with the pop transition is no longer on the back stack, so the section is remembered from when it opened. */
 private fun NavBackStack<NavKey>.sectionOf(destination: Destination): Destination {
@@ -367,6 +369,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val openAbout = { about: AboutText ->
         aboutText = about
         panel = Panel.About
+    }
+    var newPlaylistFor by remember { mutableStateOf<MediaItem?>(null) }
+    val askForPlaylist = remember {
+        { track: MediaItem, returnTo: FocusRequester? ->
+            newPlaylistFor = track
+            openPanel(Panel.NewPlaylist, listOfNotNull(returnTo))
+        }
     }
     LaunchedEffect(panel) {
         if (panel == null) {
@@ -525,6 +534,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalEmptyItems provides emptyItems,
         LocalListened provides listened,
         LocalLibraryMembers provides members,
+        LocalNewPlaylist provides askForPlaylist,
         LocalMessageShown provides playback.messageShown,
         LocalInputUsed provides idle::keyPressed,
     ) {
@@ -587,6 +597,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
             AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
+            NewPlaylistPanel(
+                visible = panel == Panel.NewPlaylist,
+                track = newPlaylistFor,
+                message = message,
+                onCreate = { name, on, track, onRefused -> playback.createPlaylist(name, on, track) { made -> if (made) closePanel() else onRefused() } },
+                onClose = closePanel,
+            )
             newRelease.release.collectAsStateWithLifecycle().value?.let { release ->
                 NewReleasePanel(
                     visible = panel == Panel.NewRelease,

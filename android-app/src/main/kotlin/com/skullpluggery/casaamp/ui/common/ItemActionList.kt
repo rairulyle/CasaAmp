@@ -107,10 +107,7 @@ private fun addToPlaylistAction(track: MediaItem, playlists: PlaylistChoice) = R
     icon = Icons.Rounded.LibraryAdd,
     label = R.string.action_add_to_playlist,
     menu = { close ->
-        PlaylistMenu(playlists) {
-            close()
-            playlists.add(track, it)
-        }
+        PlaylistMenu(track, playlists, onDone = close)
     },
 )
 

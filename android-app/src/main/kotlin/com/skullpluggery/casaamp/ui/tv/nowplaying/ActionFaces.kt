@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.skullpluggery.casaamp.R
@@ -74,12 +75,11 @@ internal fun faceOf(like: PlayingLike): ActionFace {
 }
 
 /* For the track it was opened for, also when the next one starts meanwhile. */
-internal fun addToPlaylist(playing: MediaItem, playlists: PlaylistChoice, onAdded: () -> Unit = {}): MenuContent = { close ->
+internal fun addToPlaylist(playing: MediaItem, playlists: PlaylistChoice, returnTo: FocusRequester, onDone: () -> Unit): MenuContent = { close ->
     val track = remember { playing }
-    PlaylistMenu(playlists) {
+    PlaylistMenu(track, playlists, returnTo) {
         close()
-        onAdded()
-        playlists.add(track, it)
+        onDone()
     }
 }
 

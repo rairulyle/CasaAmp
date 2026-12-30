@@ -75,9 +75,11 @@ private fun Context.networkText(): String {
 private fun ActivityManager.exitText(packageName: String, now: Long): String {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "not told by this version"
     return runCatching { getHistoricalProcessExitReasons(packageName, 0, EXITS) }.getOrDefault(emptyList())
-        .joinToString(", ") { "${exitReason(it.reason)} ${(now - it.timestamp) / HOUR_MILLIS} h ago" }
+        .joinToString(", ") { "${exitReason(it.reason)} ${hoursAgo(now - it.timestamp)}" }
         .ifEmpty { "none known" }
 }
+
+private fun hoursAgo(passed: Long) = if (passed < HOUR_MILLIS) "less than an hour ago" else "${passed / HOUR_MILLIS} h ago"
 
 internal fun exitReason(reason: Int): String = when (reason) {
     ApplicationExitInfo.REASON_ANR -> "did not respond"
@@ -89,6 +91,7 @@ internal fun exitReason(reason: Int): String = when (reason) {
     ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "a permission changed"
     ApplicationExitInfo.REASON_SIGNALED -> "ended by the system"
     ApplicationExitInfo.REASON_EXIT_SELF -> "ended itself"
+    ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE, ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "the app was updated"
     else -> "reason $reason"
 }
 

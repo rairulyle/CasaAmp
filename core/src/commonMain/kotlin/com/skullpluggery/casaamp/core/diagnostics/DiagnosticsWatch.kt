@@ -31,7 +31,7 @@ data class ConnectionHistory(
 
 /* Reads come by the dozen on every page: only one that was slow or failed tells anything. */
 private val slow = 1.seconds
-private val reads = listOf("music/", "metadata/", "statistics/", "config/", "providers", "time", "players/all", "player_queues/all", "player_queues/items", "player_queues/get")
+private val reads = listOf("music/", "metadata/", "statistics/", "config/", "providers", "time", "auth/me", "auth/scopes", "auth/providers", "auth/signin_methods", "players/all", "player_queues/all", "player_queues/items", "player_queues/get")
 
 internal fun isTelling(command: String, outcome: CallOutcome, took: Duration): Boolean =
     outcome != CallOutcome.GivenUp && (outcome != CallOutcome.Answered || took >= slow || reads.none(command::startsWith))

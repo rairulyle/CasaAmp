@@ -82,10 +82,11 @@ class DiagnosticsWatchTest {
     fun readsAreKeptOnlyWhenTheyFailOrTakeLong() {
         val kept = { command: String, outcome: CallOutcome, ms: Int -> isTelling(command, outcome, ms.milliseconds) }
         assertEquals(
-            listOf(false, true, true, true, false, false),
+            listOf(false, true, true, true, false, false, false, true),
             listOf(
                 kept("music/albums/get", CallOutcome.Answered, 40), kept("music/albums/get", CallOutcome.Answered, 1_200), kept("music/albums/get", CallOutcome.Refused(1), 40),
                 kept("players/cmd/pause", CallOutcome.Answered, 40), kept("time", CallOutcome.Answered, 4), kept("players/cmd/play", CallOutcome.GivenUp, 40),
+                kept("auth/me", CallOutcome.Answered, 40), kept("auth/login", CallOutcome.Answered, 40),
             ),
         )
     }

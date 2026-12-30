@@ -3,17 +3,18 @@ package com.skullpluggery.casaamp.ui.tv.panels
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -71,6 +71,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -84,6 +85,7 @@ import com.skullpluggery.casaamp.ui.common.LoadingRing
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.Settling
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.dismissSpeed
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
@@ -92,14 +94,13 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
 
 private const val SLIDE_MILLIS = 240
 internal val fadeLength = 32.dp
 private val closeIconSize = 24.dp
 
 /* How far, as a part of its width, or how fast a panel is swiped away. */
+internal fun swipedAway(offset: Float, speed: Float, width: Float, fastEnough: Float): Boolean = offset > width * DISMISS_FRACTION || speed > fastEnough
 
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2
@@ -126,11 +127,13 @@ fun SidePanel(
     val open by rememberUpdatedState(visible)
     val close by rememberUpdatedState(onClose)
     val layout = LocalWindowLayout.current
-    val farEnough = with(LocalDensity.current) { layout.panelWidth.toPx() * DISMISS_FRACTION }
     val fastEnough = with(LocalDensity.current) { dismissSpeed.toPx() }
-    val scope = rememberCoroutineScope()
-    val swiped = remember { Animatable(0f) }
-    LaunchedEffect(visible) { if (visible) swiped.snapTo(0f) }
+    val width = with(LocalDensity.current) { layout.panelWidth.toPx() }
+    val swiped = remember(width) { AnchoredDraggableState(false, DraggableAnchors { false at 0f; true at width }) }
+    val settling = remember(swiped, fastEnough) {
+        Settling(swiped, CasaMotion.panelSettles) { offset, speed -> swipedAway(offset, speed, width, fastEnough).also { away -> if (away) close() } }
+    }
+    LaunchedEffect(visible) { if (visible) swiped.snapTo(false) }
     if (visible) BackHandler(onBack = onClose)
     AnimatedVisibility(
         visible = visible,
@@ -152,7 +155,7 @@ fun SidePanel(
                     .fillMaxWidth()
                     .padding(end = layout.panelWidth)
                     .drawBehind {
-                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + layout.panelWidth.toPx() * slide + swiped.value))
+                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + layout.panelWidth.toPx() * slide + swiped.requireOffset()))
                     }
                     .pointerInput(Unit) { detectTapGestures { if (open) close() } },
             )
@@ -163,18 +166,9 @@ fun SidePanel(
                     .width(layout.panelWidth)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
-                        layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide + swiped.value).roundToInt(), 0) }
+                        layout(placeable.width, placeable.height) { placeable.place((placeable.width * slide + swiped.requireOffset()).roundToInt(), 0) }
                     }
-                    .draggable(
-                        orientation = Orientation.Horizontal,
-                        /* At once: a pull that waits its turn comes after the finger has let go, and stops the panel on its way back. */
-                        state = rememberDraggableState { by -> scope.launch(start = CoroutineStart.UNDISPATCHED) { swiped.snapTo((swiped.value + by).coerceAtLeast(0f)) } },
-                        enabled = visible && !layout.television,
-                        onDragStopped = { speed ->
-                            val away = swiped.value > farEnough || speed > fastEnough
-                            if (away) close() else swiped.animateTo(0f)
-                        },
-                    ),
+                    .anchoredDraggable(swiped, Orientation.Horizontal, enabled = visible && !layout.television, flingBehavior = settling),
             ) {
                 Column(
                     modifier = Modifier

@@ -1,3 +1,4 @@
+<!-- Modified by CasaAmp: a path (see vendored.md). -->
 # Sendspin local player
 
 The `:sendspin-kmp` module is a Sendspin client for the `player@v1` role. It connects to a Sendspin

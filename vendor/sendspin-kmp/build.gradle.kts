@@ -1,3 +1,4 @@
+// Modified by CasaAmp: trimmed (see vendored.md).
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 

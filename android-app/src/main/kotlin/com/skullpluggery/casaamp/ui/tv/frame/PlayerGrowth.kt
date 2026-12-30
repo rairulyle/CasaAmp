@@ -40,6 +40,7 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
+import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.tv.nowplaying.coverPlace
 import kotlin.math.roundToInt
@@ -157,6 +158,7 @@ private fun FlyingCover(sheet: PlayerSheet, target: PlayersCover) {
     if (sheet.from == null || sheet.covers) return
     val compact = sheet.compact ?: return
     val context = LocalContext.current
+    val corner = CasaTheme.shapes.inBar
     Box(
         modifier = Modifier
             .layout { measurable, constraints ->
@@ -168,7 +170,7 @@ private fun FlyingCover(sheet: PlayerSheet, target: PlayersCover) {
             .graphicsLayer {
                 val open = 1f - sheet.offset
                 alpha = flyingCoverAlpha(open, target.isCover)
-                shape = GenericShape { size, _ -> addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(coverCorner.toPx() * (1f - comeBy(open, CasaMotion.PLAYER_THERE_BY))))) }
+                shape = GenericShape { size, _ -> addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(corner.topStart.toPx(size, this@graphicsLayer) * (1f - comeBy(open, CasaMotion.PLAYER_THERE_BY))))) }
                 clip = true
             },
     ) {

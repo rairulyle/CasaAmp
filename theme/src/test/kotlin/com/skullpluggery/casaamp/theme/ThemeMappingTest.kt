@@ -47,7 +47,23 @@ class ThemeMappingTest {
         assertEquals(RoundedCornerShape(16.dp), shapes.art)
         assertEquals(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), shapes.panel)
         assertEquals(CircleShape, shapes.pill)
+        assertEquals(shapes.card, shapes.bar)
         assertEquals(RoundedCornerShape(28.dp), casaShapes(ThemeShapes(cardDp = 28, artDp = 16, panelDp = 24)).card)
+    }
+
+    @Test
+    fun whatStandsInABarRunsParallelToItsCorner() {
+        assertEquals(8.dp, nestedCorner(outer = 16.dp, inset = 8.dp))
+        assertEquals(0.dp, nestedCorner(outer = 4.dp, inset = 8.dp))
+        listOf(4 to 0.dp, 12 to 4.dp, 16 to 8.dp).forEach { (card, inside) ->
+            assertEquals(RoundedCornerShape(inside), casaShapes(ThemeShapes(cardDp = card, artDp = 28, panelDp = 28)).inBar)
+        }
+    }
+
+    @Test
+    fun theCoverInABarIsNeverRounderThanInARow() {
+        val shapes = casaShapes(ThemeShapes(cardDp = 28, artDp = 28, panelDp = 28))
+        assertEquals(shapes.thumb, shapes.inBar)
     }
 
     @Test

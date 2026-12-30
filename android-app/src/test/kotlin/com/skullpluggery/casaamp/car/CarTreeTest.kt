@@ -4,6 +4,7 @@ import androidx.media3.common.Player
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.car.CarAct
 import com.skullpluggery.casaamp.core.car.CarAsk
+import com.skullpluggery.casaamp.core.car.CarItem
 import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.car.carTabs
@@ -48,6 +49,17 @@ class CarTreeTest {
         assertNull(actOf(Player.COMMAND_PLAY_PAUSE, playing = false))
         assertEquals(CarAct.CHANGE, actOf(Player.COMMAND_SEEK_TO_NEXT, playing = true))
         assertNull(actOf(Player.COMMAND_SET_MEDIA_ITEM, playing = true))
+    }
+
+    @Test
+    fun aHeadingHasTilesOrRowsButNotBoth() {
+        val album = CarItem(CarNode.Page(MediaType.ALBUM, "3", "library", "library://album/3", "Hollow Gardens"), "Hollow Gardens")
+        val track = CarItem(CarNode.Play("library://track/1", MediaType.TRACK, "Neon Rain"), "Neon Rain")
+        val shelves = listOf(track to "Recent", album to "Recent", track to "Tracks", album to null, track to null)
+        val names = shelves.map { it.second }.iterator()
+        val blocks = blocksOf(shelves.map { it.first }) { names.next() }
+        assertEquals(listOf("Recent" to true, "Tracks" to false, null to true, null to false), blocks.map { it.heading to it.tiles })
+        assertEquals(listOf(track, album), blocks.first().items)
     }
 
     @Test

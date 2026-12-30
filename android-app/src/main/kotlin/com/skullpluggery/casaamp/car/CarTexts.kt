@@ -85,3 +85,16 @@ internal val CarTrouble.message: Int
         CarTrouble.NOTHING_FOUND -> R.string.car_nothing_found
         CarTrouble.FAILED -> R.string.car_failed
     }
+
+/* Neighbors under one heading, each as tiles or as rows: mixed ones are tiles. */
+internal data class CarBlock(val heading: String?, val items: List<CarItem>, val tiles: Boolean)
+
+internal fun blocksOf(items: List<CarItem>, headingOf: (CarItem) -> String?): List<CarBlock> =
+    items.fold(emptyList<CarBlock>()) { blocks, item ->
+        val last = blocks.lastOrNull()
+        val heading = headingOf(item)
+        val joins = last != null && last.heading == heading && (heading != null || last.tiles == item.isTile)
+        if (joins) blocks.dropLast(1) + last.copy(items = last.items + item, tiles = last.tiles || item.isTile) else blocks + CarBlock(heading, listOf(item), item.isTile)
+    }
+
+internal fun Context.blocksOf(items: List<CarItem>): List<CarBlock> = blocksOf(items) { item -> item.section?.let { nameOf(it) } }

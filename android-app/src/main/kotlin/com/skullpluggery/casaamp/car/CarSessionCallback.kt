@@ -156,7 +156,7 @@ internal class CarSessionCallback(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val node = CarNode.of(parentId) as? CarNode.Folder ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
-        return scope.listed(node, params) { car.children(node).pageOf(page, pageSize).map(tree::itemOf) }
+        return scope.listed(node, params) { tree.itemsOf(car.children(node)).pageOf(page, pageSize) }
     }
 
     override fun onSearch(session: MediaLibrarySession, browser: ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
@@ -182,7 +182,7 @@ internal class CarSessionCallback(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.listed(CarNode.Library, params) {
         val found = lastSearch?.takeIf { it.first == query }?.second ?: car.search(query).also { lastSearch = query to it }
-        found.pageOf(page, pageSize).map(tree::itemOf)
+        tree.itemsOf(found).pageOf(page, pageSize)
     }
 
     private fun CoroutineScope.listed(node: CarNode, params: LibraryParams?, list: suspend () -> List<MediaItem>): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {

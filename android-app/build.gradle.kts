@@ -17,6 +17,7 @@ android {
         applicationId = "com.skullpluggery.casaamp"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = (findProperty("casaamp.versionCode") as String?)?.toInt() ?: 1
         versionName = findProperty("casaamp.versionName") as String? ?: "0.1.0"
     }
@@ -111,6 +112,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.settings.test)
     testImplementation(libs.kxml2)
+    androidTestImplementation(libs.kotlin.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.car.app.testing)
 }
 
 /* The Licences page is written at build time from NOTICE and from the variant's resolved runtime classpath,

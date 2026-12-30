@@ -1,13 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, files
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerStudioState.kt (the order of the steps: cards built
- * before the player shrinks, the chosen look built behind its card before it grows; the spring, the frame counts and the
- * cards' size and place) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/studio/PlayerSelector.kt (CardGeometry, and a card at the side
- * coming to the middle before it can be chosen), licensed under the GNU General Public License, version 3. Changed for
- * CasaAmp, 2026: one row of looks, turned by the platform's pager, no editor, lock screen or variants; a tap outside closes;
- * without motion every step is at once.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

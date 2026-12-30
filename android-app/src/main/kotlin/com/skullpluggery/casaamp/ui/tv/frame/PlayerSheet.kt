@@ -1,9 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, file app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt
- * (the sheet's corner and the hairline around it, and how soon they go at the end of its way), licensed under the GNU
- * General Public License, version 3. Changed for CasaAmp, 2026: they come as the open player is pulled down, and the page under
- * it is dimmed.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.ui.tv.frame
 

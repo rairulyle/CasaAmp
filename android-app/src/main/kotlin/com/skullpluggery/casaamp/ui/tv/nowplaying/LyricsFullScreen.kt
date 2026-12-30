@@ -1,15 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7fdce1d79c68f3be92aa0673cb66480d93a27218, files
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/LyricsScreen.kt (where the current line rests, how the list moves on
- * to the next line and waits while someone reads elsewhere, and the fades at its ends),
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/LyricsGlowLine.kt (the lines' size and, by their distance from the
- * current one, their scale, opacity and blur), app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt (the
- * header cover's size and place) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/flagship/FlagshipLandscape.kt (the cover and controls beside the
- * lyrics in a wide window), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: lines are not
- * lit word by word, every line reads in full while someone looks around, the next line keeps CasaAmp's contrast, the
- * listener's own timing has its control here, and a fold parts the lyrics from the controls.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 

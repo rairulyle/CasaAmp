@@ -1,12 +1,6 @@
 /*
- * Contains code adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), commit
- * 7d1e6b389e4b89066a95dec6e2b887aba79a8320, files
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/TurntableArt.kt (drawVinyl with sheenBrush,
- * grooveBands and fineGrooves: the record's grooves, the light on them, the gaps between tracks, the run-out and the
- * lip) and
- * app/src/main/kotlin/com/mochyy/mochymusic/ui/player/customize/DiscCover.kt (the size of the label against the
- * record), licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026: baked into the turntable's
- * image, with the light turned to where the tonearm leaves the record free.
+ * Contains parts adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music),
+ * licensed under the GNU General Public License, version 3. Changed for CasaAmp, 2026.
  */
 package com.skullpluggery.casaamp.theme
 

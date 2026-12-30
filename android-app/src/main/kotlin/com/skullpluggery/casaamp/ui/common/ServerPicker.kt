@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,27 +89,31 @@ fun ServerPicker(
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
-            CasaTextField(
-                state = state,
-                focusRequester = focusRequester,
-                placeholder = placeholder,
-                keyboardType = KeyboardType.Uri,
-                onImeAction = onImeAction,
-                /* It stands at the end of its row, where going down from the field would pass it. */
-                modifier = Modifier.weight(1f).focusProperties { if (ui.localNetworkWanted) down = allowFocus },
-            )
-            besideField()
-            CasaIconButton(
-                icon = AppIcons.Refresh,
-                contentDescription = stringResource(if (ui.scanning) R.string.server_picker_scanning else R.string.server_picker_refresh),
-                onClick = onRefresh,
-                size = FieldButtonSize,
-                iconSize = FieldButtonIconSize,
-                iconModifier = if (ui.scanning) Modifier.spinning() else Modifier,
-            )
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    CasaTextField(
+                        state = state,
+                        focusRequester = focusRequester,
+                        placeholder = placeholder,
+                        keyboardType = KeyboardType.Uri,
+                        onImeAction = onImeAction,
+                        /* It stands at the end of its row, where going down from the field would pass it. */
+                        modifier = Modifier.weight(1f).focusProperties { if (ui.localNetworkWanted) down = allowFocus },
+                    )
+                    besideField()
+                }
+                CasaIconButton(
+                    icon = AppIcons.Refresh,
+                    contentDescription = stringResource(if (ui.scanning) R.string.server_picker_scanning else R.string.server_picker_refresh),
+                    onClick = onRefresh,
+                    size = FieldButtonSize,
+                    iconSize = FieldButtonIconSize,
+                    iconModifier = if (ui.scanning) Modifier.spinning() else Modifier,
+                )
+            }
+            underField()
         }
-        underField()
         if (ui.localNetworkWanted) {
             Row(
                 modifier = Modifier.padding(start = CasaSpace.medium),
@@ -132,16 +135,15 @@ fun ServerPicker(
             ui.searched && ui.servers.isEmpty() -> noneFound
             else -> null
         }
-        Text(
+        ChangingText(
             text = status.orEmpty(),
             style = CasaType.caption,
             color = CasaTheme.colors.textSecondary,
-            minLines = 1,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         )
-        if (shown.isNotEmpty()) FoundServers {
-            shown.forEach { server ->
-                key(server.baseUrl) {
+        ComingRow(visible = shown.isNotEmpty()) {
+            FoundServers {
+                ComingRows(lastOf(shown.takeIf { it.isNotEmpty() }).orEmpty(), key = { it.baseUrl }, gap = CasaSpace.small) { server ->
                     FoundServerRow(
                         server = server,
                         onClick = {
@@ -170,8 +172,7 @@ private fun FoundServers(rows: @Composable () -> Unit) {
             }
             .heightIn(max = foundListMaxHeight)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = rowFocusRoomX, vertical = rowFocusRoomY),
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
+            .padding(start = rowFocusRoomX, end = rowFocusRoomX, bottom = rowFocusRoomY),
     ) { rows() }
 }
 

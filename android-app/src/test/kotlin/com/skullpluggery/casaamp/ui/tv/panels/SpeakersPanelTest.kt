@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.model.Player
+import com.skullpluggery.casaamp.core.party.PartyCode
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.OutputChannels
@@ -39,6 +40,15 @@ class SpeakersPanelTest {
         assertNull(settingsShownFor(rows, all, OpenSpeakerSettings("attic")))
         assertNull(settingsShownFor(rows, SettingsOffer(all = false), OpenSpeakerSettings("kitchen")))
     }
+
+    @Test fun thePartyIsBeforeTheSettingsAndTheListIsTheFirstPage() {
+        assertEquals(SpeakersPage.List, speakersPage(party = null, configured = null))
+        assertEquals(SpeakersPage.Settings("living"), speakersPage(party = null, configured = rows.first()))
+        assertEquals(SpeakersPage.Party, speakersPage(PartyCode.Loading, configured = rows.first()))
+    }
+
+    @Test fun aChangeOfTheOpenSpeakerIsNoOtherPage() =
+        assertEquals(speakersPage(null, rows.first()), speakersPage(null, rows.first().copy(followerCount = 1)))
 
     @Test fun thePanelsWidthAndNotTheDeviceDecidesWhetherClosedRowsShowTheirLevel() {
         val unfolded = WindowLayout(841.dp, 701.dp, television = false)

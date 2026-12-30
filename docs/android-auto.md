@@ -26,9 +26,9 @@ Covers go through `CarArtProvider`, as a car loads pictures only from an app on 
 
 In a car, only this device, whatever speaker the app has selected, and that selection stays as it is. Nothing done in a car starts, changes or stops the music of another speaker. When this device plays along with others:
 
-- **Starting something** takes this device out of the group first. The others play on: if this device led them, it takes itself out, and the server gives them another leader and the queue. Servers before 2.10.16 are not known to do that, and would stop them all, so there nothing starts and the car says why.
-- **Play with nothing chosen** changes nothing while the group plays, as Android Auto sends one by itself when it connects. If the group is paused, this device leaves it and goes on alone; a group it led is dissolved for that, which silences nobody, and the queue stays here.
-- **Pause** takes this device out of a group that plays, in the same way.
+- **Starting something** takes this device out of the group first. The others play on: if this device led them, it takes itself out, and the server gives them another leader and the queue. Servers before 2.10.16 are not known to do that, and would stop them all, so there nothing starts while the group plays, and the car says why. The same goes for a group that is just starting, on every server. A silent group is let go.
+- **Play with nothing chosen** changes nothing in a group, as Android Auto sends one by itself when it connects: getting into a car is no reason to change the music at home. If the group is silent, the car says "Paused with other speakers. Choose something to play here."
+- **Pause** takes this device out of a group that plays, in the same way. On a server before 2.10.16 a leader cannot leave without silencing the others, and Music Assistant has no way to pause one speaker of a group: a pause for one is passed on to them all. So there it is refused, and the car plays on until its volume is turned down or the group is changed in the app.
 - **Next, seek, shuffle and repeat** are refused, as the others would hear them.
 
 If this device's player is switched off or does not connect within 10 seconds, nothing plays and the car says so.
@@ -37,10 +37,11 @@ If this device's player is switched off or does not connect within 10 seconds, n
 
 ## Who may use it
 
-A car has to bind the playback service, so the service is open to every app on the device. Three things keep that safe:
+A car has to bind the playback service, so the service is open to every app on the device. These things keep that safe:
 
 - `CarSessionCallback` lets in only apps that may control media, and Android Auto and the assistants where they came with the device.
-- Media3 takes the buttons of its own notification as start intents, without asking who sent them. `PlaybackService` ignores those that do not name this session, whose id is new each time.
+- `PlaybackService` ignores a start that is not from this app, as Media3 believes what a start says: only this app's own starts carry its mark, and the buttons of the notification name the session, whose id is new each time.
+- A foreign `startForegroundService` obliges the service to come to the foreground, or Android ends the app: it does so for a moment. A foreign `stopService` has no effect, as the app keeps its service bound (`ServiceHold`) while it is wanted.
 - What is handed out says nothing about the server: a cover goes by a made-up name (`CarArtProvider`), and the id of an item is encrypted (`CarIds`), as the uri of a radio station can hold an address with a sign-in.
 
 ## Test without a car
@@ -87,17 +88,17 @@ Google Play takes an app with the media templates only in its internal and close
 | Build | Without the property |
 |---|---|
 | debug, perf | has them |
-| release APK | has them |
-| release in a run that also builds a bundle, the APK of that run included | does not |
+| release APK | has them, unless the same run also names the bundle: both share one manifest |
+| release bundle | does not, or fails to build |
 
-`-Pcasaamp.carTemplates=true` or `false` decides for every build of the run. Both kinds of release therefore take two runs:
+`-Pcasaamp.carTemplates=true` or `false` decides for every build of the run, and only `true` gets them into a release bundle. The release workflow builds the APK and the bundle in two runs and says which is which:
 
 ```sh
-./gradlew :android-app:assembleRelease
-./gradlew :android-app:bundleRelease
+./gradlew :android-app:assembleRelease -Pcasaamp.carTemplates=true
+./gradlew :android-app:bundleRelease -Pcasaamp.carTemplates=false
 ```
 
-`check<Variant>CarTemplates` runs with every `assemble` and `bundle` and fails if the merged manifest does not match. A build without them still works in every car, through the browse tree.
+`check<Variant>ApkCarTemplates` and `check<Variant>BundleCarTemplates` run with every `assemble` and `bundle`, and fail if the merged manifest does not match. A build without the templates still works in every car, through the browse tree.
 
 ## Google Play
 

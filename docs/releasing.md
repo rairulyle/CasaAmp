@@ -2,7 +2,7 @@
 
 Builds for download are made by GitHub Actions (`.github/workflows/release.yml`) on the owner's own Windows machine, a self-hosted runner, and appear on the repository's Releases page as one APK each, with its SHA-256 checksum. The same APK runs on a TV and on a phone or tablet. What Google Play needs instead is in [play-store.md](play-store.md).
 
-The workflow has two jobs. "build" runs the tests and builds an unsigned APK, without any secrets. "publish" signs that APK and creates the release; it is the only job that can read the signing key or write to the repository, and it runs no project code and no Gradle.
+The workflow has two jobs. "build" runs the tests and builds an unsigned APK and an unsigned bundle for Google Play, without any secrets. It builds them in two runs, as only the APK has the car screens that Google Play does not take yet (see [android-auto.md](android-auto.md)). "publish" signs that APK and creates the release; it is the only job that can read the signing key or write to the repository, and it runs no project code and no Gradle.
 
 The two jobs still share one machine that is not reset between them, so code in a build could leave a process running, or change the SDK's `apksigner` or a cached action, before the signing starts. Normally only code on `main` gets that far. Starting the runner only for releases and giving it a Windows account of its own without administrator rights (see below) reduce this risk; signing on a GitHub-hosted runner would remove the shared machine and is an option for later.
 

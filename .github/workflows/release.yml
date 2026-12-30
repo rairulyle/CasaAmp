@@ -83,12 +83,16 @@ jobs:
           ./gradlew --no-build-cache --no-daemon \
             :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest
 
+      # Two runs: Google Play does not take the car screens the APK has. See docs/android-auto.md.
       - name: Build unsigned
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
-          ./gradlew --no-build-cache --no-daemon :android-app:assembleRelease :android-app:bundleRelease \
+          ./gradlew --no-build-cache --no-daemon :android-app:assembleRelease -Pcasaamp.carTemplates=true \
+            "-Pcasaamp.versionCode=$VERSION_CODE" \
+            "-Pcasaamp.versionName=$VERSION_NAME"
+          ./gradlew --no-build-cache --no-daemon :android-app:bundleRelease -Pcasaamp.carTemplates=false \
             "-Pcasaamp.versionCode=$VERSION_CODE" \
             "-Pcasaamp.versionName=$VERSION_NAME"
 

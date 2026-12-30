@@ -93,9 +93,9 @@ object CasaMotion {
     private const val MENU_STIFFNESS = 223.8f
     private const val MENU_CLOSES_FASTER = 1.25f
     val menuRowRise = 8.dp
-    val menuOpens: AnimationSpec<Float> = spring(dampingRatio = 0.95f, stiffness = MENU_STIFFNESS, visibilityThreshold = 0.0005f)
-    val menuCloses: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = MENU_STIFFNESS * MENU_CLOSES_FASTER, visibilityThreshold = 0.01f)
+    val menuOpens: FiniteAnimationSpec<Float> = spring(dampingRatio = 0.95f, stiffness = MENU_STIFFNESS, visibilityThreshold = 0.0005f)
+    val menuCloses: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = MENU_STIFFNESS * MENU_CLOSES_FASTER, visibilityThreshold = 0.01f)
 
     /* For a menu while effects are reduced. */
-    val menuFades: AnimationSpec<Float> = tween(100)
+    val menuFades: FiniteAnimationSpec<Float> = tween(100)
 }

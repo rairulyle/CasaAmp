@@ -15,6 +15,7 @@ sealed interface Destination : NavKey {
     @Serializable data object NowPlaying : Destination
     @Serializable data object Licences : Destination
     @Serializable data object Gpl : Destination
+    @Serializable data object ApacheLicence : Destination
     @Serializable data object Diagnostics : Destination
     @Serializable data object ReportProblem : Destination
 

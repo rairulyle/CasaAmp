@@ -140,6 +140,10 @@ abstract class LicencesTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val licence: RegularFileProperty
 
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apacheLicence: RegularFileProperty
+
     @get:Input
     abstract val libraries: ListProperty<String>
 
@@ -153,6 +157,7 @@ abstract class LicencesTask : DefaultTask() {
         notice.get().asFile.copyTo(raw.resolve("notice.txt"), overwrite = true)
         raw.resolve("libraries.txt").writeText(libraries.get().joinToString("\n\n", postfix = "\n"))
         licence.get().asFile.copyTo(raw.resolve("gpl.txt"), overwrite = true)
+        apacheLicence.get().asFile.copyTo(raw.resolve("apache.txt"), overwrite = true)
     }
 }
 
@@ -305,6 +310,7 @@ androidComponents {
         val task = tasks.register<LicencesTask>("generate${name}Licences") {
             notice.set(rootProject.layout.projectDirectory.file("NOTICE"))
             licence.set(rootProject.layout.projectDirectory.file("LICENSE"))
+            apacheLicence.set(rootProject.layout.projectDirectory.file("vendor/sendspin-kmp/LICENSE"))
             libraries.set(
                 provider {
                     val modules = runtimeModules(variant.runtimeConfiguration)

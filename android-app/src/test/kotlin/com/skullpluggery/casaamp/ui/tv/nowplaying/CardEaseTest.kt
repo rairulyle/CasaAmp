@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.ui.common.Edges
+import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,13 +15,15 @@ class CardEaseTest {
         assertEquals(phone, phone.withoutLyricsCard)
     }
 
-    @Test fun theCardsRoomStaysForTheTracksWithoutLyrics() {
-        val room = CardRoom()
-        assertEquals(false, room.kept(card = false, canStand = true), "nothing is kept free before a track had lyrics")
-        assertEquals(true, room.kept(card = true, canStand = true))
-        assertEquals(true, room.kept(card = false, canStand = true), "Next stays under the finger")
-        assertEquals(false, room.kept(card = false, canStand = false), "the lyrics are off, or the window is too low")
-        assertEquals(false, room.kept(card = false, canStand = true))
+    @Test fun theButtonsStandInOnePlaceWithLyricsAndWithout() {
+        val sizes = listOf(320 to 568, 344 to 800, 360 to 640, 360 to 780, 360 to 840, 411 to 891, 416 to 657, 616 to 816, 816 to 616, 752 to 835, 914 to 411)
+        sizes.flatMap { (width, height) -> listOf(1f, 1.3f).map { phone.copy(width = width.dp, height = height.dp, fontScale = it, textScale = SystemText(it)) } }.forEach { window ->
+            /* Whether it has lyrics is no part of it: only whether a song can. */
+            val layout = window.keepingCardRoom(canHaveLyrics = true, lyricsOn = true)
+            assertEquals(window.holdsLyricsCard, layout.lyricsCard > 0.dp, "$window")
+            assertEquals(window, window.keepingCardRoom(canHaveLyrics = true, lyricsOn = false))
+            assertEquals(window, window.keepingCardRoom(canHaveLyrics = false, lyricsOn = true))
+        }
     }
 
     @Test fun theColumnStartsWhereItStoodAndEndsInItsPlace() {

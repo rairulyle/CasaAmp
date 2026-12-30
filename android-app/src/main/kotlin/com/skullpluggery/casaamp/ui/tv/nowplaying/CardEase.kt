@@ -22,16 +22,10 @@ private const val EASE_MILLIS = 450
 internal val WindowLayout.withoutLyricsCard: WindowLayout
     get() = if (lyricsCard == 0.dp) this else copy(insets = insets.copy(bottom = insets.bottom - lyricsCard), lyricsCard = 0.dp)
 
-/* The card's room, once a track with lyrics has taken it, stays for the tracks without them until now playing is left: the
-   buttons must not move from under a finger that presses Next again. */
-internal class CardRoom {
-    private var taken = false
-
-    fun kept(card: Boolean, canStand: Boolean): Boolean {
-        taken = canStand && (card || taken)
-        return taken
-    }
-}
+/* The card's room is kept for a song without lyrics as well: the buttons must not move from under a finger that presses Next
+   again. */
+internal fun WindowLayout.keepingCardRoom(canHaveLyrics: Boolean, lyricsOn: Boolean): WindowLayout =
+    if (canHaveLyrics && lyricsOn && holdsLyricsCard) withLyricsCard() else this
 
 /* How much of the lyrics' card's room is taken so far, 0 to 1. The player is laid out for the next track at once, and only
    drawn on its way there: no size is measured, and no picture loaded, for what lies between. */

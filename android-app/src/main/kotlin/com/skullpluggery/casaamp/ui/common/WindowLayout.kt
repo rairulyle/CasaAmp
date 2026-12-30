@@ -37,6 +37,7 @@ private val roomyFrom = 840.dp
 private val barFitsFrom = 760.dp
 private val allNamesFrom = 1000.dp
 private val shortBelow = 480.dp
+private val bottomBarMost = 640.dp
 private val shelfCard = 126.dp
 private val gridGap = CasaSpace.medium
 private val touchedPanelMinWidth = 400.dp
@@ -85,6 +86,19 @@ val TouchTarget = 48.dp
 val IndexBarWidth = 32.dp
 private const val ART_WIDTH_BESIDE = 0.44f
 
+/* Where the four destinations stand: in a bar at the bottom, at the top beside the compact player, or there with only the
+   current one named. */
+enum class DestinationsPlace { Below, Top, TopAsIcons }
+
+/* At the top the names need 1000 dp beside a compact player that says what plays; a TV's is narrower. A low window has no height
+   for a bar at the bottom, unless it is too narrow for one at the top. In a book the fold lies between two of them. */
+internal fun destinationsPlace(width: Dp, height: Dp, television: Boolean, book: Boolean): DestinationsPlace = when {
+    book || width < barFitsFrom -> DestinationsPlace.Below
+    television || width >= allNamesFrom -> DestinationsPlace.Top
+    height < shortBelow -> DestinationsPlace.TopAsIcons
+    else -> DestinationsPlace.Below
+}
+
 @Immutable
 data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
 
@@ -132,9 +146,11 @@ data class WindowLayout(
     /* For text that stands on its own, without a list's room for the focus ring beside it. */
     val textEdges = edges.copy(start = maxOf(edges.start, CasaSpace.large), end = maxOf(edges.end, CasaSpace.large))
 
-    /* The four destinations and the compact player go to the bottom where they do not fit beside each other at the top, and
-       in a book, whose fold then lies between two of them. */
-    val sectionsBelow = width < barFitsFrom || book != null
+    val destinations = destinationsPlace(width, height, television, book = book != null)
+    val sectionsBelow = destinations == DestinationsPlace.Below
+
+    /* A bar at the bottom of a wide window stands in its middle: from one end to the other is too far for a thumb. */
+    val bottomBarMostWidth = if (book == null) bottomBarMost else Dp.Infinity
 
     /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
     val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
@@ -147,9 +163,6 @@ data class WindowLayout(
     /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is
        the same place whatever it shows and before anything of it is known, so nothing moves under a finger. */
     fun homeHeroItemHeight(above: Dp) = (homeHeroHeight - above).coerceAtLeast(0.dp)
-
-    /* The bar at the top names every destination, or, to leave its compact player room to say what plays, only the current one. */
-    val destinationsNamed = television || width >= allNamesFrom
 
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short

@@ -45,7 +45,11 @@ class WindowLayoutTest {
     }
 
     @Test fun theDestinationsStandAtTheTopOnlyWhereTheyFit() {
-        assertEquals(listOf(false, true, true, false, true, false), phones.map { it.sectionsBelow })
+        assertEquals(listOf(true, true, true, false, true, false), phones.map { it.sectionsBelow })
+        assertEquals(DestinationsPlace.Below, touched(999.dp, 700.dp).destinations)
+        assertEquals(DestinationsPlace.Below, touched(700.dp, 360.dp).destinations, "too narrow for a bar at the top")
+        assertEquals(DestinationsPlace.Top, touched(1000.dp, 700.dp).destinations)
+        assertEquals(DestinationsPlace.Top, tv.destinations)
     }
 
     @Test fun columnsFollowTheWidth() {
@@ -78,10 +82,16 @@ class WindowLayoutTest {
         }
     }
 
-    @Test fun theDestinationsKeepTheirNamesWhereTheCompactPlayerHasRoomBesideThem() {
-        assertTrue(WindowLayout(960.dp, 540.dp, television = true).destinationsNamed)
-        assertTrue(WindowLayout(1280.dp, 800.dp, television = false).destinationsNamed)
-        assertFalse(WindowLayout(841.dp, 701.dp, television = false).destinationsNamed)
+    @Test fun onlyInALowWindowDoTheDestinationsStandAtTheTopWithoutTheirNames() {
+        assertEquals(DestinationsPlace.TopAsIcons, coverSideways.destinations)
+        assertEquals(DestinationsPlace.Top, touched(1000.dp, 369.dp).destinations)
+        assertTrue((phones - coverSideways - halfBelow).none { it.destinations == DestinationsPlace.TopAsIcons })
+    }
+
+    @Test fun aBarAtTheBottomReachesFromEndToEndOnlyWhereAThumbDoes() {
+        listOf(cover, halfBeside).forEach { assertTrue(it.width <= it.bottomBarMostWidth, "$it") }
+        assertTrue(touched(999.dp, 700.dp).let { it.bottomBarMostWidth < it.width })
+        assertEquals(Dp.Infinity, book.bottomBarMostWidth, "the fold lies between two destinations")
     }
 
     @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {

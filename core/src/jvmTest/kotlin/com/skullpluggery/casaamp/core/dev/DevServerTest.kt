@@ -81,13 +81,20 @@ import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderNames
 import com.skullpluggery.casaamp.core.providers.ProvidersRepository
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.server.CheckedServer
 import com.skullpluggery.casaamp.core.server.ServerAddress
+import com.skullpluggery.casaamp.core.session.ApprovalSignIn
+import com.skullpluggery.casaamp.core.session.BrowserMethod
+import com.skullpluggery.casaamp.core.session.BrowserReturn
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.session.SignInStop
 import com.skullpluggery.casaamp.core.statistics.LibraryTotals
 import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import com.skullpluggery.casaamp.core.statistics.StatisticsUnsupportedException
@@ -106,7 +113,10 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.contentType
+import io.ktor.http.takeFrom
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
@@ -193,6 +203,7 @@ class DevServerTest {
     fun tearDown() {
         scope.cancel()
         http.close()
+        browser.close()
         server.stop()
         if (newer.isInitialized()) newer.value.stop()
     }
@@ -2602,6 +2613,152 @@ class DevServerTest {
             val timer = speaker.sleepTimer.awaitFirst { it != before }
             assertNotEquals(SleepTimer.EndOfTrack, timer)
         } while (timer != SleepTimer.Off)
+    }
+
+    private val signInCalls = SignInCalls(client, "CasaAmp on Test")
+    private val browser = HttpClient(OkHttp) { followRedirects = false }
+
+    private fun DevServer.checked() = CheckedServer(address, "CasaAmp Dev", DEV_SERVER_ID)
+
+    private suspend fun offerOf(other: DevServer) = started(other) { signInCalls.offer(it.checked()) }
+
+    private suspend fun <T> started(other: DevServer, block: suspend (DevServer) -> T): T {
+        other.start()
+        return try {
+            block(other)
+        } finally {
+            other.stop()
+        }
+    }
+
+    @Test
+    fun aServerOffersTheWaysToSignInOfItsVersion() = devTest {
+        val homeAssistant = listOf(BrowserMethod("homeassistant", "Home Assistant"))
+        assertEquals(SignInOffer(), offerOf(DevServer(0)))
+        assertEquals(SignInOffer(inBrowser = homeAssistant), offerOf(DevServer(0, homeAssistant = true)))
+        assertEquals(SignInOffer(inBrowser = homeAssistant), offerOf(DevServer(0, serverVersion = "2.11.2", homeAssistant = true)))
+        assertEquals(SignInOffer(approval = true), offerOf(DevServer(0, serverVersion = "2.12.0")))
+        assertEquals(SignInOffer(password = false, inBrowser = homeAssistant, approval = true), offerOf(DevServer(0, serverVersion = "2.12.0", passwords = false)))
+    }
+
+    /* Follows what the fake Home Assistant shows, and returns the address the browser goes back to. */
+    private suspend fun browse(authorizationUrl: String, choice: String): Url {
+        fun String.linkTo(label: String) = Regex("""<a href="([^"]*)">([^<]*)</a>""").findAll(this).single { it.groupValues[2] == label }.groupValues[1].replace("&amp;", "&")
+        val login = browser.get(authorizationUrl).bodyAsText()
+        val callback = browser.get(URLBuilder(authorizationUrl).takeFrom(login.linkTo(choice)).build())
+        return Url(callback.headers["Location"] ?: callback.bodyAsText().linkTo("Go on"))
+    }
+
+    private val returnAddress = "http://127.0.0.1:40001/CODE0001/return"
+
+    private suspend fun signsInThroughHomeAssistant(other: DevServer) = started(other) { on ->
+        val method = signInCalls.offer(on.checked()).inBrowser.single()
+        val attempt = signInCalls.begin(on.checked(), method, returnAddress)!!
+        val back = browse(attempt.authorizationUrl, "Sign in as guest")
+        assertTrue("$back".startsWith("$returnAddress/"))
+        assertNull(attempt.read("made-up", back.encodedQuery))
+        val returned = attempt.read(back.encodedPath.substringAfterLast('/'), back.encodedQuery)!!
+        val token = signInCalls.finish(on.checked(), returned)!!
+        session.start()
+        assertEquals(SignInResult.Success, session.signInWithToken(on.address, DEV_SERVER_ID, token))
+        assertEquals("guest", session.state.filterIsInstance<SessionState.Ready>().first().username)
+        assertEquals(1, session.accounts.value.size)
+        returned
+    }
+
+    @Test
+    fun aSignInThroughHomeAssistantReturnsATokenBeforeOneTimeCodes() = devTest {
+        assertIs<BrowserReturn.Token>(signsInThroughHomeAssistant(DevServer(0, homeAssistant = true)))
+    }
+
+    @Test
+    fun from211ASignInThroughHomeAssistantReturnsAToken() = devTest {
+        assertIs<BrowserReturn.Token>(signsInThroughHomeAssistant(DevServer(0, serverVersion = "2.11.2", homeAssistant = true)))
+    }
+
+    @Test
+    fun aSignInThroughHomeAssistantReturnsAOneTimeCode() = devTest {
+        started(DevServer(0, serverVersion = "2.12.0", passwords = false)) { on ->
+            val attempt = signInCalls.begin(on.checked(), BrowserMethod("homeassistant", "Home Assistant"), returnAddress)!!
+            val back = browse(attempt.authorizationUrl, "Sign in as guest")
+            val returned = assertIs<BrowserReturn.Code>(attempt.read(back.encodedPath.substringAfterLast('/'), back.encodedQuery))
+            assertNotNull(signInCalls.finish(on.checked(), returned))
+            assertNull(signInCalls.finish(on.checked(), returned))
+        }
+        assertIs<BrowserReturn.Code>(signsInThroughHomeAssistant(DevServer(0, serverVersion = "2.12.0", passwords = false)))
+    }
+
+    @Test
+    fun aSignInCanceledAtHomeAssistantComesBackRefused() = devTest {
+        started(DevServer(0, serverVersion = "2.12.0", homeAssistant = true)) { on ->
+            val attempt = signInCalls.begin(on.checked(), BrowserMethod("homeassistant", "Home Assistant"), returnAddress)!!
+            val back = browse(attempt.authorizationUrl, "Cancel")
+            assertEquals(BrowserReturn.Refused, attempt.read(back.encodedPath.substringAfterLast('/'), back.encodedQuery))
+        }
+    }
+
+    @Test
+    fun withPasswordsOffOnlyAnAdministratorSignsInWithOne() = devTest {
+        started(DevServer(0, serverVersion = "2.12.0", passwords = false)) { on ->
+            session.start()
+            assertEquals(SignInResult.Failed(SignInError.WRONG_CREDENTIALS), session.signIn(on.address, "guest", "guest"))
+            assertEquals(SignInResult.Success, session.signIn(on.address, "demo", "demo"))
+        }
+    }
+
+    @Test
+    fun aDeviceIsSignedInByWhoeverApprovesIt() = devTest {
+        started(DevServer(0, serverVersion = "2.12.0")) { on ->
+            val signIn = ApprovalSignIn(signInCalls, scope)
+            signIn.start(on.checked())
+            val waiting = signIn.state.filterIsInstance<ApprovalSignIn.State.Waiting>().first()
+            assertEquals("${on.address}/?user_code=${waiting.userCode}", waiting.link)
+            withApprover(on) { approver ->
+                val typed = buildJsonObject { put("user_code", waiting.userCode.lowercase().chunked(4).joinToString("-")) }
+                assertEquals("CasaAmp on Test", approver.call("auth/device/get", typed)!!.jsonObject["device_name"]!!.jsonPrimitive.content)
+                approver.call("auth/device/approve", typed)
+                assertEquals(3, errorCodeOf { approver.call("auth/device/get", typed) })
+            }
+            val handover = signIn.tokens.first()
+            session.start()
+            assertEquals(SignInResult.Success, session.signInWithToken(on.address, DEV_SERVER_ID, handover.token))
+            assertEquals("demo", session.state.filterIsInstance<SessionState.Ready>().first().username)
+        }
+    }
+
+    @Test
+    fun aDeviceThatIsDeniedOrLeftAloneIsNotSignedIn() = devTest {
+        started(DevServer(0, serverVersion = "2.12.0")) { on ->
+            val signIn = ApprovalSignIn(signInCalls, scope)
+            signIn.start(on.checked())
+            val code = signIn.state.filterIsInstance<ApprovalSignIn.State.Waiting>().first().userCode
+            withApprover(on) { it.call("auth/device/deny", buildJsonObject { put("user_code", code) }) }
+            assertEquals(SignInStop.REFUSED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
+        }
+        started(DevServer(0, serverVersion = "2.12.0", approvalSeconds = 1)) { on ->
+            val signIn = ApprovalSignIn(signInCalls, scope)
+            signIn.start(on.checked())
+            assertEquals(SignInStop.EXPIRED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
+        }
+    }
+
+    @Test
+    fun approvalIsNoCommandBeforeItsVersion() = devTest {
+        started(DevServer(0, serverVersion = "2.11.2")) { on ->
+            val signIn = ApprovalSignIn(signInCalls, scope)
+            signIn.start(on.checked())
+            assertEquals(SignInStop.FAILED, signIn.state.filterIsInstance<ApprovalSignIn.State.Stopped>().first().why)
+        }
+    }
+
+    private suspend fun withApprover(on: DevServer, block: suspend (MaClient) -> Unit) {
+        val approver = MaClient(KtorSocketFactory(http), scope)
+        val signedIn = MaSession(approver, SettingsSessionStore(MapSettings()), "casaamp-dev-approver", scope)
+        signedIn.start()
+        assertEquals(SignInResult.Success, signedIn.signIn(on.address, "demo", "demo"))
+        signedIn.state.awaitFirst { it is SessionState.Ready }
+        block(approver)
+        approver.disconnect()
     }
 
     private suspend fun MaSession.use(username: String, password: String, on: DevServer = server) {

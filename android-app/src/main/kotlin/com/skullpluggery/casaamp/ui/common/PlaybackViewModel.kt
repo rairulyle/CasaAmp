@@ -44,6 +44,8 @@ import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.SpeakerGroup
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
+import com.skullpluggery.casaamp.core.playback.StopReach
+import com.skullpluggery.casaamp.core.playback.Stopped
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.core.playback.endlessMixOf
 import com.skullpluggery.casaamp.core.playback.ownSpeakerName
@@ -136,6 +138,15 @@ internal fun tapMessage(outcome: TapOutcome?): PlaybackMessage? = when (outcome?
     TapResult.NO_SPEAKER -> PlaybackMessage(R.string.playback_pick_speaker, MessageTone.Error)
     TapResult.UNREADABLE -> PlaybackMessage(R.string.tag_unreadable, MessageTone.Error)
 }
+
+@StringRes
+internal fun stopLabel(reach: StopReach?): Int = if (reach == StopReach.GROUP) R.string.action_stop_group else R.string.action_stop
+
+internal fun stoppedMessage(stopped: Stopped): PlaybackMessage = PlaybackMessage(
+    text = if (stopped.reach == StopReach.GROUP) R.string.playback_stopped_group else R.string.playback_stopped,
+    tone = MessageTone.Info,
+    name = stopped.name,
+)
 
 /* What an assistant or a car asked for and did not get, as this app says it. */
 internal fun troubleMessage(trouble: CarTrouble): PlaybackMessage = PlaybackMessage(
@@ -339,6 +350,8 @@ class PlaybackViewModel(
     fun retryThisTv() = localSpeaker.checkConnection()
 
     fun act(block: suspend SelectedSpeaker.() -> Unit) = attempt(::failureMessage) { speaker.block() }
+
+    fun stop(playerId: String) = attempt(::failureMessage) { speaker.stopSpeaker(playerId)?.let { show(stoppedMessage(it)) } }
 
     fun fix(fix: PathFix.Server) {
         if (!fix.allowed) return show(fixNotAllowed)

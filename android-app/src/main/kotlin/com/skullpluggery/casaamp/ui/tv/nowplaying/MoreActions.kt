@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.SleepTimer
+import com.skullpluggery.casaamp.core.playback.StopReach
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -74,6 +75,7 @@ import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TouchTarget
+import com.skullpluggery.casaamp.ui.common.stopLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -89,11 +91,12 @@ private val circleRoom = (TouchTarget - circleSize) / 2
 internal val MoreAction.keepsMenu: Boolean
     get() = when (this) {
         MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
-        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY, MoreAction.LOOK -> false
+        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.STOP, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY, MoreAction.LOOK -> false
     }
 
 internal class MoreState(
     val speakerName: String,
+    val stops: StopReach?,
     val modes: PlaybackModes?,
     val speed: Double,
     val chooseSpeed: (Double) -> Unit,
@@ -162,6 +165,7 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
     MoreAction.SHUFFLE -> shuffleFace(state.modes?.shuffle == true)
     MoreAction.REPEAT -> faceOf(state.modes?.repeat)
     MoreAction.SPEED -> speedFace(state.speed)
+    MoreAction.STOP -> ActionFace(AppIcons.Stop, stringResource(stopLabel(state.stops)))
     MoreAction.SLEEP_TIMER -> faceOf(state.sleepTimer)
     MoreAction.ADD_TO_PLAYLIST -> ActionFace(AppIcons.AddToPlaylist, stringResource(R.string.action_add_to_playlist))
     MoreAction.LYRICS -> faceOf(state.lyrics)

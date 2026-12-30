@@ -106,6 +106,7 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
+import com.skullpluggery.casaamp.ui.common.stopLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
@@ -139,6 +140,7 @@ class SpeakerActions(
     val moveQueueTo: (String) -> Unit,
     val retryThisTv: () -> Unit,
     val playPause: (String) -> Unit,
+    val stop: (String) -> Unit,
     val openSettings: (String) -> Unit,
     val closeSettings: () -> Unit,
     val rename: (String, String) -> Boolean,
@@ -393,6 +395,10 @@ private fun SpeakerCard(
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
     val controls = remember { RowControls(rowFocus) }
+    /* The server stops a speaker by itself once it has been paused for a while: Stop then stays until the row has its focus. */
+    var stopFocused by remember { mutableStateOf(false) }
+    val showsStop = entry.stops != null || stopFocused
+    LaunchedEffect(entry.stops) { if (entry.stops == null && stopFocused) rowFocus.requestFocus() }
     val writeTag = actions.writeTag?.takeIf { encodePlayTag(PlayTag(speaker = id)) != null }
 
     ExpandableRow(
@@ -417,11 +423,17 @@ private fun SpeakerCard(
                     onChange = { by -> actions.changeVolume(id, by) },
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (entry.canReceiveQueue || settingsOffer.isFor(id) || writeTag != null) {
+                if (showsStop || entry.canReceiveQueue || settingsOffer.isFor(id) || writeTag != null) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
                         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
                     ) {
+                        if (showsStop) {
+                            SpeakerAction(stopLabel(entry.stops), AppIcons.Stop, rowFocus, Modifier.onFocusChanged { stopFocused = it.isFocused }) {
+                                rowFocus.requestFocus()
+                                actions.stop(id)
+                            }
+                        }
                         if (entry.canReceiveQueue) {
                             SpeakerAction(R.string.speaker_move_here, AppIcons.MoveHere, rowFocus) {
                                 rowFocus.requestFocus()
@@ -487,10 +499,10 @@ private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlayi
 private fun playPauseIcon(entry: SpeakerRow): AppIcon = playPauseFace(entry.isPlaying, entry.showsStarting).first
 
 @Composable
-private fun SpeakerAction(@StringRes label: Int, icon: AppIcon, rowFocus: FocusRequester, onClick: () -> Unit) = CasaPill(
+private fun SpeakerAction(@StringRes label: Int, icon: AppIcon, rowFocus: FocusRequester, modifier: Modifier = Modifier, onClick: () -> Unit) = CasaPill(
     text = stringResource(label),
     onClick = onClick,
-    modifier = Modifier.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
+    modifier = modifier.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
     style = CasaType.caption,
     icon = icon,
 )
@@ -930,7 +942,7 @@ private val previewSpeakers = listOf(
     ),
 )
 
-private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {})
+private val previewActions = SpeakerActions({}, { _, _ -> }, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {})
 
 @Composable
 private fun SpeakersPanelPreview(speakers: List<SpeakerRow>, thisTv: ThisTvRow? = null, group: SpeakerGroup? = null, openSettings: OpenSpeakerSettings? = null) {

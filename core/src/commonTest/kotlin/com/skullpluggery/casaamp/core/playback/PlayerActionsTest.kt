@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.playback.MoreAction.SHUFFLE
 import com.skullpluggery.casaamp.core.playback.MoreAction.SLEEP_TIMER
 import com.skullpluggery.casaamp.core.playback.MoreAction.SPEED
 import com.skullpluggery.casaamp.core.playback.MoreAction.SPEAKER
+import com.skullpluggery.casaamp.core.playback.MoreAction.STOP
 import com.skullpluggery.casaamp.core.playback.PlayerAction.NEXT
 import com.skullpluggery.casaamp.core.playback.PlayerAction.PLAY_PAUSE
 import com.skullpluggery.casaamp.core.playback.PlayerAction.PREVIOUS
@@ -25,7 +26,7 @@ import kotlin.test.assertEquals
 
 class PlayerActionsTest {
     private val outside = nowPlayingOf(sourceOf(Player(playerId = "p1", name = "Kitchen", available = true, playbackState = PlaybackState.PLAYING), emptyList(), emptyMap()), "https://music.example.com")
-        .copy(title = "Line in")
+        .copy(title = "Line in", stops = null)
 
     private fun playing(type: MediaType) = outside.copy(
         hasQueue = true,
@@ -60,6 +61,11 @@ class PlayerActionsTest {
             more(playing(MediaType.TRACK), party = true),
         )
         assertEquals(LOOK, more(playing(MediaType.TRACK), party = true, look = true).last())
+    }
+
+    @Test fun stopIsOfferedWhileThereIsSomethingToStop() {
+        assertEquals(listOf(SPEAKER, QUEUE, STOP, SLEEP_TIMER, AUDIO_PATH), more(playing(MediaType.RADIO).copy(stops = StopReach.SPEAKER)))
+        assertEquals(listOf(SPEAKER, STOP, SLEEP_TIMER), more(outside.copy(stops = StopReach.GROUP), lyrics = false))
     }
 
     @Test fun whatDoesNothingForAnItemIsNotOffered() {

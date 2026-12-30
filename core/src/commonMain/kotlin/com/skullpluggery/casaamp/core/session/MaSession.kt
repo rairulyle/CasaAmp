@@ -19,6 +19,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -197,6 +199,7 @@ class MaSession(
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
+    val connectionNotice: StateFlow<ConnectionNotice?> = state.connectionNotices().stateIn(scope, SharingStarted.Eagerly, null)
 
     private val certificates = AddressCertificates()
 

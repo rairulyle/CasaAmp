@@ -55,9 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -132,8 +136,9 @@ internal val controlsHeight = CasaSpace.small / 2 + TouchTarget + CasaSpace.medi
    artwork stays bright beside what the text takes of it. */
 private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnless { compact }
 
-/* The scroll over which the text is gone, as a part of the hero's height: before it runs under the bar at the top. */
-private const val TEXT_GONE_BY = 0.4f
+/* The strip under the bar at the top in which what scrolls there fades, line by line: words that were gone sooner would leave
+   an empty place over the shelves wherever a finger lets the list rest. */
+private val fadeUnderBar = 32.dp
 
 private const val FADE_MILLIS = 300
 
@@ -150,7 +155,6 @@ class HomeHeroPlace internal constructor(private val list: LazyListState, intern
     internal val words = mutableStateMapOf<Int, IntSize>()
     internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
     internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
-    internal val textAlpha: Float get() = if (gone) 0f else heroTextAlpha(height, scrolled)
 
     internal val position: Float get() = pager.currentPage + pager.currentPageOffsetFraction
 
@@ -168,14 +172,13 @@ class HomeHeroPlace internal constructor(private val list: LazyListState, intern
     internal val inView: Boolean? get() = when {
         gone -> false
         height == 0 -> null
-        else -> heroInView(height, scrolled, viewport = list.layoutInfo.viewportSize.height)
+        else -> heroInView(height, controls, scrolled, viewport = list.layoutInfo.viewportSize.height)
     }
 }
 
-internal fun heroTextAlpha(height: Int, scrolled: Int): Float = (1f - scrolled / (height * TEXT_GONE_BY).coerceAtLeast(1f)).coerceIn(0f, 1f)
-
-/* Whether its button, at its lower end, can be seen: not faded out, nor still under the lower edge in a very low window. */
-internal fun heroInView(height: Int, scrolled: Int, viewport: Int): Boolean = heroTextAlpha(height, scrolled) > 0f && height - scrolled <= viewport
+/* Whether its button, at its lower end, can be seen whole: not under the bar at the top, nor still under the lower edge in a
+   very low window. */
+internal fun heroInView(height: Int, controls: Int, scrolled: Int, viewport: Int): Boolean = scrolled <= height - controls && height - scrolled <= viewport
 
 /* The page a key turns to from the one at `page` of `pages`; the first and the last stay. Null for a key that is not the hero's. */
 internal fun heroPageTo(page: Int, pages: Int, key: Key): Int? = when (key) {
@@ -260,7 +263,7 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
             .fillMaxWidth()
             .onSizeChanged { place.height = it.height }
             .heightIn(min = height)
-            .graphicsLayer { alpha = place.textAlpha }
+            .fadingUnderBar(place)
             .onKeyEvent { event ->
                 val pager = place.pager
                 val to = heroPageTo(pager.targetPage, pages.size, event.key) ?: return@onKeyEvent false
@@ -304,6 +307,14 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
         WordsStop(current, place, page)
     }
 }
+
+/* Only the words fade, not the artwork behind them. */
+private fun Modifier.fadingUnderBar(place: HomeHeroPlace) = graphicsLayer { compositingStrategy = if (place.scrolled > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+    .drawWithContent {
+        drawContent()
+        val top = if (place.gone) size.height else place.scrolled.toFloat()
+        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, fadeUnderBar.toPx())), blendMode = BlendMode.DstIn)
+    }
 
 /* The page's words go less far than the page, and further than its picture; the words of two pages are never over each
    other. Without `motion` they stay in place and only fade. */

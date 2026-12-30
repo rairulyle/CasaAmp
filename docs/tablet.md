@@ -1,6 +1,6 @@
 # CasaAmp on a phone, tablet or foldable
 
-The same app and the same screens as on a TV, working by touch and fitted to the window. It is a first step: a native phone and tablet interface on the shared `core` comes later. One APK serves everything; on a TV of 960 × 540 dp, which is what Android TV reports at any resolution unless a maker changes it, nothing changes.
+The same app and the same screens as on a TV, working by touch and fitted to the window. It is a first step: a native phone and tablet interface on the shared `core` comes later. One APK serves everything; on a TV of 960 × 540 dp, which is what Android TV reports at any resolution unless a maker changes it, every size is the one the screens were designed with.
 
 ## Install
 
@@ -39,12 +39,11 @@ A list of Library sorted by name that is longer than a page of 96 items has a ba
 
 Home has a hero of its own wherever the device is not a TV: the artwork from edge to edge behind the top of the page, under the status bar, melting into the backdrop at 60% of the window's height, with the playing or paused track's title, its artist and one button. While nothing plays it shows the first item of the first shelf, under that shelf's name. It is as tall before its picture is there, and without one, so the shelves under it never move; only with nothing to show at all it is not there. In a window wider than a phone's the shade behind the text thins out over all the width the text leaves, so it has no edge and the artwork is bright at the other side. What it shows is decided by `homeHeroOf` in `core`. It scrolls with the page.
 
-Now playing, by the window's shape:
+Now playing is one design on every device, a TV included. What follows from the window's shape:
 
 | Window | Cover | Vinyl |
 |---|---|---|
-| wide, and at least 700 × 520 dp | the cover at the left from edge to edge, the text beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width, over whose left edge it runs off |
-| wide and lower | the same | the turntable at the left |
+| wide | the cover at the left from edge to edge, the text beside it on the blurred artwork | the turntable at the left, as high as the window or at most 44% of its width (half of it on a TV), over whose left edge it runs off |
 | upright | the cover above the text, over the whole width | the turntable above the text, as wide as the window, running off over its top edge |
 | half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
@@ -52,9 +51,11 @@ The turntable is the TV's own, with its plinth. It runs off the window on one si
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 
-The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them.
+The lyrics are never among these: a card of one line stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. There the cover and the controls stand beside the lines in a window wider than it is tall (on their own half in a book), and else above and below them. On a TV they start open, and closed they stay closed from track to track; elsewhere they start as the card.
 
-On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the plinth. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state. The artwork above gets all the height these leave, up to 60% of the window.
+On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers. In Cover, and for spoken items, the buttons stand large in a row under the bar; in Vinyl as a stack of pills above the title, or beside it from 500 dp wide and where the stack would leave the turntable too small, always clear of the plinth. Where the window does not hold the stack, or a large font would leave the names a few letters beside it, they stand in the row. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
+
+The controls rest: while music plays and nothing has been touched or pressed for 30 seconds they fade, and the artwork, the words and the lyrics stay (`ControlsRest` in `core`). Any touch or key brings them back, and a finger that does so presses nothing. They never go while the music is paused or starting, while the actions, the looks, a panel or the lyrics' timing are in use, or with touch exploration on.
 
 The system's bars and a camera cutout are kept clear everywhere, and the keyboard takes its room from the screen instead of covering the field. Turning, folding and resizing keep the page, an open panel and the list's place.
 
@@ -74,11 +75,26 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the compact player | opens now playing; its play button plays and pauses |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
-| now playing | its few controls always stay. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
+| now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 
 Back goes back a page, from Search, Library or Stats to Home, and from Home out of the app.
+
+## What a remote does in now playing
+
+The same parts, each with the focus ring. Something always has the focus: play when the player opens, when a look or a track takes away what had it, and while the controls rest.
+
+| On | Keys |
+|---|---|
+| the player, controls resting | OK pauses and resumes, Left and Right skip back and forward (held: on and on), Up and Down only bring the controls back. Media keys always do what they say, and bring them back too |
+| the row or the pills | Left and Right, or Up and Down, along them; from the row Up goes to the speaker, then the bar, the quality, the names, the like and "more", and the handle |
+| the bar | Left and Right seek |
+| any control, OK held | the looks as cards: Left and Right move, OK chooses, Back leaves |
+| "more" | its list keeps the focus; Back closes it and returns to the arrow |
+| the lyrics' card | OK opens the lyrics |
+| the open lyrics | play has the focus; Right from the buttons goes to the lines, where Up and Down move, OK goes to that line in the song and Right reaches their timing. Lyrics without times scroll. Back, or OK on the handle above the bar, returns to the card |
+| Back | the looks, the lyrics, the actions and the player, one at a time |
 
 ## Provisional
 

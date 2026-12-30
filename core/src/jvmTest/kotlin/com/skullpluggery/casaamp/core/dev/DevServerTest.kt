@@ -2521,12 +2521,12 @@ class DevServerTest {
         withSession(server211) { other, otherSession ->
             val lists = LibraryRepository(other)
             val members = LibraryMembers(other, otherSession, scope)
-            suspend fun offered(id: String) = members.known.value.changeable(lists.item(MediaType.PLAYLIST, id, "library"))
+            suspend fun offered(id: String) = members.known.value.changeable(lists.item(MediaType.PLAYLIST, id, "library"), offersRemoval = true)
             members.known.awaitFirst { it != KnownMembers() }
             assertEquals(true, offered("5"))
             otherSession.use(DEV_GUEST_USERNAME, DEV_GUEST_PASSWORD, on = server211)
             val owned = lists.item(MediaType.PLAYLIST, "5", "library")
-            members.known.awaitFirst { it.changeable(owned) == null }
+            members.known.awaitFirst { it.changeable(owned, offersRemoval = true) == null }
             assertEquals(true, offered("4"))
             assertEquals(22, errorCodeOf { members.remove(owned) })
             assertTrue(lists.editablePlaylists().none { it.itemId == "5" })

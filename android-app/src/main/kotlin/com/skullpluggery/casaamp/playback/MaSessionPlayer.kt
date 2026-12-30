@@ -5,6 +5,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
@@ -12,7 +13,9 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
@@ -72,6 +75,17 @@ fun sessionPlayerStateOf(
     return SessionPlayerState(Player.STATE_READY, nowPlaying.isPlaying || localPlaying, track, commands)
 }
 
+/* What was chosen outside the app, in a car mostly, shows at once and as buffering until it is heard: the system allows this
+   service in the foreground only for a moment after the press. A line of the lyrics takes the artist's place. */
+internal fun SessionPlayerState.asAsked(asked: Boolean, starting: CarNode.Play?, line: String?): SessionPlayerState {
+    if (asked && !playWhenReady) {
+        val shown = starting?.let { SessionTrack(id = it.uri, title = it.title, artist = it.byline, artworkUrl = null, durationMs = null) } ?: track ?: return this
+        return SessionPlayerState(Player.STATE_BUFFERING, playWhenReady = true, shown, if (shown == track) commands else transportCommands)
+    }
+    val sung = track?.takeIf { line != null } ?: return this
+    return copy(track = sung.copy(title = listOf(sung.title, sung.artist).filter { it.isNotEmpty() }.joinToString(DETAIL_SEPARATOR), artist = line.orEmpty()))
+}
+
 private const val PREVIOUS_UID = "previous"
 private const val NEXT_UID = "next"
 
@@ -85,23 +99,32 @@ class MaSessionPlayer(
     private val localPlaying: StateFlow<Boolean>,
     private val appScope: CoroutineScope,
     private val mainScope: CoroutineScope,
+    private val asked: StateFlow<Boolean>,
+    private val starting: StateFlow<CarNode.Play?>,
+    private val line: StateFlow<String?>,
+    /* False where the play is left to this player: nothing was chosen, and there is no car to look after the speakers for. */
+    private val start: (MediaItem?) -> Boolean,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var shown: SessionPlayerState? = null
+
+    /* Chosen, and played on the next play. */
+    private var chosen: MediaItem? = null
     private var blankSince: Long? = null
     private var blankExpiry: Job? = null
 
     init {
         mainScope.launch {
-            combine(speaker.ownPlayingNow, localPlaying) { now, _ -> now }.collect { invalidateState() }
+            combine(speaker.ownPlayingNow, localPlaying, asked, starting, line) { now, _, _, _, _ -> now }.collect { invalidateState() }
         }
     }
 
     override fun getState(): State {
         val now = speaker.ownPlayingNow.value
-        val session = sessionState(now?.track)
+        val session = sessionState(now?.track).asAsked(asked.value, starting.value, line.value)
         val track = session.track
         val builder = State.Builder()
-            .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).build())
+            .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).add(Player.COMMAND_SET_MEDIA_ITEM)
+                .addIf(Player.COMMAND_PLAY_PAUSE, chosen != null).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
             .setPlaybackState(if (now?.track?.isStarting == true && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
             .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
@@ -116,8 +139,17 @@ class MaSessionPlayer(
             .build()
     }
 
-    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> =
-        send(SettableFuture.create()) { if (playWhenReady) speaker.playOwn() else speaker.pauseOwn() }
+    override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
+        chosen = mediaItems.firstOrNull()
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        val item = chosen
+        chosen = null
+        if (playWhenReady && start(item)) return Futures.immediateVoidFuture()
+        return send(SettableFuture.create()) { if (playWhenReady) speaker.playOwn() else speaker.pauseOwn() }
+    }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
         Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { speaker.nextOwn() }

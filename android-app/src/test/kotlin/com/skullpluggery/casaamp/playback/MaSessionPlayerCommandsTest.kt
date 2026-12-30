@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.google.common.util.concurrent.ListenableFuture
 import com.russhwolf.settings.MapSettings
@@ -103,6 +104,7 @@ private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope) {
         .also {
             set(it, "speaker", speaker)
             set(it, "appScope", scope)
+            set(it, "start", { _: MediaItem? -> false })
         }
 
     private fun set(target: Any, field: String, value: Any) =

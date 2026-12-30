@@ -566,4 +566,16 @@
     <string name="now_playing_hold_hint">Touch and hold to change the look</string>
     <string name="now_playing_hold_ok_hint">Hold OK to change the look</string>
     <string name="action_change_look">Change the look</string>
+    <string name="car_more">More</string>
+    <string name="car_open_app">Open CasaAmp</string>
+    <string name="car_try_again">Try again</string>
+    <string name="car_signed_out">Open CasaAmp on this device and sign in.</string>
+    <string name="car_not_connected">Can\'t reach Music Assistant.</string>
+    <string name="car_failed">That didn\'t work.</string>
+    <string name="car_nothing_found">Nothing found.</string>
+    <string name="car_not_on_this_device">This device can\'t play right now. Open CasaAmp to see why.</string>
+    <string name="car_plays_with_others">This device is still playing with other speakers. Open CasaAmp to change that.</string>
+    <string name="car_empty">Nothing here.</string>
+    <string name="car_lyrics">Lyrics</string>
+    <string name="car_lyrics_on_player">Lyrics on the player</string>
 </resources>

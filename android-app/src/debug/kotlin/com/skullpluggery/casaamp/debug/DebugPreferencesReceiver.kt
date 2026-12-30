@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.skullpluggery.casaamp.car.CarConnected
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.server.ServerSource
@@ -18,6 +19,7 @@ import org.koin.dsl.module
 class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
     private val preferences: Preferences by inject()
     private val speaker: SelectedSpeaker by inject()
+    private val car: CarConnected by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
         intent.getStringExtra("color_source")?.let { name -> preferences.setColorSource(ColorSource.valueOf(name.uppercase())) }
@@ -28,6 +30,7 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.hasExtra("match_output")) preferences.setMatchOutput(intent.getBooleanExtra("match_output", true))
         if (intent.hasExtra("open_now_playing_on_play")) preferences.setOpenNowPlayingOnPlay(intent.getBooleanExtra("open_now_playing_on_play", true))
         if (intent.hasExtra("now_playing_when_idle")) preferences.setShowNowPlayingWhenIdle(intent.getBooleanExtra("now_playing_when_idle", true))
+        if (intent.hasExtra("in_car")) car.pretend(intent.getBooleanExtra("in_car", false))
         if (intent.hasExtra("dev_servers")) {
             val announce = intent.getBooleanExtra("dev_servers", false)
             loadKoinModules(module { single<ServerSource> { if (announce) DevServersSource() else get<ServerDiscovery>() } })

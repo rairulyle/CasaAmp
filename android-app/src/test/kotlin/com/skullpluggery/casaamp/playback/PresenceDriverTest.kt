@@ -18,6 +18,7 @@ private val present = Presence(wanted = true, serviceRunning = true)
 private class DriverHarness(scope: TestScope) {
     val foreground = MutableStateFlow(false)
     val isPlaying = MutableStateFlow(false)
+    val asked = MutableStateFlow(false)
     val signedIn = MutableStateFlow(true)
     val useAsSpeaker = MutableStateFlow(true)
     val serviceInForeground = MutableStateFlow(false)
@@ -26,6 +27,7 @@ private class DriverHarness(scope: TestScope) {
     val driver = PresenceDriver(
         foreground = foreground,
         playing = isPlaying,
+        asked = asked,
         signedIn = signedIn,
         useAsSpeaker = useAsSpeaker,
         serviceInForeground = serviceInForeground,
@@ -53,6 +55,20 @@ class PresenceDriverTest {
         advanceTimeBy(600_000)
         assertEquals(present, h.presence)
         assertEquals(1, h.starts)
+    }
+
+    @Test
+    fun aCarWantsTheSpeakerWithoutTheApp() = test { h ->
+        assertEquals(present, h.presence, "just started")
+        advanceTimeBy(30_001)
+        assertEquals(absent, h.presence)
+        h.asked.value = true
+        advanceTimeBy(600_000)
+        assertEquals(present, h.presence)
+        assertEquals(0, h.starts, "the car binds the service, which may not be started from the background")
+        h.asked.value = false
+        advanceTimeBy(1)
+        assertEquals(absent, h.presence)
     }
 
     @Test

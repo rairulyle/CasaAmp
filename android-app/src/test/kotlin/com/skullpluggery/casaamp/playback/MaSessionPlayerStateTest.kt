@@ -1,8 +1,10 @@
 package com.skullpluggery.casaamp.playback
 
 import androidx.media3.common.Player
+import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaImage
+import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import kotlin.test.Test
@@ -50,6 +52,39 @@ private fun nowPlaying(
 )
 
 class MaSessionPlayerStateTest {
+    private val chosen = CarNode.Play("library://track/9", MediaType.TRACK, "Tidal Lights", "Aurora")
+
+    @Test
+    fun whatIsChosenShowsAsBufferingUntilItIsHeard() {
+        listOf(sessionPlayerStateOf(null), sessionPlayerStateOf(nowPlaying(isPlaying = false))).forEach { before ->
+            val state = before.asAsked(asked = true, starting = chosen, line = null)
+            assertEquals(Player.STATE_BUFFERING, state.playbackState)
+            assertTrue(state.playWhenReady)
+            assertEquals("Tidal Lights" to "Aurora", state.track?.let { it.title to it.artist })
+            assertEquals(transport, state.commands)
+        }
+        val playing = sessionPlayerStateOf(nowPlaying())
+        assertEquals(playing, playing.asAsked(asked = true, starting = chosen, line = null), "what is still heard shows")
+    }
+
+    @Test
+    fun goingOnBuffersWhatIsThere() {
+        val paused = sessionPlayerStateOf(nowPlaying(isPlaying = false))
+        val state = paused.asAsked(asked = true, starting = null, line = null)
+        assertEquals(paused.track, state.track)
+        assertEquals(Player.STATE_BUFFERING, state.playbackState)
+        assertEquals(sessionPlayerStateOf(null), sessionPlayerStateOf(null).asAsked(asked = true, starting = null, line = null))
+    }
+
+    @Test
+    fun theSungLineTakesTheArtistsPlace() {
+        val state = sessionPlayerStateOf(nowPlaying())
+        val sung = state.asAsked(asked = false, starting = null, line = "Green over the ice")
+        assertEquals("Northern Lights · Aurora · Skies" to "Green over the ice", sung.track?.let { it.title to it.artist })
+        assertEquals(state.track?.id, sung.track?.id)
+        assertEquals(state, state.asAsked(asked = false, starting = null, line = null))
+    }
+
     @Test
     fun playingTrackMapsToReadyAndPlaying() {
         val state = sessionPlayerStateOf(nowPlaying())

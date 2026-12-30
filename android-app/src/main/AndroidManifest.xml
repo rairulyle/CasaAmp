@@ -68,12 +68,22 @@
         </activity>
         <service
             android:name=".playback.PlaybackService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- Android Auto lists the app and shows its service because of this. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <provider
+            android:name=".car.CarArtProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true" />
         <!-- The permission is the system NFC service's own: no other app, link or shell can start this with a made-up tag. -->
         <activity
             android:name=".tags.TagTapActivity"

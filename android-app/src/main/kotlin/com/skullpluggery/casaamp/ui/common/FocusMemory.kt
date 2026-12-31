@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,18 @@ fun rememberFocusMemory(): FocusMemory {
 fun FocusMemory.Follows(keys: List<String>) {
     val taken = remember(keys) { follow(keys) }
     LaunchedEffect(taken) { if (taken != null) restorer(taken).requestOnceLaidOut() }
+}
+
+/* A lazy list keeps the item that was its first one in view where new ones came in front of it, so whoever stands at the start
+   would not see them. Unless a remote is on an item there, which then stays where it is. */
+@Composable
+fun StaysAtStart(keys: List<String>, memory: FocusMemory, first: () -> Pair<Int, Int>, toStart: () -> Unit) {
+    val shown = remember { mutableListOf(keys) }
+    SideEffect {
+        if (shown.single() === keys) return@SideEffect
+        shown[0] = keys
+        if (first() == 0 to 0 && !memory.holdsFocus) toStart()
+    }
 }
 
 /* For the list itself: focus coming back goes to the child keyed `restoreKey`, or to `fallback` when there is none. */

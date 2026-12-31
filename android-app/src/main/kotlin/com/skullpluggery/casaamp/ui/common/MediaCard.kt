@@ -246,12 +246,14 @@ fun MediaShelf(
     rowModifier: Modifier = Modifier,
 ) {
     val memory = rememberFocusMemory()
-    memory.Follows(remember(items) { items.map { it.uri } })
+    val keys = remember(items) { items.map { it.uri } }
+    memory.Follows(keys)
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }
     val spec = remember(density, pitch) { SlotSpec(with(density) { CasaSpace.control.toPx() }, pitch.toFloat()) }
     val state = rememberLazyListState()
+    StaysAtStart(keys, memory, first = { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }, toStart = { state.requestScrollToItem(0) })
     QualitiesInView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
     /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
        row keeps the card it showed first in view wherever it moved. */

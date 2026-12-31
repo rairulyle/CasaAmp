@@ -102,6 +102,7 @@ import com.skullpluggery.casaamp.ui.common.ScrollingChips
 import com.skullpluggery.casaamp.ui.common.SkeletonTrackRows
 import com.skullpluggery.casaamp.ui.common.SortControl
 import com.skullpluggery.casaamp.ui.common.SourceButton
+import com.skullpluggery.casaamp.ui.common.StaysAtStart
 import com.skullpluggery.casaamp.ui.common.TrackRow
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.byTouch
@@ -475,6 +476,7 @@ private fun TabContent(
    puts it back on the item beside it) and loading a page when an end comes near. */
 internal class PagedItems(
     val page: PagedList.State<MediaItem>,
+    private val keys: List<String>,
     private val memory: FocusMemory,
     private val restoreKey: String,
     private val itemFocus: MutableMap<String, FocusRequester>,
@@ -514,6 +516,12 @@ internal class PagedItems(
     fun open(item: MediaItem) {
         memory.opened(item.uri)
         onItem(item)
+    }
+
+    /* A page that comes in front is not new: it is what the list was opened without. */
+    @Composable
+    fun StaysAtStart(first: () -> Pair<Int, Int>, toStart: () -> Unit) = key(page.start) {
+        if (page.start == 0) StaysAtStart(keys, memory, first, toStart)
     }
 
     @Composable
@@ -575,9 +583,10 @@ internal fun rememberPagedItems(
         snapshotFlow(visibleKeys).first { keys -> keys.any { it in nearStart } }
         paging.before()
     }
-    memory.Follows(remember(page.items) { page.items.map { it.uri } })
+    val keys = remember(page.items) { page.items.map { it.uri } }
+    memory.Follows(keys)
     val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[openAt].uri
-    return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
+    return PagedItems(page, keys, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }
 
 private val LibraryTab.openAt: Int get() = (from - page.start).coerceIn(page.items.indices)
@@ -624,6 +633,7 @@ internal fun CardGrid(
         paging = paging,
     )
     QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
+    paged.StaysAtStart(first = { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }, toStart = { state.requestScrollToItem(0) })
     val rowHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull()?.size?.height ?: 0 } }
     val step = { index: Int, up: Boolean ->
         val row = index / columns + (if (page.failedBefore) 1 else 0) + (if (up) -1 else 1)
@@ -701,6 +711,7 @@ private fun TrackList(
         paging = paging,
     )
     QualitiesInView(page.items, keyOf = { page.items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
+    paged.StaysAtStart(first = { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }, toStart = { state.requestScrollToItem(0) })
     ReportTop(page, paging) { ReportScroll(state) }
     val inFront = if (page.failedBefore) 1 else 0
     ReportIndexed(

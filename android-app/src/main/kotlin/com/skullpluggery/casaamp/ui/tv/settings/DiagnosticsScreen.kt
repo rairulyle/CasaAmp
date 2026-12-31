@@ -74,7 +74,7 @@ fun DiagnosticsRoute(viewModel: DiagnosticsViewModel, onReport: () -> Unit) {
         Actions(modifier) {
             /* Nothing on a television would take the text. */
             if (!television) {
-                Action(AppIcons.Copy, stringResource(if (copied) R.string.diagnostics_copied else R.string.diagnostics_copy)) {
+                Action(AppIcons.Copy, stringResource(if (copied) R.string.diagnostics_copied else R.string.diagnostics_copy), changes = true) {
                     context.copyReport(textOf(sections))
                     viewModel.left()
                     copied = true
@@ -199,8 +199,8 @@ private fun Actions(modifier: Modifier, actions: @Composable () -> Unit) = FlowR
 ) { actions() }
 
 @Composable
-private fun Action(icon: AppIcon, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    CasaPill(text = text, onClick = onClick, icon = icon, modifier = modifier.heightIn(min = TouchTarget))
+private fun Action(icon: AppIcon, text: String, modifier: Modifier = Modifier, changes: Boolean = false, onClick: () -> Unit) =
+    CasaPill(text = text, onClick = onClick, icon = icon, modifier = modifier.heightIn(min = TouchTarget), changes = changes)
 
 /* As it is copied, in English wherever the app speaks another language: it is for whoever reads the report. */
 private fun LazyListScope.report(sections: List<ReportSection>, moves: Boolean) = sections.forEachIndexed { index, section ->

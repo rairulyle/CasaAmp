@@ -117,6 +117,7 @@ import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
@@ -200,18 +201,35 @@ fun NowPlayingScreen(
     /* The next track can have no page behind the name that had focus, another look has its own controls, and the end of the
        queue takes the transport away: all of them leave the focus nowhere. */
     var focused by remember { mutableStateOf(false) }
+    /* What opened the looks' cards has the focus again once they are gone, as what opened a panel has. */
+    val controls = remember { FocusRequester() }
+    var backFromLooks by remember { mutableStateOf<(() -> Boolean)?>(null) }
+    val openLooks = remember(onHold) {
+        onHold?.let { open ->
+            {
+                backFromLooks = controls::restoreFocusedChild.takeIf { controls.saveFocusedChild() }
+                open()
+            }
+        }
+    }
     KeepsFocus(focused, elsewhere = covered || more.open, target = lyricsStage?.takeIf { it.focusToCard && it.cardStands }?.cardFocus ?: if (track == null) browseFocus else if (atVolume && volume != null) volumeFocus else playFocus)
+    LaunchedEffect(covered) {
+        if (covered) return@LaunchedEffect
+        backFromLooks?.invoke()
+        backFromLooks = null
+    }
 
-    CompositionLocalProvider(LocalLookHold provides onHold.takeUnless { covered || more.open }) { Box(
+    CompositionLocalProvider(LocalLookHold provides openLooks.takeUnless { covered || more.open }) { Box(
         modifier = Modifier
             .fillMaxSize()
             .pulledDown { layers?.close(PlayerLayer.Sheet) == true }
             .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
-            .then(if (onHold == null || more.open) Modifier else Modifier.heldStill(onHold))
+            .then(if (openLooks == null || more.open) Modifier else Modifier.heldStill(openLooks))
             .onFocusChanged {
                 focused = it.hasFocus
                 if (it.hasFocus) lyricsStage?.focusToCard = false
             }
+            .focusRequester(controls)
             .focusGroup(),
     ) {
         if (track == null) {
@@ -273,6 +291,7 @@ fun NowPlayingScreen(
                 MoreAction.LOOK -> {
                     more.close()
                     onHold?.invoke()
+                    backFromLooks = more.focus::tryRequestFocus
                 }
                 MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.ADD_TO_PLAYLIST -> Unit
             }

@@ -44,6 +44,7 @@ import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
 import com.skullpluggery.casaamp.ui.common.heroShelves
 import com.skullpluggery.casaamp.ui.common.previewShelfItems
+import com.skullpluggery.casaamp.ui.common.rememberArtistDayLine
 import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
@@ -69,7 +70,7 @@ private val HomeRow.key get() = "$provider/$itemId"
 private fun titleKey(key: String) = "title:$key"
 
 /* `onTitle` opens what the shelf shows a part of. */
-private class Shelf(val key: String, val title: String, val items: Loadable<List<MediaItem>>, val onTitle: (() -> Unit)?) {
+private class Shelf(val key: String, val title: String, val items: Loadable<List<MediaItem>>, val onTitle: (() -> Unit)?, val secondLine: ((MediaItem) -> String)? = null) {
     val type get() = if (items is Loadable.Ready) "shelf" else "skeleton"
 
     fun has(focusKey: String) = items is Loadable.Ready && (focusKey == key || onTitle != null && focusKey == titleKey(key))
@@ -124,8 +125,9 @@ private fun HomeHeroActions.leaving(left: () -> Unit) = HomeHeroActions(
 
 @Composable
 private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow: (HomeRow) -> Unit, onStats: () -> Unit): List<Shelf> {
+    val dayLine = rememberArtistDayLine()
     val shelves = rows.map { shelf ->
-        Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null)
+        Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null, secondLine = dayLine.takeIf { shelf.row.isTimeline })
     }
     val listened = Shelf(TOP_ARTISTS_KEY, stringResource(R.string.home_top_artists), Loadable.Ready(topArtists), onStats).takeIf { topArtists.isNotEmpty() }
     return shelves + listOfNotNull(listened)
@@ -187,6 +189,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                                 )
                             },
                             rowModifier = memory.child(shelf.key, restoreKey),
+                            secondLine = shelf.secondLine,
                         )
                     } else {
                         SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })

@@ -51,6 +51,7 @@ import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.after
 import com.skullpluggery.casaamp.core.library.albumPage
+import com.skullpluggery.casaamp.core.library.artistDayOf
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.outdates
@@ -186,6 +187,7 @@ import kotlinx.serialization.json.put
 import org.junit.After
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -1650,6 +1652,31 @@ class DevServerTest {
         val proxyIds = shown.mapNotNull { it.art?.proxyId }
         assertEquals(HttpStatusCode.OK, http.get("$baseUrl/imageproxy/${proxyIds.first()}?size=256").status)
         assertEquals((shown - episodes.toSet()).filter { it.art != null }.distinctBy { it.uri }.size, proxyIds.distinct().size, "an episode has the cover of its podcast")
+    }
+
+    @Test
+    fun aHomeChangedInTheAppIsTheUsersOnTheServer() = devTest {
+        val newer = DevServer(0, serverVersion = "2.11.1")
+        val guest = devUsers.first { it.username == DEV_GUEST_USERNAME }
+        withServer(newer) { client ->
+            val rows = HomeRows(client)
+            rows.read()
+            assertEquals(setOf("recommendations", SPOTIFY, MUSICBRAINZ), rows.choices.first().map { it.row.provider }.toSet())
+            coroutineScope {
+                val told = async(start = CoroutineStart.UNDISPATCHED) { LibraryRepository(client).userChanges.first() }
+                assertTrue(rows.show("$MUSICBRAINZ://folder/artist_events", true))
+                told.await()
+            }
+            assertTrue(rows.rename("$SPOTIFY://folder/genres_and_moods", "Moods"))
+            assertTrue(rows.show("$SPOTIFY://folder/genres_and_moods", true))
+            val shown = HomeRows(client).read()
+            assertTrue("Moods" in shown.map { it.name })
+            val library = LibraryRepository(client)
+            val timeline = library.rowItems(shown.single { it.isTimeline }).items
+            assertEquals(listOf(true, true, true, false), timeline.map { artistDayOf(it, LocalDate.now().monthValue, LocalDate.now().dayOfMonth) != null })
+            assertEquals(setOf(MediaType.GENRE, MediaType.FOLDER), library.rowItems(shown.single { it.name == "Moods" }).items.map { it.mediaType }.toSet())
+        }
+        assertEquals(guest.preferences, newer.preferencesOf(guest), "another user's stay")
     }
 
     @Test

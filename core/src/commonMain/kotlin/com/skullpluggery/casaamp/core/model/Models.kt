@@ -78,6 +78,10 @@ data class StreamQualityInfo(val codec: String, val sampleRate: Int, val bitDept
 @Serializable
 data class Chapter(val position: Int = 0, val name: String = "", val start: Double = 0.0)
 
+/* Of a person or a group, as "1951-04-23", "1951-04" or "1951". */
+@Serializable
+data class LifeSpan(val begin: String? = null, val end: String? = null, val ended: Boolean = false)
+
 @Serializable
 data class Metadata(
     @Serializable(with = LenientList::class) val images: List<MediaImage> = emptyList(),
@@ -89,6 +93,8 @@ data class Metadata(
     /* The higher, the more popular, on a scale of the music service's own. */
     val popularity: Int? = null,
     @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("life_span") val lifeSpan: LifeSpan? = null,
+    @SerialName("artist_entity_type") val artistEntityType: String? = null,
 )
 
 /* Who may change a playlist of Music Assistant's own, from 2.11. */

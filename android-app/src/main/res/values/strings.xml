@@ -73,6 +73,10 @@
     <string name="nav_settings">Settings</string>
     <string name="home_empty">Nothing to show. Add music or choose rows for Home in Music Assistant.</string>
     <string name="home_failed">Couldn\'t load your music.</string>
+    <string name="artist_day_born">Born %1$s</string>
+    <string name="artist_day_died">Died %1$s</string>
+    <string name="artist_day_founded">Founded %1$s</string>
+    <string name="artist_day_disbanded">Ended %1$s</string>
     <string name="home_top_artists">Top artists, last 30 days</string>
     <string name="search_placeholder">Music, audiobooks and podcasts</string>
     <string name="search_by_voice">Search by voice</string>

@@ -41,8 +41,8 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
 class PlaybackModes(val shuffle: Boolean, val repeat: RepeatMode)
 
-/* How an action shows, wherever it stands. `active` is null for one that has no state. */
-internal class ActionFace(val icon: AppIcon, val label: String, val active: Boolean? = null)
+/* How an action shows, wherever it stands. `active` is null for one that has no state, `short` the short way to it, if any. */
+internal class ActionFace(val icon: AppIcon, val label: String, val active: Boolean? = null, val short: String? = null)
 
 @Composable
 internal fun faceOf(sleepTimer: SleepTimer) = ActionFace(

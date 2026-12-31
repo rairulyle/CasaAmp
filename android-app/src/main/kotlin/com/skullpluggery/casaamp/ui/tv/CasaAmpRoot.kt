@@ -1231,7 +1231,6 @@ private fun NowPlayingRoute(
     }
     val volumeTarget by playback.volumeTarget.collectAsStateWithLifecycle()
     val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()
-    val hintDue by preferences.lookHintDue.collectAsStateWithLifecycle()
     RestingControls(
         rest = koinInject(),
         playing = nowPlaying?.showsPlaying == true,
@@ -1241,8 +1240,6 @@ private fun NowPlayingRoute(
         look = look,
         hasTrack = nowPlaying?.hasTrack == true,
         panelOpen = panelOpen,
-        hintDue = hintDue,
-        onHinted = preferences::lookHintGiven,
         onChoose = preferences::setNowPlayingLook,
         onLeave = onBack,
     ) { shown ->

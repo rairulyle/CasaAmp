@@ -117,7 +117,6 @@ import com.skullpluggery.casaamp.ui.common.besideDeck
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
-import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -257,7 +256,7 @@ fun NowPlayingScreen(
                 timerOffered = track != null || timerSeen,
                 streamKnown = quality != null,
                 partyOffered = partyOffered,
-                lookOffered = onHold != null && !showsPointerControls(),
+                lookOffered = onHold != null,
             ),
             state = MoreState(speakerName, state?.stops, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, canStopAtEnd, actions.setSleepTimer, track?.playingItem, actions.playlists),
         ) { action ->

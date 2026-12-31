@@ -105,14 +105,6 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).autoSignIn.value)
     }
 
-    @Test fun theLookHintIsDueOnceOnThisDevice() {
-        val preferences = Preferences(settings)
-        assertEquals(true, preferences.lookHintDue.value)
-        preferences.lookHintGiven()
-        assertEquals(false, preferences.lookHintDue.value)
-        assertEquals(false, Preferences(settings).lookHintDue.value)
-    }
-
     @Test fun theStatsPeriodIsKeptPerAccount() {
         Preferences(settings).setStatsPeriod("srv/dev", StatsPeriod.ALL_TIME)
         assertEquals(StatsPeriod.ALL_TIME, Preferences(settings).statsPeriod("srv/dev"))

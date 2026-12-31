@@ -6,10 +6,7 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.pager.HorizontalPager
@@ -39,12 +35,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,18 +62,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Text
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.Effects
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
@@ -87,25 +77,14 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PressWatch
 import com.skullpluggery.casaamp.ui.common.WindowLayout
-import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.clickOrHold
-import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
-import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.settings.words
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val cardCorner = 34.dp
 private val cardGap = 18.dp
 private val shortBelow = 480.dp
 private const val DIMMED_AROUND_CARDS = 0.5f
-
-internal val hintAfter = 1.seconds
-internal val hintFor = 5.seconds
 
 internal class LookCard(val look: NowPlayingLook, @StringRes val title: Int)
 
@@ -131,8 +110,6 @@ fun LookPicker(
     look: NowPlayingLook,
     hasTrack: Boolean,
     panelOpen: Boolean,
-    hintDue: Boolean,
-    onHinted: () -> Unit,
     onChoose: (NowPlayingLook) -> Unit,
     onLeave: () -> Unit,
     player: @Composable (PlayerShown) -> Unit,
@@ -150,7 +127,6 @@ fun LookPicker(
     val haptics = LocalHapticFeedback.current
     val live = lookCards.indexOfFirst { it.look == look }
     val liveNow by rememberUpdatedState(live)
-    val hinted by rememberUpdatedState(onHinted)
     val leave by rememberUpdatedState(onLeave)
     val layers = remember(picker) { PlayerLayers { leave() } }
     layers.Holds(PlayerLayer.Picker, isOpen = { picker.isOpen }, close = { picker.close(liveNow) })
@@ -160,7 +136,6 @@ fun LookPicker(
     val onHold = remember(picker) {
         {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            hinted()
             picker.open(liveNow)
         }
     }
@@ -211,7 +186,6 @@ fun LookPicker(
             }
         }
         if (picker.engaged) Choices(picker, cards, pastTheEnds, layers, live, layout, choose)
-        if (offered && !picker.engaged && layers.top == PlayerLayer.Sheet) HoldHint(hintDue, layout, onHinted)
     }
 }
 
@@ -264,48 +238,6 @@ private fun BoxScope.Choices(
             .padding(top = with(density) { resting.bottom.toDp() } + CasaSpace.medium)
             .graphicsLayer { alpha = picker.shrink.value.coerceIn(0f, 1f) },
     )
-}
-
-/* Whether to show the hint for the hold: after a while, once in full. A message in its place, which is told by `free`, comes
-   before it, and the hint begins anew after that. */
-internal suspend fun showHintOnce(free: Flow<Boolean>, due: () -> Boolean, show: (Boolean) -> Unit, onHinted: () -> Unit) = free.distinctUntilChanged().collectLatest { isFree ->
-    show(false)
-    if (!isFree) return@collectLatest
-    delay(hintAfter)
-    if (!due()) return@collectLatest
-    show(true)
-    delay(hintFor)
-    show(false)
-    onHinted()
-}
-
-/* Tells of the hold over the artwork, once on this device, in words for what is used. */
-@Composable
-private fun BoxScope.HoldHint(due: Boolean, layout: WindowLayout, onHinted: () -> Unit) {
-    val dueNow by rememberUpdatedState(due && layout.artShown)
-    val hinted by rememberUpdatedState(onHinted)
-    var shows by remember { mutableStateOf(false) }
-    val touch = byTouch()
-    val frame = LocalFrame.current
-    val growth = LocalPlayerGrowth.current
-    LaunchedEffect(touch, frame, growth) { showHintOnce(snapshotFlow { frame.pills == 0 && growth?.moving != true }, due = { dueNow }, show = { shows = it }, onHinted = { hinted() }) }
-    Box(
-        contentAlignment = Alignment.TopCenter,
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .fillMaxWidth(if (layout.artAbove) 1f else layout.artMaxWidth / layout.width)
-            .padding(top = layout.edges.top + CasaSpace.small, start = CasaSpace.medium, end = CasaSpace.medium),
-    ) {
-        AnimatedVisibility(visible = shows, enter = fadeIn(), exit = fadeOut()) {
-            Text(
-                text = stringResource(if (touch) R.string.now_playing_hold_hint else R.string.now_playing_hold_ok_hint),
-                style = CasaType.body,
-                color = CasaTheme.colors.text,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.background(CasaTheme.colors.overArt, CasaTheme.shapes.pill).padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
-            )
-        }
-    }
 }
 
 private fun Density.places(shrink: Float, window: Size, layout: WindowLayout) =

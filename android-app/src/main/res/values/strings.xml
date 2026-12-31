@@ -652,9 +652,9 @@
     <string name="tag_speaker_missing">This tag\'s speaker isn\'t available.</string>
     <string name="tag_unreadable">CasaAmp can\'t read this tag.</string>
     <string name="widget_description">What is playing, with buttons to control it</string>
-    <string name="now_playing_hold_hint">Touch and hold to change the look</string>
-    <string name="now_playing_hold_ok_hint">Hold OK to change the look</string>
     <string name="action_change_look">Change the look</string>
+    <string name="look_by_touch">Touch and hold</string>
+    <string name="look_by_ok">Hold OK</string>
     <string name="car_more">More</string>
     <string name="car_open_app">Open CasaAmp</string>
     <string name="car_try_again">Try again</string>

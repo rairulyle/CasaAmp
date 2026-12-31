@@ -77,7 +77,6 @@ class Preferences(private val settings: Settings) {
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
     private val deviceAsSpeaker = Flag("use_as_speaker", default = true)
     private val signInOnStart = Flag("auto_sign_in", default = true)
-    private val lookHint = Flag("look_hint_due", default = true)
     private val carLyrics = Flag("lyrics_in_car", default = false)
     private val releaseChecks = Flag("check_for_releases", default = true)
 
@@ -114,9 +113,6 @@ class Preferences(private val settings: Settings) {
     /* Whether the line that is sung stands in for the artist on the player a car draws. */
     val lyricsInCar: StateFlow<Boolean> = carLyrics.value
 
-    /* Whether now playing still has to tell, once, that holding it offers its other looks. */
-    val lookHintDue: StateFlow<Boolean> = lookHint.value
-
     /* How late what this device is plugged into, such as a receiver or a soundbar, plays what it is given. */
     val speakerDelayMs: StateFlow<Int> = speakerDelay.asStateFlow()
 
@@ -143,7 +139,6 @@ class Preferences(private val settings: Settings) {
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)
     internal fun setUseAsSpeaker(on: Boolean) = deviceAsSpeaker.set(on)
     fun setAutoSignIn(on: Boolean) = signInOnStart.set(on)
-    fun lookHintGiven() = lookHint.set(false)
     fun setLyricsInCar(on: Boolean) = carLyrics.set(on)
     fun setCheckForReleases(on: Boolean) = releaseChecks.set(on)
 

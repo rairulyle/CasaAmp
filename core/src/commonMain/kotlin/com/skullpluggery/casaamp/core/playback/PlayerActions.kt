@@ -18,8 +18,7 @@ val NowPlaying.transportActions: List<PlayerAction>
     }
 
 /* `lyricsUseful` is whether turning the lyrics on or off would change anything, `streamKnown` whether what comes out is
-   known although no queue plays it, `lookOffered` whether the looks are not a touch away, as they are for a finger that can
-   hold the artwork. */
+   known although no queue plays it, `lookOffered` whether its looks can be chosen now. */
 fun moreActions(playing: NowPlaying?, lyricsUseful: Boolean, timerOffered: Boolean, streamKnown: Boolean, partyOffered: Boolean, lookOffered: Boolean): List<MoreAction> {
     val track = playing?.takeIf { it.hasTrack }
     return MoreAction.entries.filter {

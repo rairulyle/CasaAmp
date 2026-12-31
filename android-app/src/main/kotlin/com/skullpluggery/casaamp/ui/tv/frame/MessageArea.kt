@@ -101,11 +101,6 @@ internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, con
     val layout = LocalWindowLayout.current
     var last by remember { mutableStateOf(shown) }
     if (shown != null) last = shown
-    val frame = LocalFrame.current
-    if (shown != null) DisposableEffect(frame) {
-        frame.pills++
-        onDispose { frame.pills-- }
-    }
     AnimatedVisibility(
         visible = shown != null,
         enter = fadeIn(),

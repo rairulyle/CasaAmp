@@ -338,6 +338,10 @@ fun isTelevision(context: Context): Boolean =
     context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
         context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
+/* Android's window manager keeps the volume keys of a television for its sound, HDMI-CEC included: neither the app in front
+   nor a media session hears them. */
+fun volumeKeysReachApps(context: Context): Boolean = !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
 @Composable
 fun ProvideWindowLayout(content: @Composable () -> Unit) {
     val context = LocalContext.current

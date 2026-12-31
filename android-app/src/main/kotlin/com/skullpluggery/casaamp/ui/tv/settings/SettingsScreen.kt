@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -105,6 +106,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.volumeKeysReachApps
 import com.skullpluggery.casaamp.ui.tv.accounts.host
 import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
@@ -474,6 +476,9 @@ private fun ComingSetting(setting: Setting, above: List<Setting>, values: Settin
     }
 }
 
+@StringRes
+internal fun volumeHelp(byKeys: Boolean): Int = if (byKeys) R.string.settings_volume_in_player_help else R.string.settings_volume_in_player_help_no_keys
+
 @Composable
 private fun SettingItem(setting: Setting, values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
     val icon = setting.icon
@@ -494,7 +499,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             val tip = stringResource(if (byTouch()) R.string.settings_hide_buttons_help else R.string.settings_hide_buttons_help_keys)
             LookSetting(icon, label, ControlsStay.entries, values.controlsStay, { it.words }, actions.setControlsStay, modifier, tip)
         }
-        Setting.VolumeInPlayer -> toggle(R.string.settings_volume_in_player_help, values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
+        Setting.VolumeInPlayer -> toggle(volumeHelp(volumeKeysReachApps(LocalContext.current)), values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)

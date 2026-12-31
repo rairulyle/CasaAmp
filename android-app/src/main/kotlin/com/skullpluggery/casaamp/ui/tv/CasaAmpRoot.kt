@@ -331,26 +331,29 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val preferences = koinInject<Preferences>()
     val frame = remember { FrameState() }
     val idle = remember { IdleWatch() }
-    var panel by remember { mutableStateOf<Panel?>(null) }
+    /* The last of them is in front; the others are still open under it. */
+    var panels by remember { mutableStateOf(emptyList<Panel>()) }
+    val panel = panels.lastOrNull()
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
     /* Whether now playing or the speakers' panel was opened for the volume, and starts on it. */
     var atVolume by remember { mutableStateOf(false) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
         atVolume = false
         returnFocus = targets
-        panel = opened
+        panels = listOf(opened)
     }
-    val closePanel = { panel = null }
+    val openOver = { opened: Panel -> panels = panels + opened }
+    val closePanel = { panels = panels.dropLast(1) }
     var panelShowsLevel by remember { mutableStateOf(false) }
     var tagSubject by remember { mutableStateOf<TagSubject?>(null) }
     val openTag = { subject: TagSubject ->
         tagSubject = subject
-        panel = Panel.Tag
+        openOver(Panel.Tag)
     }.takeIf { rememberOffersTagWriting() }
     var aboutText by remember { mutableStateOf<AboutText?>(null) }
     val openAbout = { about: AboutText ->
         aboutText = about
-        panel = Panel.About
+        openOver(Panel.About)
     }
     var newPlaylistFor by remember { mutableStateOf<MediaItem?>(null) }
     val askForPlaylist = remember {
@@ -446,7 +449,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     /* The page takes focus itself, not the button that opened the panel. */
     val leavePanel = {
         returnFocus = emptyList()
-        closePanel()
+        panels = emptyList()
     }
     val openFromNowPlaying: (Destination) -> Unit = { destination ->
         leavePanel()
@@ -593,7 +596,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, panelOpen = { panel != null }, player) }
-            val levelInPanel = panel != null && panelShowsLevel
+            val levelInPanel = panelShowsLevel && (panel == Panel.Speakers || panel == Panel.Party)
             CompositionLocalProvider(LocalSheetPills provides {
                 ConnectionPill(notice)
                 VolumeIndicator(volumePill, hidden = levelInPanel, travel = null)
@@ -605,7 +608,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     onNavigate = openFromNowPlaying,
                     onClose = closePanel,
                 )
-                SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, atVolume = atVolume, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
+                SpeakersPanelRoute(visible = Panel.Speakers in panels || Panel.Party in panels, atParty = Panel.Party in panels, playback = playback, message = message, openTag = openTag, atVolume = atVolume, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
                 TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
                 HomeRowsPanelRoute(visible = panel == Panel.HomeRows, message = message, onClose = closePanel)
                 AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)

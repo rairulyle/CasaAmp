@@ -293,6 +293,7 @@ class LyricsShown(
     val toggle: () -> Unit,
     val shiftMs: Int,
     val stepShift: (later: Boolean) -> Unit,
+    val resetShift: () -> Unit = {},
     val look: LyricsLook = LyricsLook.CLASSIC,
 ) {
     fun offeredFor(track: NowPlaying?): Boolean = track?.canHaveLyrics == true && on && present

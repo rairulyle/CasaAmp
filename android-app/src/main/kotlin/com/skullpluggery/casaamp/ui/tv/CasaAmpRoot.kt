@@ -1200,7 +1200,7 @@ private fun NowPlayingRoute(
     val lyricsShift by lyricsModel.shiftMs.collectAsStateWithLifecycle()
     val lyricsLook by preferences.lyricsLook.collectAsStateWithLifecycle()
     val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift, lyricsLook) {
-        LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift, look = lyricsLook)
+        LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift, resetShift = lyricsModel::resetShift, look = lyricsLook)
     }
     val volumeTarget by playback.volumeTarget.collectAsStateWithLifecycle()
     val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()

@@ -292,6 +292,10 @@
     <string name="lyrics_close">Close lyrics</string>
     <string name="now_playing_close">Close now playing</string>
     <string name="lyrics_timing">Lyrics timing</string>
+    <string name="lyrics_timing_reset">Reset lyrics timing</string>
+    <string name="lyrics_shift_none">0 s</string>
+    <string name="lyrics_shift_plus">+%1$.1f s</string>
+    <string name="lyrics_shift_minus">−%1$.1f s</string>
     <string name="lyrics_shift_later">%1$.1f s later</string>
     <string name="lyrics_shift_earlier">%1$.1f s earlier</string>
     <string name="lyrics_earlier">Show lyrics earlier</string>

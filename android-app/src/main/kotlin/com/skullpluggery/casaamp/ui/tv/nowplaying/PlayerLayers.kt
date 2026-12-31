@@ -12,7 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
 /* What can lie over what in now playing, from the bottom up, in the order they are drawn. */
-internal enum class PlayerLayer { Sheet, More, Lyrics, Picker }
+internal enum class PlayerLayer { Sheet, More, Lyrics, Timing, Picker }
 
 /* Which layer a closing gesture closes: Back, a pull down and a handle all ask here, and only the top one ever goes.
    Whether a layer is open is read when it is asked, so a gesture right after another finds what that one left. */

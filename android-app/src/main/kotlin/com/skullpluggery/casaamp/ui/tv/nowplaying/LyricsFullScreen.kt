@@ -4,9 +4,8 @@
  */
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -76,10 +75,12 @@ import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.CoverStage
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -178,10 +179,12 @@ private fun LyricsFullScreen(
     val layout = LocalWindowLayout.current
     val colors = CasaTheme.colors
     val playFocus = remember { FocusRequester() }
-    val use = remember { LyricsUse() }
+    val timing = remember { TimingState() }
     val pull = remember { PagePull() }
     var focused by remember { mutableStateOf(false) }
-    KeepsControls(scrub.held || use.timingFocused)
+    layers.Holds(PlayerLayer.Timing, isOpen = { timing.open }, close = timing::close)
+    TimingCloses(timing, track.trackRef)
+    KeepsControls(scrub.held || timing.open)
     KeepsFocus(focused, elsewhere = !stage.open || panelOpen, target = playFocus)
     val duration = track.duration?.takeIf { it > 0 && track.canSeek }
     val seek: ((Int) -> Unit)? = remember(scrub, actions, duration) {
@@ -200,12 +203,12 @@ private fun LyricsFullScreen(
             if (track.artist.isNotEmpty()) Text(text = track.artist, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, position, scrub, actions, playFocus, handleFocus, modifier.risesWithLyrics(stage) { 4 }.restsWhenUnused()) }
-    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, look, shown, track.duration, position, use, pull, playFocus, seek, modifier) }
+    val controls: @Composable (Modifier) -> Unit = { modifier -> PageControls(track, shown, position, scrub, timing, actions, playFocus, handleFocus, modifier.risesWithLyrics(stage) { 4 }.restsWhenUnused()) }
+    val words: @Composable (Modifier) -> Unit = { modifier -> PageWords(stage, look, shown, track.duration, position, pull, playFocus, seek, modifier.stillWhileTiming(timing)) }
 
     val (start, top, end, bottom) = layout.textEdges
     val inCard = Modifier.fillMaxSize().insideGrowingCard(stage)
-    Box(modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.hasFocus }.growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull)) {
+    Box(modifier = Modifier.fillMaxSize().onFocusChanged { focused = it.hasFocus }.growingGlass(stage, colors.text, colors.scrim).pulledIntoCard(stage, pull).closesTiming(timing)) {
         if (layout.lyricsBeside) {
             /* The card is at the side of the words, so only they come out of it. */
             val across = layout.lyricsControlsWidth
@@ -282,10 +285,23 @@ private fun Modifier.pulledIntoCard(stage: LyricsStage, pull: PagePull): Modifie
 }
 
 @Composable
-private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub, actions: NowPlayingActions, playFocus: FocusRequester, handleFocus: FocusRequester, modifier: Modifier) {
+private fun PageControls(
+    track: NowPlaying,
+    shown: LyricsShown,
+    position: () -> Double,
+    scrub: Scrub,
+    timing: TimingState,
+    actions: NowPlayingActions,
+    playFocus: FocusRequester,
+    handleFocus: FocusRequester,
+    modifier: Modifier,
+) {
     val duration = track.duration?.takeIf { it > 0 }
     val elapsed = rememberPosition(position)
     val barFocus = remember { FocusRequester() }
+    val timingFocus = remember { FocusRequester() }
+    val overTiming = if (duration != null && track.canSeek) barFocus else handleFocus
+    val timed = shown.lyrics is Lyrics.Synced
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (duration != null) {
             ProgressBar(
@@ -296,21 +312,37 @@ private fun PageControls(track: NowPlaying, position: () -> Double, scrub: Scrub
                 onSkip = actions.skip,
                 onSeek = actions.seek,
                 scrub = scrub,
-                down = playFocus,
+                down = if (timed) timingFocus else playFocus,
                 modifier = Modifier.focusRequester(barFocus).focusProperties { up = handleFocus },
             )
-            Row(modifier = Modifier.fillMaxWidth().padding(top = CasaSpace.small), horizontalArrangement = Arrangement.SpaceBetween) {
-                ElapsedTime(position = elapsed, duration = duration, scrub = scrub)
-                Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary)
+        }
+        /* As high without the timing, so that the buttons stand where they are from track to track. */
+        Box(modifier = Modifier.fillMaxWidth().height(TouchTarget)) {
+            if (duration != null) {
+                val gone = animateFloatAsState(if (timing.open) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.pageFades else snap(), label = "timesGiveWay")
+                val givesWay = Modifier.graphicsLayer { alpha = 1f - gone.value }
+                ElapsedTime(position = elapsed, duration = duration, scrub = scrub, modifier = givesWay.align(Alignment.CenterStart))
+                Text(text = formatTime(duration.toDouble()), style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = givesWay.align(Alignment.CenterEnd))
+            }
+            if (timed) {
+                LyricsTiming(
+                    shiftMs = shown.shiftMs,
+                    timing = timing,
+                    onStep = shown.stepShift,
+                    onReset = shown.resetShift,
+                    modifier = Modifier.align(Alignment.Center).focusRequester(timingFocus).focusProperties {
+                        up = overTiming
+                        down = playFocus
+                    },
+                )
             }
         }
         PlayerButtonState(track, like = null, actions, playFocus).TransportRow(
-            Modifier.focusProperties { up = if (duration != null && track.canSeek) barFocus else handleFocus },
+            Modifier.focusProperties { up = if (timed) timingFocus else overTiming },
         )
     }
 }
 
-/* The words with, under them, the room where the timing's control shows while they are used: it never stands over them. */
 @Composable
 private fun PageWords(
     stage: LyricsStage,
@@ -318,62 +350,25 @@ private fun PageWords(
     shown: LyricsShown,
     duration: Int?,
     position: () -> Double,
-    use: LyricsUse,
     pull: PagePull,
     playFocus: FocusRequester,
     onSeek: ((Int) -> Unit)?,
     modifier: Modifier,
-) {
-    Column(modifier = modifier.onFocusChanged { use.focused = it.hasFocus }) {
-        val room = Modifier.weight(1f).fillMaxWidth()
-        when (val lyrics = shown.lyrics) {
-            Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(usualPageLines.dot) { 0f } }
-            is Lyrics.Plain -> {
-                val list = rememberLazyListState()
-                val touch = byTouch()
-                PlainLines(
-                    text = lyrics.text,
-                    list = list,
-                    modifier = room.padding(start = blurRoom).focusProperties {
-                        left = playFocus
-                        canFocus = !touch && (list.canScrollForward || list.canScrollBackward)
-                    }.scrolledByKeys(list),
-                ) { index -> Modifier.risesWithLyrics(stage) { index } }
-            }
-            is Lyrics.Synced -> {
-                SyncedWords(stage, look, shown.look, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
-                LaunchedEffect(use.touches) {
-                    if (use.touches == 0) return@LaunchedEffect
-                    delay(LYRICS_USE_MILLIS)
-                    use.touches = 0
-                }
-                TimingRoom(shown, use, playFocus)
-            }
-        }
+) = when (val lyrics = shown.lyrics) {
+    Lyrics.None -> Box(modifier = modifier.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(usualPageLines.dot) { 0f } }
+    is Lyrics.Plain -> {
+        val list = rememberLazyListState()
+        val touch = byTouch()
+        PlainLines(
+            text = lyrics.text,
+            list = list,
+            modifier = modifier.padding(start = blurRoom).focusProperties {
+                left = playFocus
+                canFocus = !touch && (list.canScrollForward || list.canScrollBackward)
+            }.scrolledByKeys(list),
+        ) { index -> Modifier.risesWithLyrics(stage) { index } }
     }
-}
-
-@Composable
-private fun TimingRoom(shown: LyricsShown, use: LyricsUse, playFocus: FocusRequester) {
-    val step = { later: Boolean ->
-        use.touch()
-        shown.stepShift(later)
-    }
-    /* Lyrics that go while they have focus do not tell that it is gone. */
-    DisposableEffect(use) {
-        onDispose {
-            use.focused = false
-            use.linesFocused = false
-            use.timingFocused = false
-        }
-    }
-    /* With the controls at the left there is nothing further right to go to. */
-    val right = if (LocalWindowLayout.current.lyricsBeside) FocusRequester.Cancel else playFocus
-    Box(modifier = Modifier.fillMaxWidth().height(TouchTarget), contentAlignment = Alignment.CenterEnd) {
-        AnimatedVisibility(visible = use.active, enter = fadeIn(), exit = fadeOut()) {
-            LyricsTiming(shown.shiftMs, step, use, right, Modifier.restsWhenUnused().focusProperties { up = use.lines })
-        }
-    }
+    is Lyrics.Synced -> SyncedWords(stage, look, shown.look, lyrics, shown.shiftMs, duration, position, pull, playFocus, onSeek, modifier)
 }
 
 @Composable
@@ -385,7 +380,6 @@ private fun SyncedWords(
     shiftMs: Int,
     duration: Int?,
     position: () -> Double,
-    use: LyricsUse,
     pull: PagePull,
     playFocus: FocusRequester,
     onSeek: ((Int) -> Unit)?,
@@ -396,6 +390,7 @@ private fun SyncedWords(
     val list = remember(lines) { LazyListState(firstVisibleItemIndex = state.current.coerceAtLeast(0)) }
     val now = rememberPosition(position)
     var reading by remember(lines) { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     val dragged by list.interactionSource.collectIsDraggedAsState()
     SideEffect { pull.linesFollow = !reading }
     DisposableEffect(pull) { onDispose { pull.linesFollow = false } }
@@ -419,7 +414,7 @@ private fun SyncedWords(
     BoxWithConstraints(
         modifier = modifier
             .focusProperties { left = playFocus }
-            .linesByKeys(state, lines.size, use, canSeek = onSeek != null, seekTo),
+            .linesByKeys(state, lines.size, onFocus = { focused = it }, canSeek = onSeek != null, seekTo),
     ) {
         val type = remember(maxWidth, maxHeight, style) { pageLines(maxWidth - blurRoom, maxHeight, style.size) }
         SideEffect { stage.pageLineSize = type.size * style.current.scale }
@@ -435,7 +430,7 @@ private fun SyncedWords(
             reading = reading,
             /* A finger on the lines ends their own motion, also when the page takes the drag, so they follow anew after it. */
             follows = !reading && !dragged,
-            ring = use.linesFocused,
+            ring = focused,
             onTap = onSeek?.let { seekTo },
             modifier = Modifier.fillMaxSize(),
         ) { index ->

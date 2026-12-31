@@ -15,12 +15,8 @@ class LyricsKeysTest {
     }
 
     @Test
-    fun rightReachesTheTimingAndLeftIsNotTheLyricsOwn() {
-        listOf(true, false).forEach {
-            assertEquals(LyricsKey.Timing, lyricsKeyOf(Key.DirectionRight, canSeek = it))
-            assertNull(lyricsKeyOf(Key.DirectionLeft, canSeek = it))
-        }
-    }
+    fun leftAndRightLeaveTheLines() =
+        listOf(true, false).forEach { canSeek -> listOf(Key.DirectionLeft, Key.DirectionRight).forEach { assertNull(lyricsKeyOf(it, canSeek)) } }
 
     @Test
     fun theHighlightStaysWithinTheLines() {

@@ -39,6 +39,7 @@ private val providers = listOf(
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),
     DevProvider("dev_web", "dev_web", "Dev Web Players", type = "player"),
     DevProvider(PARTY, "party", "Party", type = "plugin"),
+    DevProvider(MUSICBRAINZ, "musicbrainz", "MusicBrainz", type = "metadata"),
 )
 
 internal fun nameOfProvider(instanceId: String): String = providers.first { it.instanceId == instanceId }.name

@@ -82,7 +82,7 @@ private fun String.parent(): String = substringBeforeLast('/', missingDelimiterV
 
 private fun String.parents(): List<String> = generateSequence(parent()) { it.parent() }.takeWhile { it.isNotEmpty() }.toList()
 
-private fun folderJson(instance: String, folder: String, name: String, playable: Boolean = false, id: String = folder) = buildJsonObject {
+internal fun folderJson(instance: String, folder: String, name: String, playable: Boolean = false, id: String = folder) = buildJsonObject {
     put("item_id", id)
     put("provider", instance)
     put("name", name)

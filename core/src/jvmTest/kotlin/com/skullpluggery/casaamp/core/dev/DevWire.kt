@@ -585,22 +585,40 @@ internal fun rootJson() = buildJsonObject {
     put("path", "root")
 }
 
+/* As MusicBrainz knows them: a birthday today, a group that ended, a founding, and one whose day it does not know. */
+internal fun timelineJson(artist: Artist): JsonObject {
+    val today = LocalDate.now()
+    val (kind, begin, end) = when (artist.itemId) {
+        "1" -> Triple("orchestra", today.withYear(1968).toString(), null)
+        "2" -> Triple("person", today.plusDays(2).withYear(1979).toString(), null)
+        "3" -> Triple("group", "1951", today.minusDays(1).withYear(1987).toString())
+        else -> Triple("person", "1980", null)
+    }
+    val full = fullJson(artist)
+    val lifeSpan = buildJsonObject {
+        put("begin", begin)
+        put("end", end)
+        put("ended", end != null)
+    }
+    return JsonObject(full + ("metadata" to JsonObject(full.getValue("metadata") as JsonObject + mapOf("life_span" to lifeSpan, "artist_entity_type" to JsonPrimitive(kind)))))
+}
+
 internal fun rowJson(row: Row) = buildJsonObject {
     put("item_id", row.itemId)
-    put("provider", RECOMMENDATIONS)
+    put("provider", row.provider)
     put("name", row.name)
     put("version", "")
     put("sort_name", row.name.lowercase())
-    put("uri", rowUri(row.itemId))
+    put("uri", if (row.provider == RECOMMENDATIONS) rowUri(row.itemId) else "${row.provider}://folder/${row.itemId}")
     putJsonArray("external_ids") {}
     put("is_playable", false)
     put("media_type", "folder")
-    put("path", "$RECOMMENDATIONS://${row.itemId}")
+    put("path", "${row.provider}://${row.itemId}")
     put("image", JsonNull)
     put("icon", row.icon)
     putJsonArray("items") {}
     put("subtitle", JsonNull)
-    put("type", "default")
+    put("type", row.type)
     put("enabled_by_default", row.enabledByDefault)
     put("supports_provider_filter", false)
 }

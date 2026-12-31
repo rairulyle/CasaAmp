@@ -130,7 +130,7 @@ class DevServer(
         if (!partyPlugin) add(PARTY)
         if (!tidal) add(TIDAL)
     }
-    private val homeLayouts = ConcurrentHashMap<String, JsonObject>()
+    private val preferences = ConcurrentHashMap<String, JsonObject>()
 
     fun unloadProvider(instanceId: String) = providersChanged { unloaded += instanceId }
 
@@ -145,9 +145,14 @@ class DevServer(
     fun setGuestAccess(on: Boolean) = providersChanged { party.guestAccess = on }
 
     /* As saved in another app of this user, who alone is told, and only from 2.11. */
-    fun saveHomeLayout(username: String, rows: JsonObject) {
-        homeLayouts[username] = rows
-        if (!is210) tellEvent("user_updated", devUsers.first { it.username == username }.userId, JsonNull) { it.username == username }
+    fun saveHomeLayout(username: String, rows: JsonObject) = devUsers.first { it.username == username }.let { savePreferences(it, JsonObject(preferencesOf(it) + ("discover.rows" to rows))) }
+
+    internal fun preferencesOf(user: DevUser): JsonObject = preferences[user.username] ?: user.preferences
+
+    /* All of them at once, whatever they are. */
+    private fun savePreferences(user: DevUser, saved: JsonObject) {
+        preferences[user.username] = saved
+        if (!is210) tellEvent("user_updated", user.userId, JsonNull) { it.username == user.username }
     }
 
     private fun tellEvent(name: String, objectId: String?, data: JsonElement, whom: (DevUser) -> Boolean) = tell(
@@ -422,7 +427,7 @@ class DevServer(
     private val from211 = statisticsCommands.keys + listOf("artists", "albums", "tracks").map { "music/$it/letter_index" } +
         setOf("music/favorites/set_item", "music/artists/artist_appears_on", "players/currently_playing_track")
 
-    private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "time")
+    private val sessionCommands = setOf("auth", "auth/login", "auth/logout", "auth/me", "auth/user/update", "time")
 
     /* What the real server answers only once the music has started, up to a minute later; it goes on with other commands meanwhile. */
     private val playbackCommands = setOf("players/cmd/play", "players/cmd/play_pause") +
@@ -677,6 +682,11 @@ class DevServer(
                     null
                 } else if (command == "auth/me") {
                     shownUser(connection.user!!)
+                } else if (command == "auth/user/update") {
+                    val user = connection.user!!
+                    if ((args.optionalText("user_id") ?: user.userId) != user.userId) throw DevError(22, "The users.manage scope is required to update other users")
+                    (args["preferences"] as? JsonObject)?.let { savePreferences(user, it) }
+                    shownUser(user)
                 } else if (command in signIns.userCommands) {
                     signIns.answer(command, args, connection.host, connection.user)
                 } else {
@@ -695,7 +705,7 @@ class DevServer(
         }
     }
 
-    private fun shownUser(user: DevUser) = homeLayouts[user.username]?.let { user.json(url, it) } ?: user.json(url)
+    private fun shownUser(user: DevUser) = user.json(url, preferencesOf(user))
 
     private fun login(args: JsonObject): JsonObject {
         val username = (args["username"] as? JsonPrimitive)?.content

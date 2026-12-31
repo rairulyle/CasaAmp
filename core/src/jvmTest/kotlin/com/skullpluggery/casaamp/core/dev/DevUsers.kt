@@ -56,7 +56,7 @@ internal class DevUser(
     private val avatarId: String? = null,
     private val tokenMark: String = "",
     private val players: List<String> = emptyList(),
-    private val discoverRows: JsonObject? = null,
+    val preferences: JsonObject = JsonObject(emptyMap()),
 ) {
     val userId = "casaamp-dev-$username"
     val isAdmin get() = role == ADMIN_ROLE
@@ -93,7 +93,7 @@ internal class DevUser(
     private fun JsonElement.playerId() =
         (this as? JsonObject)?.let { it["player_id"] ?: it["queue_id"] }?.let { (it as? JsonPrimitive)?.contentOrNull }
 
-    fun json(serverUrl: String, discoverRows: JsonObject? = this.discoverRows) = buildJsonObject {
+    fun json(serverUrl: String, preferences: JsonObject = this.preferences) = buildJsonObject {
         put("user_id", userId)
         put("username", username)
         put("role", role)
@@ -101,7 +101,7 @@ internal class DevUser(
         put("created_at", "2026-01-01T00:00:00+00:00")
         put("display_name", displayName)
         put("avatar_url", avatarId?.let { "$serverUrl/imageproxy/$it" })
-        putJsonObject("preferences") { discoverRows?.let { put("discover.rows", it) } }
+        put("preferences", preferences)
         put("provider_filter", JsonArray(emptyList()))
         putJsonArray("player_filter") { players.forEach { add(JsonPrimitive(it)) } }
     }
@@ -127,7 +127,7 @@ internal val devUsers = listOf(
         avatarId = GUEST_AVATAR_ID,
         tokenMark = "guest-",
         players = listOf(DevWorld.BEDROOM, DevWorld.KITCHEN),
-        discoverRows = guestDiscoverRows,
+        preferences = JsonObject(mapOf("theme" to JsonPrimitive("dark"), "discover.rows" to guestDiscoverRows)),
     ),
     DevUser(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD, displayName = "Wren Calloway", role = GUEST_ROLE, tokenMark = "visitor-"),
     DevUser(DEV_USERNAME, DEV_PASSWORD, displayName = "Demo Listener", role = ADMIN_ROLE),

@@ -115,6 +115,9 @@ internal class Row(
     val items: List<LibraryItem>,
     val enabledByDefault: Boolean = true,
     val all: List<LibraryItem> = items,
+    val provider: String = RECOMMENDATIONS,
+    val type: String = "default",
+    val folders: List<JsonObject> = emptyList(),
     val wire: (LibraryItem) -> JsonElement = ::mappingJson,
 )
 
@@ -237,6 +240,7 @@ private const val SPOTIFY_TOP_TRACK_AT = 2
 
 private const val SEED = 2026
 internal const val RECOMMENDATIONS = "recommendations"
+internal const val MUSICBRAINZ = "musicbrainz"
 internal const val DISCOVER = "discover://"
 private const val ALBUM_COUNT = 60
 private val albumsWithoutArt = setOf("8", "27", "52")
@@ -449,6 +453,10 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
             generatedTracks.filterIndexed { i, _ -> i % 37 == 0 }.take(10), enabledByDefault = false,
         ),
         Row("recent_favorite_tracks", "Recently favorited tracks", "mdi-heart", emptyList()),
+        Row("random_albums", "Random albums", "mdi-album", generatedAlbums.filterIndexed { i, _ -> i % 6 == 1 }, enabledByDefault = false),
+        Row("genres_and_moods", "Genres & moods", "mdi-shape", genres.take(4), enabledByDefault = false, provider = SPOTIFY, folders = listOf(folderJson(SPOTIFY, "new-releases", "New Releases", playable = true))),
+        Row("artist_events", "Artist Events", "mdi-cake", artists.take(4), enabledByDefault = false, provider = MUSICBRAINZ, type = "timeline") { timelineJson(it as Artist) },
+        Row("new_on_spotify", "New albums", "mdi-new-box", spotifyAlbums, enabledByDefault = false, provider = SPOTIFY),
     ) + if (is210) emptyList() else listOf(Row("latest_episodes", "Latest podcast episodes", "mdi-podcast", podcasts.mapNotNull { it.episodes.lastOrNull() }, wire = ::fullJson))
 
     internal val folders = DevBrowse(this)
@@ -487,7 +495,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
     fun recommendationItems(provider: String, itemId: String): JsonArray =
         JsonArray(row(provider, itemId)?.let { row ->
             val items = if (itemId == "recently_played") (heard + row.items).distinctBy { it.uri } else row.items
-            items.filter { it.uri !in removed }.map(row.wire)
+            items.filter { it.uri !in removed }.map(row.wire) + row.folders
         }.orEmpty())
 
     /* As 2.11 lists `discover://<provider>/<row>`: the way back up, then the whole row. */
@@ -497,7 +505,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
         return JsonArray(listOf(backJson("$DISCOVER$provider")) + row(provider, itemId)?.let { row -> row.all.filter { it.uri !in removed }.map(row.wire) }.orEmpty())
     }
 
-    private fun row(provider: String, itemId: String) = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }
+    private fun row(provider: String, itemId: String) = rows.firstOrNull { it.itemId == itemId && it.provider == provider }
 
     /* `providers` leaves only those that come from one of these. */
     internal fun libraryItems(

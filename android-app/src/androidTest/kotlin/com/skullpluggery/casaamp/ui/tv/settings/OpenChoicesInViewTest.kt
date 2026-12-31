@@ -141,4 +141,15 @@ class OpenChoicesInViewTest {
         val seen = ControlsStay.entries.map { rule.onAllNodes(hasText(context.getString(it.words.name)) and hasClickAction()).fetchSemanticsNodes().last().boundsInRoot }
         assertEquals(seen, seen.filter { it.height > 0 && it.top >= pane.top && it.bottom <= pane.bottom - fade })
     }
+
+    private fun theRowAboveIsNotCut(setting: Setting, lastAbove: Setting) {
+        open(setting, fontScale = 1f)
+        val pane = list.fetchSemanticsNode().boundsInRoot
+        val above = rule.onAllNodes(hasText(context.getString(lastAbove.label))).fetchSemanticsNodes().filter { it.positionInRoot.x >= pane.left }
+        assertEquals(emptyList(), above.filter { it.boundsInRoot.height > 0 && it.boundsInRoot.height < it.size.height - 1 }.map { it.boundsInRoot })
+    }
+
+    @Test fun noCutRowShowsOverTheLyrics() = theRowAboveIsNotCut(Setting.ShowLyrics, lastAbove = Setting.VolumeInPlayer)
+
+    @Test fun noCutRowShowsOverTheServer() = theRowAboveIsNotCut(Setting.Server, lastAbove = Setting.AutoSignIn)
 }

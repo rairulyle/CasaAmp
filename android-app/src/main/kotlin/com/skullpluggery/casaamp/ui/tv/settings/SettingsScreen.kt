@@ -14,13 +14,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -431,20 +433,16 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                 .scrollEdges(CasaSpace.medium, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
             contentPadding = PaddingValues(start = focusRoom, top = room.top, end = focusRoom, bottom = room.end(ExpandableRowHeight)),
         ) {
-            items(category.groups) { group ->
-                val gap = when {
-                    group == category.groups.first() -> 0.dp
-                    group.heading == null -> CasaSpace.medium * 2
-                    else -> CasaSpace.medium
-                }
+            itemsIndexed(category.groups) { index, group ->
+                val next = category.groups.getOrNull(index + 1)
                 val shown = group.settings.any { it.isShown(values) }
                 val shownValues = lastOf(values.takeIf { shown }) ?: values
-                ComingRow(visible = shown, gap = gap) {
+                ComingRow(visible = shown) {
                     Column {
                         group.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(bottom = headingGap)) }
                         SettingRowGroup {
-                            group.settings.forEachIndexed { index, setting ->
-                                ComingSetting(setting, above = group.settings.take(index), shownValues) { rowValues ->
+                            group.settings.forEachIndexed { row, setting ->
+                                ComingSetting(setting, above = group.settings.take(row), shownValues) { rowValues ->
                                     SettingItem(
                                         setting = setting,
                                         values = rowValues,
@@ -457,6 +455,10 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                             }
                         }
                     }
+                }
+                /* A part of the item above, not of the next one: at the top edge that would show the end of the group above over it. */
+                ComingRow(visible = next?.settings.orEmpty().any { it.isShown(values) }) {
+                    Spacer(Modifier.height(if (next?.heading == null) CasaSpace.medium * 2 else CasaSpace.medium))
                 }
             }
         }

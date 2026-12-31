@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -454,21 +455,39 @@ class ItemViewModelTest {
     }
 
     @Test
-    fun popularTracksFollowTheirOwnSortAndRankTheReleases() = runTest(dispatcher) {
+    fun popularTracksHaveNoSortAndStayAsTheServerRanksThem() = runTest(dispatcher) {
         val old = mediaItem(MediaType.TRACK, "old", "Beta").copy(album = sampleArtistAlbums[0])
         val new = mediaItem(MediaType.TRACK, "new", "Alpha").copy(album = sampleArtistAlbums[2])
         library.topTracksReply = ArtistTracks(ArtistTracksKind.POPULAR, listOf(old, new))
         val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
         advanceUntilIdle()
         assertEquals(Loadable.Ready(listOf(old, new)), viewModel.tracks.value)
-        assertEquals(SortOrder.MOST_POPULAR, viewModel.tracksSort.value?.order)
+        assertEquals(null, viewModel.tracksSort.value)
+    }
 
-        viewModel.sort(SortSection.ARTIST_POPULAR, SortOrder.NAME_A_TO_Z)
-        viewModel.sort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
+    @Test
+    fun anArtistsOwnTracksFollowTheirSort() = runTest(dispatcher) {
+        library.topTracksReply = ArtistTracks(ArtistTracksKind.ARTIST, listOf(mediaItem(MediaType.TRACK, "b", "Beta"), mediaItem(MediaType.TRACK, "a", "Alpha")))
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
         advanceUntilIdle()
-        assertEquals(Loadable.Ready(listOf(new, old)), viewModel.tracks.value)
-        assertEquals(listOf("a1", "a2"), (viewModel.releases.value as Loadable.Ready).value.first().items.map { it.itemId })
-        assertEquals(1, library.calls.count { it.startsWith("artistTopTracks") })
+        viewModel.sort(SortSection.ARTIST_TRACKS, SortOrder.NAME_A_TO_Z)
+        advanceUntilIdle()
+        assertEquals(listOf("a", "b"), (viewModel.tracks.value as Loadable.Ready).value.map { it.itemId })
+    }
+
+    @Test
+    fun releasesFollowThePopularityTheServerSendsWithoutTheTopTracks() = runTest(dispatcher) {
+        library.releasesReply = { emptyList() }
+        library.providerReleases = mapOf(
+            "spotify--x" to sampleArtistAlbums.mapIndexed { i, album -> album.copy(metadata = Metadata(popularity = 90 - i)) },
+        )
+        library.topTracksAnswer = { throw MaException(1, "boom") }
+        choices.value = choices.value.withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        val albums = (viewModel.releases.value as Loadable.Ready).value.first()
+        assertEquals(SortOrder.MOST_POPULAR, albums.sort.order)
+        assertEquals(sampleArtistAlbums.filter { it.albumType != "ep" }.map { it.itemId }, albums.items.map { it.itemId })
     }
 
     @Test
@@ -499,34 +518,6 @@ class ItemViewModelTest {
         assertEquals(4, (viewModel.releases.value as Loadable.Ready).value.sumOf { it.items.size })
         viewModel.showSource(null)
         assertEquals("tidal", choices.value.artistSource)
-    }
-
-    @Test
-    fun releasesByPopularityWaitForTheTopTracksAndNeverChangeOrderByThemselves() = runTest(dispatcher) {
-        val answer = CompletableDeferred<ArtistTracks>()
-        library.topTracksAnswer = { answer.await() }
-        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
-        advanceUntilIdle()
-        assertEquals(2, (viewModel.releases.value as Loadable.Ready).value.size)
-
-        choices.value = choices.value.withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
-        advanceUntilIdle()
-        assertEquals(Loadable.Loading, viewModel.releases.value)
-
-        answer.complete(ArtistTracks(ArtistTracksKind.POPULAR, listOf(mediaItem(MediaType.TRACK, "t").copy(album = sampleArtistAlbums[0]))))
-        advanceUntilIdle()
-        assertEquals(listOf("a1", "a2"), (viewModel.releases.value as Loadable.Ready).value.first().items.map { it.itemId })
-    }
-
-    @Test
-    fun releasesByPopularityFallBackToTheNewestWhenTheTopTracksFail() = runTest(dispatcher) {
-        choices.value = choices.value.withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR)
-        library.topTracksAnswer = { throw MaException(1, "boom") }
-        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
-        advanceUntilIdle()
-        val albums = (viewModel.releases.value as Loadable.Ready).value.first()
-        assertEquals(SortOrder.NEWEST_FIRST, albums.sort.order)
-        assertEquals(listOf("a2", "a1"), albums.items.map { it.itemId })
     }
 
     @Test

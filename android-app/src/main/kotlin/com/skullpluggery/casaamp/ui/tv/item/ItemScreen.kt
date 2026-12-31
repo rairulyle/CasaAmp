@@ -771,7 +771,7 @@ private fun ItemPreview(
 ) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.let { SortChoice(it.sorts, it.sorts.default) }, guestOn = guestOn, similar = similar, trackRows = trackRows, genre = genre)
+            ItemScreen(header = header, tracks = tracks, releases = releases, baseUrl = "", actions = previewActions, tracksKind = tracksKind, tracksSort = tracksKind?.sorts?.let { SortChoice(it, it.default) }, guestOn = guestOn, similar = similar, trackRows = trackRows, genre = genre)
         }
     }
 }

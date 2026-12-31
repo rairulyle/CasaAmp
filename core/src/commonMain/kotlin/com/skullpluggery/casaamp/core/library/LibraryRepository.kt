@@ -466,7 +466,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         val listings = providers.awaitAll().toMap()
         val libraryAlbums = if (provider == LIBRARY) ownAlbums else library?.await().orEmpty()
         val byProvider = if (provider == LIBRARY) listings else mapOf(provider to ownAlbums) + listings
-        decoded { ArtistReleases(libraryAlbums, byProvider).also { it.all } }
+        decoded { ArtistReleases(libraryAlbums, byProvider).prepared() }
     }
 
     /* A lost connection still fails the page, so that it loads again on the next one. */

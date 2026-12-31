@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.audio.albumQualityOf
 import com.skullpluggery.casaamp.core.audio.listedQualityOf
 import com.skullpluggery.casaamp.core.audio.qualityLineOf
 import com.skullpluggery.casaamp.core.library.AlbumRows
+import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.FolderBrowser
@@ -2079,7 +2080,7 @@ class DevServerTest {
         val artist = library.item(MediaType.ARTIST, summary.itemId, summary.provider)
         val releases = library.artistReleases(artist.itemId, artist.provider, { artist }).all
         assertEquals(releases.size, releases.map { Triple(it.name, it.albumType, it.version) }.distinct().size)
-        val sections = releaseSections(releases).associate { it.kind to it.items }
+        val sections = releaseSections(ArtistReleases(releases)).associate { it.kind to it.items }
         assertEquals(setOf(ReleaseKind.ALBUM, ReleaseKind.EP, ReleaseKind.SINGLE), sections.keys)
         val spotifyOnly = releases.filter { it.provider == "spotify--dev" }.map { it.name }
         assertEquals(setOf("Lantern Weather", "Quiet Harbour", "Folded Maps", "Weather for Two"), spotifyOnly.toSet())
@@ -2097,6 +2098,24 @@ class DevServerTest {
         assertTrue(popular.all { track -> track.artists.any { it.name == "Hollin Vey" } })
         val other = library.library(LibraryKind.ARTISTS, 0, 100).items.first { it.name != "Hollin Vey" }
         assertEquals(ArtistTracksKind.ARTIST, library.artistTopTracks(other.itemId, other.provider).kind)
+    }
+
+    @Test
+    fun everySortOfAnArtistsReleasesOrdersAllOfThemOnEitherServer() = devTest {
+        listOf("2.10.16", "2.11.2").map { DevServer(0, tidal = true, serverVersion = it) }.forEach { other ->
+            withServer(other) { client ->
+                val library = LibraryRepository(client)
+                val releases = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") })
+                releaseSections(releases).forEachIndexed { at, usual ->
+                    assertEquals(usual.kind.sorts.options, usual.sort.options, "${usual.kind}")
+                    val sorted = usual.sort.options.associateWith { order -> releaseSections(releases) { order }[at].items }
+                    sorted.forEach { (order, items) -> assertEquals(usual.items.toSet(), items.toSet(), "${usual.kind} $order") }
+                    assertEquals(sorted.size, sorted.values.distinct().size, "${usual.kind}")
+                    val popularities = sorted.getValue(SortOrder.MOST_POPULAR).map { releases.popularityOf(it) ?: -1 }
+                    assertEquals(popularities.sortedDescending(), popularities)
+                }
+            }
+        }
     }
 
     @Test

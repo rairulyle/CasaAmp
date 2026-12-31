@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.library
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -65,8 +66,8 @@ class SortOrderTest {
     @Test fun everySectionStartsAsItWasBeforeItHadASort() {
         val library = LibraryKind.entries.map { it.sorts.default }
         assertEquals(List(library.size) { SortOrder.NAME_A_TO_Z }, library)
-        assertEquals(SortOrder.MOST_POPULAR, ArtistTracksKind.POPULAR.sorts.default)
-        assertEquals(List(4) { SortOrder.NEWEST_FIRST }, (ReleaseKind.entries.map { it.sorts } + ArtistTracksKind.ARTIST.sorts).map { it.default })
+        assertEquals(null, ArtistTracksKind.POPULAR.sorts)
+        assertEquals(List(4) { SortOrder.NEWEST_FIRST }, (ReleaseKind.entries.map { it.sorts } + ArtistTracksKind.ARTIST.sorts).map { it?.default })
     }
 
     @Test fun everyLibraryOrderIsAKeyMusicAssistantTakesForThatList() {
@@ -83,6 +84,40 @@ class SortOrderTest {
         assertEquals(expected, LibraryKind.entries.associateWith { kind -> kind.sorts.options.map(kind::orderBy) })
     }
 
+    /* SORT_KEYS of the server's controllers/music/media/base.py. 2.10 leaves a list unsorted for any other key and says nothing. */
+    private val serverKeys = listOf("name", "sort_name", "timestamp_added", "timestamp_modified", "last_played", "play_count", "year", "duration", "position", "album_artist_name", "track_artist_name")
+        .flatMap { listOf(it, "${it}_desc") } + listOf("random", "random_play_count")
+
+    /* The first and the last item of a shuffled list whose items differ in everything there is to sort by. */
+    private fun ends(sorted: List<MediaItem>) = sorted.first().name to sorted.last().name
+
+    @Test fun everySortTheAppOffersOrdersByWhatItSays() {
+        val library = LibraryKind.entries.associate { it.sorts to it.sorts.options.map(it::orderBy) }
+        library.forEach { (section, keys) -> assertEquals(emptyList(), keys - serverKeys.toSet() + (keys.groupBy { it }.filterValues { it.size > 1 }.keys), section.key) }
+
+        val releases = listOf("Bee" to 2010, "Ant" to 2005, "Eel" to 2001, "Cat" to 2024, "Dog" to 1999)
+            .mapIndexed { i, (name, year) -> album(name, year).copy(provider = "tidal--x", metadata = Metadata(popularity = listOf(1, 40, 90, 60, 5)[i])) }
+        val listed = ArtistReleases(emptyList(), mapOf("tidal--x" to releases))
+        val released = mapOf(
+            SortOrder.NEWEST_FIRST to ("Cat" to "Dog"),
+            SortOrder.OLDEST_FIRST to ("Dog" to "Cat"),
+            SortOrder.NAME_A_TO_Z to ("Ant" to "Eel"),
+            SortOrder.NAME_Z_TO_A to ("Eel" to "Ant"),
+            SortOrder.MOST_POPULAR to ("Eel" to "Bee"),
+        )
+        ReleaseKind.entries.forEach { kind ->
+            assertEquals(released, kind.sorts.options.associateWith { order -> ends(listed.inOrder(releases, order)) })
+        }
+
+        val tracks = releases.map { MediaItem(itemId = it.name, name = it.name, mediaType = MediaType.TRACK, album = it) }
+        val tracksSort = ArtistTracksKind.entries.mapNotNull { it.sorts }.single()
+        assertEquals(
+            released.filterKeys { it in tracksSort.options },
+            tracksSort.options.associateWith { order -> ends(ArtistTracks(ArtistTracksKind.ARTIST, tracks).shown { order }) },
+        )
+        assertEquals(SortSection.entries.toSet(), library.keys + ReleaseKind.entries.map { it.sorts } + tracksSort)
+    }
+
     @Test fun randomIsOfferedOnlyWhereTheServerKeepsItAcrossPages() {
         fun options(version: String) = SortSection.LIBRARY_ALBUMS.optionsOn(ServerInfo("srv", version, 65, "Home"))
         assertEquals(SortSection.LIBRARY_ALBUMS.options, options("2.11.0"))
@@ -95,7 +130,6 @@ class SortOrderTest {
     @Test fun artistTracksKeepTheServersRankingWithinAYear() {
         fun track(name: String, year: Int?) = MediaItem(itemId = name, name = name, mediaType = MediaType.TRACK, album = album("On $name", year))
         val ranked = listOf(track("Second", 2010), track("First", 2020), track("Undated", null), track("Also first", 2020))
-        assertEquals(ranked, ranked.artistTracksInOrder(SortOrder.MOST_POPULAR))
         assertEquals(listOf("First", "Also first", "Second", "Undated"), ranked.artistTracksInOrder(SortOrder.NEWEST_FIRST).names())
         assertEquals(listOf("Also first", "First", "Second", "Undated"), ranked.artistTracksInOrder(SortOrder.NAME_A_TO_Z).names())
     }

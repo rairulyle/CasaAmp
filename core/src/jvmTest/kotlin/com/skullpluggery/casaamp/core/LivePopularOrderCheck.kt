@@ -1,7 +1,7 @@
 package com.skullpluggery.casaamp.core
 
 import com.skullpluggery.casaamp.core.api.MaException
-import com.skullpluggery.casaamp.core.library.ArtistTracksKind
+import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -44,23 +44,22 @@ internal suspend fun popularOrderReport(library: LibraryRepository): List<String
         compared(kind.name, kind.orderBy(usual) to { library.library(kind, 0, PAGE, usual).items }, kind.orderBy(SortOrder.MOST_PLAYED) to { library.library(kind, 0, PAGE, SortOrder.MOST_PLAYED).items })
     } + artistPages(library)
 
-/* "Most popular" itself is offered only for the releases of an artist, and never sent: the app works it out. */
+/* What the app makes of the values each release comes with, and how many have them. */
 private suspend fun artistPages(library: LibraryRepository): List<String> =
     accepted { library.library(LibraryKind.ARTISTS, 0, ARTISTS, SortOrder.MOST_PLAYED).items }.getOrDefault(emptyList()).flatMapIndexed { index, artist ->
-        val page = accepted {
-            library.artistReleases(artist.itemId, artist.provider, { library.item(MediaType.ARTIST, artist.itemId, artist.provider) }) to
-                library.artistTopTracks(artist.itemId, artist.provider).takeIf { it.kind == ArtistTracksKind.POPULAR }?.tracks.orEmpty()
-        }
-        page.fold(
-            { (releases, top) ->
-                val usual = releaseSections(releases.all, top)
-                releaseSections(releases.all, top) { SortOrder.MOST_POPULAR }.flatMapIndexed { at, section ->
-                    compared("ARTIST ${index + 1} ${section.kind} (${section.items.size})", "app: ${usual[at].sort.order}" to { usual[at].items }, "app: ${section.sort.order}" to { section.items })
-                }
-            },
+        accepted { library.artistReleases(artist.itemId, artist.provider, { library.item(MediaType.ARTIST, artist.itemId, artist.provider) }) }.fold(
+            { releases -> releaseSections(releases).flatMapIndexed { at, section -> pageSection("ARTIST ${index + 1} ${section.kind}", releases, at) } },
             { listOf("ARTIST ${index + 1}: ${it.message}") },
         )
     }
+
+private suspend fun pageSection(list: String, releases: ArtistReleases, at: Int): List<String> {
+    val usual = releaseSections(releases)[at]
+    val withPopularity = usual.items.count { releases.popularityOf(it) != null }
+    val withDate = usual.items.count { it.metadata?.releaseDate != null }
+    return listOf("$list | releases: ${usual.items.size}, with a popularity: $withPopularity, with a date: $withDate, offered: ${usual.sort.options}") +
+        compared(list, *usual.sort.options.map { order -> "app: $order" to suspend { releaseSections(releases) { order }[at].items } }.toTypedArray())
+}
 
 private suspend fun compared(list: String, vararg orders: Pair<String, suspend () -> List<MediaItem>>): List<String> {
     val replies = orders.map { (order, read) -> order to accepted(read) }

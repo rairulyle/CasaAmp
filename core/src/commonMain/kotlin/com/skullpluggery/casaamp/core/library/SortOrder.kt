@@ -54,7 +54,6 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
     LIBRARY_AUDIOBOOKS("library.audiobooks", *listenedOrders),
     LIBRARY_PODCASTS("library.podcasts", *listenedOrders),
     LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RANDOM),
-    ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
     ARTIST_ALBUMS("artist.albums", *releaseOrders),
     ARTIST_EPS("artist.eps", *releaseOrders),
@@ -112,19 +111,26 @@ private val MediaItem.nameKey: String get() = sortName?.takeIf { it.isNotBlank()
 
 private val byName = compareBy<MediaItem> { it.nameKey }
 
-private val undatedLast = compareBy<MediaItem> { it.year == null }
+/* What the server tells of a release beside its name and year. */
+internal data class ReleaseValues(val released: String? = null, val popularity: Int? = null)
 
-private val byNewest = undatedLast.thenByDescending { it.year }
+private const val DATE_LENGTH = 10
 
-fun List<MediaItem>.releasesInOrder(order: SortOrder, popularTracks: (MediaItem) -> Int = { 0 }): List<MediaItem> = sortedWith(
-    when (order) {
-        SortOrder.OLDEST_FIRST -> undatedLast.thenBy { it.year }.then(byName)
-        SortOrder.NAME_A_TO_Z -> byName.thenByDescending { it.year }
-        SortOrder.NAME_Z_TO_A -> byName.reversed().thenByDescending { it.year }
-        SortOrder.MOST_POPULAR -> compareByDescending(popularTracks).then(byNewest).then(byName)
-        else -> byNewest.then(byName)
-    },
-)
+/* As the server's own `release_date` order, a year alone stands for its first day. Undated ones are last either way. */
+internal fun List<MediaItem>.releasesInOrder(order: SortOrder, valuesOf: (MediaItem) -> ReleaseValues = { ReleaseValues() }): List<MediaItem> {
+    val day = { release: MediaItem -> valuesOf(release).released?.take(DATE_LENGTH) ?: release.year?.let { "${it.toString().padStart(4, '0')}-01-01" } }
+    val undatedLast = compareBy<MediaItem> { day(it) == null }
+    val byNewest = undatedLast.thenByDescending(day)
+    return sortedWith(
+        when (order) {
+            SortOrder.OLDEST_FIRST -> undatedLast.thenBy(day).then(byName)
+            SortOrder.NAME_A_TO_Z -> byName.then(byNewest)
+            SortOrder.NAME_Z_TO_A -> byName.reversed().then(byNewest)
+            SortOrder.MOST_POPULAR -> compareByDescending<MediaItem> { valuesOf(it).popularity ?: -1 }.then(byNewest).then(byName)
+            else -> byNewest.then(byName)
+        },
+    )
+}
 
 private val releaseYear: (MediaItem) -> Int? = { it.year ?: it.album?.year }
 

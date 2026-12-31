@@ -86,6 +86,9 @@ data class Metadata(
     @SerialName("lrc_lyrics") val lrcLyrics: String? = null,
     val description: String? = null,
     @Serializable(with = LenientList::class) val chapters: List<Chapter> = emptyList(),
+    /* The higher, the more popular, on a scale of the music service's own. */
+    val popularity: Int? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
 )
 
 /* Who may change a playlist of Music Assistant's own, from 2.11. */

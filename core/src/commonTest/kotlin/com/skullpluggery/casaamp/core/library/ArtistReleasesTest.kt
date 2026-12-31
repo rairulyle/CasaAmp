@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.library
 
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.providers.ProviderIconRef
 import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
@@ -19,6 +20,8 @@ private fun release(
     itemId: String = name,
     version: String = "",
     mappings: List<ProviderMapping> = emptyList(),
+    popularity: Int? = null,
+    released: String? = null,
 ) = MediaItem(
     itemId = itemId,
     provider = provider,
@@ -29,14 +32,17 @@ private fun release(
     year = year,
     albumType = type,
     providerMappings = mappings,
+    metadata = Metadata(popularity = popularity, releaseDate = released),
 )
+
+private fun sections(vararg albums: MediaItem, orderOf: (SortSection) -> SortOrder = SortSection::default) = releaseSections(ArtistReleases(albums.toList()), orderOf = orderOf)
 
 private fun mapping(instance: String, itemId: String) = ProviderMapping(itemId = itemId, providerInstance = instance)
 
 class ArtistReleasesTest {
     @Test fun albumsEpsAndSinglesAreSeparated() {
         val sections = releaseSections(
-            listOf(release("Long Player", "album"), release("Short Player", "ep"), release("One Song", "single"), release("Second Song", "single", 2021)),
+            ArtistReleases(listOf(release("Long Player", "album"), release("Short Player", "ep"), release("One Song", "single"), release("Second Song", "single", 2021))),
         )
         assertEquals(
             listOf(
@@ -59,45 +65,84 @@ class ArtistReleasesTest {
     }
 
     @Test fun anEmptySectionIsLeftOut() {
-        assertEquals(listOf(ReleaseKind.SINGLE), releaseSections(listOf(release("One Song", "single"))).map { it.kind })
-        assertEquals(emptyList(), releaseSections(emptyList()))
+        assertEquals(listOf(ReleaseKind.SINGLE), sections(release("One Song", "single")).map { it.kind })
+        assertEquals(emptyList(), sections())
     }
 
     @Test fun everySectionFollowsItsOwnSort() {
         val sections = releaseSections(
-            listOf(release("Beta Album", "album", 2001), release("Alpha Album", "album", 2002), release("Beta EP", "ep", 2001), release("Alpha EP", "ep", 2002)),
+            ArtistReleases(listOf(release("Beta Album", "album", 2001), release("Alpha Album", "album", 2002), release("Beta EP", "ep", 2001), release("Alpha EP", "ep", 2002))),
         ) { if (it == SortSection.ARTIST_EPS) SortOrder.OLDEST_FIRST else SortOrder.NAME_A_TO_Z }
         assertEquals(listOf(listOf("Alpha Album", "Beta Album"), listOf("Beta EP", "Alpha EP")), sections.map { s -> s.items.map { it.name } })
         assertEquals(listOf(SortOrder.NAME_A_TO_Z, SortOrder.OLDEST_FIRST), sections.map { it.sort.order })
     }
 
-    private fun trackOn(album: MediaItem) = MediaItem(itemId = "on ${album.name}", name = "Song", mediaType = MediaType.TRACK, album = album)
+    private fun tidal(name: String, year: Int?, popularity: Int?, type: String = "album", released: String? = null) =
+        release(name, type, year, "tidal--x", "td $name", popularity = popularity, released = released)
 
-    @Test fun mostPopularPutsReleasesWithMoreTopTracksFirstThenTheNewest() {
-        val releases = listOf(release("Newest", "album", 2024), release("Newer", "album", 2020), release("One Hit", "album", 2010), release("Two Hits", "album", 1999))
-        val popular = listOf(releases[3], releases[2], releases[3]).map { trackOn(it.copy(albumType = null)) }
-        val section = releaseSections(releases, popular) { SortOrder.MOST_POPULAR }.single()
-        assertEquals(listOf("Two Hits", "One Hit", "Newest", "Newer"), section.items.map { it.name })
-        assertEquals(SortSection.ARTIST_ALBUMS.options, section.sort.options)
+    private fun names(section: ReleaseSection) = section.items.map { it.name }
+
+    @Test fun mostPopularOrdersEveryReleaseByWhatTheServiceSays() {
+        val releases = listOf(tidal("Third", 2024, 20), tidal("Last", 2023, 3), tidal("First", 1999, 71), tidal("Second", 2010, 44))
+        val section = releaseSections(ArtistReleases(emptyList(), mapOf("tidal--x" to releases))) { SortOrder.MOST_POPULAR }.single()
+        assertEquals(listOf("First", "Second", "Third", "Last"), names(section))
+        assertEquals(SortChoice(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR), section.sort)
     }
 
-    @Test fun mostPopularIsNotOfferedWithoutATopTrackOnAnyRelease() {
-        val releases = listOf(release("Old", "album", 1999), release("New", "album", 2024))
-        val elsewhere = trackOn(release("Somebody Else's Compilation", null, 2001))
-        listOf(emptyList(), listOf(elsewhere)).forEach { popular ->
-            val section = releaseSections(releases, popular) { SortOrder.MOST_POPULAR }.single()
+    @Test fun aReleaseWithoutAPopularityIsLastTheNewestFirst() {
+        val unknown = listOf(release("Old Unknown", "album", 2001), release("New Unknown", "album", 2020))
+        val listed = listOf(tidal("Least", 1990, 0), tidal("Most", 1980, 9))
+        val section = releaseSections(ArtistReleases(unknown, mapOf("tidal--x" to listed))) { SortOrder.MOST_POPULAR }.single()
+        assertEquals(listOf("Most", "Least", "New Unknown", "Old Unknown"), names(section))
+    }
+
+    @Test fun aLibraryAlbumHasThePopularityAndTheDateOfItsCopyAtTheService() {
+        val library = listOf(release("Hit", "album", 2020, mappings = listOf(mapping("tidal--x", "td Hit"))), release("Miss", "album", 2020))
+        val copies = listOf(tidal("Hit", 2020, 80, released = "2020-02-01T00:00:00"), tidal("Miss", 2020, 5, released = "2020-11-20T00:00:00"))
+        val releases = ArtistReleases(library, mapOf("tidal--x" to copies))
+        listOf(null, librarySource).forEach { source ->
+            assertEquals(listOf("Hit", "Miss"), names(releaseSections(releases, source) { SortOrder.MOST_POPULAR }.single()))
+            assertEquals(listOf("Miss", "Hit"), names(releaseSections(releases, source).single()))
+        }
+        assertEquals(listOf("library", "library"), releaseSections(releases).single().items.map { it.provider })
+    }
+
+    /* Tidal's is out of 100 and Deezer's a count of fans. */
+    @Test fun popularitiesOfTwoServicesAreNeverCompared() {
+        val deezer = listOf(release("A", "album", 2001, "deezer--x", "dz1", popularity = 90_000))
+        val listed = listOf(tidal("A", 2001, 10), tidal("B", 2002, 60), tidal("C", 2003, 30))
+        val section = releaseSections(ArtistReleases(emptyList(), mapOf("deezer--x" to deezer, "tidal--x" to listed))) { SortOrder.MOST_POPULAR }.single()
+        assertEquals(listOf("B", "C", "A"), names(section))
+    }
+
+    @Test fun mostPopularIsNotOfferedWhereTooFewReleasesHaveAPopularityOrAllHaveTheSame() {
+        val few = listOf(tidal("Rated", 1999, 50), tidal("Rated Too", 2000, 60), tidal("No", 2001, null), tidal("Nor This", 2002, null), tidal("Nor That", 2003, null))
+        val same = listOf(tidal("Old", 1999, 7), tidal("New", 2024, 7))
+        listOf(few, same, few.takeLast(3), few.take(1)).forEach { listed ->
+            val section = releaseSections(ArtistReleases(emptyList(), mapOf("tidal--x" to listed))) { SortOrder.MOST_POPULAR }.single()
             assertEquals(SortChoice(SortSection.ARTIST_ALBUMS, SortOrder.NEWEST_FIRST, SortSection.ARTIST_ALBUMS.options - SortOrder.MOST_POPULAR), section.sort)
-            assertEquals(listOf("New", "Old"), section.items.map { it.name })
+            assertEquals(listed.sortedByDescending { it.year }, section.items)
         }
     }
 
-    @Test fun aTopTrackCountsForTheReleaseItNamesNotForItsNamesake() {
-        val album = release("Weather for Two", "album", 2021, mappings = listOf(mapping("spotify--x", "sp7")))
-        val single = release("Weather for Two", "single", 2021, provider = "spotify--x", itemId = "sp1")
-        val other = release("Later Single", "single", 2024)
-        val fromAlbum = trackOn(release("Weather for Two", null, 2021, provider = "spotify--x", itemId = "sp7"))
-        val sections = releaseSections(listOf(album, single, other), listOf(fromAlbum)) { SortOrder.MOST_POPULAR }
-        assertEquals(listOf(other, single), sections.last().items)
+    @Test fun eachSectionOffersMostPopularByItsOwnReleases() {
+        val listed = listOf(tidal("Hit", 1999, 70), tidal("New", 2024, 20), tidal("Song", 2020, null, "single"), tidal("Another", 2021, null, "single"))
+        val (albums, singles) = releaseSections(ArtistReleases(emptyList(), mapOf("tidal--x" to listed))) { SortOrder.MOST_POPULAR }
+        assertEquals(listOf("Hit", "New"), names(albums))
+        assertEquals(SortOrder.NEWEST_FIRST, singles.sort.order)
+    }
+
+    @Test fun releasesOfOneYearFollowTheirDates() {
+        val listed = listOf(
+            tidal("March", 2025, null, released = "2025-03-14T00:00:00"),
+            tidal("A Year Only", 2025, null),
+            tidal("October", 2025, null, released = "2025-10-02T00:00:00+00:00"),
+            tidal("Undated", null, null),
+            tidal("Earlier", 2024, null, released = "2024-12-31T00:00:00"),
+        )
+        fun sorted(order: SortOrder) = names(releaseSections(ArtistReleases(emptyList(), mapOf("tidal--x" to listed))) { order }.single())
+        assertEquals(listOf("October", "March", "A Year Only", "Earlier", "Undated"), sorted(SortOrder.NEWEST_FIRST))
+        assertEquals(listOf("Earlier", "A Year Only", "March", "October", "Undated"), sorted(SortOrder.OLDEST_FIRST))
     }
 
     @Test fun aProviderAlbumAlreadyInTheLibraryIsShownOnceAsTheLibraryItem() {
@@ -128,7 +173,7 @@ class ArtistReleasesTest {
         assertEquals(listOf(album, single), merged)
         assertEquals(
             listOf(ReleaseKind.ALBUM to listOf("library"), ReleaseKind.SINGLE to listOf("spotify--x")),
-            releaseSections(merged).map { s -> s.kind to s.items.map { it.provider } },
+            sections(*merged.toTypedArray()).map { s -> s.kind to s.items.map { it.provider } },
         )
     }
 
@@ -169,19 +214,22 @@ class ArtistReleasesTest {
         album = MediaItem(itemId = "a-$name", name = "Album of $name", mediaType = MediaType.ALBUM, year = albumYear),
     )
 
-    @Test fun topTracksAreShownAsPopularUpToTen() {
-        val top = (1..12).map { track("Top $it", 2000) }
+    private fun ArtistTracks.namesIn(order: SortOrder) = shown { order }.map { it.name }
+
+    @Test fun topTracksAreShownAsPopularUpToTenInTheServersOrder() {
+        val top = (12 downTo 1).map { track("Top $it", 1990 + it) }
         val tracks = artistTracksOf(top, listOf(track("Own", 2020)))
         assertEquals(ArtistTracksKind.POPULAR, tracks.kind)
-        assertEquals(top.take(10), tracks.tracks)
+        SortOrder.entries.forEach { assertEquals(top.take(10).map { track -> track.name }, tracks.namesIn(it)) }
     }
 
-    @Test fun withoutTopTracksTheArtistsOwnTracksShowNewestFirstUpToTen() {
-        val own = listOf(track("Old", 1990), track("Undated", null)) + (1..10).map { track("New $it", 2010 + it) }
+    @Test fun withoutTopTracksTheArtistsOwnTracksShowTheFirstTenOfThemAll() {
+        val own = listOf(track("Ancient", 1990), track("Undated", null)) + (10..20).map { track("New $it", 2000 + it) }
         val tracks = artistTracksOf(emptyList(), own)
         assertEquals(ArtistTracksKind.ARTIST, tracks.kind)
-        assertEquals((10 downTo 1).map { "New $it" }, tracks.tracks.map { it.name })
-        assertEquals(listOf("Old", "Undated"), artistTracksOf(emptyList(), own.take(2)).tracks.map { it.name })
+        assertEquals((20 downTo 11).map { "New $it" }, tracks.namesIn(SortOrder.NEWEST_FIRST))
+        assertEquals(listOf("Ancient") + (10..18).map { "New $it" }, tracks.namesIn(SortOrder.NAME_A_TO_Z))
+        assertEquals(listOf("Ancient", "Undated"), artistTracksOf(emptyList(), own.take(2)).namesIn(SortOrder.NEWEST_FIRST))
     }
 
     @Test fun onlyAReleaseFromAProviderNamesItsSource() {

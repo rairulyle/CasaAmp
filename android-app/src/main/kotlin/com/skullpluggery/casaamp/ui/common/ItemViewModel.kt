@@ -15,7 +15,6 @@ import com.skullpluggery.casaamp.core.library.LIBRARY
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Outdated
-import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -26,7 +25,6 @@ import com.skullpluggery.casaamp.core.library.after
 import com.skullpluggery.casaamp.core.library.changesPageOf
 import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.albumsNotAmong
-import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaImage
@@ -56,7 +54,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -151,11 +148,11 @@ class ItemViewModel(
     private val _tracks = MutableStateFlow<Loadable<List<MediaItem>>>(Loadable.Loading)
 
     val tracksSort: StateFlow<SortChoice?> = combine(_tracksKind, choices) { kind, chosen ->
-        kind?.let { SortChoice(it.sorts, chosen.sort(it.sorts)) }
+        kind?.sorts?.let { SortChoice(it, chosen.sort(it)) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val tracks: StateFlow<Loadable<List<MediaItem>>> = combine(_tracks, tracksSort) { tracks, sort ->
-        if (tracks is Loadable.Ready && sort != null) Loadable.Ready(tracks.value.artistTracksInOrder(sort.order)) else tracks
+    val tracks: StateFlow<Loadable<List<MediaItem>>> = combine(_tracks, _tracksKind, choices) { tracks, kind, chosen ->
+        if (tracks is Loadable.Ready && kind != null) Loadable.Ready(ArtistTracks(kind, tracks.value).shown(chosen::sort)) else tracks
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
 
     private val _albums = MutableStateFlow<Loadable<ArtistReleases>>(if (isArtist) Loadable.Loading else Loadable.Ready(ArtistReleases(emptyList())))
@@ -165,23 +162,10 @@ class ItemViewModel(
         (albums as? Loadable.Ready)?.value?.sourceChoice(names, chosen) ?: SourceChoice()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SourceChoice())
 
-    /* Null until the first load has ended, whichever way. */
-    private val popularTracks = _tracks.runningFold<Loadable<List<MediaItem>>, List<MediaItem>?>(null) { known, tracks ->
-        when (tracks) {
-            Loadable.Loading -> known
-            Loadable.Failed -> emptyList()
-            is Loadable.Ready -> tracks.value.takeIf { _tracksKind.value == ArtistTracksKind.POPULAR }.orEmpty()
-        }
-    }
-
-    /* Re-sorting never asks the server again. An order that needs the top tracks waits for them: shelves shown in
-       another order first would jump back to their start under the user. */
-    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, popularTracks, choices, providers) { albums, popular, chosen, names ->
+    /* Re-sorting never asks the server again. */
+    val releases: StateFlow<Loadable<List<ReleaseSection>>> = combine(_albums, choices, providers) { albums, chosen, names ->
         when (albums) {
-            is Loadable.Ready -> when {
-                popular == null && ReleaseKind.entries.any { chosen.sort(it.sorts) == SortOrder.MOST_POPULAR } -> Loadable.Loading
-                else -> Loadable.Ready(releaseSections(albums.value.from(albums.value.sourceChoice(names, chosen).current), popular.orEmpty(), chosen::sort))
-            }
+            is Loadable.Ready -> Loadable.Ready(releaseSections(albums.value, albums.value.sourceChoice(names, chosen).current, chosen::sort))
             Loadable.Loading -> Loadable.Loading
             Loadable.Failed -> Loadable.Failed
         }

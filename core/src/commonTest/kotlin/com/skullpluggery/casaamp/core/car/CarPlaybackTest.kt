@@ -514,6 +514,14 @@ class CarPlaybackTest {
         assertEquals(artist, assertIs<CarNode.Play>(items.first().node).page)
     }
 
+    @Test fun anArtistsPopularTracksKeepTheServersOrder() = runTest {
+        reply("music/artists/top_tracks") { "[${listOf(3, 1, 2).joinToString(",") { Fixtures.playlistTrack(it) }}]" }
+        reply("music/artists/artist_albums") { "[]" }
+        reply("music/artists/get") { Fixtures.ARTIST_SUMMARY }
+        val popular = stack().car.children(artist).filter { it.section == CarSection.Of(CarGroup.POPULAR) }
+        assertEquals(listOf(103, 101, 102).map { "library://track/$it" }, popular.map { assertIs<CarNode.Play>(it.node).uri })
+    }
+
     @Test fun aSearchIsGroupedAsInTheApp() = runTest {
         val items = stack().car.search("night")
         assertEquals(

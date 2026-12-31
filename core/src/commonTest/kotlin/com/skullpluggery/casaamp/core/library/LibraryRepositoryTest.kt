@@ -874,7 +874,7 @@ class LibraryRepositoryTest {
         )
         val tracks = repository().artistTopTracks("2", "library")
         assertEquals(ArtistTracksKind.ARTIST, tracks.kind)
-        assertEquals((12 downTo 3).map { "Track $it" }, tracks.tracks.map { it.name })
+        assertEquals((12 downTo 3).map { "Track $it" }, tracks.shown(SortSection::default).map { it.name })
         assertEquals(listOf("music/artists/top_tracks", "music/artists/artist_tracks"), sent.map { it.first })
     }
 

@@ -16,6 +16,30 @@ enum class ReleaseKind(val sorts: SortSection) {
 data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<String, List<MediaItem>> = emptyMap()) {
     val all: List<MediaItem> by lazy { mergeArtistAlbums(library, byProvider.values.toList()) }
 
+    /* By uri. A release shown for several copies has what any of them tells. Popularity is on a scale of each service's own,
+       so it is all from the one that rates the most releases. */
+    private val values: Map<String, ReleaseValues> by lazy {
+        val listed = (library + byProvider.values.flatten()).map(::NamedAlbum)
+        val dated = listed.filter { it.item.metadata?.releaseDate != null }
+        val rated = byProvider.values.map { albums -> albums.filter { it.metadata?.popularity != null } }.maxByOrNull { it.size }.orEmpty().map(::NamedAlbum)
+        listed.associate { album ->
+            album.item.uri to ReleaseValues(
+                released = album.item.metadata?.releaseDate ?: dated.firstOrNull(album::isCopyOf)?.item?.metadata?.releaseDate,
+                popularity = rated.filter(album::isCopyOf).mapNotNull { it.item.metadata?.popularity }.maxOrNull(),
+            )
+        }
+    }
+
+    /* Slow for a long list, so not to be left to a screen. */
+    internal fun prepared(): ArtistReleases = apply {
+        all
+        values
+    }
+
+    internal fun popularityOf(release: MediaItem): Int? = values[release.uri]?.popularity
+
+    internal fun inOrder(releases: List<MediaItem>, order: SortOrder): List<MediaItem> = releases.releasesInOrder(order) { values[it.uri] ?: ReleaseValues() }
+
     fun sources(providers: ProviderNames): List<SourceOption> =
         listOfNotNull(librarySource.takeIf { library.isNotEmpty() }) + providers.sourcesOf(byProvider.filterValues { it.isNotEmpty() }.keys)
 
@@ -26,21 +50,21 @@ data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<Stri
     }
 }
 
-enum class ArtistTracksKind(val sorts: SortSection) {
-    POPULAR(SortSection.ARTIST_POPULAR),
+/* The server ranks the popular ones. */
+enum class ArtistTracksKind(val sorts: SortSection?) {
+    POPULAR(null),
     ARTIST(SortSection.ARTIST_TRACKS),
 }
 
-data class ArtistTracks(val kind: ArtistTracksKind, val tracks: List<MediaItem>)
+data class ArtistTracks(val kind: ArtistTracksKind, val tracks: List<MediaItem>) {
+    /* The first of them all in that order, not the same few in another one. */
+    fun shown(orderOf: (SortSection) -> SortOrder): List<MediaItem> =
+        (kind.sorts?.let { tracks.artistTracksInOrder(orderOf(it)) } ?: tracks).take(POPULAR_TRACK_LIMIT)
+}
 
-/* An artist the server has no top tracks for (only in local files, say) still shows tracks: its own, newest album
-   first, as Music Assistant's mobile app does. */
+/* An artist the server has no top tracks for (only in local files, say) still shows tracks: its own. */
 fun artistTracksOf(top: List<MediaItem>, own: List<MediaItem>): ArtistTracks =
-    if (top.isNotEmpty()) {
-        ArtistTracks(ArtistTracksKind.POPULAR, top.take(POPULAR_TRACK_LIMIT))
-    } else {
-        ArtistTracks(ArtistTracksKind.ARTIST, own.sortedByDescending { it.album?.year ?: Int.MIN_VALUE }.take(POPULAR_TRACK_LIMIT))
-    }
+    if (top.isNotEmpty()) ArtistTracks(ArtistTracksKind.POPULAR, top.take(POPULAR_TRACK_LIMIT)) else ArtistTracks(ArtistTracksKind.ARTIST, own)
 
 data class ReleaseSection(val kind: ReleaseKind, val items: List<MediaItem>, val sort: SortChoice = SortChoice(kind.sorts, kind.sorts.default))
 
@@ -57,29 +81,21 @@ fun releaseKindOf(albumType: String?): ReleaseKind = when (knownAlbumKindOf(albu
     else -> ReleaseKind.ALBUM
 }
 
-/* `popular` are the artist's top tracks. "Most popular" is CasaAmp's own order: the releases that hold more of them
-   first. No server sorts an artist's releases by popularity, so without a top track on any of them it is not offered. */
+/* A few releases with a popularity among many without would leave a list that looks as it did, so "Most popular" is
+   offered where at least half of a section's have one, and not all the same. */
 fun releaseSections(
-    albums: List<MediaItem>,
-    popular: List<MediaItem> = emptyList(),
+    of: ArtistReleases,
+    source: SourceOption? = null,
     orderOf: (SortSection) -> SortOrder = SortSection::default,
 ): List<ReleaseSection> {
-    val byKind = albums.groupBy { releaseKindOf(it.albumType) }
-    val popularTracks = popular.flatMap(albums::holding).groupingBy { it.uri }.eachCount()
+    val byKind = of.from(source).groupBy { releaseKindOf(it.albumType) }
     return ReleaseKind.entries.mapNotNull { kind ->
         val releases = byKind[kind] ?: return@mapNotNull null
-        val options = kind.sorts.options.filter { it != SortOrder.MOST_POPULAR || popularTracks.isNotEmpty() }
+        val popularities = releases.mapNotNull(of::popularityOf)
+        val rated = 2 * popularities.size >= releases.size && popularities.distinct().size > 1
+        val options = if (rated) kind.sorts.options else kind.sorts.options - SortOrder.MOST_POPULAR
         val order = orderOf(kind.sorts).takeIf { it in options } ?: kind.sorts.default
-        ReleaseSection(kind, releases.releasesInOrder(order) { popularTracks[it.uri] ?: 0 }, SortChoice(kind.sorts, order, options))
-    }
-}
-
-/* A track names its album without the type, so an album and a single of one name are told apart by their ids first. */
-private fun List<MediaItem>.holding(track: MediaItem): List<MediaItem> {
-    val album = track.album ?: return emptyList()
-    return filter { it.isItem(album) }.ifEmpty {
-        val named = NamedAlbum(album)
-        filter { NamedAlbum(it).isSameAs(named) }
+        ReleaseSection(kind, of.inOrder(releases, order), SortChoice(kind.sorts, order, options))
     }
 }
 
@@ -107,6 +123,8 @@ private class NamedAlbum(val item: MediaItem) {
     private val nameKey by lazy(LazyThreadSafetyMode.NONE) { albumNameKey(item.name) }
 
     fun isSameAs(other: NamedAlbum): Boolean = item.isItem(other.item) || (item.mayBe(other.item) && nameKey == other.nameKey)
+
+    fun isCopyOf(other: NamedAlbum): Boolean = isSameAs(other) || other.isSameAs(this)
 
     private fun MediaItem.mayBe(other: MediaItem) =
         (albumType == null || other.albumType == null || albumType == other.albumType) &&

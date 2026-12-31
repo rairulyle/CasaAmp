@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -190,14 +191,15 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    /* What this device adds to the audio path: null until the volume is first read. */
-    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels()) { decoded, out, level ->
-        LocalStage(decoded, out, level.volume, level.muted)
-    }.stateIn(scope, SharingStarted.Eagerly, null)
-
-    private val request: Flow<SpeakerRequest> = combine(output, matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
+    private val request: SharedFlow<SpeakerRequest> = combine(output, matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
+        .shareIn(scope, SharingStarted.Eagerly, replay = 1)
+
+    /* What this device adds to the audio path: null until the volume is first read. */
+    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels(), request) { decoded, out, level, asked ->
+        LocalStage(decoded, out, level.volume, level.muted, asked)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)
 

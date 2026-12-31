@@ -10,6 +10,8 @@ import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.ServerSetting
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -137,6 +139,15 @@ class AudioPathRowsTest {
         assertEquals(mapOf<String, Any>("Format" to "FLAC · 44.1\u00A0kHz · 16-bit"), deep.facts("Decoder"))
         assertEquals(mapOf<String, Any>("Receives" to "44.1\u00A0kHz · 16-bit", "Running at" to "96\u00A0kHz"), deep.facts("Output"))
         assertEquals(listOf("Timing adjusted for sync"), deep.changes.map { it.text })
+    }
+
+    @Test fun theDeliverySaysWhatThisDeviceAskedFor() {
+        fun asked(request: SpeakerRequest?) = sheet(stream(), thisDevice(null).copy(asked = request)).facts("Delivery")["Asked for"]
+        assertEquals("FLAC · 24-bit", asked(SpeakerRequest(SpeakerCodec.FLAC, 24)))
+        assertEquals("PCM · 48\u00A0kHz · 16-bit", asked(SpeakerRequest(SpeakerCodec.PCM, 16, keepsTrackRate = false)))
+        assertEquals("OPUS", asked(SpeakerRequest(SpeakerCodec.OPUS, 16)))
+        assertNull(asked(null))
+        assertNull(sheet(stream()).facts("Delivery")["Asked for"])
     }
 
     @Test fun theOutputSaysItsDeviceAndWhatThatSupports() {

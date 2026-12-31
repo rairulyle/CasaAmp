@@ -21,7 +21,13 @@ import kotlin.math.ceil
 private const val FULL_VOLUME = 100
 private const val NORMAL_SPEED = 1.0
 
-data class LocalStage(val decoded: StreamQualityInfo?, val output: OutputFormat?, val volumeLevel: Int, val muted: Boolean)
+data class LocalStage(
+    val decoded: StreamQualityInfo?,
+    val output: OutputFormat?,
+    val volumeLevel: Int,
+    val muted: Boolean,
+    val asked: SpeakerRequest? = null,
+)
 
 sealed interface PathStage {
     data class Source(val format: FormatParts?, val channels: Int?, val provider: ProviderSource?, val quality: AudioQuality) : PathStage
@@ -44,6 +50,7 @@ sealed interface PathStage {
         val resampledFrom: Int? = null,
         val depthReducedFrom: Int? = null,
         val via: String? = null,
+        val asked: FormatParts? = null,
     ) : PathStage
 
     data class Decoder(val decoded: FormatParts?) : PathStage
@@ -318,6 +325,7 @@ private fun deliveryStageOf(
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
         depthReducedFrom = sourceDepth?.takeIf { reduced && it > 0 },
         via = via,
+        asked = local?.asked?.asParts(),
     )
 }
 

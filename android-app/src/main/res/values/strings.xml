@@ -540,6 +540,7 @@
     <string name="audio_stage_decoder">Decoder</string>
     <string name="audio_stage_volume">Volume</string>
     <string name="audio_stage_output">Output</string>
+    <string name="audio_fact_asked_for">Asked for</string>
     <string name="audio_fact_format">Format</string>
     <string name="audio_fact_from">From</string>
     <string name="audio_fact_quality">Quality</string>

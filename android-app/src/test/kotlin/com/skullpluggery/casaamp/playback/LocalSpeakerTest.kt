@@ -10,6 +10,8 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -886,10 +888,13 @@ class LocalSpeakerTest {
         val output = OutputFormat(48_000, 16, fromDevice = true)
         h.output.value = output
         h.probe.create(AudioCodec.FLAC).configure(AudioFormatSpec(AudioCodec.FLAC, 2, 44100, 16), null)
-        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 100, muted = false), h.speaker.stage.value)
+        val matched = SpeakerRequest(SpeakerCodec.PCM, 16, keepsTrackRate = false)
+        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 100, muted = false, matched), h.speaker.stage.value)
         h.volume.setVolume(70)
         h.volume.setMuted(true)
-        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 70, muted = true), h.speaker.stage.value)
+        assertEquals(LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, 70, muted = true, matched), h.speaker.stage.value)
+        h.streamFormat.value = StreamFormat.FLAC
+        assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 24), h.speaker.stage.value?.asked)
         h.output.value = null
         assertEquals(null, h.speaker.stage.value?.output)
     }

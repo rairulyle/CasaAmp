@@ -26,6 +26,11 @@ enum class SpeakerCodec { FLAC, PCM, OPUS }
  */
 data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int, val keepsTrackRate: Boolean = true)
 
+internal fun SpeakerRequest.asParts(): FormatParts {
+    val lossless = codec != SpeakerCodec.OPUS
+    return FormatParts(codec.name, lossless, bitDepth.takeIf { lossless }, MIXER_RATE.takeUnless { keepsTrackRate })
+}
+
 internal fun deepestOf(canPlay24Bit: Boolean): Int = if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH
 
 /* Whether the music is brought to the output's 16 bits before it gets there. */

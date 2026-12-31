@@ -182,7 +182,12 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
         )
         is PathStage.Delivery -> PathStageRows(
             s.get(R.string.audio_stage_delivery),
-            listOfNotNull(formatRow(stage.format), stage.via?.let { words(R.string.audio_fact_via, it) }, qualityRow(stage.quality, s)),
+            listOfNotNull(
+                stage.asked?.let { words(R.string.audio_fact_asked_for, formatText(it, s)) },
+                formatRow(stage.format),
+                stage.via?.let { words(R.string.audio_fact_via, it) },
+                qualityRow(stage.quality, s),
+            ),
         )
         is PathStage.Decoder -> PathStageRows(
             s.get(R.string.audio_stage_decoder),

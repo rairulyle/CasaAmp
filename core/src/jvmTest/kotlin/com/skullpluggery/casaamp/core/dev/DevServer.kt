@@ -77,6 +77,7 @@ class DevServer(
     private val port: Int,
     bigQueue: Boolean = false,
     bigLibrary: Boolean = false,
+    noSpoken: Boolean = false,
     private val eventDelayMillis: Long = 0,
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
@@ -109,7 +110,7 @@ class DevServer(
        the reply to the command that changed it. */
     private val changedPlayers = ThreadLocal<MutableSet<String>?>()
 
-    val world = DevWorld(bigQueue, bigLibrary, is210 = is210, bufferSeconds = bufferSeconds, now = now) { event ->
+    val world = DevWorld(bigQueue, bigLibrary, noSpoken, is210 = is210, bufferSeconds = bufferSeconds, now = now) { event ->
         val changed = changedPlayers.get()?.takeIf { event.optionalText("event") == "player_updated" }
         changed?.add(event.text("object_id"))
             ?: heldEvents.get()?.add(event) ?: broadcast(event)
@@ -786,6 +787,7 @@ fun main() {
         port = System.getenv("CASAAMP_DEV_PORT")?.toIntOrNull() ?: 8095,
         bigQueue = System.getenv("CASAAMP_DEV_BIG_QUEUE") == "1",
         bigLibrary = System.getenv("CASAAMP_DEV_BIG_LIBRARY") == "1",
+        noSpoken = System.getenv("CASAAMP_DEV_NO_SPOKEN") == "1",
         eventDelayMillis = System.getenv("CASAAMP_DEV_EVENT_DELAY_MS")?.toLongOrNull() ?: 0,
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",

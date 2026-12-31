@@ -1533,6 +1533,24 @@ class DevServerTest {
     }
 
     @Test
+    fun aPodcastThatIsNotInTheLibraryIsFoundOpenedPlayedAndAdded() = devTest {
+        withSession(DevServer(0, noSpoken = true)) { client, session ->
+            val library = LibraryRepository(client)
+            suspend fun listed() = library.library(LibraryKind.PODCASTS, 0, 10).items.map { it.name }
+            assertEquals(emptyList(), listed())
+            val found = library.search("kettle hour").podcasts.single()
+            assertEquals("filesystem_local--dev://podcast/1", found.uri)
+            assertEquals(found.name, library.item(found.mediaType, found.itemId, found.provider).name)
+            assertEquals(6, library.podcastEpisodes(found.itemId, found.provider).size)
+            QueuesRepository(client, session, clock, scope).playMedia(DevWorld.KITCHEN, listOf(found.uri), PlayOption.REPLACE, startItem = null)
+            val kitchen = decodeList<PlayerQueue>(client.call("player_queues/all")).single { it.queueId == DevWorld.KITCHEN }
+            assertEquals("Limescale, a Love Story", kitchen.currentItem?.name)
+            client.call("music/library/add_item", buildJsonObject { put("item", found.uri) })
+            assertEquals(listOf(found.name), listed())
+        }
+    }
+
+    @Test
     fun aBookStepsThroughItsChaptersAndSkipsHalfAMinute() = devTest {
         signIn()
         selectSpeaker(DevWorld.KITCHEN)

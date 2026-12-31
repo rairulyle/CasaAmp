@@ -254,7 +254,7 @@ private const val ENDLESS_MIX_SIMILAR = 20
 private val sourceTypes = setOf("artist", "album", "playlist", "podcast", "audiobook")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
-class DevLibrary(big: Boolean = false, is210: Boolean = true) {
+class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean = false) {
     private val random = Random(SEED)
 
     /* The uris of what was taken out of the library since the start, and what services have that was put in, by its id there. */
@@ -387,7 +387,12 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
 
     internal val audiobooks: List<Audiobook> = devAudiobooks()
     internal val podcasts: List<Podcast> = devPodcasts()
+    private val servicePodcasts: List<Podcast> = podcasts.map { it.atItsService() }
     private val episodes: List<Episode> = podcasts.flatMap { it.episodes }
+
+    init {
+        if (noSpoken) removed += (audiobooks + podcasts).map { it.uri }
+    }
 
     /* The last one has nothing, and shows only to who asks for empty ones too. */
     internal val genres: List<Genre> = genreNames.mapIndexed { i, name ->
@@ -664,7 +669,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
             put("playlists", group("playlist", playlists))
             put("radio", group("radio", radios))
             put("audiobooks", group("audiobook", audiobooks))
-            put("podcasts", group("podcast", podcasts))
+            put("podcasts", group("podcast", podcasts + servicePodcasts.filter { libraryItemOf("podcast", it.itemId, FILES) == null }))
             put("sound_effects", none)
         }
     }
@@ -705,6 +710,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
         }
         if (uri == externalTrack.uri) return listOf(externalTrack)
         if (provider == FILES && mediaType == "podcast_episode") return listOf(episode(itemId))
+        if (provider == FILES && mediaType == "podcast") return podcast(itemId, FILES).episodes
         if (provider == FILES && mediaType == "track") return listOf(folders.trackAt(itemId) ?: throw DevError(2, "Item $uri not found"))
         if (provider != LIBRARY) throw DevError(2, "Item $uri not found")
         return when (mediaType) {
@@ -750,6 +756,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
                 "tracks" -> soundcloudTracks
                 else -> emptyList()
             }
+            FILES -> servicePodcasts.takeIf { kind == "podcasts" }.orEmpty()
             else -> emptyList()
         }
         return items.firstOrNull { it.itemId == itemId } ?: throw DevError(2, "Item $itemId not found in $kind of $provider")
@@ -793,8 +800,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
 
     private fun playlist(itemId: String) = find("playlists", itemId) as Playlist
 
-    private fun podcast(itemId: String, provider: String) =
-        libraryItemOf("podcast", itemId, provider) as? Podcast ?: throw DevError(2, "Podcast $itemId not found in $provider")
+    private fun podcast(itemId: String, provider: String) = (libraryItemOf("podcast", itemId, provider) ?: find("podcasts", itemId, provider)) as Podcast
 
     internal fun spoken(itemId: String, mediaType: String): Spoken? = when (mediaType) {
         "audiobook" -> audiobooks.firstOrNull { it.itemId == itemId }

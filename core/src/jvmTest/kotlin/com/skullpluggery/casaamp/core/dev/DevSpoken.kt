@@ -66,10 +66,13 @@ internal class Audiobook(
     playedSeconds: Int? = null,
 ) : Spoken(itemId, name, "audiobook", if (itemId == BOOK_WITHOUT_ART) null else Art("audiobooks/$itemId.png"), LIBRARY, duration, chapters, description, fullyPlayed, playedSeconds)
 
-internal class Podcast(itemId: String, name: String, val publisher: String, val description: String, episodes: List<EpisodeSpec>) :
-    LibraryItem(itemId, name, "podcast", if (itemId == PODCAST_WITHOUT_ART) null else Art("podcasts/$itemId.png")) {
+internal class Podcast(itemId: String, name: String, val publisher: String, val description: String, private val specs: List<EpisodeSpec>, provider: String = LIBRARY) :
+    LibraryItem(itemId, name, "podcast", if (itemId == PODCAST_WITHOUT_ART) null else Art("podcasts/$itemId.png"), provider) {
     /* Oldest first. */
-    val episodes: List<Episode> = episodes.mapIndexed { i, spec -> Episode("$itemId-${i + 1}", this, i + 1, spec) }
+    val episodes: List<Episode> = specs.mapIndexed { i, spec -> Episode("$itemId-${i + 1}", this, i + 1, spec) }
+
+    /* The service has it whether or not it is in the library. */
+    fun atItsService() = Podcast(itemId, name, publisher, description, specs, FILES)
 }
 
 internal class EpisodeSpec(

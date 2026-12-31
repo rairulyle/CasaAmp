@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.ui.common.Edges
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -23,8 +22,6 @@ class MorePlaceTest {
     private val sideways = touched(914.dp, 411.dp)
     private val unfolded = touched(707.dp, 841.dp)
     private val unfoldedSideways = touched(841.dp, 701.dp)
-    private val book = unfoldedSideways.copy(hinge = Hinge(upright = true, start = 420.dp, end = 420.dp))
-    private val laptop = unfolded.copy(hinge = Hinge(upright = false, start = 420.dp, end = 420.dp))
 
     private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
 
@@ -38,10 +35,7 @@ class MorePlaceTest {
         unfolded to chevron(640.dp, 560.dp),
         unfoldedSideways to chevron(390.dp, 420.dp),
         unfoldedSideways to chevron(740.dp, 380.dp),
-        book to chevron(444.dp, 420.dp),
-        book to chevron(740.dp, 380.dp),
-        laptop to chevron(24.dp, 540.dp),
-        laptop to chevron(640.dp, 470.dp),
+        unfoldedSideways to chevron(444.dp, 420.dp),
         phone to pill(328.dp, 440.dp),
         touched(360.dp, 840.dp) to pill(277.dp, 374.dp),
         touched(416.dp, 657.dp) to pill(333.dp, 191.dp),
@@ -81,12 +75,6 @@ class MorePlaceTest {
         assertTrue(list.right <= pill.left || list.bottom <= pill.top, "$list by $pill in $layout")
     }
 
-    @Test fun theListKeepsToTheChevronsSideOfAFold() {
-        opened.filter { (layout, _) -> layout.book != null }.forEach { (layout, chevron) -> assertTrue(morePlace(layout, chevron, all).list.left >= layout.book!!.end) }
-        opened.filter { (layout, _) -> layout.laptop != null }.forEach { (layout, chevron) -> assertTrue(morePlace(layout, chevron, all).list.top >= layout.laptop!!.end) }
-        assertTrue(morePlace(book, chevron(20.dp, 420.dp), all).list.right <= 420.dp)
-    }
-
     @Test fun itStandsAboveWhatOpenedItElseUnderItElseBesideIt() {
         assertTrue(morePlace(phone, chevron(20.dp, 640.dp), all).list.bottom < 640.dp)
         assertTrue(morePlace(phone, chevron(20.dp, 60.dp), all).list.top > 103.dp)
@@ -96,9 +84,8 @@ class MorePlaceTest {
 
     @Test fun onlyALowWindowSharesTheActionsAmongColumns() {
         assertEquals(1, morePlace(phone, chevron(20.dp, 640.dp), all).columns)
-        assertEquals(1, morePlace(book, chevron(444.dp, 420.dp), all).columns)
+        assertEquals(1, morePlace(unfoldedSideways, chevron(444.dp, 420.dp), all).columns)
         assertEquals(2, morePlace(sideways, chevron(242.dp, 160.dp), all).columns)
-        assertEquals(2, morePlace(laptop, chevron(24.dp, 540.dp), all).columns)
     }
 
     @Test fun aWindowTooSmallForAllKeepsTheListInsideAndTheWayToCloseBesideIt() {
@@ -128,14 +115,13 @@ class MorePlaceTest {
         assertTrue(menu.closesInPlace)
     }
 
-    @Test fun aTurnedOrFoldedWindowTakesTheOpenMenuAlong() {
+    @Test fun aTurnedOrUnfoldedWindowTakesTheOpenMenuAlong() {
         val menu = MoreMenu()
         menu.stands(chevron(20.dp, 640.dp), phone)
         menu.show()
         menu.stands(chevron(242.dp, 160.dp), sideways)
         assertEquals(chevron(242.dp, 160.dp), menu.anchor)
         menu.stands(chevron(390.dp, 420.dp), unfoldedSideways)
-        menu.stands(chevron(444.dp, 420.dp), book)
-        assertEquals(chevron(444.dp, 420.dp), menu.anchor)
+        assertEquals(chevron(390.dp, 420.dp), menu.anchor)
     }
 }

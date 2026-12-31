@@ -37,7 +37,7 @@ internal class MoreMenu {
     val firstFocus = FocusRequester()
 
     fun stands(chevron: DpRect, layout: WindowLayout) {
-        val sameWindow = window?.let { it.width == layout.width && it.height == layout.height && it.hinge == layout.hinge } == true
+        val sameWindow = window?.let { it.width == layout.width && it.height == layout.height } == true
         latest = chevron
         window = layout
         if (!sameWindow) anchor = chevron
@@ -65,9 +65,9 @@ internal data class MorePlace(val list: DpRect, val columns: Int, val rows: Int,
 }
 
 /* Above what opened it, or under it, whichever holds it in one column; else beside it, in as many columns as the height asks
-   for. Never over what closes it, nor over a fold; the lyrics' card is no matter to it. Left and right are the window's, whatever the reading direction. */
+   for. Never over what closes it; the lyrics' card is no matter to it. Left and right are the window's, whatever the reading direction. */
 internal fun morePlace(layout: WindowLayout, anchor: DpRect, count: Int): MorePlace {
-    val room = roomFor(layout.withoutLyricsCard, anchor)
+    val room = roomFor(layout.withoutLyricsCard)
     val close = anchor.inside(room)
     val middle = (close.left + close.right) / 2
     val atLeft = middle < (room.left + room.right) / 2
@@ -92,16 +92,7 @@ internal fun morePlace(layout: WindowLayout, anchor: DpRect, count: Int): MorePl
     return MorePlace(DpRect(start, top, start + cell * columns, top + height), columns, rows, cell, atLeft, close)
 }
 
-private fun roomFor(layout: WindowLayout, anchor: DpRect): DpRect {
-    val whole = DpRect(layout.edges.start, layout.handleTop, layout.width - layout.edges.end, layout.height - layout.insets.bottom)
-    val hinge = layout.hinge ?: return whole
-    val fold = (hinge.start + hinge.end) / 2
-    return if (hinge.upright) {
-        if ((anchor.left + anchor.right) / 2 < fold) whole.copy(right = hinge.start - menuGap) else whole.copy(left = hinge.end + menuGap)
-    } else {
-        if ((anchor.top + anchor.bottom) / 2 < fold) whole.copy(bottom = hinge.start - menuGap) else whole.copy(top = hinge.end + menuGap)
-    }
-}
+private fun roomFor(layout: WindowLayout) = DpRect(layout.edges.start, layout.handleTop, layout.width - layout.edges.end, layout.height - layout.insets.bottom)
 
 /* A column that scrolls can have what opened the menu partly out of sight. */
 private fun DpRect.inside(room: DpRect): DpRect {

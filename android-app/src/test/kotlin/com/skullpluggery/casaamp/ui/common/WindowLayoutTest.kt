@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.ui.tv.connect.otherDeviceWidth
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,8 +149,7 @@ class WindowLayoutTest {
         val names = 28.dp * layout.fontScale + 10.dp
         val words = 38.dp * layout.fontScale + names * 2 + 44.dp
         val transport = CasaSpace.small + layout.transportButton
-        val top = layout.laptop?.end ?: layout.edges.top
-        return layout.height - top - layout.edges.bottom - (if (layout.laptop != null) CasaSpace.medium else art) - words - 80.dp - transport
+        return layout.height - layout.edges.top - layout.edges.bottom - art - words - 80.dp - transport
     }
 
     @Test fun aTvsColumnIsTheSameAtEverySizeOfItsFont() {
@@ -177,24 +175,6 @@ class WindowLayoutTest {
         assertNotNull(cover.copy(fontScale = 2f).volumeBar(short = false), "on its own line there is room again")
     }
 
-    private val book = unfoldedLandscape.copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))
-    private val laptop = unfoldedPortrait.copy(hinge = Hinge(upright = false, start = 408.dp, end = 415.dp))
-
-    @Test fun aBookKeepsItsControlsToOneSideOfTheFold() {
-        assertTrue(book.sectionsBelow)
-        assertTrue(book.width - book.edges.end - book.playerEnd <= 408.dp)
-        assertEquals(415.dp, book.width - book.panelWidth)
-        assertTrue(book.settingsPanes)
-        val categoriesEnd = book.edges.start + CasaSpace.control + book.settingsCategoriesWidth
-        assertTrue(categoriesEnd <= 408.dp && categoriesEnd + book.settingsPanesGap >= 415.dp)
-        assertFalse(book.artAbove || book.deckInHalf)
-    }
-
-    @Test fun aLaptopHasTheArtworkUprightAndTheControlsFlat() {
-        assertTrue(laptop.artAbove && laptop.artShown)
-        assertEquals(unfoldedPortrait.panelWidth, laptop.panelWidth)
-    }
-
     @Test fun anItemPageOpensWithItsButtonsInViewOnALowCoverDisplay() {
         val barsTop = Folds.cover.height - Folds.cover.edges.bottom - 136.dp
         assertTrue(Folds.cover.edges.top + ITEM_PAGE_AROUND_ART + Folds.cover.itemArtSize <= barsTop - CasaSpace.medium)
@@ -209,40 +189,18 @@ class WindowLayoutTest {
         listOf(Folds.wide, Folds.ultraUpright, Folds.ultraUprightSmaller, Folds.ultraWide).forEach { assertEquals(256.dp, it.itemArtSize, "$it") }
     }
 
-    @Test fun noCardOfLibraryLiesOnTheFoldOfABook() {
-        assertEquals(listOf(2, 4, 5, 3, 4, 3), Folds.fold8.map { it.libraryColumns })
-        assertEquals(listOf(2, 5, 5, 5, 4), Folds.ultra.map { it.libraryColumns })
-        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
-            assertEquals(0, it.libraryColumns % 2, "$it")
-            assertEquals(it.edges.start, it.edges.end, "the fold is in the middle of the grid")
-        }
-    }
-
-    @Test fun anItemsWordsBeginPastTheFoldOfABookWithTheirButtonsInOneRow() {
-        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
-            val wordsStart = it.edges.start + CasaSpace.control + it.itemArtSize + it.itemArtGap
-            assertTrue(wordsStart > it.book!!.end, "$it")
-            assertTrue(it.width - it.edges.end - CasaSpace.control - wordsStart >= 315.dp, "$it")
-        }
-        listOf(Folds.wide, Folds.upright, tv).forEach { assertEquals(CasaSpace.large, it.itemArtGap, "$it") }
-    }
-
-    @Test fun signingInAsABookHasTheFormInOneHalfAndTheOtherWaysInTheOther() {
-        (Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra).filter { it.book != null }.forEach {
-            val formEnd = it.textEdges.start + it.connectFormWidth!!
-            assertTrue(it.connectBeside && formEnd < it.book!!.start && formEnd + it.connectGap > it.book.end, "$it")
-            assertTrue(formEnd + it.connectGap + otherDeviceWidth <= it.width - it.textEdges.end, "$it")
-        }
-        listOf(Folds.wide, Folds.laptop, tv).forEach { assertNull(it.connectFormWidth, "$it") }
+    @Test fun libraryHasAsManyColumnsAsFitAFold() {
+        assertEquals(listOf(2, 4, 5, 3), Folds.fold8.map { it.libraryColumns })
+        assertEquals(listOf(2, 5, 5, 5), Folds.ultra.map { it.libraryColumns })
     }
 
     @Test fun aFold8HasTheArrangementOfAPhoneClosedAndOfATabletOpen() {
         assertEquals(
-            listOf(BarArrangement.TWO_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.TWO_BESIDE_FOLD, BarArrangement.ONE_AT_BOTTOM),
+            listOf(BarArrangement.TWO_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM),
             Folds.fold8.map { it.bars },
         )
-        assertEquals(listOf(true, false, false, false, false, true), Folds.fold8.map { it.artAbove })
-        assertEquals(listOf(false, false, true, false, true, false), Folds.fold8.map { it.settingsPanes })
+        assertEquals(listOf(true, false, false, false), Folds.fold8.map { it.artAbove })
+        assertEquals(listOf(false, false, true, false), Folds.fold8.map { it.settingsPanes })
         assertTrue((Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).all { it.artShown })
     }
 }

@@ -237,7 +237,7 @@ private fun FormArea(content: @Composable () -> Unit) {
         return
     }
     val margins = with(layout.textEdges) { Modifier.padding(start = start, end = end, top = top, bottom = bottom) }
-    Box(modifier = area.imePadding(), contentAlignment = if (layout.book != null) Alignment.CenterStart else Alignment.Center) {
+    Box(modifier = area.imePadding(), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.verticalScroll(rememberScrollState()).then(margins)) { content() }
     }
 }
@@ -248,7 +248,7 @@ private fun FormAndWays(ways: (@Composable () -> Unit)?, form: @Composable () ->
     val layout = LocalWindowLayout.current
     if (layout.connectBeside) {
         Row(horizontalArrangement = Arrangement.spacedBy(layout.connectGap), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = layout.connectFormWidth?.let { Modifier.width(it) } ?: Modifier.weight(1f, fill = false)) { form() }
+            Box(modifier = Modifier.weight(1f, fill = false)) { form() }
             ways?.invoke()
         }
     } else {

@@ -8,7 +8,6 @@ import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Folds
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.LinkRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
@@ -30,10 +29,8 @@ class ColumnPlanTest {
     private val sideways = touched(914.dp, 411.dp)
     private val unfolded = touched(701.dp, 841.dp)
     private val unfoldedSideways = touched(841.dp, 701.dp)
-    private val book = unfoldedSideways.copy(hinge = Hinge(upright = true, start = 411.dp, end = 411.dp))
-    private val laptop = unfolded.copy(hinge = Hinge(upright = false, start = 411.dp, end = 411.dp))
     private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
-    private val known = listOf(phone, touched(360.dp, 640.dp), touched(320.dp, 640.dp), sideways, touched(640.dp, 360.dp), unfolded, unfoldedSideways, book, laptop, touched(1280.dp, 800.dp), touched(800.dp, 1280.dp), television) + Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra
+    private val known = listOf(phone, touched(360.dp, 640.dp), touched(320.dp, 640.dp), sideways, touched(640.dp, 360.dp), unfolded, unfoldedSideways, touched(1280.dp, 800.dp), touched(800.dp, 1280.dp), television) + Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra
     private val split = listOf(220.dp, 300.dp, 411.dp, 600.dp, 841.dp, 1280.dp).flatMap { width ->
         listOf(220.dp, 260.dp, 300.dp, 345.dp, 400.dp, 500.dp, 640.dp, 800.dp).map { WindowLayout(width, it, television = false, insets = Edges(top = 24.dp)) }
     }
@@ -152,16 +149,15 @@ class ColumnPlanTest {
             assertEquals(layout.speakerBelowTimes, columnPlan(NowPlayingLook.COVER, radio, layout, timed = false).times.centred, "$layout")
             assertFalse(columnPlan(NowPlayingLook.COVER, radio, layout).times.centred)
         }
-        assertTrue(book.at(2f).speakerBelowTimes)
+        assertTrue(unfoldedSideways.at(2f).speakerBelowTimes)
     }
 
     @Test fun overTheBarTheQualityTakesTheColumnsWidthWhereTheWordsBesideThePillsAreNarrow() {
-        assertTrue(columnPlan(NowPlayingLook.VINYL, music, laptop).qualityBelow == (laptop.besidePillsWidth < 330.dp))
         assertTrue(columnPlan(NowPlayingLook.VINYL, music, phone).run { place != PrimaryPlace.StackBeside || qualityBelow })
-        listOf(unfoldedSideways, book, television).forEach { assertFalse(columnPlan(NowPlayingLook.VINYL, music, it).qualityBelow, "the bar is beside them too") }
+        listOf(unfoldedSideways, unfolded, television).forEach { assertFalse(columnPlan(NowPlayingLook.VINYL, music, it).qualityBelow, "the bar is beside them too") }
     }
 
-    @Test fun besidePillsTheWordsAndTheBarHaveTheColumnWithoutThem() = listOf(unfoldedSideways, book, television).forEach { layout ->
+    @Test fun besidePillsTheWordsAndTheBarHaveTheColumnWithoutThem() = listOf(unfoldedSideways, unfolded, television).forEach { layout ->
         assertEquals(PrimaryPlace.StackBeside, columnPlan(NowPlayingLook.VINYL, music, layout).place)
         val column = layout.columnIn(PrimaryPlace.StackBeside)
         assertEquals(layout.columnWidth - PillsWidth - BesideGap, column.columnWidth)

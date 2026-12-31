@@ -14,25 +14,20 @@ internal object Folds {
     val coverSideways = window(657.dp, 416.dp, cameraAtTheSide)
     val wide = window(816.dp, 616.dp)
     val upright = window(616.dp, 816.dp, cameraAtTheSide)
-    val book = wide.halfOpen(upright = true)
-    val laptop = upright.halfOpen(upright = false)
 
     val ultraCover = window(360.dp, 840.dp)
     val ultraUpright = window(752.dp, 835.dp)
     val ultraUprightSmaller = window(859.dp, 954.dp)
     val ultraWide = window(835.dp, 752.dp, cameraAtTheSide)
-    val ultraBook = ultraUpright.halfOpen(upright = true)
 
     /* With the display size at 540 and at 420 dpi. */
     val fold8AtOtherSizes = listOf(
-        window(370.dp, 584.dp), window(725.dp, 547.dp), window(547.dp, 725.dp, cameraAtTheSide), window(725.dp, 547.dp).halfOpen(upright = true), window(547.dp, 725.dp, cameraAtTheSide).halfOpen(upright = false),
-        window(475.dp, 751.dp), window(933.dp, 704.dp), window(704.dp, 933.dp, cameraAtTheSide), window(933.dp, 704.dp).halfOpen(upright = true), window(704.dp, 933.dp, cameraAtTheSide).halfOpen(upright = false),
+        window(370.dp, 584.dp), window(725.dp, 547.dp), window(547.dp, 725.dp, cameraAtTheSide),
+        window(475.dp, 751.dp), window(933.dp, 704.dp), window(704.dp, 933.dp, cameraAtTheSide),
     )
 
-    val fold8 = listOf(cover, coverSideways, wide, upright, book, laptop)
-    val ultra = listOf(ultraCover, ultraUpright, ultraUprightSmaller, ultraWide, ultraBook)
+    val fold8 = listOf(cover, coverSideways, wide, upright)
+    val ultra = listOf(ultraCover, ultraUpright, ultraUprightSmaller, ultraWide)
 
     private fun window(width: Dp, height: Dp, insets: Edges = underCamera) = WindowLayout(width, height, television = false, insets = insets)
-
-    private fun WindowLayout.halfOpen(upright: Boolean) = copy(hinge = ((if (upright) width else height) / 2).let { Hinge(upright, it, it) })
 }

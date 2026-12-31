@@ -159,7 +159,7 @@ internal fun barHeight(layout: WindowLayout): Dp = maxOf(BarHeight, miniPlayerFi
    pills stand on that. */
 internal fun barsRoom(layout: WindowLayout, hasPlayer: Boolean): Dp = when (layout.bars) {
     BarArrangement.ONE_AT_TOP -> 0.dp
-    BarArrangement.ONE_AT_BOTTOM, BarArrangement.TWO_BESIDE_FOLD -> (if (hasPlayer) barHeight(layout) else BarHeight) + layout.edges.bottom + BarGap
+    BarArrangement.ONE_AT_BOTTOM -> (if (hasPlayer) barHeight(layout) else BarHeight) + layout.edges.bottom + BarGap
     BarArrangement.TWO_AT_BOTTOM -> destinationsRoom(layout) + if (hasPlayer) playerRoom(layout) else 0.dp
 }
 
@@ -347,7 +347,7 @@ internal fun TopCorner(
 }
 
 /* The bars at the bottom. Two of them where the window is narrow: the compact player, while there is one, over the
-   destinations, or in a low book beside them, on the other side of the fold; its place is kept while it is away, so that nothing moves with it. */
+   destinations; its place is kept while it is away, so that nothing moves with it. */
 @Composable
 internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.track) {
     val layout = LocalWindowLayout.current
@@ -359,21 +359,15 @@ internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.tra
         Box(modifier = sides, contentAlignment = Alignment.BottomCenter) { JoinedBar(facts, frame, wiring) }
         return@BarColors
     }
-    val player: @Composable (Dp) -> Unit = { end ->
+    val player = @Composable {
         facts.track?.let { track ->
             if (!facts.playerShown) MiniPlayerArtEffect(track)
-            RisingPlayer(facts.playerShown, frame) { MiniPlayer(facts, track, frame, wiring, Modifier.padding(end = end).fillMaxWidth().barWithPlayer(frame.playerSheet, hasPlayer = true)) }
+            RisingPlayer(facts.playerShown, frame) { MiniPlayer(facts, track, frame, wiring, Modifier.fillMaxWidth().barWithPlayer(frame.playerSheet, hasPlayer = true)) }
         }
     }
     val destinations = @Composable { Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().makesWayForPlayer(below = edges.bottom).barSurface().padding(BarInset)) }
-    val fold = layout.book
-    if (layout.bars == BarArrangement.TWO_BESIDE_FOLD && fold != null) {
-        Row(modifier = Modifier.fillMaxWidth().padding(bottom = edges.bottom), verticalAlignment = Alignment.Bottom) {
-            Box(modifier = Modifier.width(fold.start).padding(start = edges.start + twoBarsMargin, end = twoBarsMargin)) { player(0.dp) }
-            Box(modifier = Modifier.weight(1f).padding(start = fold.end - fold.start + twoBarsMargin, end = edges.end + twoBarsMargin)) { destinations() }
-        }
-    } else Column(modifier = sides.padding(horizontal = twoBarsMargin), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        player((layout.playerEnd - twoBarsMargin).coerceAtLeast(0.dp))
+    Column(modifier = sides.padding(horizontal = twoBarsMargin), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+        player()
         destinations()
     }
 }

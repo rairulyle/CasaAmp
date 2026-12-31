@@ -658,7 +658,6 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
             if (deck != null) Turntable(artUrl = null, names = emptyList(), playing = false, arm = ArmPlace.AT_REST, progress = { 0f }, fit = deck.fit, modifier = Modifier.size(deck.section))
             val (start, top) = when {
                 deck == null -> 0.dp to 0.dp
-                layout.laptop != null -> 0.dp to layout.laptop.end
                 layout.artAbove -> 0.dp to layout.underArm(layout.height - deck.fit.top - deck.fit.bottom)
                 else -> (layout.columnStart - CasaSpace.large) to 0.dp
             }

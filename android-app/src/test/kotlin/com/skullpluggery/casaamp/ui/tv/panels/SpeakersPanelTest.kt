@@ -7,7 +7,6 @@ import com.skullpluggery.casaamp.core.playback.SpeakerRow
 import com.skullpluggery.casaamp.core.playback.SpeakerStatus
 import com.skullpluggery.casaamp.core.players.OutputChannels
 import com.skullpluggery.casaamp.core.players.SettingsOffer
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.OpenSpeakerSettings
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
@@ -52,9 +51,8 @@ class SpeakersPanelTest {
 
     @Test fun thePanelsWidthAndNotTheDeviceDecidesWhetherClosedRowsShowTheirLevel() {
         val unfolded = WindowLayout(841.dp, 701.dp, television = false)
-        val halfOpen = unfolded.copy(hinge = Hinge(upright = true, start = 410.dp, end = 431.dp))
         val tv = WindowLayout(960.dp, 540.dp, television = true)
-        listOf(phone, unfolded, halfOpen, WindowLayout(914.dp, 411.dp, television = false), tv).forEach { assertFalse(rowsShowLevel(it), "$it") }
+        listOf(phone, unfolded, WindowLayout(914.dp, 411.dp, television = false), tv).forEach { assertFalse(rowsShowLevel(it), "$it") }
         listOf(tablet, tv.copy(width = 1280.dp)).forEach { assertTrue(rowsShowLevel(it), "$it") }
     }
 

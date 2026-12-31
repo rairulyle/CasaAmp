@@ -64,13 +64,12 @@ internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, v
 /*
  * Where the pills lie, so that they cover no text and no control: over a page at its bottom, on what scrolls there, above
  * the bar whose height is `bottomBar` or clear of what a television may cut off; in now playing, whose controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
- * have faded out there. They keep to one side of a fold and of a panel, and over a panel that fills the window to its bottom.
+ * have faded out there. They keep to one side of a panel, and over a panel that fills the window to its bottom.
  */
 internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, panelOpen: Boolean): PillPlace {
     val edges = layout.edges
     if (panelOpen && layout.compact) return PillPlace(atTop = false, away = edges.bottom, start = edges.start, end = edges.end)
     val room = when {
-        layout.book != null -> layout.book.start
         over == PillOver.LYRICS && layout.lyricsBeside -> layout.lyricsControlsWidth
         over == PillOver.PLAYER && !layout.artAbove && layout.artShown -> layout.artMaxWidth
         else -> layout.width - edges.end

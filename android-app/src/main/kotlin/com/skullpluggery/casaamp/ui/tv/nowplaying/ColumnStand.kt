@@ -47,7 +47,6 @@ internal class ColumnStand(private val layout: WindowLayout, private val plan: C
     private fun block(words: Dp) = layout.blockHeight(plan.place, words, playback, plan.qualityBelow)
 
     private val artEnds = when {
-        layout.laptop != null -> layout.laptop.end + CasaSpace.medium
         look == NowPlayingLook.VINYL && layout.vinylAbove && deck != null -> layout.underArm(layout.height - deck.grown.fit.top - deck.grown.fit.bottom)
         look == NowPlayingLook.COVER && layout.artAbove && layout.artShown -> layout.artMaxHeight + layout.textEdges.top + CasaSpace.medium
         else -> layout.textEdges.top

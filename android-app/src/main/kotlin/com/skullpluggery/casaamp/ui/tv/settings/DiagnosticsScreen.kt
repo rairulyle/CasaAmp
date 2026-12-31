@@ -45,7 +45,6 @@ import com.skullpluggery.casaamp.core.diagnostics.problemPageOf
 import com.skullpluggery.casaamp.core.diagnostics.textOf
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.diagnostics.WindowFacts
-import com.skullpluggery.casaamp.diagnostics.isFoldable
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
@@ -162,25 +161,19 @@ private fun rememberSections(viewModel: DiagnosticsViewModel): List<ReportSectio
 private fun windowFacts(): WindowFacts {
     val layout = LocalWindowLayout.current
     val context = LocalContext.current
-    return windowFactsOf(layout, foldable = remember(context) { context.isFoldable() }, language = LocalConfiguration.current.locales[0].toLanguageTag())
+    return windowFactsOf(layout, language = LocalConfiguration.current.locales[0].toLanguageTag())
 }
 
-internal fun windowFactsOf(layout: WindowLayout, foldable: Boolean, language: String): WindowFacts {
+internal fun windowFactsOf(layout: WindowLayout, language: String): WindowFacts {
     val size = when {
         layout.television -> null
         layout.compact -> "narrow window"
         else -> "wide window"
     }
-    val fold = when {
-        layout.book != null -> "half open as a book"
-        layout.laptop != null -> "half open as a laptop"
-        else -> "closed or flat"
-    }
     return WindowFacts(
         form = listOfNotNull(if (layout.television) "television" else "touch", size).joinToString(", "),
-        rows = listOfNotNull(
+        rows = listOf(
             ReportRow("Window", "${layout.width.value.toInt()} x ${layout.height.value.toInt()} dp"),
-            ReportRow("Fold", fold).takeIf { foldable || layout.hinge != null },
             ReportRow("Language", language),
             ReportRow("Font scale", layout.fontScale.toString()),
         ),

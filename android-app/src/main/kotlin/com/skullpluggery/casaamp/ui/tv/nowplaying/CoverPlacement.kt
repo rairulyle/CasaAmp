@@ -9,13 +9,11 @@ import com.skullpluggery.casaamp.ui.common.WindowLayout
 private const val LEAST_COVER_ASPECT = 0.85f
 
 /* Where the Cover look puts the artwork: from the window's top corner over the whole width above the
-   text, or the whole height beside it, up to where the text's own part starts; at a fold, over the first half. Null where
+   text, or the whole height beside it, up to where the text's own part starts. Null where
    the window is too small for more than the text, which then stands on the blurred artwork alone. The lyrics' card does not
    change it: the text it lifts then stands over the cover's end, which is melted away there, so the cover keeps its size
    from track to track. */
 internal fun coverPlace(layout: WindowLayout): CoverPlace? = when {
-    layout.laptop != null -> CoverPlace(width = 1f, height = layout.laptop.start / layout.height)
-    layout.book != null -> CoverPlace(width = layout.book.start / layout.width, height = 1f)
     !layout.artShown -> null
     layout.artAbove -> {
         val aboveText = minOf(layout.withoutLyricsCard.coverBottom, layout.coverBottom / (1 - COVER_AS_GOOD_AS_GONE))

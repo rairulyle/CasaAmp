@@ -4,7 +4,6 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -106,9 +105,6 @@ internal fun exitReason(reason: Int): String = when (reason) {
     ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE, ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "the app was updated"
     else -> "reason $reason"
 }
-
-internal fun Context.isFoldable(): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
 
 /** Where the name of a server leads from here. Only the kind of place is kept. */
 internal suspend fun placeOfName(host: String): AddressPlace? =

@@ -4,7 +4,6 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
@@ -23,11 +20,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.window.layout.FoldingFeature
-import androidx.window.layout.WindowInfoTracker
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.layout.barArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -51,7 +45,6 @@ private val itemButtonsWidth = 320.dp
 private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val connectBesideFrom = 900.dp
-private val connectGapLeast = 48.dp
 private val deckTextWidth = 340.dp
 
 /* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
@@ -111,11 +104,6 @@ private val artInHalfFrom = 700.dp
 @Immutable
 data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
 
-/* The fold of a device that stands half open, as the strip of the window from `start` to `end`: `upright` as in a book, else
-   lying as in a laptop. */
-@Immutable
-data class Hinge(val upright: Boolean, val start: Dp, val end: Dp)
-
 /* A TV has no bars, but may cut the picture's edge off: the lyrics' card at the bottom stands clear of it. */
 internal val TelevisionInsets = Edges(bottom = CasaSpace.edgeVertical - CasaSpace.small)
 
@@ -133,15 +121,11 @@ data class WindowLayout(
     val television: Boolean,
     val insets: Edges = Edges(),
     val fontScale: Float = 1f,
-    val hinge: Hinge? = null,
     val lyricsCard: Dp = 0.dp,
     val textScale: Density? = null,
     val deck: Boolean = true,
     val pillsTake: Dp = 0.dp,
 ) {
-    val book = hinge?.takeIf { it.upright }
-    val laptop = hinge?.takeUnless { it.upright }
-
     /* A phone, or a foldable's cover screen: one column, panels over the whole window. */
     val compact = width < compactBelow
     private val short = height < shortBelow
@@ -162,11 +146,8 @@ data class WindowLayout(
     /* For text that stands on its own, without a list's room for the focus ring beside it. */
     val textEdges = edges.copy(start = maxOf(edges.start, CasaSpace.large), end = maxOf(edges.end, CasaSpace.large))
 
-    val bars = barArrangement(width.value, height.value, television, book = book != null)
+    val bars = barArrangement(width.value, height.value, television)
     val sectionsBelow = bars != BarArrangement.ONE_AT_TOP
-
-    /* What the compact player at the bottom leaves free at its end: in a book it keeps to the first half. */
-    val playerEnd = book?.let { (width - edges.end - it.start + CasaSpace.small).coerceAtLeast(0.dp) } ?: 0.dp
 
     /* Home's own hero runs from the window's top edge to here, and leaves a shelf in view where the window has the height for
        both. In a low one its title keeps to a line. */
@@ -180,9 +161,7 @@ data class WindowLayout(
     /* Library's heart, letters, source and order stand under its tabs where the row does not hold both. */
     val chipsBelowTabs = width < roomyFrom && !short
 
-    /* In a book as many on each side of the fold. */
     val libraryColumns = ((width - edges.start - edges.end - CasaSpace.control * 2 + gridGap) / (shelfCard + gridGap)).toInt()
-        .let { if (book != null) it - it % 2 else it }
         .coerceAtLeast(2)
 
     /* The bar of letters stands in the margin beside Library's list; this much of it does not fit there. */
@@ -191,21 +170,17 @@ data class WindowLayout(
     val panelWidth = when {
         television -> width * PANEL_WIDTH
         compact -> width
-        book != null -> width - book.end
         else -> (width * PANEL_WIDTH).coerceAtLeast(touchedPanelMinWidth)
     }
 
     /* Else the categories stand alone and open their rows over them. */
     val settingsPanes = width >= settingsPanesFrom
 
-    /* In a book the panes meet at the fold. */
-    val settingsCategoriesWidth = book?.let { it.start - edges.start - CasaSpace.control - CasaSpace.small } ?: 264.dp
-    val settingsPanesGap = CasaSpace.medium + (book?.let { it.end - it.start } ?: 0.dp)
+    val settingsCategoriesWidth = 264.dp
+    val settingsPanesGap = CasaSpace.medium
 
-    /* In a book the form has the first half, and the other ways to sign in the second. */
-    val connectBeside = width >= connectBesideFrom || book != null
-    val connectFormWidth = book?.let { it.start - textEdges.start - CasaSpace.medium }
-    val connectGap = book?.let { it.end - it.start + CasaSpace.medium * 2 } ?: connectGapLeast
+    val connectBeside = width >= connectBesideFrom
+    val connectGap = 48.dp
 
     /* A short phone's page has its play button in view without scrolling, and clear of the fade over the bars under a high
        status bar. Beside the artwork the buttons have the room for one row. */
@@ -215,9 +190,6 @@ data class WindowLayout(
         else -> (width - edges.start - edges.end - CasaSpace.control * 2 - CasaSpace.large - itemButtonsWidth).coerceIn(itemArtSmall, itemArtLarge)
     }
 
-    /* In a book the words begin past the fold. */
-    val itemArtGap = book?.let { (it.end + CasaSpace.medium - edges.start - CasaSpace.control - itemArtSize).coerceAtLeast(CasaSpace.large) } ?: CasaSpace.large
-
     /* What a shelf is sorted by stands under the shelf's title where one row does not hold both and a chip for the source. */
     val shelfActionsBelow = compact && width - edges.start - edges.end < emsOf(CasaType.rowTitle, SHELF_TITLE_EMS) + emsOf(CasaType.body, SORT_EMS) + aroundShelfActions
 
@@ -225,10 +197,9 @@ data class WindowLayout(
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
 
     /* Now playing: the artwork beside the text or, in a narrow window or one much higher than wide, above it. The turntable has the
-       window's left half, so that it fills it from top to bottom; where the window is too low for that it stands in the artwork's place. At a fold the artwork takes one half and the text and the
-       controls the other. */
-    val artAbove = if (hinge != null) laptop != null else width < height && (compact || height > width * COLUMNS_UP_TO)
-    val deckInHalf = hinge == null && !artAbove && width / 2 >= deckTextWidth && (television || deck && TurntableFit(textBelow = false).heightFor(width / 2) <= height)
+       window's left half, so that it fills it from top to bottom; where the window is too low for that it stands in the artwork's place. */
+    val artAbove = width < height && (compact || height > width * COLUMNS_UP_TO)
+    val deckInHalf = !artAbove && width / 2 >= deckTextWidth && (television || deck && TurntableFit(textBelow = false).heightFor(width / 2) <= height)
     val artMostHeight get() = height * ART_HEIGHT_ABOVE
     val artMaxHeight: Dp
         get() {
@@ -237,15 +208,14 @@ data class WindowLayout(
             /* Over the lyrics' card the words give way before the artwork goes. */
             return if (lyricsCard > 0.dp && overAllWords < artLeastHeight && overFewWords >= artLeastHeight) artLeastHeight else overAllWords
         }
-    val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
+    val artShown = if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
     val artMaxWidth get() = if (width in artInHalfFrom..<height) width / 2 else width * ART_WIDTH_BESIDE
-    private val halfRoom get() = if (laptop != null) height - laptop.end - CasaSpace.medium - edges.bottom else height - edges.top - edges.bottom
+    private val halfRoom get() = height - edges.top - edges.bottom
     val columnRoom: Dp
-        get() = if (laptop == null && artAbove && artShown) halfRoom - artMaxHeight - CasaSpace.medium else halfRoom
+        get() = if (artAbove && artShown) halfRoom - artMaxHeight - CasaSpace.medium else halfRoom
     val columnStart: Dp
         get() = when {
-            book != null -> book.end + CasaSpace.large
-            laptop != null || artAbove || !artShown -> textEdges.start
+            artAbove || !artShown -> textEdges.start
             else -> (if (deckInHalf) width / 2 + besideDeck else artMaxWidth) + CasaSpace.large
         }
     val columnWidth: Dp get() = width - columnStart - textEdges.end - pillsTake
@@ -330,7 +300,6 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val television = remember(context) { isTelevision(context) }
     val size = LocalWindowInfo.current.containerSize
-    val fold = if (television) null else rememberFold()
     val layout = with(LocalDensity.current) {
         WindowLayout(
             width = size.width.toDp(),
@@ -339,28 +308,9 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
             insets = if (television) TelevisionInsets else systemEdges(),
             fontScale = fontScale,
             textScale = this,
-            hinge = fold?.let { hingeOf(it, IntSize(size.width, size.height), this) },
         )
     }
     CompositionLocalProvider(LocalWindowLayout provides layout, LocalIconStroke provides iconStroke(television), content = content)
-}
-
-/* Only a fold that parts the window counts: one lying flat hides nothing and is not in anyone's way. */
-@Composable
-private fun rememberFold(): FoldingFeature? {
-    val activity = LocalActivity.current ?: return null
-    return produceState<FoldingFeature?>(null, activity) {
-        WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { info ->
-            value = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull { it.isSeparating || it.occlusionType == FoldingFeature.OcclusionType.FULL }
-        }
-    }.value
-}
-
-private fun hingeOf(fold: FoldingFeature, window: IntSize, density: Density): Hinge? {
-    val upright = fold.orientation == FoldingFeature.Orientation.VERTICAL
-    val (start, end) = if (upright) fold.bounds.left to fold.bounds.right else fold.bounds.top to fold.bounds.bottom
-    val length = if (upright) window.width else window.height
-    return with(density) { Hinge(upright, start.toDp(), end.toDp()).takeIf { start > 0 && end < length } }
 }
 
 @Composable

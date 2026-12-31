@@ -5,7 +5,6 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.COVER_AS_GOOD_AS_GONE
 import com.skullpluggery.casaamp.theme.CoverPlace
 import com.skullpluggery.casaamp.ui.common.Edges
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
@@ -59,11 +58,6 @@ class CoverPlacementTest {
             val cover = layout.height * assertNotNull(coverPlace(layout)).height
             assertTrue(layout.artMaxHeight + layout.textEdges.top >= cover * (1 - COVER_AS_GOOD_AS_GONE) - 0.5.dp, "$layout")
         }
-    }
-
-    @Test fun atAFoldTheCoverKeepsToTheFirstHalf() {
-        assertEquals(400f / 841, coverPlace(unfoldedSideways.copy(hinge = Hinge(upright = true, start = 400.dp, end = 410.dp)))?.width)
-        assertEquals(410f / 841, coverPlace(unfolded.copy(hinge = Hinge(upright = false, start = 410.dp, end = 420.dp)))?.height)
     }
 
     @Test fun aWindowTooSmallForACoverShowsOnlyItsSurface() = assertNull(coverPlace(touched(369.dp, 500.dp)))

@@ -105,7 +105,7 @@ internal val WindowLayout.lyricsBeside: Boolean get() = !artAbove
 
 /* What the cover and the controls beside the lyrics have of the window: as wide as the cover, and the lines have the rest. */
 internal val WindowLayout.lyricsControlsWidth: Dp
-    get() = book?.start ?: (width * BESIDE_WIDTH).let { most -> (height * BESIDE_COVER_HEIGHT + textEdges.start + CasaSpace.medium).coerceIn(minOf(besideLeast, most), most) }
+    get() = (width * BESIDE_WIDTH).let { most -> (height * BESIDE_COVER_HEIGHT + textEdges.start + CasaSpace.medium).coerceIn(minOf(besideLeast, most), most) }
 
 /* Where the cover and the names above the words end. */
 internal fun lyricsHeaderBottom(layout: WindowLayout): Dp =
@@ -215,20 +215,19 @@ private fun LyricsFullScreen(
                 controls(Modifier)
             }
             Box(modifier = inCard) {
-                words(Modifier.padding(start = (layout.book?.end ?: across) + CasaSpace.large - blurRoom, top = wordsTop(layout), end = end, bottom = bottom).widthIn(max = linesMaxWidth).fillMaxSize())
+                words(Modifier.padding(start = across + CasaSpace.large - blurRoom, top = wordsTop(layout), end = end, bottom = bottom).widthIn(max = linesMaxWidth).fillMaxSize())
             }
         } else {
             Column(modifier = inCard.padding(bottom = bottom), horizontalAlignment = Alignment.CenterHorizontally) {
                 val beside = maxOf(pageMargin, start)
                 val margin = Modifier.padding(horizontal = beside)
-                Column(modifier = (if (layout.laptop != null) Modifier.height(layout.laptop.start) else Modifier.weight(1f)).widthIn(max = pageMaxWidth)) {
+                Column(modifier = Modifier.weight(1f).widthIn(max = pageMaxWidth)) {
                     Row(modifier = margin.padding(top = layout.handleTop + headerTop, bottom = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
                         cover(Modifier.size(headerCover))
                         names(Modifier.padding(start = CasaSpace.medium).weight(1f))
                     }
                     words(Modifier.padding(start = beside - blurRoom, end = beside).weight(1f).fillMaxWidth())
                 }
-                if (layout.laptop != null) Spacer(modifier = Modifier.weight(1f))
                 controls(Modifier.widthIn(max = pageMaxWidth).then(margin).padding(bottom = CasaSpace.large))
             }
         }

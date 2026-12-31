@@ -24,13 +24,12 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | Window | What changes |
 |---|---|
 | 960 × 540 dp (a TV) | every value is the one the screens were designed with |
-| under 600 dp wide, or half open as a book | two bars at the bottom, one over the other and 24 dp from the sides (half open under 700 dp high beside each other, one on each side of the fold): the compact player, and Home, Search, Library and Stats. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left |
+| under 600 dp wide | two bars at the bottom, one over the other and 24 dp from the sides: the compact player, and Home, Search, Library and Stats. The speaker and the account stay at the top right, and the section's name, or a back button on a page, stands at the top left |
 | wider | one bar carries both, the compact player at its left. It stands in the middle at the bottom, with the same row at the top; in a low window (under 480 dp, from 760 dp wide) and on a TV it stands at the top, with the speaker and the account beside it. Without a compact player it is as wide as its destinations |
 | under 840 dp, unless low | Library's heart, source and order go under the tabs |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
 | under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
-| half open, as a book | the compact player, the panels and Settings' two panes each keep to one side, and so do the destinations in a low book, else two of them stand on each side; signing in has the form in one half and the other ways in the other; Library has as many columns on each side, and an item's words begin in the second half |
 | Library | as many columns as fit cards of a TV's size, at least two |
 | an item's page | the artwork gives way to the buttons: smaller in a compact window under 720 dp high, so Play is in view, and beside the text as large as leaves Play, Shuffle, the heart and the menu one row |
 
@@ -52,7 +51,6 @@ Now playing is one design on every device, a TV included. What follows from the 
 |---|---|---|
 | wide, or upright from 600 dp wide and up to 4:3, such as an open foldable | the cover at the left from edge to edge, the text beside it on the blurred artwork; in an upright window it has half of the width where the text keeps its room | the turntable at the left, in the left half, or in 44% of the width where the window is too low for one as wide as its half |
 | any other upright one: a phone, a tablet | the cover above the text, over the whole width | the turntable behind the whole window and as wide as it, the buttons and the words over its lower part |
-| half open | the cover in one half, the text and controls in the other: beside each other as a book, above and below as a laptop | the same, with the turntable in its half |
 
 The turntable is the TV's own, with its plinth, and fills its section up to the window's edges. The record passes under the status bar and runs off the window; the arm with its base, rest and lever starts below the bar and is always whole. Where the section meets the text the plinth fades into the backdrop, and above the text the bottom of the record with it, so no edge parts the two (`placeIn` in the `theme` module; the section is `VinylPlace` in `ui/tv/nowplaying`). Above the text of a wide window, such as a tablet's, it takes the height that the column does not need.
 
@@ -60,7 +58,7 @@ The turntable is one object: its record, platter, plinth and arm always have one
 
 The artwork gives way to the text and the controls, and goes when less than 120 dp is left for it. Where the text and the controls still lack height, the title and the names keep one line each; lower still they scroll. No control is squeezed below 48 dp of room.
 
-The lyrics are never among these: a card stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. It has one line. Where the column beside the artwork has the room (`ColumnStand`) the lines flow there instead as on their page, without a card, and are pressed and pulled as it is. There the cover and the controls stand beside the lines wherever the player has columns (on their own half in a book), and else above and below them. Now playing opens on the player, on a TV too. Whether someone has the lyrics open or in the card holds from track to track, also past a track without lyrics.
+The lyrics are never among these: a card stands at the bottom, under the column with the text and at most 600 dp wide, and opens them over the whole window. It has one line. Where the column beside the artwork has the room (`ColumnStand`) the lines flow there instead as on their page, without a card, and are pressed and pulled as it is. There the cover and the controls stand beside the lines wherever the player has columns, and else above and below them. Now playing opens on the player, on a TV too. Whether someone has the lyrics open or in the card holds from track to track, also past a track without lyrics.
 
 On the surface stand only the like, previous, play and next (with the 30 s skips for an audiobook or a podcast episode), one arrow for everything else, and between the times the speaker's name, which opens the speakers, with a slider for the volume beside it (what the volume keys change, so none for a speaker they do not change; Settings, Playback switches it off). Where the name would lose its room to the slider, the slider goes. In Cover the buttons stand large in a row under the bar. In Vinyl they are pills over the turntable, always clear of the arm wherever it is: a column above the title or beside it, or, where a whole arm leaves that no height and for spoken items, a row above the title. They stand right over the title, and another title moves them only once no finger is about to press them. Beside the turntable in a low window they stand large in the row, as in Cover. The arrow opens a list over the player: speaker, queue, shuffle, repeat, sleep timer, add to playlist, lyrics, audio path and party, each only where it does something, with its current state, and with a remote or a keyboard also the looks. The artwork above gets all the height these leave, up to 60% of the window.
 
@@ -79,7 +77,7 @@ The system's bars and a camera cutout are kept clear everywhere, and the keyboar
 | Galaxy Z Fold8 Ultra, cover display | 1080 × 2520 | 360 × 840 | |
 | Galaxy Z Fold8 Ultra, inner display | 2256 × 2504 | 752 × 835, higher than wide; at 420 dpi 859 × 954 | in the middle of the short side |
 
-The pixels are Samsung's. The densities are not published: the Ultra's come from a developer's device, the Fold8's 480 dpi is what others estimate. Its display size setting changes them. The Fold8's inner display is so low that its half-open book has the bars beside each other. Both have one bending display: the fold hides nothing, and Android tells of it as separating only while it is half open.
+The pixels are Samsung's. The densities are not published: the Ultra's come from a developer's device, the Fold8's 480 dpi is what others estimate. Its display size setting changes them. Both have one bending display: the fold hides nothing. How far a device is folded changes nothing in the app: only the window's size and shape do.
 
 ## What a finger does
 
@@ -124,7 +122,6 @@ The same parts, each with the focus ring. Something always has the focus: play w
 ## Provisional
 
 - Moving a queue item is a menu entry per step; there is no dragging.
-- Half open, shelves and track rows still run across the fold, and as a laptop Library's grid does: a card or a row can lie on it. The bars, panels, Settings, sign-in, Library as a book and now playing do not.
 - Text sizes are a TV's.
 - "Show now playing after a minute" still says "no button is pressed".
 - The code's package is still `ui/tv`, and logs say "this TV".
@@ -141,7 +138,7 @@ Start with the volume low. Write down what differs from "Expected".
 6. **Open, held wide.** The steps of 2 and 3. Expected: the bar at the top on one line, two panes in Settings, the panels at the right with the screen still visible beside them. Swipe one away; close one by touching beside it.
 7. **Open, held upright.** Expected: the destinations at the bottom; in now playing the artwork at the left, and beside it the text, the controls and the flowing lyrics.
 8. **Split screen**, CasaAmp in half and then a third of the open screen, and in a floating window. Expected: it fits each time, and goes on playing.
-9. Half open on now playing: as a laptop the artwork stands up and the controls lie flat; as a book they are on either side. Expected: it changes as you bend it and nothing jumps back and forth at one angle. Then Home, Settings and a panel as a book. Write down whether a card on the crease bothers you.
+9. Half open on now playing, on Home and on a panel. Expected: nothing changes as you bend it.
 10. **Back** by the gesture from every kind of page. From the right edge it must not also swipe a panel. Double tap Sign out: it only asks.
 11. Turn on this phone's speaker in Speakers and play to it. Expected: the question about notifications the first time; allow it. Then:
     - lock the screen and leave it for ten minutes: the music goes on; the lock screen shows the track and its buttons work;

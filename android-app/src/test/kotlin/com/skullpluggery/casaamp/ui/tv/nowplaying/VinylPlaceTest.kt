@@ -8,7 +8,6 @@ import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.Folds
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -23,15 +22,13 @@ class VinylPlaceTest {
     private val sideways = WindowLayout(914.dp, 411.dp, television = false, insets = Edges(start = 52.dp, top = 24.dp, end = 24.dp, bottom = 24.dp))
     private val unfolded = WindowLayout(701.dp, 841.dp, television = false, insets = bars)
     private val unfoldedSideways = WindowLayout(841.dp, 701.dp, television = false, insets = bars)
-    private val laptop = unfolded.copy(hinge = Hinge(upright = false, start = 411.dp, end = 411.dp))
-    private val book = unfoldedSideways.copy(hinge = Hinge(upright = true, start = 411.dp, end = 411.dp))
     private val touched = listOf(
-        phone, sideways, unfolded, unfoldedSideways, laptop, book,
+        phone, sideways, unfolded, unfoldedSideways,
         WindowLayout(360.dp, 640.dp, television = false, insets = bars),
         WindowLayout(411.dp, 1005.dp, television = false, insets = Edges(top = 52.dp, bottom = 24.dp)),
         WindowLayout(1280.dp, 800.dp, television = false, insets = bars),
         WindowLayout(800.dp, 1280.dp, television = false, insets = bars),
-    ).plus(Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).flatMap { listOf(it, it.copy(fontScale = 2f)) }.flatMap { if (it.holdsLyricsCard(NowPlayingLook.VINYL)) listOf(it, it.withLyricsCard()) else listOf(it) }.filter { if (it.artAbove && it.laptop == null) it.vinylAbove else it.artShown }
+    ).plus(Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).flatMap { listOf(it, it.copy(fontScale = 2f)) }.flatMap { if (it.holdsLyricsCard(NowPlayingLook.VINYL)) listOf(it, it.withLyricsCard()) else listOf(it) }.filter { if (it.artAbove) it.vinylAbove else it.artShown }
     private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
 
     private val everywhere = touched + television
@@ -73,7 +70,7 @@ class VinylPlaceTest {
         listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, WindowLayout(800.dp, 1280.dp, television = false, insets = bars)).forEach {
             assertTrue(growth(it) > 1.04f, "${growth(it)} in $it")
         }
-        listOf(laptop, book, sideways, Folds.ultraWide, Folds.wide, Folds.ultraUpright, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach { assertEquals(1f, growth(it), 1e-3f, "$it") }
+        listOf(unfoldedSideways, sideways, Folds.ultraWide, Folds.wide, Folds.ultraUpright, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach { assertEquals(1f, growth(it), 1e-3f, "$it") }
     }
 
     @Test fun theArmAndTheRecordHaveOneScaleEverywhere() {
@@ -108,7 +105,7 @@ class VinylPlaceTest {
 
     /* At rest the arm hangs down at the right, and while music plays its head goes over the record. */
     @Test fun noPillStandsOnTheArmWhereverItIs() {
-        (touched + phones).filter { it.artAbove && it.laptop == null }.forEach { layout ->
+        (touched + phones).filter { it.artAbove }.forEach { layout ->
             listOf(music, PlayerAction.entries).forEach { actions ->
                 val plan = columnPlan(NowPlayingLook.VINYL, actions, layout)
                 val top = layout.height - layout.edges.bottom - layout.blockHeight(plan.place, plan.words, plan.speaker, plan.qualityBelow)

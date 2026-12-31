@@ -6,7 +6,6 @@ import com.skullpluggery.casaamp.core.playback.MoreAction
 import com.skullpluggery.casaamp.core.playback.PlayerAction
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.Edges
-import com.skullpluggery.casaamp.ui.common.Hinge
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,7 +34,7 @@ class PlayerButtonsTest {
         listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "$it") }
         listOf(narrow, narrow.withLyricsCard()).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it), "$it") }
         assertEquals(PrimaryPlace.StackBeside, vinyl(unfolded), "beside the words and the bar")
-        assertEquals(PrimaryPlace.StackBeside, vinyl(touched(823.dp, 707.dp).copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))))
+        assertEquals(PrimaryPlace.StackBeside, vinyl(touched(823.dp, 707.dp)))
         assertEquals(PrimaryPlace.PillRow, vinyl(phone.copy(fontScale = 2f)), "the names would be cut after a few letters")
         listOf(sideways.withLyricsCard(), low).forEach { assertEquals(PrimaryPlace.Row, vinyl(it), "too low for the pills over the bar") }
     }

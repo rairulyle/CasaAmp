@@ -28,7 +28,7 @@ internal class VinylDeck(val shown: VinylPlace, val grown: VinylPlace) {
 internal val WindowLayout.vinylDeck: VinylDeck
     get() {
         val shown = vinylPlace
-        if (!artAbove || laptop != null) return VinylDeck(shown, shown)
+        if (!artAbove) return VinylDeck(shown, shown)
         val column = vinylColumn
         val room = (height - belowBar - armGap * 2 - columnIn(column.place).heightOf(column.words) - edges.bottom) / ArmEnds
         val turntable = room.coerceIn(column.turntable, maxOf(column.turntable, vinylInFull * PAST_THE_EDGE))
@@ -46,15 +46,13 @@ internal val WindowLayout.vinylPlace: VinylPlace
         fun beside(section: Dp) = VinylPlace(TurntableFit(textBelow = false, top = if (section > width / 2 - handleLength / 2) belowHandle else belowBar, bottom = if (television) 0.dp else armMargin), DpSize(section, height))
         return when {
             deckInHalf -> beside(width / 2)
-            laptop != null -> VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = armMargin * 2 - CasaSpace.medium), DpSize(width, laptop.start))
-            book != null -> beside(book.start)
             artAbove -> vinylColumn.let { VinylPlace(TurntableFit(textBelow = true, top = belowBar, end = insets.end, bottom = height - belowBar - it.turntable, text = height - edges.bottom - columnIn(it.place).run { barHeight(it.words, it.speaker) + heightOf(it.words) }), DpSize(width, height)) }
             else -> beside(artMaxWidth)
         }
     }
 
 /* Whether a window has room for a turntable besides the text. */
-internal val WindowLayout.vinylShown: Boolean get() = if (artAbove && laptop == null) vinylAbove else artShown
+internal val WindowLayout.vinylShown: Boolean get() = if (artAbove) vinylAbove else artShown
 
 /* Where the turntable's arm ends above the text, with a gap under it. */
 internal fun WindowLayout.underArm(turntable: Dp): Dp = belowBar + turntable * ArmEnds + armGap
@@ -72,7 +70,7 @@ private val WindowLayout.belowHandle get() = handleTop + handleBottom + armMargi
 internal class VinylColumn(val place: PrimaryPlace, val words: ColumnWords, val speaker: Boolean, val turntable: Dp)
 
 /* Whether a window has its turntable above the text: all but one that is too low for it. */
-internal val WindowLayout.vinylAbove: Boolean get() = artAbove && laptop == null && vinylColumn.turntable >= leastTurntable
+internal val WindowLayout.vinylAbove: Boolean get() = artAbove && vinylColumn.turntable >= leastTurntable
 
 private val leastTurntable = 160.dp
 

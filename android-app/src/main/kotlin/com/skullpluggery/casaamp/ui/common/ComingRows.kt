@@ -13,7 +13,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +34,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CasaMotion
@@ -60,6 +65,31 @@ fun ComingBeside(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp
         exit = if (motion) shrinkHorizontally(CasaMotion.rowMakesRoom, Alignment.Start) + fadeOut(CasaMotion.pageFades) else ExitTransition.None,
         label = "comingBeside",
     ) { ComingPlace(Modifier.padding(start = gap), leaves = !visible, content = content) }
+}
+
+/* Such parts that go on in another line where they do not fit: one that comes pushes the others on, into that line too, and
+   what is under them makes room for a line more. Each has its `gap` above it and before it. What moves by its bounds is held
+   to them on the way, so what is inside is measured unbounded: words would be cut short, and lines break elsewhere. */
+@Composable
+fun ComingFlow(content: @Composable ComingFlowScope.() -> Unit) = LookaheadScope {
+    val parts = remember(this) { ComingFlowScope(this) }
+    FlowRow(with(parts) { Modifier.fillMaxWidth().goesToItsBounds().wrapContentHeight(Alignment.Top, unbounded = true) }) { parts.content() }
+}
+
+class ComingFlowScope internal constructor(private val lookahead: LookaheadScope) {
+    @Composable
+    fun Coming(visible: Boolean, gap: Dp, content: @Composable () -> Unit) =
+        ComingBeside(visible, Modifier.takesItsFinalRoom().goesToItsBounds().wrapContentSize(Alignment.TopStart, unbounded = true), gap) { Box(Modifier.padding(top = gap)) { content() } }
+
+    /* One that has arrived is where the flow puts it, which must not be where those still on their way push it. */
+    private fun Modifier.takesItsFinalRoom() = approachLayout(isMeasurementApproachInProgress = { true }) { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(lookaheadSize.width, lookaheadSize.height) { placeable.place(0, 0) }
+    }
+
+    @Composable
+    internal fun Modifier.goesToItsBounds(): Modifier =
+        if (!LocalEffects.current.motion) this else animateBounds(lookahead, boundsTransform = { _, _ -> CasaMotion.rowBoundsMove })
 }
 
 /* The rows of a column. One that is gone from `rows` stays as it last was until it has left, and one whose place among the

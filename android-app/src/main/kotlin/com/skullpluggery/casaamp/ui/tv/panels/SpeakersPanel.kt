@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -93,6 +92,8 @@ import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ComingBeside
+import com.skullpluggery.casaamp.ui.common.ComingFlow
+import com.skullpluggery.casaamp.ui.common.ComingFlowScope
 import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.ExpandableRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
@@ -425,10 +426,6 @@ private fun SpeakerCard(
     val id = player.playerId
     val volumeDownFocus = remember { FocusRequester() }
     val controls = remember { RowControls(rowFocus) }
-    /* The server stops a speaker by itself once it has been paused for a while: Stop then stays until the row has its focus. */
-    var stopFocused by remember { mutableStateOf(false) }
-    val showsStop = entry.stops != null || stopFocused
-    LaunchedEffect(entry.stops) { if (entry.stops == null && stopFocused) rowFocus.requestFocus() }
     val writeTag = actions.writeTag?.takeIf { encodePlayTag(PlayTag(speaker = id)) != null }
 
     ExpandableRow(
@@ -442,42 +439,27 @@ private fun SpeakerCard(
         modifier = modifier,
         rowModifier = Modifier.focusProperties { right = controls.first(entry) },
         actions = {
-            Column(
-                modifier = Modifier.padding(CasaSpace.small),
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            ) {
+            Column(modifier = Modifier.padding(top = CasaSpace.small, end = CasaSpace.small, bottom = CasaSpace.small)) {
                 VolumeControls(
                     level = player.volumeLevel,
                     muted = player.volumeMuted == true,
                     onStep = { up -> actions.changeVolume(id, if (up) VOLUME_STEP else -VOLUME_STEP) },
                     onToggleMuted = { actions.toggleMuted(id) },
                     onChange = { by -> actions.changeVolume(id, by) },
+                    modifier = Modifier.padding(start = CasaSpace.small),
                     firstModifier = Modifier.focusRequester(volumeDownFocus).focusProperties { left = rowFocus },
                 )
-                if (showsStop || entry.canReceiveQueue || settingsOffer.isFor(id) || writeTag != null) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                    ) {
-                        if (showsStop) {
-                            SpeakerAction(stopLabel(entry.stops), AppIcons.Stop, rowFocus, Modifier.onFocusChanged { stopFocused = it.isFocused }) {
-                                rowFocus.requestFocus()
-                                actions.stop(id)
-                            }
-                        }
-                        if (entry.canReceiveQueue) {
-                            SpeakerAction(R.string.speaker_move_here, AppIcons.MoveHere, rowFocus) {
-                                rowFocus.requestFocus()
-                                actions.moveQueueTo(id)
-                            }
-                        }
-                        if (settingsOffer.isFor(id)) {
-                            SpeakerAction(R.string.nav_settings, AppIcons.Settings, rowFocus) { actions.openSettings(id) }
-                        }
-                        writeTag?.let { write ->
-                            SpeakerAction(R.string.action_write_tag, AppIcons.Tag, rowFocus) { write(player) }
-                        }
+                ComingFlow {
+                    SpeakerAction(entry.stops != null, stopLabel(lastOf(entry.stops)), AppIcons.Stop, rowFocus) {
+                        rowFocus.requestFocus()
+                        actions.stop(id)
                     }
+                    SpeakerAction(entry.canReceiveQueue, R.string.speaker_move_here, AppIcons.MoveHere, rowFocus) {
+                        rowFocus.requestFocus()
+                        actions.moveQueueTo(id)
+                    }
+                    SpeakerAction(settingsOffer.isFor(id), R.string.nav_settings, AppIcons.Settings, rowFocus) { actions.openSettings(id) }
+                    SpeakerAction(writeTag != null, R.string.action_write_tag, AppIcons.Tag, rowFocus) { writeTag?.invoke(player) }
                 }
             }
         },
@@ -506,16 +488,24 @@ private class RowControls(val row: FocusRequester) {
     }
 }
 
-/* One that goes while it has focus stays until the row has taken that. */
+/* A button that goes while it has focus, as Stop does once the server ends a long pause by itself, stays until the row has taken that. */
+private class Staying(val visible: Boolean, val watch: Modifier)
+
 @Composable
-private fun RowControl(shown: Boolean, icon: AppIcon, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun rememberStaying(shown: Boolean, rowFocus: FocusRequester): Staying {
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(shown) { if (!shown && focused) rowFocus.requestFocus() }
+    return Staying(shown || focused, Modifier.onFocusChanged { focused = it.isFocused })
+}
+
+@Composable
+private fun RowControl(shown: Boolean, icon: AppIcon, label: String, rowFocus: FocusRequester, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val stays = rememberStaying(shown, rowFocus)
     val face = lastOf(icon.takeIf { shown }) ?: icon
-    ComingBeside(visible = shown || focused, gap = partGap) {
+    ComingBeside(visible = stays.visible, gap = partGap) {
         CasaSurface(
             onClick = { if (shown) onClick() },
-            modifier = modifier.onFocusChanged { focused = it.isFocused }.size(volumeButtonSize(LocalWindowLayout.current)),
+            modifier = modifier.then(stays.watch).size(volumeButtonSize(LocalWindowLayout.current)),
             shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
             colors = CasaFocus.colors(container = Color.Transparent),
             border = CasaFocus.border(CasaTheme.shapes.pill),
@@ -532,13 +522,18 @@ private fun playPauseLabel(entry: SpeakerRow): Int = playPauseFace(entry.isPlayi
 private fun playPauseIcon(entry: SpeakerRow): AppIcon = playPauseFace(entry.isPlaying, entry.showsStarting).first
 
 @Composable
-private fun SpeakerAction(@StringRes label: Int, icon: AppIcon, rowFocus: FocusRequester, modifier: Modifier = Modifier, onClick: () -> Unit) = CasaPill(
-    text = stringResource(label),
-    onClick = onClick,
-    modifier = modifier.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
-    style = CasaType.caption,
-    icon = icon,
-)
+private fun ComingFlowScope.SpeakerAction(shown: Boolean, @StringRes label: Int, icon: AppIcon, rowFocus: FocusRequester, onClick: () -> Unit) {
+    val stays = rememberStaying(shown, rowFocus)
+    Coming(visible = stays.visible, gap = CasaSpace.small) {
+        CasaPill(
+            text = stringResource(label),
+            onClick = { if (shown) onClick() },
+            modifier = stays.watch.leftOr(rowFocus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
+            style = CasaType.caption,
+            icon = icon,
+        )
+    }
+}
 
 @Composable
 private fun GroupTitle(leaderName: String) {
@@ -801,9 +796,11 @@ private fun VolumeControls(
     onStep: (up: Boolean) -> Unit,
     onToggleMuted: (() -> Unit)? = null,
     onChange: ((by: Int) -> Unit)? = null,
+    modifier: Modifier = Modifier,
     firstModifier: Modifier = Modifier,
 ) {
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -13,5 +13,5 @@ Music Assistant client. Android TV first. Design and plans are kept locally in `
 - **Never hardcode a server address.** Tests use `music.example.com`.
 - **Never commit `local.properties`.** It holds the dev server credentials.
 - **Build:** set `JAVA_HOME` to Android Studio's `jbr` folder, then `./gradlew :core:jvmTest :android-app:assembleDebug`.
-- **Theming:** one artwork-derived palette for the whole app, and a look chosen per area (Colors, Home, Now playing, Library) in Settings → Appearance; how to add a look is in `docs/theming.md`.
+- **Theming:** one artwork-derived palette for the whole app, and a look chosen per area (Colors, Home, Now playing, Lyrics, Library) in Settings → Appearance; how to add a look is in `docs/theming.md`.
 - **Live server check:** `CASAAMP_LIVE=1 ./gradlew :core:jvmTest --tests "*LiveServerSmokeTest*"`.

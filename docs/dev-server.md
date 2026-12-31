@@ -190,6 +190,7 @@ adb shell am broadcast -n com.skullpluggery.casaamp.dev/com.skullpluggery.casaam
 
 - `color_source`: where the colors come from, `dynamic` or `oled_black` (`ColorSource`, see `docs/theming.md`).
 - `now_playing_look`: how now playing looks, `cover` or `vinyl` (`NowPlayingLook`, see `docs/theming.md`).
+- `lyrics_look`: how synced lyrics look and move, `classic`, `cascade`, `spotlight` or `bounce` (`LyricsLook`).
 - `reduce_effects`: no motion: the lyrics and the title do not ease, the backdrop, the hero and the cover switch without a crossfade, the tonearm moves at once, and the record stands still.
 - `show_lyrics`: the lyrics on now playing, as the lyrics button sets them.
 - `open_now_playing_on_play` and `now_playing_when_idle` (both default true): the "Open now playing when music starts" and "Show now playing after a minute" rows in Settings.

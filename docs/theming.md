@@ -1,19 +1,20 @@
 # Theming CasaAmp
 
-This guide describes how CasaAmp gets its appearance, for someone who has not read the code. Settings, Appearance, Look holds four choices, each on its own:
+This guide describes how CasaAmp gets its appearance, for someone who has not read the code. Settings, Appearance, Look holds five choices, each on its own:
 
 | Row | What it decides | Choices today |
 |---|---|---|
 | **Colors** | where the whole app's colors come from | Dynamic (the artwork in view), OLED black (black, white and grays) |
 | **Home** | how Home is laid out | Standard |
 | **Now playing** | how now playing is laid out | Cover (the artwork, large), Vinyl (a record on a turntable) |
+| **Lyrics** | how synced lyrics look and move | Classic, Cascade, Spotlight, Bounce |
 | **Library** | how Library is laid out | Standard |
 
 Under them lies one theme for the whole app: its corner sizes, and the seed color its palette falls back to without artwork. The looks all wear it.
 
 ## Choices
 
-A choice is an entry of `ColorSource`, `HomeLook`, `NowPlayingLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. It is stored on the device, not per account, in the preferences `color_source`, `home_look`, `now_playing_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows the first one. `NowPlayingScreen` takes the look as a parameter. `CasaTheme` takes the color source. Nothing branches on the other two, as each has one entry.
+A choice is an entry of `ColorSource`, `HomeLook`, `NowPlayingLook`, `LyricsLook` or `LibraryLook` in `core/.../core/theme/Looks.kt`. It is stored on the device, not per account, in the preferences `color_source`, `home_look`, `now_playing_look`, `lyrics_look` and `library_look` as the entry's name in lower case; a stored value the app does not know shows the first one. `NowPlayingScreen` takes the look as a parameter, and `FlowingLines` the style of the lyrics. `CasaTheme` takes the color source. Nothing branches on the other two, as each has one entry.
 
 A single stored `theme` used to cover the whole app. `Preferences` splits it once: `vinyl` becomes the Vinyl look of now playing, anything else leaves every choice at its first entry, and the old key is removed.
 
@@ -148,7 +149,16 @@ A theme does not set these. The theme module derives them from the roles, so eve
 
 The bars are the one part that does not take the screen's palette: `BarColors` gives them that of the music, whatever page is in front, and the app's own without music.
 
-The lyrics are the same in every look and on every device: a card at the bottom of now playing shows the current line, three dots during a break, or "Unsynced lyrics" for lyrics without times, and there is no card without lyrics. Beside the artwork, where the column has the room under the text and the controls, there is no card: the lines flow there as on their page, drawn by the same code (`FlowingLines.kt`) in letters as large as the column takes, up to the page's. Everywhere else, a phone on its side included, the card keeps to its one line, and everything else gives way before it goes (`docs/tablet.md`). It opens them over the whole screen, in `text`: the current line opaque, the next one at 55% where that keeps 4.5:1 over the lightest point of what lies behind and more where it does not, the lines around them at 38% (after) and 24% (before), blurred with their distance except on a TV, each fading as a whole at the ends of the page, and all of them sharp at the opacity of the next line while someone scrolls. With "reduce effects" nothing blurs or moves on the way. In a window wider than it is tall the cover and the controls stand beside the lines.
+The lyrics are the same in every look of now playing and on every device: a card at the bottom of now playing shows the current line, three dots during a break, or "Unsynced lyrics" for lyrics without times, and there is no card without lyrics. Beside the artwork, where the column has the room under the text and the controls, there is no card: the lines flow there as on their page, drawn by the same code (`FlowingLines.kt`) in letters as large as the column takes, up to the page's. Everywhere else, a phone on its side included, the card keeps to its one line, and everything else gives way before it goes (`docs/tablet.md`). It opens them over the whole screen, in `text`: the current line opaque, the next one at 55% where that keeps 4.5:1 over the lightest point of what lies behind and more where it does not, the lines around them at 38% (after) and 24% (before), blurred with their distance except on a TV, each fading as a whole at the ends of the page, and all of them sharp at the opacity of the next line while someone scrolls. With "reduce effects" nothing blurs or moves on the way. In a window wider than it is tall the cover and the controls stand beside the lines.
+
+How the lines look and move is the Lyrics choice. Each is one `LyricsStyle` in `core/.../core/lyrics/LyricsStyle.kt`: the brightness, size and blur of a line that has passed, is sung, comes next or comes later, and what is special about its motion. The numbers above are Classic's.
+
+- **Classic**, the default: the lines glide up together.
+- **Cascade**: Classic, but each row under the current one sets out 50 ms after the one above it (`RowTrail`).
+- **Spotlight**: only the current line, larger, and faintly the next. While someone scrolls or moves through the lines all of them show.
+- **Bounce**: Classic, and the line that becomes the current one hops 8 dp and settles.
+
+A style knows when a line starts and nothing about its words, as that is all the server sends. Cascade and Bounce move in their own way only from one line to the next and when that is over before the line after it; a seek just moves the lines. "Reduce effects" leaves of each style only how its lines look (`LyricsStyle.still`). Lyrics without times and the card of one line are the same in all of them. Another style is an entry of `LyricsLook`, its `LyricsStyle` and its words in `LookSetting.kt`.
 
 Where the parts of the player's column stand is worked out in one place, `ColumnStand`, for every look and window:
 
@@ -231,6 +241,8 @@ With "reduce effects" whatever travels, grows or springs is in its place at once
 | Lyrics: their card grows into the page, and the page goes back | the card pressed or pulled, Back, the page pulled | the same: one shared cover, a growing outline, an anchored drag | opens 0.41 s, bounce 0.08; closes 0.39 s, bounce 0.02; changes past 38% of the way or 1.4 ways a second; the player gone by 30%, the page in from 30% to 75%, the names from 80% | the same as above | the same as above |
 | The player makes room for the lyrics' card | a track with or without lyrics | an animated value between the column's two places, and the scale of a turntable above it | 0.45 s; the card shows over the second half | `.offset` and `.scaleEffect`, animated | CSS transitions on `transform` |
 | A line of the lyrics moves on | the song | an animated scroll, and an animated value for each line's light | 0.95 s, easing (0.42, 0, 0.16, 1); the light 0.42 s | `ScrollViewReader`, animated | `scrollTo` driven by a Web Animation |
+| The rows follow one another (Cascade) | the song | each row stands where the list was its own delay ago | 50 ms a row, eight rows at most | `.offset` with a delayed animation | `transform` with `transition-delay` |
+| The new line hops (Bounce) | the song | a spring at its place with a speed upwards | up 8 dp in 0.11 s, damping 0.45, stiffness 120 | `.interpolatingSpring(initialVelocity:)` | a Web Animation with `linear()` easing |
 | The line in the lyrics' card | the song | an animated change of content, sliding | rolls 0.44 s, bounce 0.14, fades 0.31 s; one too long slides, 0.89 s | `.transition(.push)` | a Web Animation on `transform` |
 | The next or previous song in the compact player | a finger to the side | an anchored drag of three places; no pager, for the server says what the next song is only once it plays | past 50% of the width or 500 dp/s; 0.35 s, no bounce; gives 30% where there is no other song; waits up to 1.5 s for the song | `DragGesture` with `onEnded` | pointer events |
 | The looks as cards | the player held | a pager for turning; the player itself shrinks into its card by its scale | 0.43 s, bounce 0.12; the chosen card fades off in 0.28 s | a paging `ScrollView` (`scrollTargetBehavior(.viewAligned)`) and `scaleEffect` | CSS scroll snapping and `transform` |

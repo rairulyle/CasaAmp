@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
+import com.skullpluggery.casaamp.core.lyrics.style
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
@@ -122,7 +124,7 @@ class LyricsStage internal constructor(private val scope: CoroutineScope, open: 
     internal var lineOnCard by mutableStateOf(Offset.Unspecified)
 
     /* How much smaller than on the page that line is, and whether the lyrics stand in the column without a card around them. */
-    internal var lineToPage by mutableFloatStateOf(CARD_TO_PAGE)
+    internal var lineToPage by mutableFloatStateOf(cardToPage(LyricsLook.CLASSIC.style))
     internal var bare by mutableStateOf(false)
     internal val cardLine: Offset get() = card?.takeIf { lineOnCard != Offset.Unspecified }?.let { it.topLeft + lineOnCard } ?: Offset.Unspecified
     internal var pageLine by mutableStateOf(Offset.Unspecified)

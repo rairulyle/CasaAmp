@@ -61,4 +61,14 @@ class LinesStateTest {
         change { leave() }
         assertEquals(2, state.centre)
     }
+
+    @Test
+    fun aLineMovedToIsLookedAroundFromAndOneSoughtIsNot() {
+        state.choose(5, seeks = false)
+        assertEquals(true, state.looksAround)
+        state.choose(5, seeks = true)
+        assertEquals(false, state.looksAround)
+        state.follow()
+        assertEquals(false, state.looksAround)
+    }
 }

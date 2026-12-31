@@ -65,6 +65,7 @@ import com.skullpluggery.casaamp.core.image.placeholderOf
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
+import com.skullpluggery.casaamp.core.lyrics.style
 import com.skullpluggery.casaamp.core.model.Chapter
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -83,6 +84,7 @@ import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.transportActions
 import com.skullpluggery.casaamp.core.providers.ProviderSource
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
@@ -234,7 +236,7 @@ fun NowPlayingScreen(
             TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume)
                 .ColumnLayout(look, cardEase, withLyrics = taken) { places, linesHigh, comes ->
                     if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
-                        LyricsCard(lyricsStage, look, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
+                        LyricsCard(lyricsStage, look, lyrics.look.style, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
                     }
                 }
         } else {
@@ -291,6 +293,7 @@ class LyricsShown(
     val toggle: () -> Unit,
     val shiftMs: Int,
     val stepShift: (later: Boolean) -> Unit,
+    val look: LyricsLook = LyricsLook.CLASSIC,
 ) {
     fun offeredFor(track: NowPlaying?): Boolean = track?.canHaveLyrics == true && on && present
 }

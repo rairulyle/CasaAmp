@@ -85,6 +85,9 @@ internal class LinesState {
     var chosen by mutableStateOf<Int?>(null)
         private set
     private var sought by mutableStateOf(false)
+
+    /* Moved to with the keys, and not to go there in the song. */
+    val looksAround: Boolean get() = chosen != null && !sought
     val centre: Int get() = chosen ?: current
 
     fun choose(line: Int, seeks: Boolean) {

@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
+import com.skullpluggery.casaamp.core.lyrics.style
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.ui.common.Edges
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -130,19 +132,14 @@ class LyricsStageTest {
     }
 
     @Test
-    fun onlyTheCurrentLineIsBrightAndSharp() {
-        val current = pageLineLook(index = 4, current = 4, nearAlpha = 0.55f, reading = false)
-        assertEquals(1f, current.alpha)
-        assertEquals(0f, current.blur)
-        (0..9).filter { it != 4 }.map { pageLineLook(it, current = 4, nearAlpha = 0.55f, reading = false) }.forEach {
-            assertTrue(it.alpha < 0.6f && it.blur > 0f && it.scale < current.scale)
-        }
+    fun largerLinesAreAsMuchLargerOnTheirPageAndInTheColumn() {
+        assertEquals(linesTypeIn(394.dp).toPage, linesTypeIn(394.dp, larger = 1.2f).toPage)
+        assertEquals(linesTypeIn(394.dp).size * 1.2f, linesTypeIn(394.dp, larger = 1.2f).size, 0.01f)
     }
 
     @Test
-    fun everyLineReadsWhileSomeoneLooksAround() = (0..9).filter { it != 4 }.map { pageLineLook(it, current = 4, nearAlpha = 0.55f, reading = true) }.forEach {
-        assertEquals(0.55f, it.alpha)
-        assertEquals(0f, it.blur)
+    fun theLineFromTheCardArrivesAsLargeAsItsStyleDrawsIt() = LyricsLook.entries.map { it.style }.forEach {
+        assertEquals(17f, 32f * it.size * it.current.scale * cardToPage(it), 0.01f)
     }
 
     @Test

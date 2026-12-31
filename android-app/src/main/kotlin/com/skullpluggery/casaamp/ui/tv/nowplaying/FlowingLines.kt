@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -19,9 +20,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -46,9 +49,12 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.core.lyrics.LineLook
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
+import com.skullpluggery.casaamp.core.lyrics.LyricsStyle
+import com.skullpluggery.casaamp.core.lyrics.lineStand
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaColors
@@ -63,31 +69,32 @@ import com.skullpluggery.casaamp.ui.common.theme.LocalFocusShows
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private const val PAGE_LINE_SIZE = 32f
 private const val LEAST_LINE_SIZE = 22f
-private const val CURRENT_SCALE = 1.06f
 
 /* About as many of the font's sizes as a line of a song is wide. */
 private const val LINE_EMS = 15f
 
-/* The size of the lines and all that goes with it. */
+/* The size of the lines and all that goes with it: `base` as the width has it, and `larger` as their style does. */
 @Immutable
-internal class LinesType(val size: Float) {
+internal class LinesType(private val base: Float, larger: Float) {
+    val size = base * larger
     val style = CasaType.lyric.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, lineBreak = LineBreak.Heading)
     val space = (size * 0.44f).dp
     val dot = (size * 0.375f).dp
 
     /* How much smaller a line of this size, the current one, is than on the page. */
-    val toPage: Float get() = size / PAGE_LINE_SIZE
+    val toPage: Float get() = base / PAGE_LINE_SIZE
 }
 
-internal val pageLines = LinesType(PAGE_LINE_SIZE)
+internal fun pageLines(larger: Float = 1f) = LinesType(PAGE_LINE_SIZE, larger)
 
 /* Smaller than the page's where a column has not its width. */
-internal fun linesTypeIn(width: Dp): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE))
+internal fun linesTypeIn(width: Dp, larger: Float = 1f): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE), larger)
 
 /* Over the current line in the player's column there is room for one passed line of two rows, or where few fit none: they are
    for what comes. */
@@ -96,7 +103,7 @@ internal fun restIn(high: Dp, row: Dp, space: Dp): Dp = if (high >= (row + space
 private const val ROWS_WITH_PASSED = 8
 
 /* How much smaller the card of one line draws it than the page does. */
-internal const val CARD_TO_PAGE = 17f / (PAGE_LINE_SIZE * CURRENT_SCALE)
+internal fun cardToPage(style: LyricsStyle): Float = 17f / (PAGE_LINE_SIZE * style.size * style.current.scale)
 
 private val plainStyle = CasaType.rowTitle.copy(fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
 private val lineCorner = 16.dp
@@ -108,9 +115,7 @@ internal val blurRoom = 12.dp
 private const val LINE_WIDTH = 0.93f
 
 /* The current line rests under room for one of two rows, or in a low window for one. */
-private const val REST_FRACTION = 0.055f
 private val restLeast = 108.dp
-private const val ROOM_BELOW_LAST = 0.55f
 
 /* A line fades as a whole, never through its letters: past the top from here on, and gone where the top would cut into them;
    towards the bottom from `GOES_BELOW` of the room on. */
@@ -121,19 +126,6 @@ private const val PLAIN_GOES_BELOW = 0.88f
 private const val PLAIN_TOP = 0.05f
 private const val FAR_JUMP = 8
 private const val STAGING = 4
-
-/* How a line of the page is drawn, by where it stands from the current one. */
-internal data class PageLineLook(val alpha: Float, val scale: Float, val blur: Float)
-
-internal fun pageLineLook(index: Int, current: Int, nearAlpha: Float, reading: Boolean): PageLineLook {
-    val look = when {
-        index == current -> PageLineLook(1f, CURRENT_SCALE, 0f)
-        index == current + 1 -> PageLineLook(nearAlpha, 0.98f, 5f)
-        index < current -> PageLineLook(0.24f, 0.93f, if (index == current - 1) 5f else 12f)
-        else -> PageLineLook(0.38f, 0.95f, 12f)
-    }
-    return if (reading && index != current) look.copy(alpha = nearAlpha, blur = 0f) else look
-}
 
 /* How much of a line shows whose rows are from `top` to `bottom` in a `room` that high, and which fades below that part of it. */
 internal fun lineShows(top: Dp, bottom: Dp, room: Dp, below: Float = GOES_BELOW): Float =
@@ -161,6 +153,7 @@ internal fun FlowingLines(
     list: LazyListState,
     type: LinesType,
     look: NowPlayingLook,
+    style: LyricsStyle,
     now: State<Double>,
     shiftMs: Int,
     modifier: Modifier = Modifier,
@@ -181,24 +174,34 @@ internal fun FlowingLines(
             NowPlayingLook.VINYL -> false
         },
     )
-    LaunchedEffect(state, follows, motion) {
-        if (follows) snapshotFlow { state.centre.coerceAtLeast(0) }.collectLatest { list.moveOnTo(it, motion) }
+    val drawn = if (motion) style else style.still
+    val moves = remember(lines, drawn) { LineMoves(lines, drawn, at = state.centre.coerceAtLeast(0)) }
+    if (drawn.rowDelayMs > 0) LaunchedEffect(moves) { moves.trail.run() }
+    /* With a single line under the current one there is no end of a list to fade towards. */
+    val below = if (style.hidesLines) PLAIN_GOES_BELOW else GOES_BELOW
+    LaunchedEffect(state, moves, follows, motion) {
+        if (follows) snapshotFlow { state.centre.coerceAtLeast(0) }.collectLatest { list.moveOnTo(it, motion, trail = moves.goTo(it, bySong = state.current == it)) }
     }
     BoxWithConstraints(modifier = modifier) {
         LazyColumn(
             state = list,
             userScrollEnabled = scrolls,
-            contentPadding = PaddingValues(top = rest ?: (maxHeight * REST_FRACTION).coerceAtLeast(minOf(restLeast, maxHeight / 4)), bottom = maxHeight * ROOM_BELOW_LAST),
+            contentPadding = PaddingValues(top = rest ?: (maxHeight * style.rest).coerceAtLeast(minOf(restLeast, maxHeight / 4)), bottom = maxHeight * style.roomBelow),
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lines) { index, words ->
-                val lineLook = remember(state, index, nearAlpha, reading) { derivedStateOf { pageLineLook(index, state.centre, nearAlpha, reading) } }
+                val lineLook = remember(state, drawn, index, reading) {
+                    derivedStateOf { drawn.look(lineStand(index, state.centre), reading = reading || drawn.hidesLines && state.looksAround) }
+                }
                 FlowingLine(
                     line = words,
                     type = type,
                     look = lineLook,
+                    nearAlpha = nearAlpha,
+                    moves = moves,
+                    index = index,
                     motion = motion,
-                    shows = { if (index == state.centre) 1f else list.shows(index, type.space, room?.invoke(), density) },
+                    shows = { lag -> if (index == state.centre) 1f else list.shows(index, type.space, room?.invoke(), density, below, lag) },
                     focused = ring && LocalFocusShows.current && index == state.centre.coerceAtLeast(0),
                     onTap = onTap?.let { { it(index) } },
                     passed = { breakPassed(LyricsBrief.Break(index, words.timeMs + shiftMs, lines.getOrNull(index + 1)?.let { it.timeMs + shiftMs }), now.value) },
@@ -232,13 +235,31 @@ internal fun PlainLines(text: String, list: LazyListState, modifier: Modifier, s
     }
 }
 
-private fun LazyListState.shows(line: Int, space: Dp, room: Dp?, density: Density, below: Float = GOES_BELOW): Float = with(density) {
+private fun LazyListState.shows(line: Int, space: Dp, room: Dp?, density: Density, below: Float, lag: Float = 0f): Float = with(density) {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == line } ?: return 1f
-    val top = item.offset - layoutInfo.viewportStartOffset
+    val top = item.offset - layoutInfo.viewportStartOffset + lag
     lineShows(top.toDp() + space, (top + item.size).toDp() - space, room ?: layoutInfo.viewportSize.height.toDp(), below)
 }
 
-private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
+/* How the lines go from one to the next in their style. */
+@Stable
+private class LineMoves(private val lines: List<LyricLine>, val style: LyricsStyle, private var at: Int) {
+    val trail = RowTrail(style.longestDelayMs)
+    var wentOnTo by mutableIntStateOf(NO_LINE)
+        private set
+
+    /* The trail, where the rows are to follow. */
+    fun goTo(line: Int, bySong: Boolean): RowTrail? {
+        val goesOn = bySong && style.movesOn(lines, at, line)
+        at = line
+        wentOnTo = if (goesOn) line else NO_LINE
+        return trail.takeIf { goesOn && style.rowDelayMs > 0 }?.also { it.start(line) }
+    }
+
+    fun lag(index: Int): Float = if (style.rowDelayMs == 0) 0f else trail.lag(style.rowDelay(index, trail.lead))
+}
+
+private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean, trail: RowTrail?) {
     snapshotFlow { layoutInfo.viewportSize.height }.first { it > 0 }
     if (!motion) return scrollToItem(line)
     val seen = layoutInfo.visibleItemsInfo.firstOrNull { it.index == line }
@@ -249,26 +270,33 @@ private suspend fun LazyListState.moveOnTo(line: Int, motion: Boolean) {
     }
     scroll {
         var gone = 0f
-        animate(0f, seen.offset.toFloat(), animationSpec = CasaMotion.linesMoveOn) { value, _ -> gone += scrollBy(value - gone) }
+        animate(0f, seen.offset.toFloat(), animationSpec = CasaMotion.linesMoveOn) { value, _ ->
+            val by = scrollBy(value - gone)
+            gone += by
+            trail?.moved(by)
+        }
     }
 }
 
 @Composable
-private fun FlowingLine(line: LyricLine, type: LinesType, look: State<PageLineLook>, motion: Boolean, shows: () -> Float, focused: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
+private fun FlowingLine(line: LyricLine, type: LinesType, look: State<LineLook>, nearAlpha: Float, moves: LineMoves, index: Int, motion: Boolean, shows: (lag: Float) -> Float, focused: Boolean, onTap: (() -> Unit)?, passed: () -> Float, modifier: Modifier) {
     val target = look.value
-    val ring = if (focused) Modifier.lineFocus(CasaTheme.colors, type.space) else Modifier
+    val ring = if (focused) Modifier.lineFocus(CasaTheme.colors, type.space, moves.style.current.scale) else Modifier
     /* A television's graphics chip has no time left for blur, nor for drawing the letters anew at every size between two. */
     val slow = LocalWindowLayout.current.television
     val spec = if (motion) CasaMotion.lineLights else snap()
-    val alpha = animateFloatAsState(target.alpha, spec, label = "lineAlpha")
+    val alpha = animateFloatAsState(target.alpha ?: nearAlpha, spec, label = "lineAlpha")
     val scale = animateFloatAsState(target.scale, if (slow) snap() else spec, label = "lineScale")
-    val blur = animateFloatAsState(if (motion && !slow) target.blur else 0f, spec, label = "lineBlur")
+    val blur = animateFloatAsState(if (slow) 0f else target.blur, spec, label = "lineBlur")
+    val hop = rememberHop(moves, index, sung = line.text.isNotBlank())
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onTap == null) Modifier else Modifier.pressed(onTap))
+            .then(if (onTap == null || target.alpha == 0f) Modifier else Modifier.pressed(onTap))
             .graphicsLayer {
-                this.alpha = alpha.value * shows()
+                val lag = moves.lag(index)
+                translationY = lag + hop.value
+                this.alpha = alpha.value * shows(lag)
                 scaleX = scale.value
                 scaleY = scale.value
                 transformOrigin = TransformOrigin(blurRoom.toPx() / size.width, 0.5f)
@@ -287,9 +315,20 @@ private fun FlowingLine(line: LyricLine, type: LinesType, look: State<PageLineLo
     }
 }
 
+/* How far up from its place a line is, once the song has gone on to it in a style whose lines hop. */
+@Composable
+private fun rememberHop(moves: LineMoves, index: Int, sung: Boolean): State<Float> {
+    val hop = remember(moves) { Animatable(0f) }
+    val height = with(LocalDensity.current) { moves.style.hop.dp.toPx() }
+    if (height > 0f && sung) LaunchedEffect(hop, index) {
+        snapshotFlow { moves.wentOnTo == index }.drop(1).collect { if (it) hop.animateTo(0f, CasaMotion.lineHops, initialVelocity = -height * CasaMotion.LINE_HOP_SPEED) }
+    }
+    return hop.asState()
+}
+
 /* The focus of a line that has no surface of its own. */
-private fun Modifier.lineFocus(colors: CasaColors, space: Dp): Modifier = drawBehind {
-    val (across, down) = blurRoom.toPx() / CURRENT_SCALE to space.toPx() * 0.6f
+private fun Modifier.lineFocus(colors: CasaColors, space: Dp, scale: Float): Modifier = drawBehind {
+    val (across, down) = blurRoom.toPx() / scale to space.toPx() * 0.6f
     val stroke = CasaSpace.focusRingWidth.toPx()
     val topLeft = Offset(stroke / 2 - across, -down)
     val ring = Size(size.width + (across - stroke / 2) * 2, size.height + down * 2)

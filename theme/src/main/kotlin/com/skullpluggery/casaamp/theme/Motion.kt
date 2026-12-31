@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.core.lyrics.LINES_MOVE_MS
 
 /* How everything in the app moves, the same on every screen and device: plain springs, times and parts of the way, which any
    platform can take. "Motion" in docs/theming.md says what each is used with. */
@@ -144,8 +145,12 @@ object CasaMotion {
     val lineRolls: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.86f, stiffness = 200f, visibilityThreshold = IntOffset.VisibilityThreshold)
     val lineFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 400f)
     val lineSlides: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 50f)
-    val linesMoveOn: AnimationSpec<Float> = tween(950, easing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f))
+    val linesMoveOn: AnimationSpec<Float> = tween(LINES_MOVE_MS, easing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f))
     val lineLights: AnimationSpec<Float> = tween(420)
+
+    /* A line that hops leaves its place at this speed for each unit it is to rise, and falls back a little past it. */
+    val lineHops: AnimationSpec<Float> = spring(dampingRatio = 0.45f, stiffness = 120f)
+    const val LINE_HOP_SPEED = 19f
 
     /* The player making room for the lyrics' card, and taking it back, as the track changes. */
     val cardMakesRoom: AnimationSpec<Float> = tween(450)

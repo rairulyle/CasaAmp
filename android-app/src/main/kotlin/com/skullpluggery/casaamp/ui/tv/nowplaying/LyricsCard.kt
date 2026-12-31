@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
+import com.skullpluggery.casaamp.core.lyrics.LyricsStyle
 import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
@@ -113,7 +115,7 @@ internal fun WindowLayout.withLyricsCard(): WindowLayout = copy(insets = insets.
    their page, without a card around them and laid out for `linesHigh`, all the room they ever get. A press or a pull upwards
    opens them all. `place` is their own in the window. */
 @Composable
-internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, linesHigh: (() -> Dp)?, place: () -> DpRect) {
+internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, style: LyricsStyle, lyrics: Lyrics, shiftMs: Int, position: () -> Double, linesHigh: (() -> Dp)?, place: () -> DpRect) {
     val bare = linesHigh != null
     DisposableEffect(stage) {
         stage.cardStands = true
@@ -145,13 +147,14 @@ internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics
         ) {}
         /* Over the surface, which would cut the line as it flies out of it, and which rises when it has focus. */
         if (linesHigh == null) {
+            SideEffect { stage.lineToPage = cardToPage(style) }
             CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))
         } else {
             val asHigh = Modifier.layout { measurable, constraints ->
                 val lines = measurable.measure(Constraints.fixed(constraints.maxWidth, linesHigh().roundToPx()))
                 layout(constraints.maxWidth, constraints.maxHeight) { lines.place(0, 0) }
             }
-            ColumnLines(stage, look, lyrics, shiftMs, position, room = { place().height }, Modifier.zIndex(1f).then(asHigh).clearAndSetSemantics {})
+            ColumnLines(stage, look, style, lyrics, shiftMs, position, room = { place().height }, Modifier.zIndex(1f).then(asHigh).clearAndSetSemantics {})
         }
     }
 }
@@ -159,15 +162,15 @@ internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics
 /* The page's lines in the player's column. A finger goes to what they stand in, and so does a screen reader: they are not
    scrolled here, and lying over the button they would leave it a strip at their side. */
 @Composable
-private fun ColumnLines(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics, shiftMs: Int, position: () -> Double, room: () -> Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
-    val type = remember(maxWidth) { linesTypeIn(maxWidth - blurRoom) }
+private fun ColumnLines(stage: LyricsStage, look: NowPlayingLook, style: LyricsStyle, lyrics: Lyrics, shiftMs: Int, position: () -> Double, room: () -> Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val type = remember(maxWidth, style.size) { linesTypeIn(maxWidth - blurRoom, style.size) }
     val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
     DisposableEffect(stage, type) {
         stage.bare = true
         stage.lineToPage = type.toPage
         onDispose {
             stage.bare = false
-            stage.lineToPage = CARD_TO_PAGE
+            stage.lineToPage = cardToPage(style)
         }
     }
     val goes = Modifier.graphicsLayer {
@@ -189,6 +192,7 @@ private fun ColumnLines(stage: LyricsStage, look: NowPlayingLook, lyrics: Lyrics
                 list = remember { LazyListState(firstVisibleItemIndex = state.current.coerceAtLeast(0)) },
                 type = type,
                 look = look,
+                style = style,
                 now = now,
                 shiftMs = shiftMs,
                 scrolls = false,

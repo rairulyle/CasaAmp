@@ -69,9 +69,11 @@ import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.lyrics.currentLineIndex
 import com.skullpluggery.casaamp.core.lyrics.lineSeekSeconds
+import com.skullpluggery.casaamp.core.lyrics.style
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -324,7 +326,7 @@ private fun PageWords(
     Column(modifier = modifier.onFocusChanged { use.focused = it.hasFocus }) {
         val room = Modifier.weight(1f).fillMaxWidth()
         when (val lyrics = shown.lyrics) {
-            Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageLines.dot) { 0f } }
+            Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageLines().dot) { 0f } }
             is Lyrics.Plain -> {
                 val list = rememberLazyListState()
                 val touch = byTouch()
@@ -338,7 +340,7 @@ private fun PageWords(
                 ) { index -> Modifier.risesWithLyrics(stage) { index } }
             }
             is Lyrics.Synced -> {
-                SyncedWords(stage, look, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
+                SyncedWords(stage, look, shown.look, lyrics, shown.shiftMs, duration, position, use, pull, playFocus, onSeek, room.onLetGo(use.touch))
                 LaunchedEffect(use.touches) {
                     if (use.touches == 0) return@LaunchedEffect
                     delay(LYRICS_USE_MILLIS)
@@ -377,6 +379,7 @@ private fun TimingRoom(shown: LyricsShown, use: LyricsUse, playFocus: FocusReque
 private fun SyncedWords(
     stage: LyricsStage,
     look: NowPlayingLook,
+    lyricsLook: LyricsLook,
     lyrics: Lyrics.Synced,
     shiftMs: Int,
     duration: Int?,
@@ -415,8 +418,9 @@ private fun SyncedWords(
         lines = lines,
         state = state,
         list = list,
-        type = pageLines,
+        type = remember(lyricsLook) { pageLines(lyricsLook.style.size) },
         look = look,
+        style = lyricsLook.style,
         now = now,
         shiftMs = shiftMs,
         reading = reading,

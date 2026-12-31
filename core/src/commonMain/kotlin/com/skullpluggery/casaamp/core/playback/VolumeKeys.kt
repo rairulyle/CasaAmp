@@ -30,9 +30,16 @@ class VolumeKeys(private val speaker: SelectedSpeaker, private val scope: Corout
     private val pressed = MutableStateFlow<Press?>(null)
     private val askedMute = MutableStateFlow<AskedMute?>(null)
 
+    /** What the keys change, as it was last asked to be. */
+    val target: StateFlow<VolumeTarget?> = combine(speaker.volumeTarget, askedMute) { target, asked -> target?.with(asked) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** `lineShowsVolume`, as the screen last said. */
+    val inLine = MutableStateFlow(false)
+
     /** While the keys change it and shortly after. */
-    val shown: StateFlow<VolumeTarget?> = combine(pressed, speaker.volumeTarget, askedMute) { press, target, asked ->
-        target?.takeIf { it.playerId == press?.playerId }?.with(asked)
+    val shown: StateFlow<VolumeTarget?> = combine(pressed, target) { press, target ->
+        target?.takeIf { it.playerId == press?.playerId }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {

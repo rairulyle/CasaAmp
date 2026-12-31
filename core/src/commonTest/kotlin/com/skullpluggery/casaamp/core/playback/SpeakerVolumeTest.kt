@@ -113,4 +113,18 @@ class SpeakerVolumeTest {
         assertEquals(9, stepsFor(level = 10, by = -100), "to nothing and no further")
         assertEquals(1, stepsFor(level = 100, by = 5))
     }
+
+    @Test
+    fun theLineShowsTheVolumeOnlyWhereItIsAndCanBeSeen() {
+        assertEquals(true, lineShowsVolume(wanted = true, hasTrack = true, hasRoom = true))
+        val not = listOf(
+            lineShowsVolume(wanted = false, hasTrack = true, hasRoom = true),
+            lineShowsVolume(wanted = true, hasTrack = false, hasRoom = true),
+            lineShowsVolume(wanted = true, hasTrack = true, hasRoom = false),
+            lineShowsVolume(wanted = true, hasTrack = true, hasRoom = true, playerOpen = false),
+            lineShowsVolume(wanted = true, hasTrack = true, hasRoom = true, covered = true),
+            lineShowsVolume(wanted = true, hasTrack = true, hasRoom = true, controlsShown = false),
+        )
+        assertEquals(List(6) { false }, not)
+    }
 }

@@ -98,6 +98,19 @@ class VolumeKeysTest {
         assertEquals("Living Room" to 44, keys.keys.shown.value?.let { it.name to it.level })
     }
 
+    @Test fun whatIsShownInPlaceIsWhatTheKeysAskedFor() = runTest {
+        reply = { Reply.Silent }
+        val keys = keys()
+        keys.tap(VolumeKey.UP)
+        assertEquals(keys.keys.shown.value, keys.keys.target.value)
+        keys.tap(VolumeKey.MUTE)
+        assertEquals(true, keys.keys.target.value?.muted)
+        assertEquals(keys.keys.shown.value, keys.keys.target.value)
+        advanceTimeBy(1_600); runCurrent()
+        assertNull(keys.keys.shown.value)
+        assertEquals("living", keys.keys.target.value?.playerId)
+    }
+
     @Test fun whatTheServerReportsReplacesTheGuess() = runTest {
         val keys = keys()
         keys.tap(VolumeKey.UP)

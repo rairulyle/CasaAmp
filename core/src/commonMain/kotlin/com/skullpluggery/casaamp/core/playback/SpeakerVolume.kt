@@ -57,6 +57,11 @@ internal fun volumeTargetOf(selected: Player?, ownId: String?, all: List<Player>
     )
 }
 
+/** Whether now playing shows the volume beside the speaker's name. It is the only sign of the volume then: whatever else would
+    tell of a change asks this first, by [VolumeKeys.inLine]. Without the last three it is whether opening the player leads to it. */
+fun lineShowsVolume(wanted: Boolean, hasTrack: Boolean, hasRoom: Boolean, playerOpen: Boolean = true, covered: Boolean = false, controlsShown: Boolean = true): Boolean =
+    wanted && hasTrack && hasRoom && playerOpen && !covered && controlsShown
+
 /** Null where the key is the system's. The server keeps a muted speaker muted whatever its level, so louder unmutes it first. */
 fun volumeChangeOf(key: VolumeKey, target: VolumeTarget?): VolumeChange? = when {
     target == null -> null

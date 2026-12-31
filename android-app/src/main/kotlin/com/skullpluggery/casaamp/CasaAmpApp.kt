@@ -73,7 +73,7 @@ open class CasaAmpApp : Application(), SingletonImageLoader.Factory {
         val preferences = get<Preferences>()
         val session = get<MaSession>()
         val selected = get<SelectedSpeaker>()
-        get<DiagnosticsWatch>().follow(get(), get<MaClient>().state, session.state, selected.selected, get<PlayersRepository>().players, get<QueuesRepository>().queues, get<QueuesRepository>().stoppedEarly)
+        get<DiagnosticsWatch>().follow(get(), get<MaClient>().state, session.state, selected.selected, get<PlayersRepository>().players, get<QueuesRepository>().queues)
         get<LocalNetworkPermission>().state.map { it.access }.distinctUntilChanged().onEach { playbackLog("Permission").i { "local network: $it" } }.launchIn(get<CoroutineScope>())
         session.start(autoSignIn = preferences.autoSignIn.value)
         val scope = get<CoroutineScope>()

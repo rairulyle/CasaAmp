@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -139,11 +138,9 @@ class DiagnosticsWatch(private val ring: LogRing, private val aliases: Aliases, 
         selected: Flow<Player?>,
         players: Flow<List<Player>>,
         queues: Flow<Map<String, PlayerQueue>>,
-        stoppedEarly: Flow<String> = emptyFlow(),
     ) {
         connection.onEach(::connectionIs).launchIn(scope)
         session.map(::lineOf).distinctUntilChanged().onEach { ring.add("Session", it) }.launchIn(scope)
-        stoppedEarly.onEach { ring.add("Playing", "${aliases.speaker(it)} stopped soon after the start, though nothing here stopped it") }.launchIn(scope)
         val sources = combine(selected, players, queues) { player, all, queueMap -> player?.let { sourceOf(it, all, queueMap) } }
         sources.map { source -> source?.let(::stepOf) }.distinctUntilChanged().onEach { step ->
             val since = timer.value.last?.let { now() - it.atMillis }

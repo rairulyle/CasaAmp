@@ -21,7 +21,6 @@ import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -47,12 +46,11 @@ class DiagnosticsWatchTest {
     private val den = Player("ma-den", name = "Zoë's Den", currentMedia = PlayerMedia(title = "Harbour Song"))
     private val players = MutableStateFlow(listOf(den))
     private val queues = MutableStateFlow(emptyMap<String, PlayerQueue>())
-    private val stoppedEarly = MutableSharedFlow<String>()
     private fun TestScope.ring() = LogRing { currentTime }
     private fun LogRing.text() = lines.value.map { "${it.tag}: ${it.message}" }
 
     private fun TestScope.watch(ring: LogRing) = DiagnosticsWatch(ring, Aliases()) { currentTime }.also {
-        it.follow(backgroundScope, connection, flowOf(SessionState.SignedOut()), players.map { it.first() }, players, queues, stoppedEarly)
+        it.follow(backgroundScope, connection, flowOf(SessionState.SignedOut()), players.map { it.first() }, players, queues)
         runCurrent()
     }
 
@@ -103,7 +101,6 @@ class DiagnosticsWatchTest {
         queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26)); runCurrent()
         advanceTimeBy(14_400)
         queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26, startsBy = null, state = PlaybackState.IDLE)); runCurrent()
-        stoppedEarly.emit("ma-den"); runCurrent()
         advanceTimeBy(60_000)
         queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26, startsBy = null, elapsedTime = 12.34)); runCurrent()
         assertEquals(
@@ -115,7 +112,6 @@ class DiagnosticsWatchTest {
             ),
             ring.text().filter { it.startsWith("Start:") },
         )
-        assertTrue("Playing: speaker#1 stopped soon after the start, though nothing here stopped it" in ring.text())
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.theme.ColorSource
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.update.AppReleases
 import com.skullpluggery.casaamp.core.update.ReleaseSite
@@ -27,6 +28,7 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         intent.getStringExtra("releases")?.let { url -> releases.site = ReleaseSite.github.copy(api = url).takeIf { url.isNotEmpty() } }
         intent.getStringExtra("color_source")?.let { name -> preferences.setColorSource(ColorSource.valueOf(name.uppercase())) }
         intent.getStringExtra("now_playing_look")?.let { name -> preferences.setNowPlayingLook(NowPlayingLook.valueOf(name.uppercase())) }
+        intent.getStringExtra("lyrics_look")?.let { name -> preferences.setLyricsLook(LyricsLook.valueOf(name.uppercase())) }
         intent.getStringExtra("player_controls_stay")?.let { name -> preferences.setControlsStay(ControlsStay.valueOf(name.uppercase())) }
         intent.getStringExtra("stream_format")?.let { name -> preferences.setStreamFormat(StreamFormat.valueOf(name.uppercase())) }
         if (intent.hasExtra("stream_24_bit")) preferences.setPrefer24Bit(intent.getBooleanExtra("stream_24_bit", true))

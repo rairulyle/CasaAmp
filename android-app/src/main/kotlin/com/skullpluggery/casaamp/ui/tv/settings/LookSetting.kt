@@ -55,6 +55,7 @@ import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
@@ -103,6 +104,14 @@ internal val NowPlayingLook.words: LookWords
     get() = when (this) {
         NowPlayingLook.COVER -> LookWords(R.string.look_cover, R.string.look_cover_description)
         NowPlayingLook.VINYL -> LookWords(R.string.look_vinyl, R.string.look_vinyl_description)
+    }
+
+internal val LyricsLook.words: LookWords
+    get() = when (this) {
+        LyricsLook.CLASSIC -> LookWords(R.string.lyrics_classic, R.string.lyrics_classic_description)
+        LyricsLook.CASCADE -> LookWords(R.string.lyrics_cascade, R.string.lyrics_cascade_description)
+        LyricsLook.SPOTLIGHT -> LookWords(R.string.lyrics_spotlight, R.string.lyrics_spotlight_description)
+        LyricsLook.BOUNCE -> LookWords(R.string.lyrics_bounce, R.string.lyrics_bounce_description)
     }
 
 internal val LibraryLook.words: LookWords

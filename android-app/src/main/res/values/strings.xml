@@ -496,6 +496,14 @@
     <string name="look_vinyl">Vinyl</string>
     <string name="look_cover_description">The artwork, large</string>
     <string name="look_vinyl_description">A spinning record</string>
+    <string name="lyrics_classic">Classic</string>
+    <string name="lyrics_cascade">Cascade</string>
+    <string name="lyrics_spotlight">Spotlight</string>
+    <string name="lyrics_bounce">Bounce</string>
+    <string name="lyrics_classic_description">The lines glide up together</string>
+    <string name="lyrics_cascade_description">Each line follows the one above</string>
+    <string name="lyrics_spotlight_description">Only this line and the next</string>
+    <string name="lyrics_bounce_description">Each new line gives a small hop</string>
     <string name="badge_hi_res">HI-RES</string>
     <string name="badge_lossless">LOSSLESS</string>
     <string name="audio_bits">%1$d-bit</string>

@@ -128,6 +128,7 @@ class ReportSource(
 
     private fun lookRows() = listOf(
         ReportRow("Look", listOf(preferences.colorSource.value, preferences.nowPlayingLook.value).joinToString(", ") { it.name.lowercase() }),
+        ReportRow("Lyrics look", preferences.lyricsLook.value.name.lowercase()),
         ReportRow("Reduce effects", if (preferences.reduceEffects.value) "on" else "off"),
         ReportRow("Lyrics", if (preferences.showLyrics.value) "on" else "off"),
     )

@@ -1046,6 +1046,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val colorSource by viewModel.colorSource.collectAsStateWithLifecycle()
     val homeLook by viewModel.homeLook.collectAsStateWithLifecycle()
     val nowPlayingLook by viewModel.nowPlayingLook.collectAsStateWithLifecycle()
+    val lyricsLook by viewModel.lyricsLook.collectAsStateWithLifecycle()
     val libraryLook by viewModel.libraryLook.collectAsStateWithLifecycle()
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
@@ -1077,6 +1078,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setColorSource = viewModel::setColorSource,
             setHomeLook = viewModel::setHomeLook,
             setNowPlayingLook = viewModel::setNowPlayingLook,
+            setLyricsLook = viewModel::setLyricsLook,
             setLibraryLook = viewModel::setLibraryLook,
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
@@ -1115,6 +1117,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             colorSource = colorSource,
             homeLook = homeLook,
             nowPlayingLook = nowPlayingLook,
+            lyricsLook = lyricsLook,
             libraryLook = libraryLook,
             openNowPlayingOnPlay = openOnPlay,
             showNowPlayingWhenIdle = whenIdle,
@@ -1195,8 +1198,9 @@ private fun NowPlayingRoute(
     val look by preferences.nowPlayingLook.collectAsStateWithLifecycle()
     val toggleLyrics = remember(preferences) { { preferences.setShowLyrics(!preferences.showLyrics.value) } }
     val lyricsShift by lyricsModel.shiftMs.collectAsStateWithLifecycle()
-    val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift) {
-        LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift)
+    val lyricsLook by preferences.lyricsLook.collectAsStateWithLifecycle()
+    val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift, lyricsLook) {
+        LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift, look = lyricsLook)
     }
     val volumeTarget by playback.volumeTarget.collectAsStateWithLifecycle()
     val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()

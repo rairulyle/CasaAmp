@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
 import kotlin.test.Test
@@ -16,6 +17,15 @@ class LookWordsTest {
     @Test
     fun aLookSaysHowItDiffersWhereThereIsAChoice() {
         assertEquals(listOf("Cover" to "The artwork, large", "Vinyl" to "A spinning record"), NowPlayingLook.entries.map { it.words.english() })
+        assertEquals(
+            listOf(
+                "Classic" to "The lines glide up together",
+                "Cascade" to "Each line follows the one above",
+                "Spotlight" to "Only this line and the next",
+                "Bounce" to "Each new line gives a small hop",
+            ),
+            LyricsLook.entries.map { it.words.english() },
+        )
         assertEquals(listOf("Dynamic" to "From the artwork", "OLED black" to "Pure black background"), ColorSource.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), HomeLook.entries.map { it.words.english() })
         assertEquals(listOf("Standard" to null), LibraryLook.entries.map { it.words.english() })

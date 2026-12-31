@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
@@ -30,6 +31,7 @@ class SettingsSummaryTest {
         colorSource = ColorSource.DYNAMIC,
         homeLook = HomeLook.STANDARD,
         nowPlayingLook = NowPlayingLook.COVER,
+        lyricsLook = LyricsLook.CLASSIC,
         libraryLook = LibraryLook.STANDARD,
         openNowPlayingOnPlay = true,
         showNowPlayingWhenIdle = false,

@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.StoredAccounts
 import com.skullpluggery.casaamp.core.session.StoredSession
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,15 @@ class SettingsViewModelTest {
         viewModel.setNowPlayingLook(NowPlayingLook.VINYL)
         assertEquals(NowPlayingLook.VINYL, viewModel.nowPlayingLook.value)
         assertEquals(NowPlayingLook.VINYL, Preferences(settings).nowPlayingLook.value)
+    }
+
+    @Test
+    fun choosingALyricsLookStoresItAndUpdatesTheState() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(LyricsLook.CLASSIC, viewModel.lyricsLook.value)
+        viewModel.setLyricsLook(LyricsLook.SPOTLIGHT)
+        assertEquals(LyricsLook.SPOTLIGHT, viewModel.lyricsLook.value)
+        assertEquals(LyricsLook.SPOTLIGHT, Preferences(settings).lyricsLook.value)
     }
 
     @Test

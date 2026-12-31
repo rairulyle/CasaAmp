@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +103,10 @@ class SettingsViewModel(
     val nowPlayingLook: StateFlow<NowPlayingLook> = preferences.nowPlayingLook
 
     fun setNowPlayingLook(look: NowPlayingLook) = preferences.setNowPlayingLook(look)
+
+    val lyricsLook: StateFlow<LyricsLook> = preferences.lyricsLook
+
+    fun setLyricsLook(look: LyricsLook) = preferences.setLyricsLook(look)
 
     val libraryLook: StateFlow<LibraryLook> = preferences.libraryLook
 

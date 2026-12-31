@@ -68,6 +68,7 @@ import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcon
@@ -135,6 +136,7 @@ data class SettingsValues(
     val colorSource: ColorSource,
     val homeLook: HomeLook,
     val nowPlayingLook: NowPlayingLook,
+    val lyricsLook: LyricsLook,
     val libraryLook: LibraryLook,
     val openNowPlayingOnPlay: Boolean,
     val showNowPlayingWhenIdle: Boolean,
@@ -171,6 +173,7 @@ class SettingsActions(
     val setColorSource: (ColorSource) -> Unit,
     val setHomeLook: (HomeLook) -> Unit,
     val setNowPlayingLook: (NowPlayingLook) -> Unit,
+    val setLyricsLook: (LyricsLook) -> Unit,
     val setLibraryLook: (LibraryLook) -> Unit,
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
@@ -500,6 +503,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             val tip = stringResource(if (byTouch()) R.string.settings_look_tip else R.string.settings_look_tip_ok)
             LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier, tip)
         }
+        Setting.LyricsLook -> LookSetting(icon, label, LyricsLook.entries, values.lyricsLook, { it.words }, actions.setLyricsLook, modifier)
         Setting.LibraryLook -> LookSetting(icon, label, LibraryLook.entries, values.libraryLook, { it.words }, actions.setLibraryLook, modifier)
         Setting.ReduceEffects -> toggle(R.string.settings_reduce_effects_help, values.reduceEffects, actions.setReduceEffects)
         Setting.UseAsSpeaker -> toggle(R.string.settings_use_as_speaker_help, values.useAsSpeaker, actions.setUseAsSpeaker)
@@ -748,6 +752,7 @@ private val previewValues = SettingsValues(
     colorSource = ColorSource.DYNAMIC,
     homeLook = HomeLook.STANDARD,
     nowPlayingLook = NowPlayingLook.VINYL,
+    lyricsLook = LyricsLook.CLASSIC,
     libraryLook = LibraryLook.STANDARD,
     openNowPlayingOnPlay = true,
     showNowPlayingWhenIdle = false,
@@ -776,6 +781,7 @@ private val previewActions = SettingsActions(
     setColorSource = {},
     setHomeLook = {},
     setNowPlayingLook = {},
+    setLyricsLook = {},
     setLibraryLook = {},
     setOpenNowPlayingOnPlay = {},
     setShowNowPlayingWhenIdle = {},

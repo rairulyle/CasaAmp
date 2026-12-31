@@ -124,7 +124,10 @@ dependencies {
     androidTestImplementation(libs.kotlin.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)
-    androidTestImplementation(libs.car.app.testing)
+    // Robolectric would stand in for the device in a test that runs on one.
+    androidTestImplementation(libs.car.app.testing) { exclude(group = "org.robolectric") }
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }
 
 /* The Licences page is written at build time from NOTICE and from the variant's resolved runtime classpath,

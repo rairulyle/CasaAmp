@@ -30,6 +30,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.AlignedScrolling
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.FocusedItem
+import com.skullpluggery.casaamp.ui.common.Follows
 import com.skullpluggery.casaamp.ui.common.HomeShelf
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -133,6 +134,8 @@ private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow:
 @Composable
 private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, hero: OwnHero) {
     val memory = rememberFocusMemory()
+    val awaited = shelves.any { it.items !is Loadable.Ready }
+    memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) })
     val restoreKey = memory.savedKey { key -> key == HERO_KEY || shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }

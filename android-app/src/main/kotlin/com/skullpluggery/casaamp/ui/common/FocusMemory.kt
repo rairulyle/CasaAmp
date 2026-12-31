@@ -2,7 +2,9 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,12 +13,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import com.skullpluggery.casaamp.ui.tv.library.requestOnceLaidOut
 
 /* Which child of a list, row or grid focus comes back to, by key. The focused child is noted without
    state and becomes the saved one only when focus leaves the list or a child is opened, so moving
    within the list recomposes nothing. */
-class FocusMemory internal constructor(private val saved: MutableState<String?>) {
+class FocusMemory internal constructor(private val saved: MutableState<String?>, private val savedPlace: MutableState<Int> = mutableIntStateOf(0)) {
     private var focusedKey: String? = null
+    private var keys: List<String> = emptyList()
     private val target = FocusRequester()
 
     var holdsFocus = false
@@ -35,7 +39,7 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
 
     fun opened(key: String) {
         focusedKey = key
-        saved.value = key
+        save(key)
     }
 
     fun forget() {
@@ -44,7 +48,21 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
     }
 
     fun left() {
-        focusedKey?.let { saved.value = it }
+        focusedKey?.let(::save)
+    }
+
+    private fun save(key: String) {
+        saved.value = key
+        savedPlace.value = keys.indexOf(key).coerceAtLeast(0)
+    }
+
+    /* Once the child to come back to is not among `now`, the one that has its place is. Gives it when focus was on the lost one. */
+    internal fun follow(now: List<String>): String? {
+        val key = focusedKey ?: saved.value
+        val place = keys.indexOf(key).takeIf { it >= 0 } ?: savedPlace.value
+        keys = now
+        if (key == null || now.isEmpty() || key in now) return null
+        return now[place.coerceIn(now.indices)].also(::opened).takeIf { holdsFocus }
     }
 
     fun restorer(restoreKey: String?, fallback: FocusRequester = FocusRequester.Default): FocusRequester =
@@ -54,7 +72,15 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
 @Composable
 fun rememberFocusMemory(): FocusMemory {
     val saved = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember { FocusMemory(saved) }
+    val savedPlace = rememberSaveable { mutableIntStateOf(0) }
+    return remember { FocusMemory(saved, savedPlace) }
+}
+
+/* For a list whose children, `keys`, can go while it shows, before `savedKey` is asked for. Empty while they are not known. */
+@Composable
+fun FocusMemory.Follows(keys: List<String>) {
+    val taken = remember(keys) { follow(keys) }
+    LaunchedEffect(taken) { if (taken != null) restorer(taken).requestOnceLaidOut() }
 }
 
 /* For the list itself: focus coming back goes to the child keyed `restoreKey`, or to `fallback` when there is none. */

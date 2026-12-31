@@ -246,6 +246,7 @@ fun MediaShelf(
     rowModifier: Modifier = Modifier,
 ) {
     val memory = rememberFocusMemory()
+    memory.Follows(remember(items) { items.map { it.uri } })
     val restoreKey = memory.savedKey { key -> items.any { it.uri == key } } ?: items.firstOrNull()?.uri
     val density = LocalDensity.current
     val pitch = with(density) { cardWidth.roundToPx() + CasaSpace.large.roundToPx() }

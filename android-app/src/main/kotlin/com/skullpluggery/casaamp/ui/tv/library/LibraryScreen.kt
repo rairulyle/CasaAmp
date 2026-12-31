@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.FocusMemory
+import com.skullpluggery.casaamp.ui.common.Follows
 import com.skullpluggery.casaamp.ui.common.IndexBarWidth
 import com.skullpluggery.casaamp.ui.common.LIBRARY_COLUMNS
 import com.skullpluggery.casaamp.ui.common.LibraryTab
@@ -211,6 +212,14 @@ fun LibraryScreen(
         leavesList = null
     }
     val touch = byTouch()
+    /* What focus was on can leave the library: the last item of a tab, and then the tab. */
+    val emptied = !browse.selected && lastArea == LibraryArea.Content && tab.page.endReached && tab.page.items.isEmpty()
+    var openTab by remember { mutableStateOf(tab.kind) }
+    val tabLeft = openTab !in tab.kinds
+    LaunchedEffect(emptied, tabLeft, tab.kind) {
+        openTab = tab.kind
+        if ((emptied || tabLeft) && !touch && !frame.barFocused) tabsFocus.requestOnceLaidOut()
+    }
     val layout = LocalWindowLayout.current
     val inFolder = browse.selected && browse.place.inFolder
     DisposableEffect(frame, inFolder) {
@@ -566,6 +575,7 @@ internal fun rememberPagedItems(
         snapshotFlow(visibleKeys).first { keys -> keys.any { it in nearStart } }
         paging.before()
     }
+    memory.Follows(remember(page.items) { page.items.map { it.uri } })
     val restoreKey = memory.savedKey { key -> page.items.any { it.uri == key } } ?: page.items[openAt].uri
     return PagedItems(page, memory, restoreKey, itemFocus, retryBeforeFocus, retryMoreFocus, onItem, paging)
 }

@@ -1538,6 +1538,7 @@ class DevServerTest {
             val library = LibraryRepository(client)
             suspend fun listed() = library.library(LibraryKind.PODCASTS, 0, 10).items.map { it.name }
             assertEquals(emptyList(), listed())
+            assertEquals(LibraryKind.entries, library.offeredKinds())
             val found = library.search("kettle hour").podcasts.single()
             assertEquals("filesystem_local--dev://podcast/1", found.uri)
             assertEquals(found.name, library.item(found.mediaType, found.itemId, found.provider).name)

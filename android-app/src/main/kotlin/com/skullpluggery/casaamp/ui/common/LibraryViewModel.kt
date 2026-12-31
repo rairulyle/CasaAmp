@@ -152,8 +152,7 @@ class LibraryViewModel(
     private val lists = MutableStateFlow(LibraryKind.entries.associateWith { newList(it, storedOrder(it)) })
     private val selectedKind = MutableStateFlow(storedKind)
 
-    /* The tab that was open last shows at once, before the library has said that it still has any of that kind. */
-    private val kinds = MutableStateFlow(LibraryKind.entries.filter { it.isOfferedWhenEmpty || it == storedKind })
+    private val kinds = MutableStateFlow<List<LibraryKind>>(LibraryKind.entries)
     private var pendingLoad: Job? = null
 
     /* Of which the list that is loaded is no longer the server's. */
@@ -193,10 +192,7 @@ class LibraryViewModel(
         return touched.isNotEmpty()
     }
 
-    private suspend fun readAgain() {
-        readKinds()
-        readIfOutdated(selectedKind.value)
-    }
+    private suspend fun readAgain() = readIfOutdated(selectedKind.value)
 
     /* In its place, so that nobody who looks at it is taken elsewhere. The lists of the other tabs wait until they are opened. */
     private suspend fun readIfOutdated(kind: LibraryKind) {

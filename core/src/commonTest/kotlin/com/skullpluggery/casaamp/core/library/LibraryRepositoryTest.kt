@@ -408,13 +408,16 @@ class LibraryRepositoryTest {
     private fun book(id: String, type: String = "audiobook", more: String = "") =
         """{"item_id":"$id","provider":"library","name":"$id","uri":"library://$type/$id","media_type":"$type"$more}"""
 
-    @Test fun audiobooksAndPodcastsAreOfferedOnlyWhereThereIsOne() = runTest {
-        reply("music/audiobooks/library_items", "[${book("1")}]")
-        reply("music/podcasts/library_items", "[]")
+    @Test fun everyKindIsOfferedThatTheUserDidNotHideFromTheServersMenu() = runTest {
+        reply("auth/me", """{"preferences":{}}""")
         val repository = repository()
-        assertEquals(LibraryKind.entries - LibraryKind.PODCASTS, repository.offeredKinds())
-        assertEquals(listOf(1, 1), sent.map { (it.second?.get("limit") as JsonPrimitive).content.toInt() })
-        answer("music/audiobooks/library_items") { Reply.Fail(999, "busy") }
+        assertEquals(LibraryKind.entries, repository.offeredKinds())
+        reply("auth/me", """{"preferences":{"sidebar.menu":{"hidden":["party","audiobooks","radios"],"order":["podcasts"]}}}""")
+        assertEquals(LibraryKind.entries - LibraryKind.AUDIOBOOKS - LibraryKind.RADIO, repository.offeredKinds())
+        reply("auth/me", """{"preferences":{"sidebar.menu":{"hidden":[${LibraryKind.entries.joinToString { "\"${it.path}\"" }}]}}}""")
+        assertEquals(LibraryKind.entries, repository.offeredKinds())
+        assertEquals(setOf("auth/me"), sent.map { it.first }.toSet())
+        answer("auth/me") { Reply.Fail(999, "busy") }
         assertFailsWith<MaException> { repository.offeredKinds() }
     }
 

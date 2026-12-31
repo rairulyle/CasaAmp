@@ -99,8 +99,7 @@ class LibraryViewModelTest {
     private val offered = mutableMapOf<LibraryKind, List<SourceOption>>()
     private var storedSource: String? = null
     private val changes = MutableSharedFlow<LibraryChange>()
-    private val always = LibraryKind.entries - LibraryKind.AUDIOBOOKS - LibraryKind.PODCASTS
-    private var findKinds: () -> List<LibraryKind> = { always }
+    private var findKinds: () -> List<LibraryKind> = { LibraryKind.entries }
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -124,10 +123,14 @@ class LibraryViewModelTest {
     ).also { runCurrent() }
 
     @Test
-    fun audiobooksShowOnlyOnceTheLibraryIsKnownToHaveOne() = runTest(dispatcher) {
-        assertEquals(always, viewModel().tab.value.kinds)
-        findKinds = { always + LibraryKind.AUDIOBOOKS }
-        assertEquals(always + LibraryKind.AUDIOBOOKS, viewModel().tab.value.kinds)
+    fun podcastsAreATabWithNoneInTheLibrary() = runTest(dispatcher) {
+        library.sizes[LibraryKind.PODCASTS] = 0
+        val viewModel = viewModel()
+        assertEquals(LibraryKind.entries, viewModel.tab.value.kinds)
+        viewModel.open(LibraryKind.PODCASTS)
+        runCurrent()
+        assertEquals(LibraryKind.PODCASTS, viewModel.tab.value.kind)
+        assertTrue(viewModel.tab.value.page.endReached)
     }
 
     @Test
@@ -211,23 +214,24 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun aTabWhoseLastItemIsGoneGivesWayToTheFirst() = runTest(dispatcher) {
+    fun aTabThatIsHiddenOnTheServerGivesWayToTheFirst() = runTest(dispatcher) {
         lastTab = LibraryKind.PODCASTS
+        findKinds = { LibraryKind.entries - LibraryKind.PODCASTS }
         assertEquals(LibraryKind.ARTISTS, viewModel().tab.value.kind)
         assertEquals(LibraryKind.ARTISTS, lastTab)
     }
 
     @Test
-    fun aTabStaysWhileTheServerDoesNotSayAndIsAskedAboutOnTheNextConnection() = runTest(dispatcher) {
+    fun everyTabStaysWhileTheServerDoesNotSayAndIsAskedAboutOnTheNextConnection() = runTest(dispatcher) {
         lastTab = LibraryKind.PODCASTS
         findKinds = { throw MaException(1, null) }
         val viewModel = viewModel()
         assertEquals(LibraryKind.PODCASTS, viewModel.tab.value.kind)
-        assertEquals(always + LibraryKind.PODCASTS, viewModel.tab.value.kinds)
-        findKinds = { LibraryKind.entries }
+        assertEquals(LibraryKind.entries, viewModel.tab.value.kinds)
+        findKinds = { LibraryKind.entries - LibraryKind.AUDIOBOOKS }
         session.value = ready(2)
         runCurrent()
-        assertEquals(LibraryKind.entries, viewModel.tab.value.kinds)
+        assertEquals(LibraryKind.entries - LibraryKind.AUDIOBOOKS, viewModel.tab.value.kinds)
     }
 
     @Test
@@ -352,7 +356,7 @@ class LibraryViewModelTest {
     fun onlyATabThatWasGoneToIsRemembered() = runTest(dispatcher) {
         val kept = mutableListOf<LibraryKind>()
         val viewModel = LibraryViewModel(
-            library::library, library::letterIndex, { always }, { emptyList() }, { it.sorts.default }, { _, _ -> }, null, {}, LibraryKind.ARTISTS, kept::add, session,
+            library::library, library::letterIndex, { LibraryKind.entries }, { emptyList() }, { it.sorts.default }, { _, _ -> }, null, {}, LibraryKind.ARTISTS, kept::add, session,
         )
         runCurrent()
         viewModel.select(LibraryKind.TRACKS)

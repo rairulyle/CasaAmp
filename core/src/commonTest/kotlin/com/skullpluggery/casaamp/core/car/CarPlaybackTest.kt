@@ -472,9 +472,8 @@ class CarPlaybackTest {
         assertNull(assertIs<CarNode.Play>(items[1].node).page)
     }
 
-    @Test fun theLibraryOffersOnlyWhatItHas() = runTest {
-        reply("music/audiobooks/library_items") { "[]" }
-        reply("music/podcasts/library_items") { """[{"item_id":"1","provider":"library","name":"Talk","uri":"library://podcast/1","media_type":"podcast"}]""" }
+    @Test fun theLibraryLeavesOutWhatTheUserHidOnTheServer() = runTest {
+        reply("auth/me") { """{"preferences":{"sidebar.menu":{"hidden":["audiobooks"]}}}""" }
         val kinds = stack().car.children(CarNode.Library).map { assertIs<CarNode.Kind>(it.node).kind }
         assertEquals(listOf(LibraryKind.PLAYLISTS, LibraryKind.ALBUMS, LibraryKind.ARTISTS, LibraryKind.RADIO, LibraryKind.PODCASTS), kinds)
     }

@@ -75,10 +75,7 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
     RADIO("radios", SortSection.LIBRARY_RADIO),
     GENRES("genres", SortSection.LIBRARY_GENRES),
     AUDIOBOOKS("audiobooks", SortSection.LIBRARY_AUDIOBOOKS),
-    PODCASTS("podcasts", SortSection.LIBRARY_PODCASTS);
-
-    /* Few libraries have any of these: they are offered only where there is one. */
-    val isOfferedWhenEmpty: Boolean get() = this != AUDIOBOOKS && this != PODCASTS
+    PODCASTS("podcasts", SortSection.LIBRARY_PODCASTS),
 }
 
 /* What a genre holds of one kind. */
@@ -302,14 +299,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         return decoded { Page(decodeList<MediaItem>(reply).distinctUris(), rawSizeOf(reply)) }
     }
 
-    /* A page of one item tells whether there is any. The server's own `count` does not: in 2.10 it can count items that are
-       not in the library. */
-    suspend fun offeredKinds(): List<LibraryKind> = coroutineScope {
-        LibraryKind.entries
-            .map { kind -> async { kind.takeIf { it.isOfferedWhenEmpty || library(it, 0, 1).items.isNotEmpty() } } }
-            .awaitAll()
-            .filterNotNull()
-    }
+    suspend fun offeredKinds(): List<LibraryKind> = offeredKindsOf(client.call("auth/me"))
 
     /* The music providers this kind of library item comes from, each found by asking for one item. */
     suspend fun librarySources(kind: LibraryKind, providers: ProviderNames): List<SourceOption> = coroutineScope {

@@ -1,0 +1,54 @@
+package com.skullpluggery.casaamp.ui
+
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.tooling.PreviewActivity
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaThemePreview
+import com.skullpluggery.casaamp.theme.Effects
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+
+typealias ScreenRule = AndroidComposeTestRule<ActivityScenarioRule<PreviewActivity>, PreviewActivity>
+
+val television = WindowLayout(960.dp, 540.dp, television = true)
+val phone = WindowLayout(411.dp, 891.dp, television = false)
+
+fun screenRule(): ScreenRule = createAndroidComposeRule<PreviewActivity>()
+
+/* Shows what a test is about and holds the clock, so that the test says which frame it looks at. */
+fun ScreenRule.show(layout: WindowLayout = television, motion: Boolean = true, content: @Composable () -> Unit) {
+    InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+    setContent {
+        CasaThemePreview(Themes.dynamic) {
+            CompositionLocalProvider(LocalWindowLayout provides layout, LocalEffects provides Effects(motion)) {
+                CasaAmpTheme { Column(Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) { content() } }
+            }
+        }
+    }
+    waitForIdle()
+    mainClock.autoAdvance = false
+}
+
+fun ScreenRule.press(vararg keys: Int) = runOnUiThread {
+    keys.forEach { key -> listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { activity.dispatchKeyEvent(KeyEvent(it, key)) } }
+}
+
+fun ScreenRule.frames(count: Int) = repeat(count) { mainClock.advanceTimeByFrame() }
+
+fun ScreenRule.settle() = mainClock.advanceTimeBy(2_000)

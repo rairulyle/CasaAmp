@@ -87,10 +87,15 @@ private fun TurnRecord(angle: MutableFloatState, spinning: Boolean) {
 
 private fun DrawScope.drawPlainLabel(plainLabel: Color) {
     val radius = size.minDimension / 2
-    val hairline = 1.dp.toPx()
     drawCircle(plainLabel, radius)
-    drawCircle(Color.White.copy(alpha = 0.08f), radius - hairline / 2, style = Stroke(hairline))
-    drawCircle(Color.Black.copy(alpha = 0.25f), radius * 0.6f, style = Stroke(hairline))
+    drawLabelRings()
+}
+
+internal fun DrawScope.drawLabelRings(alpha: Float = 1f) {
+    val radius = size.minDimension / 2
+    val hairline = 1.dp.toPx()
+    drawCircle(Color.White.copy(alpha = 0.08f * alpha), radius - hairline / 2, style = Stroke(hairline))
+    drawCircle(Color.Black.copy(alpha = 0.25f * alpha), radius * 0.6f, style = Stroke(hairline))
 }
 
 /* White that is strongest where the light is square across the grooves, on two opposite sides. */

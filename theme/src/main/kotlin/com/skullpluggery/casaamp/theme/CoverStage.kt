@@ -27,8 +27,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import coil3.decode.DataSource
 import coil3.toBitmap
 import coil3.transform.Transformation
@@ -119,7 +119,7 @@ fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Mod
                         }
                         /* In a window of another shape the cover would be stretched; the surface does not show it. */
                         if (shown.place == null || shown.window != whole) return@asOne
-                        if (shown.bare && missing != null && coverShows()) drawPlaceholder(missing, shown.place.melt, IntRect(IntOffset.Zero, shown.place.within(whole)), colors)
+                        if (shown.bare && missing != null && coverShows()) drawPlaceholder(missing, shown.place.melt, shown.place.within(whole).toSize().toRect(), colors)
                         if (shown.cover == null) return@asOne
                         if (coverShows()) drawImage(shown.cover, dstOffset = IntOffset.Zero, dstSize = shown.place.within(whole))
                         statusShade?.let { drawRect(it, size = size.copy(height = statusBar.toPx() * STATUS_SHADE_REACH)) }

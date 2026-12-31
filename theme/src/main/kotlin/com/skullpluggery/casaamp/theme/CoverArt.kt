@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.toRect
 import androidx.compose.ui.util.lerp
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -49,7 +48,7 @@ import kotlin.math.roundToInt
 private const val CROP_FROM_TOP = 0.15f
 
 /* Smaller than elsewhere: the lower end of the cover melts away. */
-private const val STAGE_ICON = 0.3f
+internal const val STAGE_ICON = 0.3f
 private const val FADE_STOPS = 16
 
 /* Where the cover starts to melt, as a fraction of its own length toward the text. */
@@ -239,8 +238,7 @@ internal fun meltBrush(shape: FadeShape, area: Rect, color: Color, melt: Float =
 }
 
 /* With no artwork: the fill, drawn through the same fade as a cover, and the icon of what it is in its middle. */
-internal fun DrawScope.drawPlaceholder(missing: Placeholder, shape: FadeShape, bounds: IntRect, colors: CasaColors) {
-    val area = bounds.toRect()
-    drawRect(meltBrush(shape, area, colors.fill), topLeft = area.topLeft, size = area.size)
-    drawPlaceholderIcon(missing, area, STAGE_ICON, colors.textTertiary)
+internal fun DrawScope.drawPlaceholder(missing: Placeholder, shape: FadeShape?, area: Rect, colors: CasaColors, melt: Float = 1f, icon: Float = STAGE_ICON) {
+    if (shape == null) drawRect(colors.fill, area.topLeft, area.size) else drawRect(meltBrush(shape, area, colors.fill, melt), area.topLeft, area.size)
+    drawPlaceholderIcon(missing, area, icon, colors.textTertiary)
 }

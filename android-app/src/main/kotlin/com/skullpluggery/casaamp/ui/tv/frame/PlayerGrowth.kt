@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -149,7 +150,7 @@ fun PlayerGrows(sheet: PlayerSheet, track: NowPlaying?, content: @Composable () 
     /* The compact player keeps its cover while it leaves. */
     var last by remember { mutableStateOf(track) }
     if (track != null) last = track
-    val pictures = rememberCoverPictures(last?.artUrl(ArtSize.S160), last?.artUrl(ArtSize.S512), last?.artUrl(ArtSize.S1024))
+    val pictures = rememberCoverPictures(last?.artUrl(ArtSize.S160), last?.artUrl(ArtSize.S512), last?.artUrl(ArtSize.S1024), last?.playingItem.placeholder)
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         val growth = remember(this, sheet, change, pictures) { PlayerGrowth(this, sheet, change, pictures) }
         CompositionLocalProvider(LocalPlayerGrowth provides growth) { Box(modifier = Modifier.fillMaxSize().onSizeChanged { growth.window = it.width.toFloat() }) { content() } }

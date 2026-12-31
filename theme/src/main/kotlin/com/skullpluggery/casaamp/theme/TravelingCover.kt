@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.lerp
 import coil3.toBitmap
+import com.skullpluggery.casaamp.core.image.Placeholder
 
 /* The pictures of the cover that travels between the compact player, now playing and the lyrics, at hand before it sets out:
    one that had to be loaded first would leave it empty for its first frames. The previous track's stays until the next one's
@@ -43,12 +44,13 @@ class CoverPictures internal constructor() {
     private var melted: Pair<String?, ImageBitmap?>? = null
 
     /* Null for both once it is known that there is none. */
-    internal fun has(url: String?, small: ImageBitmap?, large: ImageBitmap?, crossfade: Boolean) {
+    internal fun has(url: String?, missing: Placeholder, small: ImageBitmap?, large: ImageBitmap?, crossfade: Boolean) {
         val held = shown.above?.takeIf { it.url == url }
         if (held == null || held.bare && (small ?: large) != null) {
-            shown.begin(CoverPicture(url, small, large, melted?.takeIf { it.first == url }?.second), crossfade)
+            shown.begin(CoverPicture(url, missing, small, large, melted?.takeIf { it.first == url }?.second), crossfade)
             return
         }
+        held.missing = missing
         small?.let { held.small = it }
         large?.let { held.large = it }
     }
@@ -61,7 +63,8 @@ class CoverPictures internal constructor() {
 }
 
 @Stable
-internal class CoverPicture(val url: String?, small: ImageBitmap?, large: ImageBitmap?, melted: ImageBitmap?) {
+internal class CoverPicture(val url: String?, missing: Placeholder, small: ImageBitmap?, large: ImageBitmap?, melted: ImageBitmap?) {
+    var missing by mutableStateOf(missing)
     var small by mutableStateOf(small)
     var large by mutableStateOf(large)
     var melted by mutableStateOf(melted)
@@ -74,18 +77,18 @@ internal class CoverPicture(val url: String?, small: ImageBitmap?, large: ImageB
 /* `small` is what the compact player shows already; `large` takes its place when it is there. `url` is how the stage knows
    the same cover. */
 @Composable
-fun rememberCoverPictures(small: String?, large: String?, url: String?): CoverPictures {
+fun rememberCoverPictures(small: String?, large: String?, url: String?, missing: Placeholder): CoverPictures {
     val context = LocalContext.current
     val pictures = remember { CoverPictures() }
     val motion by rememberUpdatedState(LocalEffects.current.motion)
     val retry = rememberImageRetry(url)
-    LaunchedEffect(small, large, url, retry.askedOn) {
+    LaunchedEffect(small, large, url, missing, retry.askedOn) {
         suspend fun picture(from: String?, side: Int) = from?.let { load(context, it, IntSize(side, side), baking = null) }?.image?.toBitmap()?.asImageBitmap()
         val smaller = picture(small, SMALL_PX)
-        if (smaller != null) pictures.has(url, smaller, large = null, crossfade = motion)
+        if (smaller != null) pictures.has(url, missing, smaller, large = null, crossfade = motion)
         val larger = picture(large, LARGE_PX)
         retry.failed = url != null && smaller == null && larger == null
-        pictures.has(url, smaller, larger, crossfade = motion)
+        pictures.has(url, missing, smaller, larger, crossfade = motion)
     }
     RunCrossfade(pictures.shown)
     return pictures
@@ -102,11 +105,12 @@ class CoverLook internal constructor(
     internal val strength: Float = 1f,
     internal val turned: () -> Float = { 0f },
     internal val spindle: Boolean = false,
+    internal val icon: Float = PLACEHOLDER_ICON,
 ) {
     constructor(corner: Density.(Size) -> Float) : this(corner, melts = null)
 
     companion object {
-        fun stage(place: CoverPlace) = CoverLook(corner = { 0f }, fromTop = cropFromTop(place.melt), melts = place.melt)
+        fun stage(place: CoverPlace) = CoverLook(corner = { 0f }, fromTop = cropFromTop(place.melt), melts = place.melt, icon = STAGE_ICON)
 
         fun label(turned: () -> Float) = CoverLook(corner = { it.minDimension / 2 }, strength = LABEL_ALPHA, turned = turned, spindle = true)
     }
@@ -118,10 +122,10 @@ class CoverLook internal constructor(
 fun TravelingCover(pictures: CoverPictures, from: CoverLook, to: CoverLook = from, modifier: Modifier = Modifier, far: () -> Float = { 0f }) {
     val colors = CasaTheme.colors
     val metals = remember(colors) { Metals(colors) }
-    Spacer(modifier.fillMaxSize().drawBehind { drawTraveling(pictures, from, to, far().coerceIn(0f, 1f), colors.fill, metals) })
+    Spacer(modifier.fillMaxSize().drawBehind { drawTraveling(pictures, from, to, far().coerceIn(0f, 1f), colors, metals) })
 }
 
-internal fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, plain: Color, metals: Metals) {
+internal fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, colors: CasaColors, metals: Metals) {
     if (size.minDimension <= 0f) return
     val corner = lerp(from.corner(this, size), to.corner(this, size), far)
     val outline = Path().apply { addRoundRect(RoundRect(size.toRect(), CornerRadius(corner))) }
@@ -129,14 +133,14 @@ internal fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, t
     rotate(shortTurn(from.turned()) * partThere(1f - far) + shortTurn(to.turned()) * partThere(far)) {
         clipPath(outline) {
             when {
-                shown.above == null -> drawRect(plain)
-                shown.below == null -> shown.forEachShown { picture, _ -> drawPicture(picture, from, to, far, plain) }
+                shown.above == null -> drawRect(colors.fill)
+                shown.below == null -> shown.forEachShown { picture, _ -> drawPicture(picture, from, to, far, colors) }
                 /* They weigh one together at every point, where one faded over the other would let the ground through. */
-                else -> layered { shown.forEachShown { picture, strength -> asOne(strength, BlendMode.Plus) { drawPicture(picture, from, to, far, plain) } } }
+                else -> layered { shown.forEachShown { picture, strength -> asOne(strength, BlendMode.Plus) { drawPicture(picture, from, to, far, colors) } } }
             }
         }
     }
-    val through = (if (from.spindle) partThere(1f - far) else 0f) + if (to.spindle) partThere(far) else 0f
+    val through = partOf(far, from.spindle, to.spindle)
     if (through > 0f) {
         val side = size.minDimension * (1f - SPINDLE_RADIUS / (LABEL_RADIUS * RECORD_RADIUS))
         asOne(through) { inset(side / 2) { drawSpindle(metals) } }
@@ -149,16 +153,24 @@ private inline fun DrawScope.layered(draw: DrawScope.() -> Unit) {
     drawContext.canvas.restore()
 }
 
-private fun DrawScope.drawPicture(shown: CoverPicture, from: CoverLook, to: CoverLook, far: Float, plain: Color) {
-    val melted = shown.melted
+private fun DrawScope.drawPicture(shown: CoverPicture, from: CoverLook, to: CoverLook, far: Float, colors: CasaColors) {
     val shape = from.melts ?: to.melts
     val melt = lerp(if (from.melts != null) 1f else 0f, if (to.melts != null) 1f else 0f, far).let(::partThere)
-    if (melt >= 1f && melted != null) return drawWhole(melted)
+    val rings = partOf(far, from.spindle, to.spindle)
     val picture = shown.of(size.maxDimension)
+    if (picture == null) {
+        drawPlaceholder(shown.missing, shape, size.toRect(), colors, melt, lerp(from.icon, to.icon, far))
+        return drawLabelRings(rings)
+    }
+    val melted = shown.melted
+    if (melt >= 1f && melted != null) return drawWhole(melted)
     val strength = lerp(from.strength, to.strength, far)
     fun DrawScope.drawSharp(alpha: Float) {
-        if (strength < 1f || picture == null) drawRect(plain, alpha = alpha)
-        if (picture != null) drawFilling(picture, lerp(from.fromTop, to.fromTop, far), strength * alpha)
+        if (strength < 1f) {
+            drawRect(colors.fill, alpha = alpha)
+            drawLabelRings(rings * alpha)
+        }
+        drawFilling(picture, lerp(from.fromTop, to.fromTop, far), strength * alpha)
     }
     when {
         melt <= 0f || shape == null -> drawSharp(1f)
@@ -179,6 +191,9 @@ private fun DrawScope.drawPicture(shown: CoverPicture, from: CoverLook, to: Cove
 internal fun partThere(near: Float): Float = ((near - NEAR) / (1f - NEAR)).coerceIn(0f, 1f)
 
 private const val NEAR = 0.5f
+
+/* How much there is of what only one of the places has, or both. */
+private fun partOf(far: Float, atFrom: Boolean, atTo: Boolean): Float = (if (atFrom) partThere(1f - far) else 0f) + if (atTo) partThere(far) else 0f
 
 /* The same turn, the short way round. */
 internal fun shortTurn(degrees: Float): Float = degrees.mod(360f).let { if (it > 180f) it - 360f else it }

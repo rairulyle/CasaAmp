@@ -138,6 +138,9 @@ class ListRoom internal constructor(val top: Dp, private val least: Dp, private 
     fun end(lastItem: Dp): Dp = (viewport - top - lastItem).coerceAtLeast(least)
 }
 
+/* How high what an aligned list brings into view can be and still show whole. */
+internal val LocalShownWhole = compositionLocalOf { Dp.Infinity }
+
 /* `extra` more of a height than there is, reaching over both of its ends. */
 fun Modifier.reaching(extra: UnderBars) = layout { measurable, constraints ->
     val (top, bottom) = extra.top.roundToPx() to extra.bottom.roundToPx()
@@ -202,7 +205,9 @@ private fun AlignedScrolling(items: (Spans, Float) -> Unit, key: Any, pinned: Bo
         /* Only focus moves by whole items: a list moved by a finger ends with its last one, clear of the bars or the system's one. */
         val viewport = if (layout.television) maxHeight else 0.dp
         val least = if (layout.television) ScrollRoom else if (under.bottom > 0.dp) under.bottom + ScrollRoom else maxOf(ScrollRoom, layout.edges.bottom)
-        CompositionLocalProvider(LocalBringIntoViewSpec provides spec) { content(ListRoom(under.top + ScrollRoom, least, viewport)) }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides spec, LocalShownWhole provides maxHeight - under.top - under.bottom - ScrollRoom * 2) {
+            content(ListRoom(under.top + ScrollRoom, least, viewport))
+        }
     }
 }
 

@@ -72,6 +72,7 @@ import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalOpens
+import com.skullpluggery.casaamp.ui.common.LocalShownWhole
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.confirmKeys
 import com.skullpluggery.casaamp.ui.common.focusMoves
@@ -136,18 +137,22 @@ internal val ControlsStay.words: LookWords
         ControlsStay.ALWAYS -> LookWords(R.string.settings_hide_buttons_never)
     }
 
-/* Focus on any of the choices shows all of them, clear of the settings' lower edge, where a row that is cut fades out. */
-private data class ShownWholeElement(val below: Float) : ModifierNodeElement<ShownWholeNode>() {
-    override fun create() = ShownWholeNode(below)
+/* Focus on any of the choices shows all of them, or that one where they are higher than `most`, clear of the settings' lower
+   edge, where a row that is cut fades out. */
+private data class ShownWholeElement(val below: Float, val most: Float) : ModifierNodeElement<ShownWholeNode>() {
+    override fun create() = ShownWholeNode(below, most)
 
     override fun update(node: ShownWholeNode) {
         node.below = below
+        node.most = most
     }
 }
 
-private class ShownWholeNode(var below: Float) : Modifier.Node(), BringIntoViewModifierNode {
+private class ShownWholeNode(var below: Float, var most: Float) : Modifier.Node(), BringIntoViewModifierNode {
     override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) = bringIntoView {
-        requireLayoutCoordinates().size.let { Rect(0f, 0f, it.width.toFloat(), it.height + below) }
+        val choices = requireLayoutCoordinates()
+        val whole = Rect(0f, 0f, choices.size.width.toFloat(), choices.size.height + below)
+        if (whole.height <= most) whole else boundsProvider()?.translate(choices.localPositionOf(childCoordinates))?.let { it.copy(bottom = it.bottom + below) }
     }
 }
 
@@ -203,7 +208,8 @@ internal fun SettingChoices(
     var hadFocus by remember { mutableStateOf(false) }
     var early by remember { mutableStateOf<List<FocusDirection>?>(null) }
     val focusManager = LocalFocusManager.current
-    val belowList = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
+    val most = LocalShownWhole.current
+    val shownWhole = with(LocalDensity.current) { ShownWholeElement(below = ExpandableRowHeight.toPx(), most = most.toPx()) }
     LaunchedEffect(open) {
         if (open) {
             firstFocus.tryRequestFocus()
@@ -249,7 +255,7 @@ internal fun SettingChoices(
             end = { Box { ComingBeside(visible = instead == null) { OpensInPlace(open) } } },
         )
         ComingRow(visible = open) {
-            Column(modifier = Modifier.ignoresPressFromBefore().downWhileOpens().then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            Column(modifier = Modifier.ignoresPressFromBefore().downWhileOpens().then(shownWhole).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 choices(close)
             }
         }

@@ -29,6 +29,10 @@ typealias ScreenRule = AndroidComposeTestRule<ActivityScenarioRule<PreviewActivi
 val television = WindowLayout(960.dp, 540.dp, television = true)
 val phone = WindowLayout(411.dp, 891.dp, television = false)
 
+/* As large as the emulator's own window, for what is measured by it. */
+val window: WindowLayout
+    get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.run { WindowLayout((widthPixels / density).dp, (heightPixels / density).dp, television = true) }
+
 fun screenRule(): ScreenRule = createAndroidComposeRule<PreviewActivity>()
 
 /* Shows what a test is about and holds the clock, so that the test says which frame it looks at. */

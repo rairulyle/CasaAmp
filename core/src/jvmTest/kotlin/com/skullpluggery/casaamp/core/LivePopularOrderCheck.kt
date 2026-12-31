@@ -58,6 +58,7 @@ private suspend fun pageSection(list: String, releases: ArtistReleases, at: Int)
     val withPopularity = usual.items.count { releases.popularityOf(it) != null }
     val withDate = usual.items.count { it.metadata?.releaseDate != null }
     return listOf("$list | releases: ${usual.items.size}, with a popularity: $withPopularity, with a date: $withDate, offered: ${usual.sort.options}") +
+        releaseSections(releases) { SortOrder.MOST_POPULAR }[at].takeIf { it.sort.order == SortOrder.MOST_POPULAR }?.let { "$list | every popularity as sorted: ${it.items.map(releases::popularityOf)}" }.let(::listOfNotNull) +
         compared(list, *usual.sort.options.map { order -> "app: $order" to suspend { releaseSections(releases) { order }[at].items } }.toTypedArray())
 }
 

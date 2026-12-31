@@ -54,6 +54,17 @@ class SortOrderTest {
         )
     }
 
+    @Test fun namesAreInTheServersOrderHoweverTheirSortNameIsWritten() {
+        val named = listOf(
+            album("From a file's tags", 2006, sortName = "Black Parade, The"),
+            album("Is Dead", 2008, sortName = "black parade is dead!, the"),
+            album("With Ghosts", 2016, sortName = "black parade / living with ghosts, the"),
+            album("From a service", 2006, sortName = "black parade, the"),
+            album("!!!", 2004, sortName = "!!!"),
+        )
+        assertEquals(listOf("!!!", "Is Dead", "With Ghosts", "From a file's tags", "From a service"), named.releasesInOrder(SortOrder.NAME_A_TO_Z).names())
+    }
+
     @Test fun aStoredKeyReadsBackAndOneTheSectionLacksIsItsDefault() {
         SortSection.entries.forEach { section ->
             section.options.forEach { assertEquals(it, section.orderOf(it.key)) }

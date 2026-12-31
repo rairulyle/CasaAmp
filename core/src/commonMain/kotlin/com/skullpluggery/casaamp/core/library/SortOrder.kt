@@ -107,7 +107,12 @@ internal fun sortNameOf(name: String): String {
     return "${plain.removePrefix(article)}, $article".trim()
 }
 
-private val MediaItem.nameKey: String get() = sortName?.takeIf { it.isNotBlank() } ?: sortNameOf(name)
+/* The server compares letters and digits alone: a sort name can come from a file's tags with capitals, or without punctuation. */
+private val MediaItem.nameKey: String
+    get() {
+        val name = foldAccents((sortName?.takeIf { it.isNotBlank() } ?: sortNameOf(name)).lowercase())
+        return name.filter { it.isLetterOrDigit() }.ifEmpty { name }
+    }
 
 private val byName = compareBy<MediaItem> { it.nameKey }
 

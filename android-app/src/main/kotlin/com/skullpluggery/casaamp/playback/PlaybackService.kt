@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.accountEnds
@@ -115,6 +116,7 @@ class PlaybackService : MediaLibraryService() {
     private val members: LibraryMembers by inject()
     private val preferences: Preferences by inject()
     private val carIds: CarIds by inject()
+    private val volumeKeys: VolumeKeys by inject()
     private val sessionId = UUID.randomUUID().toString()
     private var session: MediaLibrarySession? = null
     private var stopWatch: Job? = null
@@ -153,7 +155,12 @@ class PlaybackService : MediaLibraryService() {
         val line = combine(carConnected.connected, preferences.lyricsInCar, Boolean::and)
             .flatMapLatest { wanted -> if (wanted) carLyrics.line else flowOf(null) }
             .stateIn(mainScope, SharingStarted.Eagerly, null)
-        val player = MaSessionPlayer(speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked, ::pauseAsked) { CarArtProvider.uriOf(this, it) }
+        val playsHere = combine(speaker.ownNowPlaying, localSpeaker.isPlaying) { now, isLocal -> isLocal || now?.isPlaying == true }
+        val remoteVolume = combine(speaker.volumeTarget, playsHere, speaker.selectedPlaysHere, carConnected.connected, ::remoteVolumeOf)
+            .stateIn(mainScope, SharingStarted.Eagerly, null)
+        val player = MaSessionPlayer(
+            speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked, ::pauseAsked, { CarArtProvider.uriOf(this, it) }, remoteVolume, volumeKeys,
+        )
         val callback = CarSessionCallback(this, car, CarTree(this, carIds) { maSession.state.value.baseUrl }, carIds, ::isFromCar, { toggleLike(like) }, mainScope)
         val built = MediaLibrarySession.Builder(this, player, callback)
             .setId(sessionId)

@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -25,6 +26,9 @@ import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeKey
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
+import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,6 +37,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 
 private const val MS_PER_SECOND = 1000L
@@ -99,6 +105,24 @@ internal fun metadataOf(track: SessionTrack, pictureOf: (String) -> Uri): MediaM
     .setArtworkUri(track.artworkUrl?.let(pictureOf))
     .build()
 
+private const val LOUDEST = 100
+private const val DRAG_SETTLED_MS = 150L
+private val volumeCommands = setOf(Player.COMMAND_GET_DEVICE_VOLUME, Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
+private val elsewhere = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(LOUDEST).build()
+
+/* Null where the volume is the device's own: beside a car, which has its own, and while this device plays something
+   else than what is selected. */
+internal fun remoteVolumeOf(target: VolumeTarget?, playsHere: Boolean, selectedPlaysHere: Boolean, inCar: Boolean): VolumeTarget? =
+    target.takeUnless { inCar || (playsHere && !selectedPlaysHere) }
+
+@OptIn(UnstableApi::class)
+internal fun SimpleBasePlayer.State.withVolumeOf(target: VolumeTarget?): SimpleBasePlayer.State = if (target == null) this else buildUpon()
+    .setAvailableCommands(availableCommands.buildUpon().addAll(*volumeCommands.toIntArray()).build())
+    .setDeviceInfo(elsewhere)
+    .setDeviceVolume(target.level)
+    .setIsDeviceMuted(target.muted)
+    .build()
+
 private const val PREVIOUS_UID = "previous"
 private const val NEXT_UID = "next"
 
@@ -119,6 +143,9 @@ class MaSessionPlayer(
     private val startAsked: (MediaItem?) -> Boolean,
     private val pauseAsked: () -> Boolean,
     private val pictureOf: (String) -> Uri,
+    private val remoteVolume: StateFlow<VolumeTarget?>,
+    private val volumeKeys: VolumeKeys,
+    private val uptime: () -> Long = SystemClock::uptimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var shown: SessionPlayerState? = null
 
@@ -126,14 +153,19 @@ class MaSessionPlayer(
     private var chosen: MediaItem? = null
     private var blankSince: Long? = null
     private var blankExpiry: Job? = null
+    private val moving = Mutex()
+    private var volumesAsked = 0
 
     init {
         mainScope.launch {
             combine(speaker.ownPlayingNow, localPlaying, asked, starting, line) { now, _, _, _, _ -> now }.collect { invalidateState() }
         }
+        mainScope.launch { remoteVolume.collect { invalidateState() } }
     }
 
-    override fun getState(): State {
+    override fun getState(): State = playing().withVolumeOf(remoteVolume.value)
+
+    private fun playing(): State {
         val now = speaker.ownPlayingNow.value
         val session = sessionState(now?.track).asAsked(asked.value, starting.value, line.value)
         val track = session.track
@@ -175,6 +207,34 @@ class MaSessionPlayer(
         else -> Futures.immediateVoidFuture()
     }
 
+    override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> = press(VolumeKey.UP)
+
+    override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> = press(VolumeKey.DOWN)
+
+    override fun handleSetDeviceMuted(muted: Boolean, flags: Int): ListenableFuture<*> {
+        val target = remoteVolume.value?.takeIf { it.canMute } ?: return Futures.immediateVoidFuture()
+        return send(SettableFuture.create()) { speaker.setMuted(target, muted) }
+    }
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
+        val asked = ++volumesAsked
+        return send(SettableFuture.create(), mainScope) {
+            /* The system's slider tells of every level on its way, and a group, which moves by whole steps, would sway along. */
+            delay(DRAG_SETTLED_MS)
+            moving.withLock {
+                val target = remoteVolume.value.takeIf { asked == volumesAsked } ?: return@withLock
+                speaker.moveVolume(target, deviceVolume - target.level)
+            }
+        }
+    }
+
+    private fun press(key: VolumeKey): ListenableFuture<*> {
+        val done = SettableFuture.create<Unit>()
+        val taken = remoteVolume.value != null && volumeKeys.fromSystem(key, uptime()) { work -> send(done, mainScope, work) }
+        if (!taken) done.set(Unit)
+        return done
+    }
+
     private val skipSeconds: Int get() = speaker.ownNowPlaying.value.skipSeconds
 
     private fun sessionState(nowPlaying: NowPlaying?): SessionPlayerState {
@@ -194,8 +254,8 @@ class MaSessionPlayer(
         return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0, localPlaying.value).also { shown = it }
     }
 
-    private fun send(done: SettableFuture<Unit>? = null, command: suspend () -> Unit): ListenableFuture<*> {
-        appScope.launch {
+    private fun send(done: SettableFuture<Unit>? = null, scope: CoroutineScope = appScope, command: suspend () -> Unit): ListenableFuture<*> {
+        scope.launch {
             try {
                 command()
             } catch (e: CancellationException) {

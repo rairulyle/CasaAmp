@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
@@ -19,7 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -31,16 +34,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val OWN = "own"
 private const val LIVING = "living"
 private const val SERVER_TIME = 1_700_000_000
 private const val ELAPSED = 40
 
+/* For two presses of a volume key not to be one that is held. */
+private val apart = 300.milliseconds
+
 private const val OWN_ALONE = """{"player_id":"$OWN","name":"Den","active_source":"$OWN"}"""
 private const val OWN_FOLLOWING = """{"player_id":"$OWN","name":"Den","synced_to":"$LIVING"}"""
 private const val OWN_WITHOUT_QUEUE = """{"player_id":"$OWN","name":"Den","active_source":"line_in"}"""
 private const val LIVING_ROOM = """{"player_id":"$LIVING","name":"Living Room","active_source":"$LIVING"}"""
+private const val LIVING_LOUD = """{"player_id":"$LIVING","name":"Living Room","active_source":"$LIVING","volume_level":35,"volume_muted":false}"""
+private const val DEN_FOLLOWING = """{"player_id":"$OWN","name":"Den","synced_to":"$LIVING","volume_level":20,"volume_muted":false}"""
+private const val LIVING_LOUD_LEADING =
+    """{"player_id":"$LIVING","name":"Living Room","active_source":"$LIVING","group_members":["$LIVING","$OWN"],"volume_level":35,"volume_muted":false}"""
 private const val LIVING_LEADING =
     """{"player_id":"$LIVING","name":"Living Room","active_source":"$LIVING","group_members":["$LIVING","$OWN"]}"""
 
@@ -59,7 +70,7 @@ private data class Sent(val command: String, val args: Map<String, String>)
 private fun toQueue(command: String, queueId: String, vararg args: Pair<String, String>) =
     Sent("player_queues/$command", mapOf("queue_id" to queueId) + args)
 
-private fun toPlayer(command: String, playerId: String) = Sent("players/cmd/$command", mapOf("player_id" to playerId))
+private fun toPlayer(command: String, playerId: String, vararg args: Pair<String, String>) = Sent("players/cmd/$command", mapOf("player_id" to playerId) + args)
 
 private class ScriptedSocket(private val players: List<String>, private val queues: (String) -> String) : MaSocket {
     private val frames = Channel<String>(Channel.UNLIMITED).apply { trySend("""{"server_id":"srv","server_version":"2.10.16","schema_version":65}""") }
@@ -97,7 +108,7 @@ private class ScriptedSocket(private val players: List<String>, private val queu
 
 /* The player's constructor needs Android's main looper, which local tests do not have, and its command handlers use none
    of what the constructor sets up in media3: so the object is made without it, and the handlers are called as media3 does. */
-private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope, start: (MediaItem?) -> Boolean = { false }, pause: () -> Boolean = { false }) {
+private class Commands(val speaker: SelectedSpeaker, scope: CoroutineScope, uptime: () -> Long, start: (MediaItem?) -> Boolean = { false }, pause: () -> Boolean = { false }) {
     private val player = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }
         .let { it.get(null) as Unsafe }
         .allocateInstance(MaSessionPlayer::class.java)
@@ -106,6 +117,11 @@ private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope, start: (
             set(it, "appScope", scope)
             set(it, "startAsked", start)
             set(it, "pauseAsked", pause)
+            set(it, "mainScope", scope)
+            set(it, "remoteVolume", speaker.volumeTarget)
+            set(it, "volumeKeys", VolumeKeys(speaker, scope))
+            set(it, "moving", Mutex())
+            set(it, "uptime", uptime)
         }
 
     private fun set(target: Any, field: String, value: Any) =
@@ -115,6 +131,19 @@ private class Commands(speaker: SelectedSpeaker, scope: CoroutineScope, start: (
         MaSessionPlayer::class.java.getDeclaredMethod("handleSetPlayWhenReady", Boolean::class.java)
             .apply { isAccessible = true }
             .invoke(player, play) as ListenableFuture<*>
+
+    fun louder() = volume("handleIncreaseDeviceVolume", 0)
+
+    fun quieter() = volume("handleDecreaseDeviceVolume", 0)
+
+    fun mute(muted: Boolean) = volume("handleSetDeviceMuted", muted, 0)
+
+    fun setVolume(level: Int) = volume("handleSetDeviceVolume", level, 0)
+
+    private fun volume(handler: String, vararg args: Any): ListenableFuture<*> =
+        MaSessionPlayer::class.java.getDeclaredMethod(handler, *args.map { it::class.javaPrimitiveType }.toTypedArray())
+            .apply { isAccessible = true }
+            .invoke(player, *args) as ListenableFuture<*>
 
     fun seek(command: Int, positionMs: Long = 0): ListenableFuture<*> =
         MaSessionPlayer::class.java.getDeclaredMethod("handleSeek", Int::class.java, Long::class.java, Int::class.java)
@@ -154,10 +183,11 @@ class MaSessionPlayerCommandsTest {
         speaker.select(selected)
         runCurrent()
         assertEquals(selected, speaker.selected.value?.playerId)
-        return Commands(speaker, backgroundScope, start, pause)
+        return Commands(speaker, backgroundScope, { testScheduler.currentTime }, start, pause)
     }
 
     private fun TestScope.sentBy(command: () -> Unit): List<Sent> {
+        advanceTimeBy(apart)
         socket.sent.clear()
         command()
         runCurrent()
@@ -228,6 +258,43 @@ class MaSessionPlayerCommandsTest {
         assertEquals(emptyList(), sentBy { commands.setPlayWhenReady(true) })
         assertEquals(emptyList(), sentBy { commands.setPlayWhenReady(false) })
         assertEquals(listOf("play null", "play null", "pause"), heard)
+    }
+
+    @Test
+    fun theVolumeGoesToTheSelectedSpeaker() = runTest {
+        val commands = commands(OWN_ALONE, LIVING_LOUD)
+        assertEquals(listOf(toPlayer("volume_up", LIVING)), sentBy { commands.louder() })
+        assertEquals(listOf(toPlayer("volume_down", LIVING)), sentBy { commands.quieter() })
+        assertEquals(listOf(toPlayer("volume_mute", LIVING, "muted" to "true")), sentBy { commands.mute(true) })
+        assertEquals(listOf(toPlayer("volume_mute", LIVING, "muted" to "false")), sentBy { commands.mute(false) })
+    }
+
+    @Test
+    fun theVolumeOfAGroupGoesToItsLeader() = runTest {
+        val commands = commands(DEN_FOLLOWING, LIVING_LOUD_LEADING, selected = OWN)
+        assertEquals(listOf(toPlayer("group_volume_up", LIVING)), sentBy { commands.louder() })
+        assertEquals(listOf(toPlayer("group_volume_mute", LIVING, "muted" to "true")), sentBy { commands.mute(true) })
+    }
+
+    @Test
+    fun theVolumeFollowsTheSelectedSpeaker() = runTest {
+        val commands = commands(OWN_ALONE, LIVING_LOUD)
+        commands.speaker.select(OWN)
+        runCurrent()
+        assertEquals(emptyList(), sentBy { commands.louder() }, "this device's own volume is the system's")
+        assertTrue(commands.louder().isDone)
+        commands.speaker.select(LIVING)
+        runCurrent()
+        assertEquals(listOf(toPlayer("volume_up", LIVING)), sentBy { commands.louder() })
+    }
+
+    @Test
+    fun aDragSetsWhereItEndsAndLeavesOutWhatItPassed() = runTest {
+        val commands = commands(OWN_ALONE, LIVING_LOUD)
+        assertEquals(listOf(toPlayer("volume_set", LIVING, "volume_level" to "50")), sentBy {
+            listOf(40, 45, 50).forEach { commands.setVolume(it) }
+            advanceTimeBy(apart)
+        })
     }
 
     @Test

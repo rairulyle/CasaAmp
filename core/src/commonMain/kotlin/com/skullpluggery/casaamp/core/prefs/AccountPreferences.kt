@@ -66,6 +66,9 @@ data class AccountChoices(
 
     fun withSort(section: SortSection, order: SortOrder): AccountChoices =
         copy(sorts = if (order == section.default) sorts - section.key else sorts + (section.key to order.key))
+
+    /* Earlier versions also sorted the sections of an artist's page. */
+    internal fun withoutOldSorts(): AccountChoices = copy(sorts = sorts.filterKeys { key -> SortSection.entries.any { it.key == key } })
 }
 
 private val storedChoices = MapSerializer(String.serializer(), AccountChoices.serializer())
@@ -99,6 +102,7 @@ class AccountPreferences(private val settings: Settings) {
 
     private fun load(): Map<String, AccountChoices> = settings.getStringOrNull(ACCOUNT_CHOICES_KEY)
         ?.let { runCatching { maJson.decodeFromString(storedChoices, it) }.getOrNull() }
+        ?.mapValues { (_, choices) -> choices.withoutOldSorts() }
         .orEmpty()
 
     /* Called from more than one thread, so the write is made again when another change came in between. */

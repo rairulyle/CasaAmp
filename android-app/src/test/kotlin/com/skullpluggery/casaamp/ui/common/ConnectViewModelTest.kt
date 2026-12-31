@@ -21,6 +21,8 @@ import com.skullpluggery.casaamp.core.session.OpenDoor
 import com.skullpluggery.casaamp.core.session.ReturnDoor
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
+import com.skullpluggery.casaamp.core.session.StoredAccounts
+import com.skullpluggery.casaamp.core.session.StoredSession
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInOffer
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -260,6 +263,17 @@ class ConnectViewModelTest {
     }
 
     private val homeAssistant = """{"provider_id":"homeassistant","provider_type":"homeassistant","requires_redirect":true}"""
+
+    /* As on a device, where what the model starts runs before its constructor is done. */
+    @Test fun itOpensWhileConnected() = runTest(dispatcher) {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val store = SettingsSessionStore(MapSettings())
+        store.save(StoredSession("https://music.example.com", "listener", GOOD_TOKEN, "srv").let { StoredAccounts(listOf(it), it.id) })
+        val setup = newSetup(SavedStateHandle(mapOf("typed" to arrayListOf("", "", "https://music.example.com", "listener"))), store)
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        settle()
+        assertEquals("https://music.example.com", setup.viewModel.server.value?.baseUrl)
+    }
 
     @Test fun everyWayToSignInShowsOnceTheLocalNetworkIsAllowed() = runTest(dispatcher) {
         loseLocalNetwork()

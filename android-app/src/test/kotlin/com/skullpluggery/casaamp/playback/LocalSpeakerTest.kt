@@ -52,7 +52,7 @@ import kotlin.test.assertTrue
 
 private const val PLAYER_ID = "own-player"
 
-private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) : SendspinPlayer {
+internal class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: CoroutineScope) : SendspinPlayer {
     override val state = MutableStateFlow<PlayerState>(PlayerState.Disabled)
     override val events = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 16)
     val history = mutableListOf<LocalPlayerConfig?>()
@@ -92,7 +92,7 @@ private class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Corou
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private class Harness(scope: TestScope, sdkInt: Int = 34) {
+internal class Harness(scope: TestScope, sdkInt: Int = 34) {
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut())
     var token: String? = "token-1"
     var tokenAddress = "https://music.example.com"

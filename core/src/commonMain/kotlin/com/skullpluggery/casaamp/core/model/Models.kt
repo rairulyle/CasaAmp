@@ -234,6 +234,8 @@ data class PlayerQueue(
     /* Not from the server: see `heldUntilStarted`. */
     @Transient val startsBy: Double? = null,
     @Transient val gaveUpWaiting: Boolean = false,
+    /* It was said to play for long without a position, and has told none since. */
+    @Transient val tellsNoPosition: Boolean = false,
     /* How many commands that start the music were sent from here and not answered yet. */
     @Transient val asked: Int = 0,
     /* Those of them that came of a press on Play, not of a skip or a seek. */

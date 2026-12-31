@@ -97,7 +97,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | Home's hero | swiped, turns its pages; opens now playing, or the item it shows; its button plays and pauses |
 | the compact player | opens now playing, which grows out of it; pulled up from the bottom of the window, that follows the finger; pulled to a side, it goes to the next or the previous song; its buttons play, pause and go to the next song |
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
-| the open lyrics | a line of synced lyrics goes to that line in the song; touching the lines also shows the control for their timing under them for 5 seconds. Pulled down, or with a press on the handle, they close |
+| the open lyrics | a line of synced lyrics goes to that line in the song; the clock between the times opens the steps of their timing for 5 seconds, and a touch elsewhere closes them. Pulled down, or with a press on the handle, they close |
 | now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes, into the compact player where the page shows one at the bottom, else down the window; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
 | a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
@@ -117,7 +117,7 @@ The same parts, each with the focus ring. Something always has the focus: play w
 | any control, OK held | the looks as cards: Left and Right move, OK chooses, Back leaves |
 | "more" | its list keeps the focus; Back closes it and returns to the arrow |
 | the lyrics' card | OK opens the lyrics |
-| the open lyrics | play has the focus; Right from the buttons goes to the lines, one of which has the ring: Up and Down move it, OK goes to that line in the song and Right reaches their timing. Lyrics without times scroll. Back, or OK on the handle above the bar, returns to the card |
+| the open lyrics | play has the focus; Right from the buttons goes to the lines, one of which has the ring: Up and Down move it, OK goes to that line in the song. Up from play is their timing, where synced: OK opens it, Left and Right move the lyrics, OK or Back closes it. Lyrics without times scroll. Back, or OK on the handle above the bar, returns to the card |
 | Back | the looks, the lyrics, the actions and the player, one at a time |
 
 ## Provisional

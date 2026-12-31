@@ -6,7 +6,11 @@ import com.skullpluggery.casaamp.core.providers.ProviderSource
 
 const val POPULAR_TRACK_LIMIT = 10
 
-enum class ReleaseKind { ALBUM, EP, SINGLE }
+enum class ReleaseKind(val sorts: SortSection) {
+    ALBUM(SortSection.ARTIST_ALBUMS),
+    EP(SortSection.ARTIST_EPS),
+    SINGLE(SortSection.ARTIST_SINGLES),
+}
 
 /* An artist's releases as each source lists them, the providers' by instance. Merging them takes a while for a long list. */
 data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<String, List<MediaItem>> = emptyMap()) {
@@ -22,7 +26,10 @@ data class ArtistReleases(val library: List<MediaItem>, val byProvider: Map<Stri
     }
 }
 
-enum class ArtistTracksKind { POPULAR, ARTIST }
+enum class ArtistTracksKind(val sorts: SortSection) {
+    POPULAR(SortSection.ARTIST_POPULAR),
+    ARTIST(SortSection.ARTIST_TRACKS),
+}
 
 data class ArtistTracks(val kind: ArtistTracksKind, val tracks: List<MediaItem>)
 
@@ -35,7 +42,7 @@ fun artistTracksOf(top: List<MediaItem>, own: List<MediaItem>): ArtistTracks =
         ArtistTracks(ArtistTracksKind.ARTIST, own.sortedByDescending { it.album?.year ?: Int.MIN_VALUE }.take(POPULAR_TRACK_LIMIT))
     }
 
-data class ReleaseSection(val kind: ReleaseKind, val items: List<MediaItem>)
+data class ReleaseSection(val kind: ReleaseKind, val items: List<MediaItem>, val sort: SortChoice = SortChoice(kind.sorts, kind.sorts.default))
 
 enum class AlbumKind { ALBUM, EP, SINGLE, LIVE, COMPILATION, SOUNDTRACK }
 
@@ -50,9 +57,30 @@ fun releaseKindOf(albumType: String?): ReleaseKind = when (knownAlbumKindOf(albu
     else -> ReleaseKind.ALBUM
 }
 
-fun releaseSections(albums: List<MediaItem>): List<ReleaseSection> {
+/* `popular` are the artist's top tracks. "Most popular" is CasaAmp's own order: the releases that hold more of them
+   first. No server sorts an artist's releases by popularity, so without a top track on any of them it is not offered. */
+fun releaseSections(
+    albums: List<MediaItem>,
+    popular: List<MediaItem> = emptyList(),
+    orderOf: (SortSection) -> SortOrder = SortSection::default,
+): List<ReleaseSection> {
     val byKind = albums.groupBy { releaseKindOf(it.albumType) }
-    return ReleaseKind.entries.mapNotNull { kind -> byKind[kind]?.let { ReleaseSection(kind, it.newestFirst()) } }
+    val popularTracks = popular.flatMap(albums::holding).groupingBy { it.uri }.eachCount()
+    return ReleaseKind.entries.mapNotNull { kind ->
+        val releases = byKind[kind] ?: return@mapNotNull null
+        val options = kind.sorts.options.filter { it != SortOrder.MOST_POPULAR || popularTracks.isNotEmpty() }
+        val order = orderOf(kind.sorts).takeIf { it in options } ?: kind.sorts.default
+        ReleaseSection(kind, releases.releasesInOrder(order) { popularTracks[it.uri] ?: 0 }, SortChoice(kind.sorts, order, options))
+    }
+}
+
+/* A track names its album without the type, so an album and a single of one name are told apart by their ids first. */
+private fun List<MediaItem>.holding(track: MediaItem): List<MediaItem> {
+    val album = track.album ?: return emptyList()
+    return filter { it.isItem(album) }.ifEmpty {
+        val named = NamedAlbum(album)
+        filter { NamedAlbum(it).isSameAs(named) }
+    }
 }
 
 /* A release a provider lists that is not in the library is told apart by its source. */

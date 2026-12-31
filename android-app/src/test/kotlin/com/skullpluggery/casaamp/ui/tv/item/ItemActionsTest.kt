@@ -24,6 +24,7 @@ class ItemActionsTest {
         playChapter = {},
         openPage = { done += "open" },
         toggleLike = {},
+        sort = { _, _ -> },
         showSource = {},
         retry = {},
         track = MediaActions({}, {}, {}, {}, {}, {}, {}, {}, PlaylistChoice({ null }) { _, _ -> }),

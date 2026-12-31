@@ -72,6 +72,7 @@ import com.skullpluggery.casaamp.core.library.LetterIndex
 import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.PagedList
+import com.skullpluggery.casaamp.core.library.SortChoice
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.inWholeRows
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -413,7 +414,7 @@ private fun LibraryTabs(
                 modifier = Modifier.focusRequester(likedOnlyFocus).leadsBack(tabsFocus.takeIf { besideTabs }).semantics { selected = tab.likedOnly },
             )
             if (tab.source.options.isNotEmpty()) SourceButton(source = tab.source, onChoose = onSource, size = iconChipSize, iconSize = iconChipIconSize)
-            SortControl(order = tab.order, orders = tab.orders, onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
+            SortControl(sort = SortChoice(tab.kind.sorts, tab.order, tab.orders), onChoose = onSort, modifier = Modifier.focusRequester(sortFocus).focusGroup())
         }
     }
 }

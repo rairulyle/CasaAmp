@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SearchResults
+import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -115,10 +116,13 @@ class CarCatalog(
             { attempt { library.item(MediaType.ARTIST, node.itemId, node.provider) } },
             providers()::listsArtistAlbums,
         )
-        val sections = releaseSections(releases.all)
+        val sections = releaseSections(releases.all, popular.await(), choices()::sort)
         popular.await().mapNotNull { carItemOf(it, CarSection.Of(CarGroup.POPULAR), node) } +
             sections.flatMap { section -> section.items.mapNotNull { carItemOf(it, CarSection.Of(section.kind.group)) } }.take(CAR_LIST_LENGTH)
     }
 
-    private suspend fun popularOf(node: CarNode.Page): List<MediaItem> = library.artistTopTracks(node.itemId, node.provider).tracks
+    private suspend fun popularOf(node: CarNode.Page): List<MediaItem> {
+        val found = library.artistTopTracks(node.itemId, node.provider)
+        return found.tracks.artistTracksInOrder(choices().sort(found.kind.sorts))
+    }
 }

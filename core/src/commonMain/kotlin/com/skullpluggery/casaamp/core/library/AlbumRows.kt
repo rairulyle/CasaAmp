@@ -7,6 +7,6 @@ data class AlbumRows(val versions: List<MediaItem> = emptyList(), val moreFromAr
 
 internal fun albumRowsOf(album: MediaItem, found: List<MediaItem>, releases: ArtistReleases, limit: Int): AlbumRows {
     val versions = found.versionsOf(album, releases.library)
-    val more = albumsNotAmong(versions + album, releases.all).newestFirst().take(limit)
+    val more = albumsNotAmong(versions + album, releases.all).releasesInOrder(SortOrder.NEWEST_FIRST).take(limit)
     return AlbumRows(versions, more)
 }

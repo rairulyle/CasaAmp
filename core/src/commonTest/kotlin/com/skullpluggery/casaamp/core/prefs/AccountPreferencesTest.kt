@@ -10,10 +10,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 private const val ADDRESS = "https://music.example.com"
+private const val DEVICE_SORT = "album_sort"
 
 private fun account(username: String, active: Boolean = false, id: String = "srv/$username") =
     Account(id, ADDRESS, username, displayName = null, avatarUrl = null, signedIn = true, active = active)
 
+private val releaseSections = listOf(SortSection.ARTIST_ALBUMS, SortSection.ARTIST_EPS, SortSection.ARTIST_SINGLES)
 
 class AccountPreferencesTest {
     private val settings = MapSettings()
@@ -66,6 +68,27 @@ class AccountPreferencesTest {
         preferences.accountsChanged(listOf(demo))
         assertEquals(SortOrder.NEWEST_FIRST, preferences.of(demo.id).sort(SortSection.LIBRARY_ALBUMS))
         assertEquals(AccountChoices(), preferences.of(byAddress.id))
+    }
+
+    @Test fun theDevicesReleaseSortGoesToTheActiveAccountOnce() {
+        settings.putString(DEVICE_SORT, "name_z_to_a")
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(List(3) { SortOrder.NAME_Z_TO_A }, releaseSections.map(preferences.of(demo.id)::sort))
+        assertEquals(AccountChoices(), preferences.of(guest.id))
+        assertFalse(settings.hasKey(DEVICE_SORT))
+
+        preferences.sort(demo, SortSection.ARTIST_ALBUMS, SortOrder.OLDEST_FIRST)
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(SortOrder.OLDEST_FIRST, preferences.of(demo.id).sort(SortSection.ARTIST_ALBUMS))
+    }
+
+    @Test fun theDevicesReleaseSortWaitsForAnActiveAccount() {
+        settings.putString(DEVICE_SORT, "by_mood")
+        preferences.accountsChanged(listOf(guest))
+        assertEquals("by_mood", settings.getStringOrNull(DEVICE_SORT))
+        preferences.accountsChanged(listOf(demo, guest))
+        assertEquals(SortOrder.NEWEST_FIRST, preferences.of(demo.id).sort(SortSection.ARTIST_ALBUMS))
+        assertFalse(settings.hasKey(DEVICE_SORT))
     }
 
     @Test fun recentSearchesAreTheLastEightTheLatestFirst() {

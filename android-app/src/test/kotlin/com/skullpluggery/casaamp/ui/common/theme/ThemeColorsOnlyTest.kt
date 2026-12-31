@@ -37,6 +37,23 @@ class ThemeColorsOnlyTest {
         assertEquals(roles, named)
     }
 
+    /* A message brings no pill of its own: `MessagePill` shows it, or `MessageSays` where it has a place in a layout. */
+    @Test
+    fun whatTheAppSaysForAMomentStandsOnOneSurface() {
+        assertEquals(setOf("MessageSurface.kt", "MessageArea.kt"), using("messageSurface\\("))
+        assertEquals(setOf("CasaColors.kt", "MessageSurface.kt", "TopBar.kt"), using("overArtCurrent"))
+        assertEquals(setOf("MessageArea.kt", "SidePanel.kt"), using("\\bMessageSays\\("))
+        /* The parts of a bar, a dot and the circle behind an icon. */
+        assertEquals(
+            setOf("MessageSurface.kt", "SpeakersPanel.kt", "LyricsTiming.kt", "MoreActions.kt"),
+            using("background\\([^\\n]*shapes\\.pill"),
+        )
+    }
+
+    /* Where the system's settings are in front there is nothing of the app to say it in. */
+    @Test
+    fun theSystemSaysOnlyWhatTheAppCannot() = assertEquals(setOf("LocalNetworkPanel.kt"), using("widget\\.Toast|Snackbar"))
+
     @Test
     fun aFixedColorIsWrittenOnlyWhereThePaletteCanReplaceIt() =
         assertEquals(setOf("QualityBadge.kt"), using("Color\\(0x|Color\\.(Red|Green|Blue|Yellow|Cyan|Magenta|Gray|DarkGray|LightGray)\\b"))

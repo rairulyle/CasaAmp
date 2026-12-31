@@ -20,7 +20,14 @@ sealed interface Destination : NavKey {
     @Serializable data object Diagnostics : Destination
     @Serializable data object ReportProblem : Destination
 
-    @Serializable data class Row(val itemId: String, val provider: String, val name: String) : Destination
+    /* A page that is one list of its own. */
+    sealed interface Listed : Destination {
+        val name: String
+    }
+
+    @Serializable data class Row(val itemId: String, val provider: String, override val name: String) : Listed
+
+    @Serializable data class Folder(val path: String, override val name: String) : Listed
 
     @Serializable
     data class Item(

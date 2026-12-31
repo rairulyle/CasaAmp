@@ -727,7 +727,8 @@ private fun SignedInNavigation(
             entry<Destination.Home> {
                 framed(Destination.Home) { HomeRoute(playback, heroes, navigate) }
             }
-            entry<Destination.Row> { framed(it) { RowRoute(it, playback, navigate) } }
+            entry<Destination.Row> { framed(it) { ListedRoute(it, playback, navigate) } }
+            entry<Destination.Folder> { framed(it) { ListedRoute(it, playback, navigate) } }
             entry<Destination.Search> {
                 framed(Destination.Search) {
                     CompositionLocalProvider(LocalFocusReporter provides heroes.focused) { SearchRoute(playback, navigate) }
@@ -812,7 +813,7 @@ private fun rememberOwnHero(rows: Loadable<List<HomeShelf>>, playback: PlaybackV
 }
 
 @Composable
-private fun RowRoute(destination: Destination.Row, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
+private fun ListedRoute(destination: Destination.Listed, playback: PlaybackViewModel, onNavigate: (Destination) -> Unit) {
     val viewModel = koinViewModel<RowViewModel> { parametersOf(destination) }
     val page by viewModel.page.collectAsStateWithLifecycle()
     RowScreen(
@@ -828,7 +829,8 @@ private fun openOrPlay(item: MediaItem, playback: PlaybackViewModel, onNavigate:
     when (item.mediaType) {
         MediaType.TRACK, MediaType.RADIO, MediaType.PODCAST_EPISODE -> playback.playMedia(listOf(item.uri), defaultPlayOption(item.mediaType))
         MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.GENRE, MediaType.AUDIOBOOK, MediaType.PODCAST -> openPage(item, onNavigate)
-        MediaType.FOLDER, MediaType.UNKNOWN -> Unit
+        MediaType.FOLDER -> item.path?.let { onNavigate(Destination.Folder(it, item.name)) }
+        MediaType.UNKNOWN -> Unit
     }
 }
 

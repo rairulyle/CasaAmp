@@ -108,14 +108,15 @@ class LibraryRepositoryTest {
         )
     }
 
-    @Test fun rowItemsSendsProviderAndItemIdAndDropsFolders() = runTest {
+    @Test fun rowItemsSendsProviderAndItemIdAndKeepsFolders() = runTest {
         reply(
             "music/recommendations/items",
             "[${Fixtures.ALBUM_SUMMARY},${Fixtures.FOLDER_ITEM},${Fixtures.TRACK_WITHOUT_ALBUM}]",
         )
         val row = HomeRow("made_for_you", "spotify--abc", "Made for you", null)
         val items = repository().rowItems(row).items
-        assertEquals(listOf("21", "31"), items.map { it.itemId })
+        assertEquals(listOf("21", "mixes", "31"), items.map { it.itemId })
+        assertEquals("spotify--abc://folder/mixes", items[1].uri)
         assertEquals(
             listOf("music/recommendations/items" to args { put("provider", "spotify--abc"); put("item_id", "made_for_you") }),
             sent.toList(),
@@ -127,7 +128,7 @@ class LibraryRepositoryTest {
         val kinds = listOf("artist", "album", "playlist", "track", "radio", "podcast", "audiobook", "podcast_episode", "genre", "folder", "unknown")
         reply("music/recommendations/items", kinds.joinToString(",", "[", "]") { item(it, it) })
         val row = HomeRow("recently_played", "recommendations", "Recently played", null)
-        assertEquals(kinds.take(8), repository().rowItems(row).items.map { it.itemId })
+        assertEquals(kinds.take(9), repository().rowItems(row).items.map { it.itemId })
     }
 
     private fun albums(ids: IntRange) = ids.map { """{"item_id":"$it","provider":"library","name":"$it","uri":"library://album/$it","media_type":"album"}""" }

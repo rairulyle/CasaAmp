@@ -65,6 +65,18 @@ class RowViewModelTest {
     }
 
     @Test
+    fun aFolderKeepsItsItemsAsTheyAre() = runTest(dispatcher) {
+        val item = MediaItem(itemId = "1", name = "1", uri = "library://album/1", favorite = false)
+        var reads = 0
+        val viewModel = RowViewModel(row = null, { _, _ -> Page(listOf(item), 1).also { reads++ } }, session, changes)
+        runCurrent()
+        changes.emit(LibraryChange.Liked(item.copy(favorite = true)))
+        advanceTimeBy(1_001)
+        assertEquals(listOf(true), viewModel.page.value.items.map { it.favorite })
+        assertEquals(1, reads)
+    }
+
+    @Test
     fun aFailedPageLoadsAgainAfterAReconnect() = runTest(dispatcher) {
         val item = MediaItem(itemId = "1", name = "1", uri = "library://album/1")
         var connected = false

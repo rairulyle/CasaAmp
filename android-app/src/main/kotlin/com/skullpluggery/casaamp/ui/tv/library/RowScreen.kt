@@ -42,6 +42,7 @@ fun RowScreen(title: String, page: PagedList.State<MediaItem>, baseUrl: String, 
                 page.failed -> ScreenMessage(stringResource(R.string.home_failed)) {
                     CasaPill(text = stringResource(R.string.action_retry), onClick = onLoadMore)
                 }
+                page.endReached -> ScreenMessage(stringResource(R.string.browse_empty))
                 else -> SkeletonGrid(CasaTheme.shapes.card)
             }
         }

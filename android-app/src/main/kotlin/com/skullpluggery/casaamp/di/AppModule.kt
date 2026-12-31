@@ -410,8 +410,14 @@ val appModule = module {
         )
     }
     viewModel { HomeViewModel(homeRows = get<HomeRows>(), library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
-    viewModel { (destination: Destination.Row) ->
-        RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>(), get<LibraryMembers>().changes)
+    viewModel { (listed: Destination.Listed) ->
+        val library = get<LibraryRepository>()
+        val session = get<MaSession>().state
+        val changes = get<LibraryMembers>().changes
+        when (listed) {
+            is Destination.Row -> HomeRow(listed.itemId, listed.provider, listed.name, subtitle = null).let { row -> RowViewModel(row, { offset, limit -> library.fullRow(row, offset, limit) }, session, changes) }
+            is Destination.Folder -> RowViewModel(row = null, library.folderPages(listed.path), session, changes)
+        }
     }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
     viewModel { BrowseViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }

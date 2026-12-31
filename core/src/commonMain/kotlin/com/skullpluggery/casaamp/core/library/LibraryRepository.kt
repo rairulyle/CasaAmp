@@ -114,6 +114,7 @@ private const val LIBRARY_ROW_LIMIT = 10
 
 private val handledTypes = setOf(
     MediaType.ARTIST, MediaType.ALBUM, MediaType.PLAYLIST, MediaType.TRACK, MediaType.RADIO, MediaType.AUDIOBOOK, MediaType.PODCAST, MediaType.PODCAST_EPISODE,
+    MediaType.GENRE,
 )
 
 private val sourced = setOf(LibraryKind.ARTISTS, LibraryKind.ALBUMS, LibraryKind.PLAYLISTS, LibraryKind.TRACKS)
@@ -188,7 +189,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             },
         )
         val cut = row.provider == LIBRARY_ROWS && rawSizeOf(reply) >= LIBRARY_ROW_LIMIT
-        return RowItems(row.inLibrary(decoded { handledItems(reply) }), hasMore = cut && client.serverHas(VERSION_2_11))
+        return RowItems(row.inLibrary(decoded { listedItems(reply) }), hasMore = cut && client.serverHas(VERSION_2_11))
     }
 
     /* A row past the server's cut, from 2.11. The listing starts with a folder that leads back up, and a row the server
@@ -202,7 +203,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                 put("offset", offset)
             },
         )
-        val items = decoded { handledItems(reply) }
+        val items = decoded { listedItems(reply) }
         if (offset == 0 && items.isEmpty()) throw invalidData()
         return Page(row.inLibrary(items), rawSizeOf(reply))
     }
@@ -224,7 +225,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
        lists beside them, are left out: the app cannot play one. */
     suspend fun browseRoot(providers: ProviderNames): List<MediaItem> {
         val reply = client.call(BROWSE, timeout = folderTimeout)
-        return decoded { browsedItems(reply).filter { it.path == null || providers.canBrowse(it.path.substringBefore(PATH_START)) } }
+        return decoded { listedItems(reply).filter { it.path == null || providers.canBrowse(it.path.substringBefore(PATH_START)) } }
     }
 
     /* The pages of one folder. 2.10 knows no pages: it is asked once, for the whole folder. */
@@ -237,9 +238,9 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
                     put("offset", offset)
                 }
                 if (offset == 0) learnEmptyFolder(path, reply)
-                decoded { Page(browsedItems(reply), rawSizeOf(reply)) }
+                decoded { Page(listedItems(reply), rawSizeOf(reply)) }
             } else {
-                val items = whole ?: browse(path).also { learnEmptyFolder(path, it) }.let { reply -> decoded { browsedItems(reply) } }.also { whole = it }
+                val items = whole ?: browse(path).also { learnEmptyFolder(path, it) }.let { reply -> decoded { listedItems(reply) } }.also { whole = it }
                 items.drop(offset).take(limit).let { Page(it, it.size) }
             }
         }
@@ -262,9 +263,8 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         timeout = folderTimeout,
     )
 
-    private fun browsedItems(reply: JsonElement?) = decodeList<MediaItem>(reply).mapNotNull { it.asListed() }.distinctUris()
-
-    private fun handledItems(reply: JsonElement?) = decodeList<MediaItem>(reply).filter { it.mediaType in handledTypes }.distinctUris()
+    /* What is left out: live inputs, which the app cannot play, and kinds it does not know. */
+    private fun listedItems(reply: JsonElement?) = decodeList<MediaItem>(reply).mapNotNull { it.asListed() }.distinctUris()
 
     private fun rawSizeOf(reply: JsonElement?) = (reply as? JsonArray)?.size ?: 0
 

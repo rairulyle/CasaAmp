@@ -105,6 +105,9 @@ internal fun menuRoom(layout: WindowLayout): Dp = layout.height - layout.edges.t
 /* Hears of every message the screen shows. */
 val LocalMessageShown = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
 
+/* Says something in the place for messages. */
+val LocalSays = staticCompositionLocalOf<(PlaybackMessage) -> Unit> { {} }
+
 /* To be told of a finger or a key in a window other than the app's own, which does not see it. */
 val LocalInputUsed = staticCompositionLocalOf<() -> Unit> { {} }
 

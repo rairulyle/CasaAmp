@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -90,11 +90,18 @@ fun rememberVoiceInput(prompt: String, field: TextFieldState, onHeard: (String) 
 private fun rememberInAppVoice(prompt: String, field: TextFieldState, onHeard: (String) -> Unit): VoiceInput {
     val context = LocalContext.current
     val heard by rememberUpdatedState(onHeard)
+    val keyboard = LocalSoftwareKeyboardController.current
+    val say by rememberUpdatedState(LocalSays.current)
+    /* The messages lie where the keyboard would cover them. */
+    val says = { text: Int ->
+        keyboard?.hide()
+        say(PlaybackMessage(text, MessageTone.Error))
+    }
     lateinit var voice: VoiceInput
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         voiceLog.i { "microphone permission granted: $granted" }
         voice.finished()
-        if (granted) voice.start() else Toast.makeText(context, R.string.voice_no_permission, Toast.LENGTH_LONG).show()
+        if (granted) voice.start() else says(R.string.voice_no_permission)
     }
     voice = remember(context, permission, prompt, field) {
         lateinit var input: VoiceInput
@@ -107,7 +114,7 @@ private fun rememberInAppVoice(prompt: String, field: TextFieldState, onHeard: (
                 turn = SpeechTurn(context, prompt, field) { words, failed ->
                     input.finished()
                     words?.let(heard)
-                    if (failed) Toast.makeText(context, R.string.voice_failed, Toast.LENGTH_SHORT).show()
+                    if (failed) says(R.string.voice_failed)
                 }.also { it.start() }
                 input.listens()
             }

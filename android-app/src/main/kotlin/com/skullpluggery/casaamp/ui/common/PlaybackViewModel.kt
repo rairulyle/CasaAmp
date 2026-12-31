@@ -519,7 +519,7 @@ class PlaybackViewModel(
 
     fun startMix(itemUri: String) = playMedia(listOf(endlessMixOf(itemUri)), PlayOption.REPLACE)
 
-    private fun show(message: PlaybackMessage) {
+    fun show(message: PlaybackMessage) {
         messageTimer?.cancel()
         _message.value = message
         _messageShown.tryEmit(Unit)

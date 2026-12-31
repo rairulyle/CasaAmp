@@ -107,6 +107,7 @@ import com.skullpluggery.casaamp.ui.common.LocalMessageShown
 import com.skullpluggery.casaamp.ui.common.LocalNewPlaylist
 import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
+import com.skullpluggery.casaamp.ui.common.LocalSays
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
 import com.skullpluggery.casaamp.ui.common.LocalTrackStarts
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -531,6 +532,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalLibraryMembers provides members,
         LocalNewPlaylist provides askForPlaylist,
         LocalMessageShown provides playback.messageShown,
+        LocalSays provides playback::show,
         LocalInputUsed provides idle::keyPressed,
     ) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.

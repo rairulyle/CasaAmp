@@ -53,7 +53,7 @@ class DeviceSignInServerTest {
 
     private fun open(): SignInPortal.Opened = runBlocking {
         earlier += asked.keys
-        checkNotNull(server.open("127.0.0.1", { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }, links) { outcomes += it })
+        checkNotNull(server.open("127.0.0.1", codePage(testTexts), { code -> deviceSignInPage("Home", "https://music.example.com", "CasaAmp on Test", code, testTexts) }, links) { outcomes += it })
     }
 
     private var awaited = false
@@ -172,7 +172,6 @@ class DeviceSignInServerTest {
         val opened = open()
         val wrong = if (opened.code == "ABCDEFGH") "HGFEDCBA" else "ABCDEFGH"
         assertEmpty404(get(opened.port, "/$wrong"))
-        assertEmpty404(get(opened.port, "/"))
         assertEmpty404(get(opened.port, "/${opened.code}/token"))
         assertEmpty404(postToken(opened.port, wrong, """{"token":"$TOKEN"}"""))
         assertEquals("no-store", get(opened.port, "/$wrong").headers["cache-control"])
@@ -196,10 +195,26 @@ class DeviceSignInServerTest {
         assertClosed(opened.port)
     }
 
+    @Test fun theAddressAloneAsksForTheCodeAndCostsNothingAndGivesNothingAway() {
+        val opened = open()
+        repeat(MAX_WRONG_REQUESTS * 2) {
+            val front = get(opened.port, "/")
+            assertEquals(200, front.status)
+            assertTrue(testTexts.code in front.body)
+            assertFalse(opened.code in front.body || "music.example.com" in front.body || "Home" in front.body)
+        }
+        assertEmpty404(request(opened.port, "POST", "/"))
+        assertEquals(200, get(opened.port, "/${opened.code}").status)
+        assertEquals(emptyList(), outcomes)
+        skipped += CODE_LIFETIME.inWholeMilliseconds
+        assertEmpty404(get(opened.port, "/"))
+        assertClosed(opened.port)
+    }
+
     @Test fun aCompleteRequestForAPathThatIsNotCodeShapedCostsNothing() {
         val opened = open()
         val code = opened.code
-        val paths = listOf("/", "/favicon.ico", "/apple-touch-icon.png", "/robots.txt", "//$code", "/${code.lowercase()}", "/token/$code", "/%41BCDEFGH", "/x")
+        val paths = listOf("/favicon.ico", "/apple-touch-icon.png", "/robots.txt", "//$code", "/${code.lowercase()}", "/token/$code", "/%41BCDEFGH", "/x")
         repeat(2) { paths.forEach { assertEmpty404(get(opened.port, it)) } }
         assertEquals(200, get(opened.port, "/$code").status)
         assertEquals(emptyList(), outcomes)
@@ -574,6 +589,6 @@ class DeviceSignInServerTest {
     }
 
     @Test fun cannotListenOnAnAddressThisMachineDoesNotHave() = runBlocking {
-        assertEquals(null, server.open("192.0.2.1", { deviceSignInPage("Home", "https://music.example.com", "x", it, testTexts) }, links) { outcomes += it })
+        assertEquals(null, server.open("192.0.2.1" , codePage(testTexts), { deviceSignInPage("Home", "https://music.example.com", "x", it, testTexts) }, links) { outcomes += it })
     }
 }

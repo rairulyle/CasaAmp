@@ -28,6 +28,9 @@ data class DeviceSignInTexts(
     val back: String,
     val backToApp: String,
     val privateTab: String,
+    val code: String,
+    val toCode: String,
+    val wrongCode: String,
 )
 
 class DeviceSignInPage(val html: String, val contentSecurityPolicy: String)
@@ -45,6 +48,7 @@ private val style = """
     .server span { display: block; opacity: 0.75; font-size: 0.9rem; word-break: break-all; }
     label { display: block; margin: 16px 0 6px; font-weight: 600; }
     input { box-sizing: border-box; width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 1px solid rgba(127, 127, 127, 0.6); }
+    .code { font-size: 1.5rem; letter-spacing: 0.15em; text-transform: uppercase; }
     button { margin-top: 24px; width: 100%; padding: 14px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 999px; background: #3a6df0; color: #fff; }
     button:disabled { opacity: 0.6; }
     a { display: block; box-sizing: border-box; margin-top: 16px; width: 100%; padding: 14px; font-weight: 600; text-align: center; text-decoration: none; border-radius: 999px; border: 1px solid #3a6df0; color: inherit; }
@@ -96,6 +100,25 @@ private val script = """
             }, function () { token = null; throw new Error('orphaned'); });
           })
           .catch(function (error) { say(c.texts[error.message] || c.texts.failed); busy(false); });
+      });
+    })();
+""".trimIndent()
+
+/* A try costs the same guess as the address with the code typed into the browser: it is that very request. */
+private val codeScript = """
+    (function () {
+      var form = document.getElementById('f');
+      var field = document.getElementById('c');
+      var message = document.getElementById('m');
+      var texts = JSON.parse(document.getElementById('casaamp').textContent);
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var code = field.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        message.textContent = '';
+        if (code.length !== $CODE_LENGTH) { message.textContent = texts.wrong; return; }
+        fetch('/' + code, { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' })
+          .then(function (reply) { if (reply.status === 200) location.replace('/' + code); else message.textContent = texts.wrong; },
+            function () { message.textContent = texts.expired; });
       });
     })();
 """.trimIndent()
@@ -164,6 +187,25 @@ fun afterReturnPage(texts: DeviceSignInTexts, appLink: String? = null): DeviceSi
     script = if (appLink != null) goBack else forgetAddress,
     connectTo = "'none'",
 )
+
+/** What the address without a code opens: it asks for the code the app shows, and says nothing about the server. */
+fun codePage(texts: DeviceSignInTexts): DeviceSignInPage {
+    val config = buildJsonObject {
+        put("wrong", texts.wrongCode)
+        put("expired", texts.expired)
+    }.toString().escapeForScriptElement()
+    val body = listOf(
+        "<form id=\"f\" novalidate>",
+        "<label for=\"c\">${texts.code.escapeHtml()}</label>",
+        "<input id=\"c\" class=\"code\" autocomplete=\"off\" autocapitalize=\"characters\" autocorrect=\"off\" spellcheck=\"false\" autofocus required>",
+        "<button type=\"submit\">${texts.toCode.escapeHtml()}</button>",
+        "</form>",
+        "<p id=\"m\" role=\"status\" aria-live=\"polite\"></p>",
+        "</main>",
+        "<script type=\"application/json\" id=\"casaamp\">$config</script>",
+    )
+    return page(texts, body, codeScript, connectTo = "'self'")
+}
 
 /**
  * The page another device opens to sign in for CasaAmp: one self-contained document with no external

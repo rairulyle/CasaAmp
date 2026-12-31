@@ -44,8 +44,8 @@ interface SignInPortal {
         data object Expired : Outcome
     }
 
-    /** Serves on [host]; null if it cannot listen there. [onOutcome] is called at most once, from a server thread. */
-    suspend fun open(host: String, page: (code: String) -> DeviceSignInPage, links: BrowserLinks, onOutcome: (Outcome) -> Unit): Opened?
+    /** Serves on [host]; null if it cannot listen there. [front] is what the address without the code shows. [onOutcome] is called at most once, from a server thread. */
+    suspend fun open(host: String, front: DeviceSignInPage, page: (code: String) -> DeviceSignInPage, links: BrowserLinks, onOutcome: (Outcome) -> Unit): Opened?
 
     fun close()
 }
@@ -68,7 +68,7 @@ private enum class Route { PAGE, TOKEN, START, RETURN }
  * guesses: a request whose path starts with something code-shaped but is not exactly the page, the token post, a method's
  * link or a return of this page's own for the current code, and anything that sent bytes it could not finish in time or
  * that could not be parsed. A connection that never sends a byte, and a complete request for a path that is not
- * code-shaped (a browser's /favicon.ico), cost nothing.
+ * code-shaped (a browser's /favicon.ico, or the front page, which only asks for the code), cost nothing.
  * When the page ends, its port is let go only if no browser was sent elsewhere from it: another app could take the port,
  * and with it the token a browser still brings there. It is then kept for as long as a sign-in elsewhere may take.
  */
@@ -82,6 +82,7 @@ class DeviceSignInServer(
 
     override suspend fun open(
         host: String,
+        front: DeviceSignInPage,
         page: (code: String) -> DeviceSignInPage,
         links: BrowserLinks,
         onOutcome: (SignInPortal.Outcome) -> Unit,
@@ -94,7 +95,7 @@ class DeviceSignInServer(
             return null
         }
         val code = newCode()
-        val started = Run(listener, code, now(), page(code), links, onOutcome)
+        val started = Run(listener, code, now(), front, page(code), links, onOutcome)
         synchronized(this) { run = started }
         return SignInPortal.Opened(listener.localPort, code)
     }
@@ -107,6 +108,7 @@ class DeviceSignInServer(
         listener: ServerSocket,
         private val code: String,
         private val startedAt: Long,
+        private val front: DeviceSignInPage,
         private val page: DeviceSignInPage,
         private val links: BrowserLinks,
         private val onOutcome: (SignInPortal.Outcome) -> Unit,
@@ -147,6 +149,7 @@ class DeviceSignInServer(
             }
             val route = routeOf(request.path, code)
             when {
+                request.path == "/" && request.isGet -> cost(connection, server.respond(connection, 200, front))
                 route == Route.PAGE && request.isGet -> cost(connection, server.respond(connection, 200, page))
                 route == Route.START && request.isGet -> startElsewhere(connection, request)
                 route == Route.RETURN && request.isGet -> if (!comeBack(server, links, connection, request)) wrong(connection)

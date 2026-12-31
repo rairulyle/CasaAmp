@@ -184,6 +184,9 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
     back = context.getString(R.string.other_device_page_back),
     backToApp = context.getString(R.string.other_device_page_back_to_app),
     privateTab = context.getString(R.string.other_device_page_private_tab),
+    code = context.getString(R.string.other_device_page_code),
+    toCode = context.getString(R.string.connect_continue),
+    wrongCode = context.getString(R.string.other_device_page_wrong_code),
 )
 
 /* A device set to a bare offset names its zone "GMT+08:00", which the server refuses. */

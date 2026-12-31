@@ -28,6 +28,9 @@ val testTexts = DeviceSignInTexts(
     back = "You can go back to CasaAmp now.",
     backToApp = "Go back to CasaAmp",
     privateTab = "Open this page in a private tab.",
+    code = "The code CasaAmp shows",
+    toCode = "Continue",
+    wrongCode = "That code isn't right. Check it in CasaAmp.",
 )
 
 class DeviceSignInPageTest {
@@ -79,6 +82,15 @@ class DeviceSignInPageTest {
     private fun assertScriptAllowed(page: DeviceSignInPage) {
         val hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(scriptOf(page.html).toByteArray()))
         assertTrue("script-src 'sha256-$hash';" in page.contentSecurityPolicy)
+    }
+
+    @Test fun thePageWithoutACodeAsksForItAndKnowsNothingElse() {
+        val front = codePage(testTexts)
+        assertTrue(testTexts.code in front.html && testTexts.toCode in front.html)
+        listOf("http", "//", "src=", "href=", "token", "ABCDEFGH").forEach { assertFalse(it in front.html, "found $it") }
+        assertFalse("name=" in front.html.substringAfter("<form").substringBefore("</form>"))
+        assertTrue("connect-src 'self';" in front.contentSecurityPolicy && "form-action 'none'" in front.contentSecurityPolicy)
+        assertScriptAllowed(front)
     }
 
     @Test fun suggestsAPrivateTabOnlyWhereABrowserSignsIn() {

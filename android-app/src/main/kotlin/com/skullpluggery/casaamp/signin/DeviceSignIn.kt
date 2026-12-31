@@ -42,7 +42,10 @@ class DeviceSignIn(
     sealed interface State {
         data object Off : State
         data object Unavailable : State
-        data class Waiting(val url: String, val code: String) : State
+        /** `url` holds the code; `address` is the page that asks for it. */
+        data class Waiting(val url: String, val code: String) : State {
+            val address: String get() = url.removeSuffix("/$code")
+        }
         data object Received : State
         data object Expired : State
     }
@@ -151,7 +154,7 @@ class DeviceSignIn(
         val (server, deviceName, offer) = next
         val words = texts(server.baseUrl)
         val opened = withContext(io) {
-            portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, words, offer) }, Links(current, next, words)) { outcome ->
+            portal.open(host, codePage(words), { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, words, offer) }, Links(current, next, words)) { outcome ->
                 tell(Command.Ended(current, server, outcome))
             }
         }

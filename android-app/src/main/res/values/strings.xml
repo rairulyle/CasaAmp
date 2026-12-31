@@ -36,6 +36,8 @@
     <string name="other_device_expired">This code has expired.</string>
     <string name="other_device_new_code">Show a new code</string>
     <string name="other_device_page_title">Sign in to CasaAmp</string>
+    <string name="other_device_page_code">The code CasaAmp shows</string>
+    <string name="other_device_page_wrong_code">That code isn\'t right. Check it in CasaAmp.</string>
     <string name="other_device_page_intro">Sign in with your Music Assistant account. Your password goes only to the server; CasaAmp receives a sign-in for this device.</string>
     <string name="other_device_page_done">Signed in. Go back to CasaAmp.</string>
     <string name="other_device_page_unreachable">This device can\'t reach %1$s. It has to be on the same network as CasaAmp.</string>

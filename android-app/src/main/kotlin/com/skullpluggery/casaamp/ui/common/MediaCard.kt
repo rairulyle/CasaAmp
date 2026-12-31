@@ -255,7 +255,7 @@ fun MediaShelf(
     val state = rememberLazyListState()
     StaysAtStart(keys, memory, first = { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }, toStart = { state.requestScrollToItem(0) })
     QualitiesInView(items, keyOf = { items[it].uri }, visibleKeys = { state.layoutInfo.visibleItemsInfo.map { it.key } })
-    /* A new `order` (the artist page's sort) starts again at the first card, and Down enters that card: a lazy
+    /* A new `order` (the artist page's source) starts again at the first card, and Down enters that card: a lazy
        row keeps the card it showed first in view wherever it moved. */
     var lastOrder by rememberSaveable { mutableStateOf(order) }
     LaunchedEffect(order) {

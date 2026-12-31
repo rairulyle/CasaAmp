@@ -21,7 +21,6 @@ private const val ACCOUNT_CHOICES_KEY = "account_choices"
 private const val RECENT_SEARCH_LIMIT = 8
 private const val LYRICS_SHIFT_LIMIT = 100
 private const val FOLDERS_TAB = "browse"
-private const val DEVICE_ALBUM_SORT_KEY = "album_sort"
 
 /* What one account chose on this device. Only what differs from a default is kept. */
 @Serializable
@@ -94,17 +93,6 @@ class AccountPreferences(private val settings: Settings) {
                 (stored[account.id] ?: stored["${account.baseUrl}/${account.username}"])?.let { account.id to it }
             }.toMap()
         }
-        accounts.firstOrNull { it.active }?.let { adoptDeviceSort(it.id) }
-    }
-
-    /* Versions before sorts were kept per account had one order for every release section of every artist. */
-    private fun adoptDeviceSort(accountId: String) {
-        val key = settings.getStringOrNull(DEVICE_ALBUM_SORT_KEY) ?: return
-        update(accountId) { choices ->
-            listOf(SortSection.ARTIST_ALBUMS, SortSection.ARTIST_EPS, SortSection.ARTIST_SINGLES)
-                .fold(choices) { copied, section -> copied.withSort(section, section.orderOf(key)) }
-        }
-        settings.remove(DEVICE_ALBUM_SORT_KEY)
     }
 
     private fun Map<String, AccountChoices>.of(accountId: String) = this[accountId] ?: AccountChoices()

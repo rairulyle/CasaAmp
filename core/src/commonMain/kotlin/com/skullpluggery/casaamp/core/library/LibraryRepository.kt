@@ -88,11 +88,7 @@ enum class LibraryKind(val path: String, val sorts: SortSection) {
 data class GenreShelf(val type: MediaType, val items: List<MediaItem>)
 
 /* 2.10 has a sort key of its own for the artist of an album and of a track. */
-internal fun LibraryKind.orderBy(order: SortOrder): String = when {
-    order != SortOrder.ARTIST -> checkNotNull(order.orderBy) { "$path has no order $order" }
-    this == LibraryKind.TRACKS -> "track_artist_name"
-    else -> "album_artist_name"
-}
+internal fun LibraryKind.orderBy(order: SortOrder): String = if (this == LibraryKind.TRACKS) order.tracksOrderBy else order.orderBy
 
 /* From 2.11 the server cuts the lists of an artist, album or playlist at 500 unless asked for 0, which means all.
    Before that they took no limit and ignore one. */

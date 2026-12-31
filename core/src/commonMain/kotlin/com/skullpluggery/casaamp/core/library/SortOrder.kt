@@ -5,18 +5,16 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.session.isAtLeast
 import kotlin.random.Random
 
-/* `key` is how a choice is stored; `orderBy` is Music Assistant's own sort key, null for an order only the app makes.
+/* `key` is how a choice is stored; `orderBy` is Music Assistant's own sort key, as the app offers no order the server does not make.
    2.11 prefers `sort_field` with `sort_direction`, but still takes these keys, the only ones 2.10 knows. */
-enum class SortOrder(val key: String, internal val orderBy: String? = null) {
+enum class SortOrder(val key: String, internal val orderBy: String, internal val tracksOrderBy: String = orderBy) {
     NAME_A_TO_Z("name_a_to_z", "sort_name"),
     NAME_Z_TO_A("name_z_to_a", "sort_name_desc"),
     NEWEST_FIRST("newest_first", "year_desc"),
-    OLDEST_FIRST("oldest_first"),
     RECENTLY_ADDED("recently_added", "timestamp_added_desc"),
     MOST_PLAYED("most_played", "play_count_desc"),
     RECENTLY_PLAYED("recently_played", "last_played_desc"),
-    ARTIST("artist"),
-    MOST_POPULAR("most_popular"),
+    ARTIST("artist", "album_artist_name", "track_artist_name"),
     RANDOM("random", "random"),
 }
 
@@ -29,7 +27,7 @@ internal val SortOrder.followsPlays: Boolean get() = this == SortOrder.MOST_PLAY
 /* One for all the pages of a list keeps them one shuffle; null for an order that needs none. */
 fun SortOrder.newSeed(): Int? = if (this == SortOrder.RANDOM) Random.nextInt(1, Int.MAX_VALUE) else null
 
-/* Every list with an order of its own; the first of its `options` is the default. */
+/* Every list the server is asked to sort; the first of its `options` is the default. */
 enum class SortSection(val key: String, vararg orders: SortOrder) {
     LIBRARY_ARTISTS(
         "library.artists",
@@ -53,12 +51,7 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
     LIBRARY_RADIO("library.radio", SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM),
     LIBRARY_AUDIOBOOKS("library.audiobooks", *listenedOrders),
     LIBRARY_PODCASTS("library.podcasts", *listenedOrders),
-    LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RANDOM),
-    ARTIST_POPULAR("artist.popular", SortOrder.MOST_POPULAR, SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
-    ARTIST_TRACKS("artist.tracks", SortOrder.NEWEST_FIRST, SortOrder.NAME_A_TO_Z),
-    ARTIST_ALBUMS("artist.albums", *releaseOrders),
-    ARTIST_EPS("artist.eps", *releaseOrders),
-    ARTIST_SINGLES("artist.singles", *releaseOrders);
+    LIBRARY_GENRES("library.genres", SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.RANDOM);
 
     val options: List<SortOrder> = orders.toList()
     val default: SortOrder get() = options.first()
@@ -72,13 +65,6 @@ enum class SortSection(val key: String, vararg orders: SortOrder) {
 private val listenedOrders = arrayOf(
     SortOrder.NAME_A_TO_Z, SortOrder.RECENTLY_ADDED, SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED, SortOrder.RANDOM,
 )
-
-private val releaseOrders = arrayOf(
-    SortOrder.NEWEST_FIRST, SortOrder.OLDEST_FIRST, SortOrder.NAME_A_TO_Z, SortOrder.NAME_Z_TO_A, SortOrder.MOST_POPULAR,
-)
-
-/* A section as its control shows it: the order in use and those that can be chosen now. */
-data class SortChoice(val section: SortSection, val order: SortOrder, val options: List<SortOrder> = section.options)
 
 private const val LEADING_PUNCTUATION = ",.:!?([{<>)]}/`'\""
 private val leadingArticles = listOf("the ", "de ", "les ", "dj ", "las ", "los ", "le ", "la ", "el ", "a ", "an ")
@@ -110,27 +96,6 @@ internal fun sortNameOf(name: String): String {
 
 private val MediaItem.nameKey: String get() = sortName?.takeIf { it.isNotBlank() } ?: sortNameOf(name)
 
-private val byName = compareBy<MediaItem> { it.nameKey }
-
-private val undatedLast = compareBy<MediaItem> { it.year == null }
-
-private val byNewest = undatedLast.thenByDescending { it.year }
-
-fun List<MediaItem>.releasesInOrder(order: SortOrder, popularTracks: (MediaItem) -> Int = { 0 }): List<MediaItem> = sortedWith(
-    when (order) {
-        SortOrder.OLDEST_FIRST -> undatedLast.thenBy { it.year }.then(byName)
-        SortOrder.NAME_A_TO_Z -> byName.thenByDescending { it.year }
-        SortOrder.NAME_Z_TO_A -> byName.reversed().thenByDescending { it.year }
-        SortOrder.MOST_POPULAR -> compareByDescending(popularTracks).then(byNewest).then(byName)
-        else -> byNewest.then(byName)
-    },
-)
-
-private val releaseYear: (MediaItem) -> Int? = { it.year ?: it.album?.year }
-
-/* Tracks of one year stay as the server ranks them. */
-fun List<MediaItem>.artistTracksInOrder(order: SortOrder): List<MediaItem> = when (order) {
-    SortOrder.NEWEST_FIRST -> sortedWith(compareBy<MediaItem> { releaseYear(it) == null }.thenByDescending(releaseYear))
-    SortOrder.NAME_A_TO_Z -> sortedWith(byName)
-    else -> this
-}
+/* An artist's releases come from several lists that no server call sorts as one. Undated ones are last. */
+internal fun List<MediaItem>.newestFirst(): List<MediaItem> =
+    sortedWith(compareBy<MediaItem> { it.year == null }.thenByDescending { it.year }.thenBy { it.nameKey })

@@ -159,16 +159,13 @@
     <string name="item_popular">Popular</string>
     <string name="item_tracks">Tracks</string>
     <string name="sort_by">Sort by: %1$s</string>
-    <string name="sort_newest_first">Newest first</string>
     <string name="sort_newest_release">Newest release</string>
-    <string name="sort_oldest_first">Oldest first</string>
     <string name="sort_name_a_to_z">A to Z</string>
     <string name="sort_name_z_to_a">Z to A</string>
     <string name="sort_recently_added">Recently added</string>
     <string name="sort_most_played">Most played</string>
     <string name="sort_recently_played">Recently played</string>
     <string name="sort_artist">By artist</string>
-    <string name="sort_most_popular">Most popular</string>
     <string name="sort_random">Random</string>
     <string name="source_from">Source: %1$s</string>
     <string name="source_all">All sources</string>

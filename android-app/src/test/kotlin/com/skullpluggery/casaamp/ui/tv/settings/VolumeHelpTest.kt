@@ -7,9 +7,8 @@ import kotlin.test.assertEquals
 
 class VolumeHelpTest {
     @Test
-    fun theVolumeButtonsAreNamedFirstAndTheSliderAsAnExtra() = assertEquals(
-        "Adjust the volume of the selected speaker or group with this device's physical volume buttons. " +
-            "Turn this on to also show a slider on now playing for other speakers and groups.",
+    fun theHelpNamesTheVolumeButtons() = assertEquals(
+        "Adjust the volume of the selected speaker or group with this device's physical volume buttons.",
         EnglishStrings.get(R.string.settings_volume_in_player_help),
     )
 }

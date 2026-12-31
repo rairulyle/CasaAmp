@@ -221,7 +221,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                                 memory.opened(CHOOSE_KEY)
                                 onChooseRows(focus)
                             },
-                            modifier = Modifier.padding(horizontal = CasaSpace.focusRingGap + CasaSpace.focusRingWidth).then(memory.child(CHOOSE_KEY, restoreKey)),
+                            modifier = Modifier.padding(horizontal = CasaSpace.control).then(memory.child(CHOOSE_KEY, restoreKey)),
                         )
                     }
                 }

@@ -1,13 +1,12 @@
 package com.skullpluggery.casaamp.ui.tv.accounts
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -44,10 +44,12 @@ import com.skullpluggery.casaamp.core.session.Account
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIcon
@@ -58,9 +60,10 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
-import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.connect.EntryFrame
 import com.skullpluggery.casaamp.ui.tv.connect.FormButton
+import com.skullpluggery.casaamp.ui.tv.connect.PageFocusEffect
 import com.skullpluggery.casaamp.ui.tv.connect.message
 import com.skullpluggery.casaamp.ui.tv.frame.LocalNetworkFixer
 
@@ -68,6 +71,9 @@ private val avatarSize = 128.dp
 private val accountWidth = 176.dp
 private val messageHeight = 44.dp
 private val addIconSize = 48.dp
+
+/* What is not being signed in to, while something is. */
+private const val RECEDED = 0.4f
 
 /* `Account.baseUrl` is always a scheme and an authority. */
 internal val Account.host get() = baseUrl.substringAfter("://")
@@ -79,21 +85,12 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAd
         with(ui.accounts) { firstOrNull { it.id == shown } ?: firstOrNull { it.active } ?: firstOrNull() }?.id
     }
     val startFocus = remember { FocusRequester() }
-    InitialFocusEffect { startFocus.tryRequestFocus() }
+    PageFocusEffect { startFocus.tryRequestFocus() }
 
     val layout = LocalWindowLayout.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CasaTheme.colors.background)
-            .padding(top = layout.edges.top, bottom = layout.edges.bottom)
-            .then(if (layout.television) Modifier else Modifier.verticalScroll(rememberScrollState())),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = stringResource(R.string.accounts_title), style = CasaType.hero, color = CasaTheme.colors.text, textAlign = TextAlign.Center.takeIf { layout.compact }, modifier = Modifier.padding(bottom = CasaSpace.medium))
+    EntryFrame(title = stringResource(R.string.accounts_title), width = Dp.Unspecified, sideRoom = false) {
         // The padding is inside the scroll, which clips: it is the room a focused avatar grows into.
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = layout.edges.start, end = layout.edges.end, top = CasaSpace.large, bottom = CasaSpace.large)) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = layout.edges.start, end = layout.edges.end, top = CasaSpace.large + CasaSpace.medium, bottom = CasaSpace.large)) {
             ui.accounts.forEach { account ->
                 AccountItem(
                     account = account,
@@ -101,9 +98,10 @@ fun AccountPickerScreen(ui: AccountsViewModel.Ui, onPick: (String) -> Unit, onAd
                     showHost = ui.severalServers,
                     onClick = { onPick(account.id) },
                     modifier = if (account.id == start) Modifier.focusRequester(startFocus) else Modifier,
+                    recedes = ui.busy && account.id != ui.switchingTo,
                 )
             }
-            AddItem(onClick = onAdd)
+            AddItem(onClick = onAdd, recedes = ui.busy)
         }
         Box(
             modifier = Modifier.fillMaxWidth().heightIn(min = messageHeight).semantics { liveRegion = LiveRegionMode.Polite },
@@ -145,9 +143,9 @@ private fun failureText(failure: AccountsViewModel.Failure, accounts: List<Accou
 
 /* Stands after the accounts, as another one to choose. */
 @Composable
-private fun AddItem(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AddItem(onClick: () -> Unit, recedes: Boolean) {
     val label = stringResource(R.string.accounts_add)
-    CirclePick(label = label, description = label, onClick = onClick, modifier = modifier) {
+    CirclePick(label = label, description = label, onClick = onClick, recedes = recedes) {
         CasaIcon(icon = AppIcons.Add, contentDescription = null, modifier = Modifier.size(addIconSize).align(Alignment.Center))
     }
 }
@@ -157,12 +155,14 @@ private fun CirclePick(
     label: String,
     description: String,
     onClick: () -> Unit,
-    modifier: Modifier,
+    recedes: Boolean,
+    modifier: Modifier = Modifier,
     below: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.width(accountWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+    val strength by animateFloatAsState(if (recedes) RECEDED else 1f, if (LocalEffects.current.motion) CasaMotion.pageFades else snap(), label = "recedes")
+    Column(modifier = Modifier.width(accountWidth).graphicsLayer { alpha = strength }, horizontalAlignment = Alignment.CenterHorizontally) {
         CasaSurface(
             onClick = onClick,
             modifier = modifier
@@ -186,7 +186,7 @@ private fun CirclePick(
 }
 
 @Composable
-private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean, onClick: () -> Unit, recedes: Boolean, modifier: Modifier = Modifier) {
     val status = when {
         switching -> stringResource(R.string.connect_signing_in)
         !account.signedIn -> stringResource(R.string.accounts_signed_out)
@@ -196,6 +196,7 @@ private fun AccountItem(account: Account, switching: Boolean, showHost: Boolean,
         label = account.name,
         description = listOfNotNull(account.name, account.host.takeIf { showHost }, status.ifEmpty { null }).joinToString(", "),
         onClick = onClick,
+        recedes = recedes,
         modifier = modifier,
         below = {
             if (showHost) Line(text = account.host, style = CasaType.caption, color = CasaTheme.colors.textSecondary)

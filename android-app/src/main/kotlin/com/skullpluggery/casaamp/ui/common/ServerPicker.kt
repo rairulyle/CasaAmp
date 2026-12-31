@@ -1,5 +1,13 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +22,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +52,7 @@ import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.theme.AppIcons
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
@@ -80,12 +90,19 @@ fun ServerPicker(
 ) {
     LaunchedEffect(Unit) { onRefresh() }
     val allowFocus = remember { FocusRequester() }
+    var allowFocused by remember { mutableStateOf(false) }
     var focusedUrl by remember { mutableStateOf<String?>(null) }
     var shown by remember { mutableStateOf(ui.servers) }
-    /* Focus moves to the field before a focused row is removed: losing it would close Settings' editor and its text. */
+    var prompts by remember { mutableStateOf(ui.localNetworkWanted) }
+    val motion = LocalEffects.current.motion
+    /* Focus moves to the field before a focused row or the prompt is removed: losing it would close Settings' editor and its text. */
     LaunchedEffect(ui.servers) {
         if (focusedRowLeaves(focusedUrl, ui.servers)) focusRequester.tryRequestFocus()
         shown = ui.servers
+    }
+    LaunchedEffect(ui.localNetworkWanted) {
+        if (allowFocused && !ui.localNetworkWanted) focusRequester.tryRequestFocus()
+        prompts = ui.localNetworkWanted
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
@@ -99,7 +116,7 @@ fun ServerPicker(
                         keyboardType = KeyboardType.Uri,
                         onImeAction = onImeAction,
                         /* It stands at the end of its row, where going down from the field would pass it. */
-                        modifier = Modifier.weight(1f).focusProperties { if (ui.localNetworkWanted) down = allowFocus },
+                        modifier = Modifier.weight(1f).focusProperties { if (prompts) down = allowFocus },
                     )
                     besideField()
                 }
@@ -114,49 +131,64 @@ fun ServerPicker(
             }
             underField()
         }
-        if (ui.localNetworkWanted) {
-            Row(
-                modifier = Modifier.padding(start = CasaSpace.medium),
-                horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.server_picker_local_network),
-                    style = CasaType.caption,
-                    color = CasaTheme.colors.textSecondary,
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                CasaPill(text = stringResource(R.string.local_network_allow), onClick = LocalNetworkFixer.current, modifier = Modifier.focusRequester(allowFocus))
-            }
-            return@Column
-        }
-        val status = when {
-            ui.scanning -> stringResource(R.string.server_picker_scanning)
-            ui.searched && ui.servers.isEmpty() -> noneFound
-            else -> null
-        }
-        ChangingText(
-            text = status.orEmpty(),
-            style = CasaType.caption,
-            color = CasaTheme.colors.textSecondary,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        )
-        ComingRow(visible = shown.isNotEmpty()) {
-            FoundServers {
-                ComingRows(lastOf(shown.takeIf { it.isNotEmpty() }).orEmpty(), key = { it.baseUrl }, gap = CasaSpace.small) { server ->
-                    FoundServerRow(
-                        server = server,
-                        onClick = {
-                            state.setTextAndPlaceCursorAtEnd(server.baseUrl)
-                            onPicked()
-                        },
-                        modifier = Modifier.onFocusChanged {
-                            if (it.isFocused) focusedUrl = server.baseUrl else if (focusedUrl == server.baseUrl) focusedUrl = null
-                        },
+        AnimatedContent(prompts, transitionSpec = { promptChange(motion) }, label = "localNetworkPrompt") { prompt ->
+            CompositionLocalProvider(LocalLeaves provides (prompt != prompts || LocalLeaves.current)) {
+                if (prompt) LocalNetworkPrompt(Modifier.focusRequester(allowFocus).onFocusChanged { allowFocused = it.isFocused })
+                else Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+                    val status = when {
+                        ui.scanning -> stringResource(R.string.server_picker_scanning)
+                        ui.searched && ui.servers.isEmpty() -> noneFound
+                        else -> null
+                    }
+                    ChangingText(
+                        text = status.orEmpty(),
+                        style = CasaType.caption,
+                        color = CasaTheme.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                     )
+                    ComingRow(visible = shown.isNotEmpty()) {
+                        FoundServers {
+                            ComingRows(lastOf(shown.takeIf { it.isNotEmpty() }).orEmpty(), key = { it.baseUrl }, gap = CasaSpace.small) { server ->
+                                FoundServerRow(
+                                    server = server,
+                                    onClick = {
+                                        state.setTextAndPlaceCursorAtEnd(server.baseUrl)
+                                        onPicked()
+                                    },
+                                    modifier = Modifier.onFocusChanged {
+                                        if (it.isFocused) focusedUrl = server.baseUrl else if (focusedUrl == server.baseUrl) focusedUrl = null
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+private fun AnimatedContentTransitionScope<Boolean>.promptChange(motion: Boolean): ContentTransform =
+    if (!motion) {
+        (fadeIn(CasaMotion.pageOnlyComes) togetherWith ExitTransition.None).using(null)
+    } else {
+        (fadeIn(CasaMotion.pageFades) togetherWith fadeOut(CasaMotion.pageFades)).using(SizeTransform(clip = false) { _, _ -> CasaMotion.rowMakesRoom })
+    }
+
+@Composable
+private fun LocalNetworkPrompt(allowModifier: Modifier) {
+    Row(
+        modifier = Modifier.padding(start = CasaSpace.medium),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.server_picker_local_network),
+            style = CasaType.caption,
+            color = CasaTheme.colors.textSecondary,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        CasaPill(text = stringResource(R.string.local_network_allow), onClick = LocalNetworkFixer.current, modifier = allowModifier)
     }
 }
 

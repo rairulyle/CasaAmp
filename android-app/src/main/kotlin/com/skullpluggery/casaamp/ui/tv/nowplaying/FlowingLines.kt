@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -320,7 +321,7 @@ private fun FlowingLine(line: LyricLine, type: LinesType, look: State<LineLook>,
         if (line.text.isBlank()) {
             BreakDots(type.dot, Modifier.padding(vertical = type.space).then(ring), passed = if (target.alpha == 1f) passed else { { 0f } })
         } else {
-            Text(text = line.text, style = type.style, color = CasaTheme.colors.text, modifier = Modifier.fillMaxWidth(LINE_WIDTH).wrapContentWidth(Alignment.Start).then(ring))
+            Text(text = line.text, style = type.style, color = CasaTheme.colors.text, modifier = Modifier.fillMaxWidth(LINE_WIDTH).wrapContentWidth(Alignment.Start).then(ring).brokenAtFullWidth())
         }
     }
 }
@@ -334,6 +335,14 @@ private fun rememberHop(moves: LineMoves, index: Int, sung: Boolean): State<Floa
         snapshotFlow { moves.wentOnTo == index }.drop(1).collect { if (it) hop.animateTo(0f, CasaMotion.lineHops, initialVelocity = -height * CasaMotion.LINE_HOP_SPEED) }
     }
     return hop.asState()
+}
+
+/* As wide as its words are in one row, but laid out in all the width: in no more than that they break at some sizes of the
+   letters, as the breaker takes them for a little wider. */
+private fun Modifier.brokenAtFullWidth(): Modifier = layout { words, room ->
+    val wide = words.maxIntrinsicWidth(room.maxHeight)
+    val rows = words.measure(room.copy(minWidth = room.maxWidth))
+    layout(minOf(wide, rows.width), rows.height) { rows.placeRelative(0, 0) }
 }
 
 /* The focus of a line that has no surface of its own. */

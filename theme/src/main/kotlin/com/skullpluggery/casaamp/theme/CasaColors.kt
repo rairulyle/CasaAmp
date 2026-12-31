@@ -88,6 +88,10 @@ private fun casaColors(colors: ThemeColors, tonalTop: Color, overArt: Color, mos
 /* Every surface is off on an OLED screen, so nothing may tint it. */
 internal val CasaColors.pureBlack: Boolean get() = tonalTop == Color.Black && background == Color.Black
 
+/* What is off, right beside what is on in `accent`: like any text where the accent has a hue to tell them apart by, and
+   quieter where it has none. */
+val CasaColors.off: Color get() = if (pureBlack) textSecondary else text
+
 /* What has a color whatever the palette, such as metal; a gray of the same lightness where only artwork may have one. */
 internal fun CasaColors.own(color: Color): Color =
     if (pureBlack) Color(Hct.from(0.0, 0.0, Hct.fromInt(color.toArgb()).tone).toInt()).copy(alpha = color.alpha) else color

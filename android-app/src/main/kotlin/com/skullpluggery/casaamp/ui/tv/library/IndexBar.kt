@@ -61,6 +61,7 @@ import com.skullpluggery.casaamp.core.library.LetterIndex
 import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.off
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.IndexBarWidth
@@ -219,7 +220,7 @@ private fun Strip(index: LetterIndex, strip: IndexStrip, use: IndexUse, modifier
     val lit by animateFloatAsState(if (use.touched || use.focused) 1f else 0f, label = "index bar")
     val measurer = rememberTextMeasurer(cacheSize = 64)
     Canvas(modifier = modifier) {
-        val color = lerp(colors.textTertiary, colors.text, lit)
+        val color = lerp(colors.textTertiary, colors.off, lit)
         strip.marks.forEachIndexed { mark, place ->
             val center = Offset(size.width / 2, strip.centerOfMark(mark))
             if (place == null) {

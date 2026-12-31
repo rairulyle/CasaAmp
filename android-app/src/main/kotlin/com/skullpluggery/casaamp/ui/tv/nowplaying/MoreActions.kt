@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.off
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
@@ -237,7 +238,11 @@ private fun MoreRow(face: ActionFace, onClick: () -> Unit, modifier: Modifier = 
             CasaIcon(
                 icon = face.icon,
                 contentDescription = null,
-                tint = if (face.active == true) CasaTheme.colors.accent else LocalContentColor.current,
+                tint = when (face.active) {
+                    true -> CasaTheme.colors.accent
+                    false -> CasaTheme.colors.off
+                    null -> LocalContentColor.current
+                },
                 modifier = Modifier.size(circleIconSize),
             )
         }

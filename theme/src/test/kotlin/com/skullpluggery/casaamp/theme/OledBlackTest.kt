@@ -41,12 +41,19 @@ class OledBlackTest {
     fun nothingButTheArtworkHasAColor() = palettes.forEach { colors ->
         val roles = rolesOf(colors)
         assertTrue(roles.keys.containsAll(listOf("accent", "error", "fillFocused", "tonalTop")), "${roles.keys}")
-        val derived = mapOf("shade" to colors.shade, "barSurface" to colors.barSurface, "barOutline" to colors.barOutline!!, "barMark" to colors.barMark, "overArtCurrent" to colors.overArtCurrent, "overArtFocused" to colors.overArtFocused)
+        val derived = mapOf("shade" to colors.shade, "barSurface" to colors.barSurface, "barOutline" to colors.barOutline!!, "barMark" to colors.barMark, "overArtCurrent" to colors.overArtCurrent, "overArtFocused" to colors.overArtFocused, "off" to colors.off)
         (roles + derived).forEach { (name, color) -> assertNeutral(name, color) }
     }
 
     @Test
     fun theArtworkChangesNothing() = assertEquals(1, palettes.distinct().size)
+
+    @Test
+    fun whatIsOnStandsApartFromWhatIsOff() = palettes.forEach { colors ->
+        assertEquals(Color.White, colors.accent)
+        assertTrue(contrast(colors.accent, colors.off) >= 1.5f)
+        assertTrue(contrast(colors.off, colors.fillFocused) >= 4.5f)
+    }
 
     @Test
     fun whatHasAColorOfItsOwnLosesItsHueAndKeepsItsLightness() {
@@ -58,6 +65,7 @@ class OledBlackTest {
         }
         artwork.map { themeColors(Themes.dynamic, it) }.forEach { colors ->
             assertEquals(blue, colors.own(blue))
+            assertEquals(colors.text, colors.off)
             assertNull(colors.ownFilter)
         }
     }

@@ -19,8 +19,8 @@ class ColumnStandTest {
     private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
     private val television = WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets)
     private val tablet = touched(1280.dp, 800.dp)
-    private val roomy = listOf(television, tablet, Folds.ultraWide, Folds.wide)
-    private val tight = listOf(320 to 568, 360 to 640, 411 to 914, 914 to 411, 800 to 1280).map { (width, height) -> touched(width.dp, height.dp) } + listOf(Folds.ultraCover, Folds.cover, Folds.ultraUpright, Folds.laptop)
+    private val roomy = listOf(television, tablet, Folds.ultraWide, Folds.wide, Folds.ultraUpright, Folds.upright)
+    private val tight = listOf(320 to 568, 360 to 640, 411 to 914, 914 to 411, 800 to 1280).map { (width, height) -> touched(width.dp, height.dp) } + listOf(Folds.ultraCover, Folds.cover, Folds.laptop)
     private val every = (roomy + tight + Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).flatMap { window -> listOf(1f, 1.3f).map { window.copy(fontScale = it, textScale = SystemText(it)) } }
 
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))

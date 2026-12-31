@@ -102,6 +102,12 @@ val TouchTarget = 48.dp
 val IndexBarWidth = 32.dp
 private const val ART_WIDTH_BESIDE = 0.44f
 
+/* An upright window up to this much higher than wide, as an open foldable's, still has room for two columns. */
+private const val COLUMNS_UP_TO = 4 / 3f
+
+/* From here on half of an upright window holds a speaker's name and the volume's bar between the times. */
+private val artInHalfFrom = 700.dp
+
 @Immutable
 data class Edges(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
 
@@ -218,10 +224,10 @@ data class WindowLayout(
     /* A finger needs more than a focus ring does. */
     val menuRowHeight = if (television) MenuRowHeight else TouchTarget
 
-    /* Now playing: the artwork beside the text or, in an upright window, above it. The turntable has the
+    /* Now playing: the artwork beside the text or, in a narrow window or one much higher than wide, above it. The turntable has the
        window's left half, so that it fills it from top to bottom; where the window is too low for that it stands in the artwork's place. At a fold the artwork takes one half and the text and the
        controls the other. */
-    val artAbove = if (hinge != null) laptop != null else width < height
+    val artAbove = if (hinge != null) laptop != null else width < height && (compact || height > width * COLUMNS_UP_TO)
     val deckInHalf = hinge == null && !artAbove && width / 2 >= deckTextWidth && (television || deck && TurntableFit(textBelow = false).heightFor(width / 2) <= height)
     val artMostHeight get() = height * ART_HEIGHT_ABOVE
     val artMaxHeight: Dp
@@ -232,7 +238,7 @@ data class WindowLayout(
             return if (lyricsCard > 0.dp && overAllWords < artLeastHeight && overFewWords >= artLeastHeight) artLeastHeight else overAllWords
         }
     val artShown = hinge != null || if (artAbove) artMaxHeight >= artLeastHeight else !(compact && short)
-    val artMaxWidth get() = width * ART_WIDTH_BESIDE
+    val artMaxWidth get() = if (width in artInHalfFrom..<height) width / 2 else width * ART_WIDTH_BESIDE
     private val halfRoom get() = if (laptop != null) height - laptop.end - CasaSpace.medium - edges.bottom else height - edges.top - edges.bottom
     val columnRoom: Dp
         get() = if (laptop == null && artAbove && artShown) halfRoom - artMaxHeight - CasaSpace.medium else halfRoom

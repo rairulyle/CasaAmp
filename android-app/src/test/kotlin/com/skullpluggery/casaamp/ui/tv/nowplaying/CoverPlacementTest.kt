@@ -20,11 +20,12 @@ class CoverPlacementTest {
     private val unfolded = touched(707.dp, 841.dp)
     private val unfoldedSideways = touched(841.dp, 701.dp)
     private val tablet = touched(1280.dp, 800.dp)
+    private val tabletUpright = touched(800.dp, 1280.dp)
 
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
 
     @Test fun inAnUprightWindowTheCoverSpansTheWholeWidthDownToTheText() {
-        listOf(phone, unfolded).forEach { layout ->
+        listOf(phone, tabletUpright).forEach { layout ->
             val place = assertNotNull(coverPlace(layout))
             assertEquals(1f, place.width)
             assertTrue(place.height in 0.5f..0.63f, "$place in $layout")
@@ -40,19 +41,21 @@ class CoverPlacementTest {
         }
     }
 
+    @Test fun onAnOpenFoldHeldUprightTheCoverSpansTheFirstHalf() = assertEquals(CoverPlace(width = 0.5f, height = 1f), coverPlace(touched(752.dp, 835.dp)))
+
     @Test fun theLyricsCardDoesNotChangeTheCoversSize() {
-        listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet).forEach { assertEquals(coverPlace(it), coverPlace(it.withLyricsCard()), "$it") }
+        listOf(phone, phoneSideways, unfolded, unfoldedSideways, tablet, tabletUpright).forEach { assertEquals(coverPlace(it), coverPlace(it.withLyricsCard()), "$it") }
     }
 
     @Test fun aSquareCoverLosesLittleOfItsWidth() {
-        listOf(phone, touched(360.dp, 800.dp), touched(412.dp, 1000.dp), unfolded).forEach { layout ->
+        listOf(phone, touched(360.dp, 800.dp), touched(412.dp, 1000.dp), tabletUpright).forEach { layout ->
             val place = assertNotNull(coverPlace(layout))
             assertTrue(layout.width / (layout.height * place.height) >= 0.849f, "$place in $layout")
         }
     }
 
     @Test fun textThatTheCardLiftsStandsWhereTheCoverIsAsGoodAsGone() {
-        listOf(phone, unfolded).flatMap { window -> listOf(1f, 1.3f, 1.5f).map { window.copy(fontScale = it).withLyricsCard() } }.forEach { layout ->
+        listOf(phone, tabletUpright).flatMap { window -> listOf(1f, 1.3f, 1.5f).map { window.copy(fontScale = it).withLyricsCard() } }.forEach { layout ->
             val cover = layout.height * assertNotNull(coverPlace(layout)).height
             assertTrue(layout.artMaxHeight + layout.textEdges.top >= cover * (1 - COVER_AS_GOOD_AS_GONE) - 0.5.dp, "$layout")
         }

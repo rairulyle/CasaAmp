@@ -18,12 +18,13 @@ import kotlin.test.assertTrue
 class LyricsEverywhereTest {
     private val music = listOf(PlayerAction.PREVIOUS, PlayerAction.PLAY_PAUSE, PlayerAction.NEXT)
     private val tablet = touched(1280.dp, 800.dp)
-    private val nearSquare = listOf(Folds.ultraUpright, Folds.ultraUprightSmaller, Folds.upright, touched(701.dp, 841.dp), touched(800.dp, 1280.dp))
+    private val tabletUpright = touched(800.dp, 1280.dp)
+    private val openFolds = listOf(Folds.ultraUpright, Folds.ultraUprightSmaller, Folds.upright, touched(701.dp, 841.dp), touched(851.dp, 883.dp))
     private val phones = listOf(320 to 568, 344 to 800, 360 to 640, 360 to 780, 411 to 731, 411 to 914).map { (width, height) -> touched(width.dp, height.dp) } + Folds.ultraCover + Folds.cover
     private val ultraCoverSideways = WindowLayout(840.dp, 360.dp, television = false, insets = Edges(start = 45.dp, top = 24.dp, bottom = 24.dp))
     private val sideways = listOf(touched(914.dp, 411.dp), touched(640.dp, 360.dp), Folds.coverSideways, ultraCoverSideways)
-    private val beside = listOf(WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets), tablet, Folds.ultraWide, Folds.wide)
-    private val every = (nearSquare + phones + sideways + beside + Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra)
+    private val beside = listOf(WindowLayout(960.dp, 540.dp, television = true, insets = TelevisionInsets), tablet, Folds.ultraWide, Folds.wide) + openFolds
+    private val every = (phones + tabletUpright + sideways + beside + Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra)
 
     private fun touched(width: Dp, height: Dp) = WindowLayout(width, height, television = false, insets = Edges(top = 24.dp, bottom = 24.dp))
 
@@ -41,7 +42,15 @@ class LyricsEverywhereTest {
 
     @Test fun onlyBesideTheArtworkWithRoomToSpareTheyFillIt() = NowPlayingLook.entries.forEach { look ->
         beside.forEach { assertTrue(stand(it, look).lyricsFill, "$look $it") }
-        (nearSquare + phones + sideways).forEach { assertFalse(stand(it, look).lyricsFill, "$look $it") }
+        (phones + tabletUpright + sideways).forEach { assertFalse(stand(it, look).lyricsFill, "$look $it") }
+    }
+
+    @Test fun anOpenFoldHeldUprightHasTheLyricsFlowBesideTheArtwork() = openFolds.flatMap { listOf(it.at(1f), it.at(1.3f)) }.forEach { window ->
+        assertFalse(window.artAbove, "$window")
+        NowPlayingLook.entries.map { stand(window, it) }.forEach { stand ->
+            assertTrue(stand.lyricsFill, "$window")
+            assertTrue(stand.card(rest = 0f, taken = 1f, stand.wordsMost).run { bottom - top } >= window.height * 0.3f, "$window")
+        }
     }
 
     @Test fun aLowWindowOnItsSideKeepsTheCardWithTheButtonsAndWithout() = sideways.forEach { window ->
@@ -58,7 +67,8 @@ class LyricsEverywhereTest {
         if (window.vinylAbove) assertTrue(card.vinylAbove && card.vinylColumn.turntable <= window.vinylColumn.turntable, "$window")
     }
 
-    @Test fun overTheCardANearSquareWindowKeepsAllOfItsWordsAndALargeRecord() = nearSquare.forEach { window ->
+    @Test fun overTheCardATabletHeldUprightKeepsAllOfItsWordsAndALargeRecord() {
+        val window = tabletUpright
         val layout = window.withLyricsCard()
         assertTrue(layout.vinylColumn.run { words == ColumnWords.Full && speaker }, "$window")
         assertTrue(layout.vinylPlace.turntable(Density(1f)).record.height > window.height.value * 0.5f, "$window")

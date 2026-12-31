@@ -70,10 +70,10 @@ class VinylPlaceTest {
 
     @Test fun theRecordGrowsWhereTheButtonsLeaveItRoom() {
         fun growth(layout: WindowLayout) = layout.ways().let { it.last().record.width / it.first().record.width }
-        listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, Folds.ultraUpright, WindowLayout(800.dp, 1280.dp, television = false, insets = bars)).forEach {
+        listOf(phones.first { it.width == 411.dp }, Folds.ultraCover, WindowLayout(800.dp, 1280.dp, television = false, insets = bars)).forEach {
             assertTrue(growth(it) > 1.04f, "${growth(it)} in $it")
         }
-        listOf(laptop, book, sideways, Folds.ultraWide, Folds.wide, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach { assertEquals(1f, growth(it), 1e-3f, "$it") }
+        listOf(laptop, book, sideways, Folds.ultraWide, Folds.wide, Folds.ultraUpright, television, WindowLayout(1280.dp, 800.dp, television = false, insets = bars)).forEach { assertEquals(1f, growth(it), 1e-3f, "$it") }
     }
 
     @Test fun theArmAndTheRecordHaveOneScaleEverywhere() {
@@ -92,7 +92,7 @@ class VinylPlaceTest {
         assertTrue(layout.place().record.width > layout.clear().copy(left = 0f).minDimension, "${layout.place().record} in $layout")
     }
 
-    @Test fun onAWideUprightWindowTheRecordTakesMoreThanHalfOfTheHeight() = listOf(unfolded, Folds.upright, Folds.ultraUpright).forEach { layout ->
+    @Test fun onATabletHeldUprightTheRecordTakesMoreThanHalfOfTheHeight() = WindowLayout(800.dp, 1280.dp, television = false, insets = bars).let { layout ->
         assertTrue(layout.place().record.height > layout.height.value * 0.6f, "${layout.place().record} in $layout")
     }
 

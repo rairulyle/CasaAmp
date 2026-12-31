@@ -95,8 +95,23 @@ class WindowLayoutTest {
         phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
     }
 
-    @Test fun nowPlayingStacksOnlyInAnUprightWindow() {
-        assertEquals(listOf(false, true, true, false, true, false), phones.map { it.artAbove })
+    @Test fun nowPlayingStacksOnlyInANarrowWindowOrOneMuchHigherThanWide() {
+        val columns = listOf(600 to 800, 616 to 816, 752 to 835, 768 to 1024, 859 to 954, 900 to 900)
+        val stacks = listOf(411 to 450, 416 to 657, 599 to 780, 600 to 810, 744 to 1133, 800 to 1280)
+        columns.forEach { (width, height) -> assertFalse(touched(width.dp, height.dp).artAbove, "$width x $height") }
+        stacks.forEach { (width, height) -> assertTrue(touched(width.dp, height.dp).artAbove, "$width x $height") }
+    }
+
+    @Test fun anOpenFoldHeldUprightHasItsArtworkInHalfOfItsWidthWhereTheTextHasTheRoom() {
+        listOf(Folds.ultraUpright, Folds.ultraUprightSmaller, unfoldedPortrait, touched(700.dp, 840.dp)).map { it.copy(deck = false) }.forEach {
+            assertEquals(it.width / 2, it.artMaxWidth, "$it")
+            assertNotNull(it.volumeBar(short = true), "$it")
+        }
+        listOf(Folds.upright, touched(690.dp, 829.dp), Folds.ultraWide, tv).forEach { assertEquals(it.width * 0.44f, it.artMaxWidth, "$it") }
+    }
+
+    @Test fun nowPlayingHasColumnsInAWindowThatIsNotUpright() {
+        assertEquals(listOf(false, false, true, false, true, false), phones.map { it.artAbove })
         phones.filter { it.deckInHalf }.forEach { assertTrue(!it.artAbove && it.height >= it.width / 2, "$it") }
         assertTrue(Folds.wide.deckInHalf)
         assertFalse(Folds.coverSideways.deckInHalf, "too low for a turntable as wide as its half")
@@ -156,7 +171,7 @@ class WindowLayoutTest {
     @Test fun theVolumesBarGivesWayBeforeTheSpeakersName() {
         assertNotNull(cover.volumeBar(short = true))
         assertNull(cover.volumeBar(short = false), "hours take its room")
-        assertEquals(96.dp, unfoldedPortrait.volumeBar(short = false))
+        assertEquals(96.dp, touched(800.dp, 1280.dp).volumeBar(short = false))
         assertNull(touched(300.dp, 640.dp).volumeBar(short = true))
         listOf(tv, tv.copy(fontScale = 1.3f)).forEach { assertNotNull(it.volumeBar(short = true), "$it") }
         assertNotNull(cover.copy(fontScale = 2f).volumeBar(short = false), "on its own line there is room again")
@@ -226,7 +241,7 @@ class WindowLayoutTest {
             listOf(BarArrangement.TWO_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.ONE_AT_BOTTOM, BarArrangement.TWO_BESIDE_FOLD, BarArrangement.ONE_AT_BOTTOM),
             Folds.fold8.map { it.bars },
         )
-        assertEquals(listOf(true, false, false, true, false, true), Folds.fold8.map { it.artAbove })
+        assertEquals(listOf(true, false, false, false, false, true), Folds.fold8.map { it.artAbove })
         assertEquals(listOf(false, false, true, false, true, false), Folds.fold8.map { it.settingsPanes })
         assertTrue((Folds.fold8 + Folds.fold8AtOtherSizes + Folds.ultra).all { it.artShown })
     }

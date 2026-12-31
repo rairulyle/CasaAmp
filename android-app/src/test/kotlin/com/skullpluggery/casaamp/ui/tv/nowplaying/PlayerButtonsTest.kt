@@ -33,15 +33,16 @@ class PlayerButtonsTest {
     @Test fun theVinylLookStacksPillsWhereTheyFitUnderAWholeArm() {
         listOf(high, high.withLyricsCard()).forEach { assertEquals(PrimaryPlace.Stack, vinyl(it), "$it") }
         listOf(phone, phone.withLyricsCard()).forEach { assertEquals(PrimaryPlace.StackBeside, vinyl(it), "$it") }
-        listOf(narrow, narrow.withLyricsCard(), unfolded).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it), "$it") }
+        listOf(narrow, narrow.withLyricsCard()).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it), "$it") }
+        assertEquals(PrimaryPlace.StackBeside, vinyl(unfolded), "beside the words and the bar")
         assertEquals(PrimaryPlace.StackBeside, vinyl(touched(823.dp, 707.dp).copy(hinge = Hinge(upright = true, start = 408.dp, end = 415.dp))))
         assertEquals(PrimaryPlace.PillRow, vinyl(phone.copy(fontScale = 2f)), "the names would be cut after a few letters")
         listOf(sideways.withLyricsCard(), low).forEach { assertEquals(PrimaryPlace.Row, vinyl(it), "too low for the pills over the bar") }
     }
 
     @Test fun theSkipsOfSpokenItemsStandInARow() {
-        listOf(phone, unfolded).forEach { assertEquals(PrimaryPlace.PillRow, vinyl(it, spoken), "$it") }
-        assertEquals(PrimaryPlace.Row, vinyl(sideways, spoken))
+        assertEquals(PrimaryPlace.PillRow, vinyl(phone, spoken))
+        listOf(sideways, unfolded).forEach { assertEquals(PrimaryPlace.Row, vinyl(it, spoken), "$it") }
     }
 
     @Test fun aRowKeepsEveryButtonLargeEnoughAndInside() {

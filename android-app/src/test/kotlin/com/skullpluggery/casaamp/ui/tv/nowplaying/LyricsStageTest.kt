@@ -97,6 +97,7 @@ class LyricsStageTest {
         val fold = WindowLayout(835.dp, 752.dp, television = false)
         assertEquals(317.8f, tv.lyricsControlsWidth.value, 0.1f)
         assertEquals(835 * 0.42f, fold.lyricsControlsWidth.value, 0.1f)
+        assertEquals(752 * 0.42f, fold.copy(width = 752.dp, height = 835.dp).lyricsControlsWidth.value, 0.1f)
         assertEquals(280.dp, WindowLayout(914.dp, 411.dp, television = false).lyricsControlsWidth)
         assertEquals(268.8f, WindowLayout(640.dp, 360.dp, television = false).lyricsControlsWidth.value, 0.1f)
     }

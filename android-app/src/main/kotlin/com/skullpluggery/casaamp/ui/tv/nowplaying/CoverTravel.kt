@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.image.Placeholder
@@ -40,7 +39,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.CoverLanding
 import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.frame.PlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.frame.TravelingPlayerCover
-import kotlin.math.roundToInt
+import com.skullpluggery.casaamp.ui.tv.frame.at
 
 /* Whether the cover is on its way to one of its places in now playing, or from one: they are all empty then. */
 @Stable
@@ -98,8 +97,3 @@ private const val LYRICS_COVER = "lyricsCover"
 @Composable
 private fun Modifier.lyricsCover(shared: SharedTransitionScope, lyrics: Scrubbed, page: Boolean): Modifier =
     with(shared) { sharedElement(rememberSharedContentState(LYRICS_COVER), lyrics.side(there = page), boundsTransform = scrubbedBounds, zIndexInOverlay = 2f) }
-
-private fun Modifier.at(place: Rect) = layout { measurable, _ ->
-    val cover = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))
-    layout(cover.width, cover.height) { cover.place(place.left.roundToInt(), place.top.roundToInt()) }
-}

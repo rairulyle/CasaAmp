@@ -78,6 +78,8 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         private set
 
     val covers by derivedStateOf { offset <= 0f }
+    /* Open, or all the way up under a finger; not once that has pulled it all the way down. */
+    val inFront by derivedStateOf { offset < 1f && (this.open || covers) }
     val gone by derivedStateOf { !this.open && !held && offset >= 1f }
     internal val offset: Float get() = down.requireOffset()
 
@@ -245,7 +247,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Compo
                 .focusGroup(),
         ) {
             Box(modifier = with(growth) { Modifier.fillMaxSize().container(player = true) }.barColored(growth)) {
-                Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (growth.moving) playerCome(growth.open) else 1f }) { CarriedBackdrop(player) }
+                Box(modifier = Modifier.fillMaxSize().holdsVolumeLine().graphicsLayer { alpha = if (growth.moving) playerCome(growth.open) else 1f }) { CarriedBackdrop(player) }
             }
         }
     }

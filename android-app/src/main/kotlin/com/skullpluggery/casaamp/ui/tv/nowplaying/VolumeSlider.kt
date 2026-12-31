@@ -3,6 +3,8 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,26 +28,27 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
-import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ComingBeside
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.VolumeGlyph
 import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.tv.frame.VolumeIcon
+import com.skullpluggery.casaamp.ui.tv.frame.VolumePart
+import com.skullpluggery.casaamp.ui.tv.frame.pillHeight
+import com.skullpluggery.casaamp.ui.tv.frame.linePart
 import com.skullpluggery.casaamp.ui.tv.panels.LevelBar
 import com.skullpluggery.casaamp.ui.tv.panels.VOLUME_REPEAT_MILLIS
 import com.skullpluggery.casaamp.ui.tv.panels.VOLUME_STEP
 import com.skullpluggery.casaamp.ui.tv.panels.dragsLevel
 import kotlin.math.roundToInt
-
-private val glyphSize = 18.dp
 
 /* The bar is short, and a finger moves the level as finely as on a longer one. */
 private val fingersRange = 240.dp
@@ -89,15 +92,10 @@ internal fun VolumeSlider(target: VolumeTarget, bar: Dp, onMove: (by: Int) -> Un
     ) {
         Row(modifier = Modifier.height(TouchTarget).padding(end = CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(VolumeGlyph, TouchTarget).tappable(remember { MutableInteractionSource() }, target.canMute, onMute), contentAlignment = Alignment.Center) {
-                CasaIcon(
-                    icon = if (target.muted) AppIcons.Muted else AppIcons.Volume,
-                    contentDescription = stringResource(if (target.muted) R.string.speaker_unmute else R.string.speaker_mute),
-                    tint = if (target.muted) CasaTheme.colors.error else CasaTheme.colors.textSecondary,
-                    modifier = Modifier.size(glyphSize),
-                )
+                VolumeIcon(target.muted, stringResource(if (target.muted) R.string.speaker_unmute else R.string.speaker_mute), Modifier.linePart(VolumePart.Glyph))
             }
             Box(modifier = Modifier.width(bar).height(TouchTarget).neverHeld().dragsLevel(target.level, fingersRange, onMove), contentAlignment = Alignment.Center) {
-                LevelBar(target.level, target.muted, Modifier.width(bar))
+                LevelBar(target.level, target.muted, Modifier.linePart(VolumePart.Level).width(bar))
             }
         }
     }
@@ -117,15 +115,20 @@ internal fun SpeakerAndVolume(
     onMove: (VolumeTarget, by: Int) -> Unit,
     onMute: (VolumeTarget) -> Unit,
     modifier: Modifier = Modifier,
-    speaker: @Composable (glyph: Boolean) -> Unit,
+    speaker: @Composable (glyph: Boolean, name: Modifier) -> Unit,
 ) {
     val shown = volume != null && bar != null
     val target = lastOf(volume)
     val length = lastOf(bar)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f, fill = false)) { speaker(!shown) }
-        InTheLine(visible = shown) {
-            if (target != null && length != null) VolumeSlider(target, length, onMove = { by -> volume?.let { onMove(it, by) } }, onMute = { volume?.let(onMute) }, modifier = modifier)
+    Box {
+        if (shown) Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            Spacer(modifier = Modifier.fillMaxWidth().height(pillHeight(LocalWindowLayout.current)).linePart(VolumePart.Surface))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f, fill = false)) { speaker(!shown, if (shown) Modifier.linePart(VolumePart.Name) else Modifier) }
+            InTheLine(visible = shown) {
+                if (target != null && length != null) VolumeSlider(target, length, onMove = { by -> volume?.let { onMove(it, by) } }, onMute = { volume?.let(onMute) }, modifier = modifier)
+            }
         }
     }
 }

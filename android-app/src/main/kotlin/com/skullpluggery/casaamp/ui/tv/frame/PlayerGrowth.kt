@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -108,6 +110,8 @@ internal class PlayerGrowth(val shared: SharedTransitionScope, private val sheet
             bend at (SCRUBBED_MILLIS * if (opens) COVER_KEEPS_IN else 1f - COVER_KEEPS_IN).roundToInt()
         }
     }
+
+    val inFront: Boolean get() = sheet.inFront
 
     fun involves(player: Boolean): Boolean = change.involves(there = player)
 
@@ -266,4 +270,9 @@ internal fun Modifier.makesWayForPlayer(below: Dp): Modifier {
         translationY = (size.height + below.toPx()) * growth.open
         alpha = 1f - (growth.open / CasaMotion.BAR_GONE_BY).coerceIn(0f, 1f)
     }
+}
+
+internal fun Modifier.at(place: Rect) = layout { measurable, _ ->
+    val cover = measurable.measure(Constraints.fixed(place.width.roundToInt(), place.height.roundToInt()))
+    layout(cover.width, cover.height) { cover.place(place.left.roundToInt(), place.top.roundToInt()) }
 }

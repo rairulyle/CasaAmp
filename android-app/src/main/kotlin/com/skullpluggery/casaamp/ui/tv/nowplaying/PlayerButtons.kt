@@ -232,7 +232,7 @@ internal fun MoreButton(menu: MoreMenu, size: DpSize, modifier: Modifier = Modif
 }
 
 @Composable
-internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, glyph: Boolean = true) = CasaSurface(
+internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, glyph: Boolean = true, nameModifier: Modifier = Modifier) = CasaSurface(
     onClick = onClick,
     modifier = modifier.okOrLooks(onClick),
     shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
@@ -244,7 +244,7 @@ internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, 
         InTheLine(visible = glyph) {
             CasaIcon(icon = AppIcons.Speaker, contentDescription = stringResource(R.string.action_speakers), modifier = Modifier.padding(end = CasaSpace.small / 2).size(speakerIconSize))
         }
-        ChangingText(text = name, style = CasaType.caption, maxLines = 1)
+        ChangingText(text = name, style = CasaType.caption, maxLines = 1, modifier = nameModifier)
     }
 }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -77,6 +78,7 @@ import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.core.playback.armPlace
+import com.skullpluggery.casaamp.core.playback.lineShowsVolume
 import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.transportActions
@@ -115,13 +117,13 @@ import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import com.skullpluggery.casaamp.ui.tv.frame.pulledDown
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-private const val SECONDS_AN_HOUR = 3_600
 private const val TITLE_MAX_LINES = 2
 private val placeholderArtSize = 200.dp
 
@@ -142,6 +144,7 @@ class NowPlayingActions(
     val browse: () -> Unit,
     val moveVolume: (VolumeTarget, by: Int) -> Unit,
     val toggleMuted: (VolumeTarget) -> Unit,
+    val volumeInLine: (Boolean) -> Unit,
 ) {
     fun act(action: PlayerAction, track: NowPlaying?) = when (action) {
         PlayerAction.PREVIOUS -> previous()
@@ -222,12 +225,12 @@ fun NowPlayingScreen(
         val speakerName = state?.let { speakerLabel(it) } ?: stringResource(R.string.action_speakers)
         val speakerAvailable = state?.speakerAvailable != false
         val openSpeakers = { onOpenSpeakers(listOf(speakerFocus)) }
-        val speakerLine: @Composable (Modifier, Boolean) -> Unit = { placed, glyph -> SpeakerLine(speakerName, speakerAvailable, openSpeakers, placed.focusRequester(speakerFocus), glyph) }
+        val speakerLine: @Composable (Modifier, Boolean, Modifier) -> Unit = { placed, glyph, name -> SpeakerLine(speakerName, speakerAvailable, openSpeakers, placed.focusRequester(speakerFocus), glyph, name) }
         if (track != null) {
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
             val carded = lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)
             val taken = LocalPlayerControls.current.onceLeftAlone(carded)
-            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume, volumeFocus)
+            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume, volumeFocus, covered)
                 .ColumnLayout(look, cardEase, withLyrics = taken) { places, linesHigh, comes ->
                     if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
                         LyricsCard(lyricsStage, look, lyrics.look.style, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
@@ -236,7 +239,7 @@ fun NowPlayingScreen(
         } else {
             /* Beside a turntable in the window's half, under the words and not over its edge. */
             val besideArt = if (look == NowPlayingLook.VINYL && layout.deckInHalf) layout.width / 2 + besideDeck else 0.dp
-            speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true)
+            speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true, Modifier)
             MoreButton(more, DpSize(MoreSize, MoreSize), Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
         SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop))
@@ -305,9 +308,10 @@ private class TrackView(
     val scrub: Scrub,
     val buttons: PlayerButtonState,
     val more: MoreMenu,
-    val speakerLine: @Composable (Modifier, glyph: Boolean) -> Unit,
+    val speakerLine: @Composable (Modifier, glyph: Boolean, name: Modifier) -> Unit,
     val volume: VolumeTarget?,
     val volumeFocus: FocusRequester,
+    val covered: Boolean,
 ) {
     val seekable: Boolean = track.seekable
 
@@ -453,17 +457,28 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
                 if (seekable) up = barFocus
                 if (row) down = playPauseFocus
             }
-            val bar = LocalWindowLayout.current.volumeBar(short = duration != null && duration < SECONDS_AN_HOUR)
+            val bar = LocalWindowLayout.current.volumeBar(duration)
+            TellsOfVolume(hasRoom = bar != null)
             SpeakerAndVolume(
                 volume = volume,
                 bar = bar,
                 onMove = actions.moveVolume,
                 onMute = actions.toggleMuted,
                 modifier = placed.focusRequester(volumeFocus),
-            ) { glyph -> speakerLine(placed, glyph) }
+            ) { glyph, name -> speakerLine(placed, glyph, name) }
         },
     )
     if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, more, most = plan.transport)
+}
+
+@Composable
+private fun TrackView.TellsOfVolume(hasRoom: Boolean) {
+    if (LocalStillPlayer.current) return
+    val shows = lineShowsVolume(wanted = volume != null, hasTrack = true, hasRoom, playerOpen = LocalPlayerGrowth.current?.inFront != false, covered, controlsShown = LocalPlayerControls.current?.shown != false)
+    DisposableEffect(shows) {
+        actions.volumeInLine(shows)
+        onDispose { actions.volumeInLine(false) }
+    }
 }
 
 /* The speaker in the middle of the line with the times, with all that the wider of the two leaves it, or under them. */
@@ -658,7 +673,7 @@ private fun NothingPlaying(title: String, look: NowPlayingLook, onBrowse: () -> 
     }
 }
 
-private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {})
+private val previewActions = NowPlayingActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, previewPlaylists, {}, { _, _ -> }, {}, {})
 
 private val previewTrack = previewNowPlaying.copy(
     shuffle = true,

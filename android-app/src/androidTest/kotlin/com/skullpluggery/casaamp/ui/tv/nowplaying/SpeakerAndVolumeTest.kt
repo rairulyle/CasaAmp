@@ -43,7 +43,7 @@ class SpeakerAndVolumeTest {
         volume = first
         rule.show(motion = motion) {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SpeakerAndVolume(volume, bar = 96.dp, onMove = { _, _ -> }, onMute = {}) { glyph -> SpeakerLine(name, available = true, onClick = {}, glyph = glyph) }
+                SpeakerAndVolume(volume, bar = 96.dp, onMove = { _, _ -> }, onMute = {}) { glyph, _ -> SpeakerLine(name, available = true, onClick = {}, glyph = glyph) }
             }
         }
     }

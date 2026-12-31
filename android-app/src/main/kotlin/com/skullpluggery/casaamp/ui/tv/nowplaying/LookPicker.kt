@@ -76,6 +76,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PressWatch
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.clickOrHold
+import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
 import com.skullpluggery.casaamp.ui.tv.settings.words
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -159,7 +160,7 @@ fun LookPicker(
                 }
             }
             if (picker.engaged) {
-                CompositionLocalProvider(LocalEffects provides Effects(motion = false), LocalStillPlayer provides true) {
+                CompositionLocalProvider(LocalEffects provides Effects(motion = false), LocalStillPlayer provides true, LocalVolumeTravel provides null) {
                     lookCards.forEachIndexed { index, card ->
                         key(card.look) {
                             Box(

@@ -18,6 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.VolumeHint
+import com.skullpluggery.casaamp.core.playback.lineShowsVolume
 import com.skullpluggery.casaamp.playback.ownVolumeChanges
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -31,8 +32,8 @@ enum class VolumePlace(@StringRes val hint: Int, @StringRes val action: Int, @St
     SPEAKERS(R.string.volume_hint_speakers, R.string.volume_hint_open_speakers, R.string.settings_volume_in_player_help_speakers),
 }
 
-internal fun volumePlace(showInPlayer: Boolean, layout: WindowLayout, hasTrack: Boolean = true): VolumePlace =
-    if (showInPlayer && hasTrack && layout.volumeBar(short = false) != null) VolumePlace.PLAYER else VolumePlace.SPEAKERS
+internal fun volumePlace(showInPlayer: Boolean, layout: WindowLayout, hasTrack: Boolean = true, duration: Int? = null): VolumePlace =
+    if (lineShowsVolume(wanted = showInPlayer, hasTrack, hasRoom = layout.volumeBar(duration) != null)) VolumePlace.PLAYER else VolumePlace.SPEAKERS
 
 /* Told at the first press of a volume key that does not change the selected speaker, by what the press changes instead.
    `onAdjust` is null over now playing, which has what the hint points to among its own controls. */

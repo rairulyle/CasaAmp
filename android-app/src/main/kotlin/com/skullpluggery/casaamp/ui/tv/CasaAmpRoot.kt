@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.PlayOption
 import com.skullpluggery.casaamp.core.network.LocalNetworkPermission
 import com.skullpluggery.casaamp.core.playback.AskedMusic
+import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.playback.compactPlayerShown
 import com.skullpluggery.casaamp.core.playback.defaultPlayOption
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
@@ -161,6 +162,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.TopBar
 import com.skullpluggery.casaamp.ui.tv.frame.TopCorner
 import com.skullpluggery.casaamp.ui.tv.frame.UpdatedPill
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
+import com.skullpluggery.casaamp.ui.tv.frame.VolumeTravels
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeHintPill
@@ -409,7 +411,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         }
     }
     val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()
-    val placeOfVolume = volumePlace(showVolume, layout, hasTrack = nowPlaying?.hasTrack == true)
+    val placeOfVolume = volumePlace(showVolume, layout, hasTrack = nowPlaying?.hasTrack == true, duration = nowPlaying?.duration)
     val openVolume = {
         when (placeOfVolume) {
             VolumePlace.PLAYER -> {
@@ -577,6 +579,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     onBack = closeNowPlaying,
                 )
             }
+            val volumeKeys = koinInject<VolumeKeys>()
+            val keysChange by volumeKeys.shown.collectAsStateWithLifecycle()
+            val inLine by volumeKeys.inLine.collectAsStateWithLifecycle()
+            VolumeTravels(sheet, keysChange, inLine) { volumePill ->
             PlayerGrows(sheet, nowPlaying?.takeIf { it.hasTrack }) { Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
                 PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
@@ -632,7 +638,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onClose = closePanel,
             )
             val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
-            val pillOver = if (top != Destination.NowPlaying) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
+            val pillOver = if (top != Destination.NowPlaying || volumePill.travels) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
             val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelOpen = panel != null)
             val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
             /* On every other page the compact player tells it. */
@@ -643,12 +649,13 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 openInstalledPage?.let { open -> UpdatedPill(onHome = atHome && panel == null, onOpenNotes = { open(listOf(frame.requesters.getValue(BarItem.Home))) }) }
                 /* The account picker tells itself how signing in goes. */
                 ConnectionPill(notice.takeUnless { top == Destination.Accounts })
-                VolumeIndicator(hidden = panel != null && panelShowsLevel)
+                VolumeIndicator(volumePill, hidden = panel != null && panelShowsLevel)
                 VolumeHintPill(
                     listens = panel == null && top != Destination.Accounts,
                     place = placeOfVolume,
                     onAdjust = openVolume.takeUnless { top == Destination.NowPlaying },
                 )
+            }
             }
         }
     }
@@ -1192,6 +1199,7 @@ private fun NowPlayingRoute(
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val canStopAtEnd by playback.canStopAtEnd.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
+    val volumeKeys = koinInject<VolumeKeys>()
     val latestLyrics by lyricsModel.lyrics.collectAsStateWithLifecycle()
     val lyrics = latestLyrics.of(nowPlaying)
     val showLyrics by preferences.showLyrics.collectAsStateWithLifecycle()
@@ -1213,6 +1221,7 @@ private fun NowPlayingRoute(
             browse = { onNavigate(Destination.Home) },
             moveVolume = { target, by -> playback.act { moveVolume(target, by) } },
             toggleMuted = { target -> playback.act { toggleMuted(target) } },
+            volumeInLine = { volumeKeys.inLine.value = it },
         )
     }
     val like by playback.playingLike.collectAsStateWithLifecycle()
@@ -1226,7 +1235,7 @@ private fun NowPlayingRoute(
     val lyricsShown = remember(lyrics.lyrics, lyrics.present, showLyrics, lyricsShift, lyricsLook) {
         LyricsShown(lyrics.lyrics, present = lyrics.present, on = showLyrics, toggle = toggleLyrics, shiftMs = lyricsShift, stepShift = lyricsModel::stepShift, resetShift = lyricsModel::resetShift, look = lyricsLook)
     }
-    val volumeTarget by playback.volumeTarget.collectAsStateWithLifecycle()
+    val volumeTarget by volumeKeys.target.collectAsStateWithLifecycle()
     val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()
     RestingControls(
         rest = koinInject(),

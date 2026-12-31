@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,7 +106,7 @@ private val LocalPillsAtTop = compositionLocalOf { false }
 
 /* Two at once stand one over the other. The one at the edge the pills stand on only fades; the others make room for it. */
 @Composable
-internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, content: @Composable RowScope.(T) -> Unit) {
+internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, surface: @Composable (T) -> Unit = { PillSurface() }, content: @Composable RowScope.(T) -> Unit) {
     val said = lastOf(shown)
     val atTop = LocalPillsAtTop.current
     val edge = if (atTop) Alignment.Top else Alignment.Bottom
@@ -116,22 +117,27 @@ internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, con
         exit = fadeOut(CasaMotion.messageFades) + if (motion) shrinkVertically(CasaMotion.rowMakesRoom, edge, clip = false) else ExitTransition.None,
         modifier = modifier,
     ) {
-        MessageSays(Modifier.padding(top = if (atTop) 0.dp else pillGap, bottom = if (atTop) pillGap else 0.dp)) { said?.let { content(it) } }
+        MessageSays(Modifier.padding(top = if (atTop) 0.dp else pillGap, bottom = if (atTop) pillGap else 0.dp), surface = { said?.let { surface(it) } }) { said?.let { content(it) } }
     }
 }
 
 /* The pill itself, for a message that has its place in a layout, as in a panel. */
 @Composable
-internal fun MessageSays(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
-    modifier = modifier
-        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-        .messageSurface()
-        .heightIn(min = pillHeight(LocalWindowLayout.current))
-        .padding(horizontal = CasaSpace.medium),
-    horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    verticalAlignment = Alignment.CenterVertically,
-    content = content,
-)
+internal fun MessageSays(modifier: Modifier = Modifier, surface: @Composable () -> Unit = { PillSurface() }, content: @Composable RowScope.() -> Unit) = Box(modifier = modifier) {
+    Box(modifier = Modifier.matchParentSize(), propagateMinConstraints = true) { surface() }
+    Row(
+        modifier = Modifier
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .heightIn(min = pillHeight(LocalWindowLayout.current))
+            .padding(horizontal = CasaSpace.medium),
+        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+internal fun PillSurface() = Box(modifier = Modifier.messageSurface())
 
 /* The words of a message. What can be pressed beside them, and what they name, is in `text`. */
 @Composable

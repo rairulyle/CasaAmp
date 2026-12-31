@@ -176,6 +176,8 @@ class WindowLayoutTest {
     @Test fun theVolumesBarGivesWayBeforeTheSpeakersName() {
         assertNotNull(cover.volumeBar(short = true))
         assertNull(cover.volumeBar(short = false), "hours take its room")
+        assertNotNull(cover.volumeBar(duration = 212))
+        listOf(null, 0, 3_600).forEach { assertNull(cover.volumeBar(duration = it), "$it") }
         assertEquals(96.dp, touched(800.dp, 1280.dp).volumeBar(short = false))
         assertNull(touched(300.dp, 640.dp).volumeBar(short = true))
         listOf(tv, tv.copy(fontScale = 1.3f)).forEach { assertNotNull(it.volumeBar(short = true), "$it") }

@@ -55,7 +55,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -770,7 +769,7 @@ private fun SpeakerRowContent(
 }
 
 @Composable
-internal fun CompactVolume(level: Int?, muted: Boolean, style: TextStyle = CasaType.timecode) {
+internal fun CompactVolume(level: Int?, muted: Boolean) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
         verticalAlignment = Alignment.CenterVertically,
@@ -783,7 +782,7 @@ internal fun CompactVolume(level: Int?, muted: Boolean, style: TextStyle = CasaT
         )
         Text(
             text = level?.toString() ?: "–",
-            style = style,
+            style = CasaType.timecode,
             color = if (muted) CasaTheme.colors.textTertiary else CasaTheme.colors.textSecondary,
         )
     }

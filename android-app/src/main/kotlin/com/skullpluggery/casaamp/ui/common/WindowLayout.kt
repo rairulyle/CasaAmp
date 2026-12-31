@@ -94,6 +94,7 @@ private val qualityLineLeast = 36.dp
 private val speakerEnds = 38.dp
 private const val FONT_HEIGHT = 1.172f
 private const val ROOM_NAME_EMS = 6.2f
+private const val SECONDS_AN_HOUR = 3_600
 private const val TIME_EMS = 3.9f
 private const val SHORT_TIME_EMS = 2.8f
 private const val SHELF_TITLE_EMS = 3.6f
@@ -294,6 +295,9 @@ data class WindowLayout(
             .coerceAtMost(volumeBarMost)
             .takeIf { it >= volumeBarLeast }
     }
+
+    /* For an item of so many seconds, or of any length. */
+    fun volumeBar(duration: Int?): Dp? = volumeBar(short = duration != null && duration in 1..<SECONDS_AN_HOUR)
 
     fun emsOf(style: TextStyle, ems: Float): Dp = scaled(style.fontSize) * ems
 

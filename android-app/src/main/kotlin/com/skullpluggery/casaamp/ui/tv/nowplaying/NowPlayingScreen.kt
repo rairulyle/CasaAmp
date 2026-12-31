@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
@@ -78,6 +79,7 @@ import com.skullpluggery.casaamp.core.playback.PlayingFrom
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.core.playback.armPlace
+import com.skullpluggery.casaamp.core.playback.keepsScreenOn
 import com.skullpluggery.casaamp.core.playback.lineShowsVolume
 import com.skullpluggery.casaamp.core.playback.moreActions
 import com.skullpluggery.casaamp.core.playback.skipSeconds
@@ -198,6 +200,7 @@ fun NowPlayingScreen(
     val cardEase = rememberCardEase()
     val scrub = remember(track?.speakerId, track?.trackRef, track?.title, track?.duration) { Scrub() }
     KeepsControls(more.open || scrub.held)
+    val screenOn = keepsScreenOn(track, nowPlayingInFront = LocalPlayerGrowth.current?.inFront == true, layout.television)
     /* The next track can have no page behind the name that had focus, another look has its own controls, and the end of the
        queue takes the transport away: all of them leave the focus nowhere. */
     var focused by remember { mutableStateOf(false) }
@@ -223,6 +226,7 @@ fun NowPlayingScreen(
         modifier = Modifier
             .fillMaxSize()
             .pulledDown { layers?.close(PlayerLayer.Sheet) == true }
+            .then(if (screenOn) Modifier.keepScreenOn() else Modifier)
             .then(if (lyricsStage == null) Modifier else Modifier.behindLyrics(lyricsStage))
             .then(if (openLooks == null || more.open) Modifier else Modifier.heldStill(openLooks))
             .onFocusChanged {

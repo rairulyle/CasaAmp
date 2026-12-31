@@ -395,7 +395,7 @@
     <string name="settings_use_as_speaker_help">Off: it only controls other speakers</string>
     <string name="settings_summary_speaker_off">Not used as a speaker</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
-    <string name="settings_match_output_help">Music Assistant converts music for a 16-bit output</string>
+    <string name="settings_match_output_help">Music Assistant converts music for HDMI or USB that takes only 16-bit</string>
     <string name="settings_stream_format">Stream format</string>
     <string name="stream_format_lossless">Lossless</string>
     <string name="stream_format_lossless_description">FLAC or PCM, to suit the audio output</string>

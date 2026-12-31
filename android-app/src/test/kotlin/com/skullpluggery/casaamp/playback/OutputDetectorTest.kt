@@ -5,6 +5,11 @@ import android.media.AudioFormat
 import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
+import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.audio.matchesOutput
+import com.skullpluggery.casaamp.core.audio.requestFor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,31 +26,52 @@ class OutputDetectorTest {
 
     @Test
     fun anOutputListingOnly16BitPcmIs16Bit() {
-        assertEquals(OutputFormat(48_000, 16, fromDevice = true), outputFormatOf("48000", hdmi))
+        assertEquals(OutputFormat(48_000, 16, fromDevice = true), outputFormatOf("48000", AudioDeviceInfo.TYPE_HDMI, hdmi))
+    }
+
+    @Test
+    fun onlyWhatIsConnectedByHdmiOrUsbIsTakenAtItsWordFor16Bit() {
+        val only16Bit = intArrayOf(AudioFormat.ENCODING_PCM_16BIT)
+        fun depthOf(type: Int) = outputFormatOf("48000", type, only16Bit)?.bitDepth to device(type = type, encodings = only16Bit).maxBitDepth
+        listOf(AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET)
+            .forEach { assertEquals(16 to 16, depthOf(it)) }
+        listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BUS)
+            .forEach { assertEquals(null to null, depthOf(it)) }
+    }
+
+    @Test
+    fun theBuiltInSpeakerIsSent24BitUnlessAnotherFormatIsChosen() {
+        val speaker = outputFormatOf("48000", AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, intArrayOf(AudioFormat.ENCODING_PCM_16BIT))
+        fun asked(format: StreamFormat, sdkInt: Int = 36) =
+            requestFor(speaker, canPlay24Bit(sdkInt), matchOutput = true, format, prefer24Bit = true, metered = false)
+        listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC, StreamFormat.FLAC).forEach { assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 24), asked(it)) }
+        assertEquals(SpeakerRequest(SpeakerCodec.PCM, 24), asked(StreamFormat.PCM))
+        assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 16), asked(StreamFormat.LOSSLESS, sdkInt = 30))
+        assertEquals(false, matchesOutput(speaker, matchOutput = true, StreamFormat.LOSSLESS))
     }
 
     @Test
     fun aDeeperPcmEncodingMakesTheDepthUnknown() {
         listOf(AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT).forEach {
-            assertEquals(OutputFormat(48_000, null, fromDevice = true), outputFormatOf("48000", hdmi + it))
+            assertEquals(OutputFormat(48_000, null, fromDevice = true), outputFormatOf("48000", AudioDeviceInfo.TYPE_HDMI, hdmi + it))
         }
     }
 
     @Test
     fun anOutputThatListsNoEncodingTakesAnyAndIsUnknown() {
-        assertEquals(OutputFormat(44_100, null, fromDevice = true), outputFormatOf("44100", intArrayOf()))
+        assertEquals(OutputFormat(44_100, null, fromDevice = true), outputFormatOf("44100", AudioDeviceInfo.TYPE_HDMI, intArrayOf()))
     }
 
     @Test
     fun anUnknownRoutedDeviceLeavesTheDepthUnknownAndNotFromTheDevice() {
-        assertEquals(OutputFormat(48_000, null, fromDevice = false), outputFormatOf("48000", null))
+        assertEquals(OutputFormat(48_000, null, fromDevice = false), outputFormatOf("48000", null, null))
     }
 
     @Test
     fun noMixerRateMeansNothingIsKnown() {
-        assertNull(outputFormatOf(null, hdmi))
-        assertNull(outputFormatOf("", hdmi))
-        assertNull(outputFormatOf("0", hdmi))
+        assertNull(outputFormatOf(null, AudioDeviceInfo.TYPE_HDMI, hdmi))
+        assertNull(outputFormatOf("", AudioDeviceInfo.TYPE_HDMI, hdmi))
+        assertNull(outputFormatOf("0", AudioDeviceInfo.TYPE_HDMI, hdmi))
     }
 
     private fun device(name: String? = "AV Receiver", type: Int = AudioDeviceInfo.TYPE_HDMI, rates: IntArray = intArrayOf(), encodings: IntArray = hdmi) =

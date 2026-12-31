@@ -35,12 +35,22 @@ private val log = playbackLog("Output")
 
 private val deeperPcm = setOf(AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT)
 
+/*
+ * What is connected by HDMI or USB lists its own formats when it is plugged in. For every other output the list is
+ * written into the system's audio policy, or left out, and does not say what the mixer sends there: a Pixel 4 lists
+ * 16-bit PCM alone for Bluetooth and mixes music for its speaker at 24 bits. No public API tells the real depth.
+ */
+private val selfDescribing = setOf(OutputRoute.HDMI, OutputRoute.HDMI_ARC, OutputRoute.HDMI_EARC, OutputRoute.USB)
+
 /* An output that lists no encoding takes any, so only a list with 16-bit PCM and nothing deeper is 16-bit. */
-internal fun outputFormatOf(mixerRate: String?, routedEncodings: IntArray?): OutputFormat? {
+private fun listsOnly16Bit(encodings: IntArray): Boolean = AudioFormat.ENCODING_PCM_16BIT in encodings && encodings.none { it in deeperPcm }
+
+/* `type` and `routedEncodings` are the device's that media goes to, null when the system does not say which. */
+internal fun outputFormatOf(mixerRate: String?, type: Int?, routedEncodings: IntArray?): OutputFormat? {
     val rate = mixerRate?.toIntOrNull()?.takeIf { it > 0 } ?: return null
-    if (routedEncodings == null) return OutputFormat(rate, bitDepth = null, fromDevice = false)
-    val only16Bit = AudioFormat.ENCODING_PCM_16BIT in routedEncodings && routedEncodings.none { it in deeperPcm }
-    return OutputFormat(rate, bitDepth = if (only16Bit) PCM_16 else null, fromDevice = true)
+    if (type == null || routedEncodings == null) return OutputFormat(rate, bitDepth = null, fromDevice = false)
+    val is16Bit = routeOf(type) in selfDescribing && listsOnly16Bit(routedEncodings)
+    return OutputFormat(rate, bitDepth = if (is16Bit) PCM_16 else null, fromDevice = true)
 }
 
 /* An empty list means the device does not say. A device with no name of its own is given this one's model. */
@@ -52,7 +62,7 @@ internal fun outputDeviceOf(name: CharSequence?, type: Int, sampleRates: IntArra
         AudioFormat.ENCODING_PCM_32BIT in encodings -> PCM_32
         AudioFormat.ENCODING_PCM_24BIT_PACKED in encodings -> PCM_24
         AudioFormat.ENCODING_PCM_FLOAT in encodings -> null
-        AudioFormat.ENCODING_PCM_16BIT in encodings -> PCM_16
+        routeOf(type) in selfDescribing && listsOnly16Bit(encodings) -> PCM_16
         else -> null
     },
 )
@@ -110,7 +120,7 @@ fun outputDetector(context: Context, scope: CoroutineScope): OutputDetector {
     }
     val read = {
         val device = routed()
-        outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), device?.encodings)
+        outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), device?.type, device?.encodings)
             ?.copy(device = device?.let { outputDeviceOf(it.productName, it.type, it.sampleRates, it.encodings, Build.MODEL) })
     }
     val detector = OutputDetector(read, scope)

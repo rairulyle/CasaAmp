@@ -2,6 +2,8 @@ package com.skullpluggery.casaamp.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
 import com.skullpluggery.casaamp.core.theme.ThemeColors
@@ -89,6 +91,10 @@ internal val CasaColors.pureBlack: Boolean get() = tonalTop == Color.Black && ba
 /* What has a color whatever the palette, such as metal; a gray of the same lightness where only artwork may have one. */
 internal fun CasaColors.own(color: Color): Color =
     if (pureBlack) Color(Hct.from(0.0, 0.0, Hct.fromInt(color.toArgb()).tone).toInt()).copy(alpha = color.alpha) else color
+
+/* The same for a picture that is no artwork, such as a provider's logo. */
+val CasaColors.ownFilter: ColorFilter? get() = if (pureBlack) withoutHue else null
+private val withoutHue = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /* Derived, so a palette whose dark is not black still works. */
 internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)

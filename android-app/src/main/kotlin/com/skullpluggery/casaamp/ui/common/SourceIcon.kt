@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.providers.ProviderIconVariant
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.ownFilter
 import com.skullpluggery.casaamp.theme.rememberImageRetry
 
 private const val ICON_TO_FONT = 1.25f
@@ -57,7 +58,7 @@ fun SourceIcon(source: ProviderSource, size: Dp, color: Color, modifier: Modifie
         model = remember(ref, px) { ImageRequest.Builder(context).data(ref).size(px).decoderFactory(ProviderIconDecoderFactory()).build() },
         contentDescription = source.name,
         contentScale = ContentScale.Fit,
-        colorFilter = if (ref.tinted) remember(color) { ColorFilter.tint(color) } else null,
+        colorFilter = if (ref.tinted) remember(color) { ColorFilter.tint(color) } else CasaTheme.colors.ownFilter,
         onState = { state ->
             retry.failed = state is AsyncImagePainter.State.Error
             loaded = state is AsyncImagePainter.State.Success

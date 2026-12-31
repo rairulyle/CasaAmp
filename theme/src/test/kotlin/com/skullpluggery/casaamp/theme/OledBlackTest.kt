@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OledBlackTest {
@@ -57,6 +58,7 @@ class OledBlackTest {
         }
         artwork.map { themeColors(Themes.dynamic, it) }.forEach { colors ->
             assertEquals(blue, colors.own(blue))
+            assertNull(colors.ownFilter)
         }
     }
 

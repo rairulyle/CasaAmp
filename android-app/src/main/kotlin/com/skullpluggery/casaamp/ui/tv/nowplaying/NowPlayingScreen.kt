@@ -462,14 +462,13 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
                 if (row) down = playPauseFocus
             }
             val bar = LocalWindowLayout.current.volumeBar(short = duration != null && duration < SECONDS_AN_HOUR)
-            if (volume == null || bar == null) {
-                speakerLine(placed, true)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f, fill = false)) { speakerLine(placed, false) }
-                    VolumeSlider(volume, bar, onMove = { actions.moveVolume(volume, it) }, onMute = { actions.toggleMuted(volume) }, modifier = placed)
-                }
-            }
+            SpeakerAndVolume(
+                volume = volume,
+                bar = bar,
+                onMove = actions.moveVolume,
+                onMute = actions.toggleMuted,
+                modifier = placed,
+            ) { glyph -> speakerLine(placed, glyph) }
         },
     )
     if (row) buttons.TransportRow(Modifier.padding(top = plan.gap).aboveLyricsCard().focusProperties { up = speakerFocus }, more, most = plan.transport)

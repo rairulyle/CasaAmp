@@ -28,7 +28,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.PlayingLike
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -51,6 +49,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ChangingText
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -241,13 +240,11 @@ internal fun SpeakerLine(name: String, available: Boolean, onClick: () -> Unit, 
     border = CasaFocus.border(CasaTheme.shapes.pill),
     scale = CasaFocus.scale,
 ) {
-    Row(
-        modifier = Modifier.height(TouchTarget).padding(horizontal = CasaSpace.small),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (glyph) CasaIcon(icon = AppIcons.Speaker, contentDescription = stringResource(R.string.action_speakers), modifier = Modifier.size(speakerIconSize))
-        Text(text = name, style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(modifier = Modifier.height(TouchTarget).padding(horizontal = CasaSpace.small), verticalAlignment = Alignment.CenterVertically) {
+        InTheLine(visible = glyph) {
+            CasaIcon(icon = AppIcons.Speaker, contentDescription = stringResource(R.string.action_speakers), modifier = Modifier.padding(end = CasaSpace.small / 2).size(speakerIconSize))
+        }
+        ChangingText(text = name, style = CasaType.caption, maxLines = 1)
     }
 }
 

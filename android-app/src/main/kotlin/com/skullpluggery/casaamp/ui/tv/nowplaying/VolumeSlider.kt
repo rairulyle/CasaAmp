@@ -29,10 +29,13 @@ import com.skullpluggery.casaamp.core.playback.VolumeTarget
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.VolumeGlyph
+import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
 import com.skullpluggery.casaamp.ui.common.tappable
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
@@ -96,6 +99,33 @@ internal fun VolumeSlider(target: VolumeTarget, bar: Dp, onMove: (by: Int) -> Un
             Box(modifier = Modifier.width(bar).height(TouchTarget).neverHeld().dragsLevel(target.level, fingersRange, onMove), contentAlignment = Alignment.Center) {
                 LevelBar(target.level, target.muted, Modifier.width(bar))
             }
+        }
+    }
+}
+
+/* What gives its room to the other in the line of the speaker: with reduced effects in the same frame, not one after it. */
+@Composable
+internal fun InTheLine(visible: Boolean, content: @Composable () -> Unit) {
+    if (visible || LocalEffects.current.motion) ComingBeside(visible = visible, content = content)
+}
+
+/* The speaker's name, with its volume beside it where there is one to change and room for it. */
+@Composable
+internal fun SpeakerAndVolume(
+    volume: VolumeTarget?,
+    bar: Dp?,
+    onMove: (VolumeTarget, by: Int) -> Unit,
+    onMute: (VolumeTarget) -> Unit,
+    modifier: Modifier = Modifier,
+    speaker: @Composable (glyph: Boolean) -> Unit,
+) {
+    val shown = volume != null && bar != null
+    val target = lastOf(volume)
+    val length = lastOf(bar)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.weight(1f, fill = false)) { speaker(!shown) }
+        InTheLine(visible = shown) {
+            if (target != null && length != null) VolumeSlider(target, length, onMove = { by -> volume?.let { onMove(it, by) } }, onMute = { volume?.let(onMute) }, modifier = modifier)
         }
     }
 }

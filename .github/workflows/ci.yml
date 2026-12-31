@@ -33,5 +33,6 @@ jobs:
       - name: Test, lint and build the bundle
         run: |
           ./gradlew --continue \
-            :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest :android-app:lintDebug \
+            :core:jvmTest :theme:testDebugUnitTest :android-app:testDebugUnitTest \
+            :android-app:compileDebugAndroidTestKotlin :android-app:lintDebug \
             :android-app:bundleRelease

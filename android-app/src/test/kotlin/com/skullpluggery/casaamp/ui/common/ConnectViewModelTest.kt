@@ -700,6 +700,34 @@ class ConnectViewModelTest {
         assertIs<SessionState.SignedOut>(setup.session.state.value)
     }
 
+    private fun TestScope.typeToken(setup: Setup, token: String) {
+        setup.viewModel.useToken(true)
+        Snapshot.withMutableSnapshot { setup.viewModel.accessToken.setTextAndPlaceCursorAtEnd(token) }
+        runCurrent()
+        setup.viewModel.signIn(); settle()
+    }
+
+    @Test fun anAccessTokenSignsIn() = runTest(dispatcher) {
+        television = false
+        val setup = connected()
+        typeToken(setup, " $GOOD_TOKEN\n")
+        assertIs<SessionState.Ready>(setup.session.state.value)
+        assertEquals("", setup.viewModel.accessToken.text.toString())
+    }
+
+    @Test fun aTokenThatIsNotTakenSaysSoAndStaysToBeCorrected() = runTest(dispatcher) {
+        television = false
+        val savedState = SavedStateHandle()
+        val setup = connected(savedState = savedState)
+        typeToken(setup, "wrong-token")
+        assertEquals(SignInError.TOKEN_REJECTED, setup.viewModel.ui.value.error)
+        assertEquals("wrong-token", setup.viewModel.accessToken.text.toString())
+        assertEquals(false, savedState.keys().any { "wrong-token" in savedState.get<Any>(it).toString() })
+        assertFalse("auth/logout" in setup.server.commands)
+        setup.viewModel.useToken(false); runCurrent()
+        assertEquals(ConnectViewModel.UiState() to "", setup.viewModel.ui.value to setup.viewModel.accessToken.text.toString())
+    }
+
     private fun TestScope.signInTyped(setup: Setup) {
         Snapshot.withMutableSnapshot {
             setup.viewModel.username.setTextAndPlaceCursorAtEnd("listener")

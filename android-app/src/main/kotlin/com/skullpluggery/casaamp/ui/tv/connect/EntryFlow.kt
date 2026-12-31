@@ -81,10 +81,14 @@ private fun SignInStepRoute(step: SignInStep, viewModel: ConnectViewModel, addin
         }
         SignInStep.PASSWORD -> {
             val ways by viewModel.ways.collectAsStateWithLifecycle()
+            val byToken by viewModel.byToken.collectAsStateWithLifecycle()
             PasswordSignIn(
                 address = viewModel.baseUrl,
                 username = viewModel.username,
                 password = viewModel.password,
+                accessToken = viewModel.accessToken,
+                byToken = byToken,
+                onByToken = viewModel::useToken,
                 ui = ui,
                 ways = ways,
                 waysActions = remember(viewModel) { OtherWaysActions(viewModel::signInWith, viewModel::askForApproval, viewModel::cancelOtherWay) },

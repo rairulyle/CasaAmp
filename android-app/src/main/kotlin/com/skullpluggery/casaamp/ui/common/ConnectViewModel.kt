@@ -88,6 +88,12 @@ class ConnectViewModel(
     val address = TextFieldState()
     val username = TextFieldState()
     val password = TextFieldState()
+    val accessToken = TextFieldState()
+
+    private val _byToken = MutableStateFlow(false)
+
+    /** Whether an access token takes the place of a username and a password. */
+    val byToken: StateFlow<Boolean> = _byToken.asStateFlow()
 
     private val _ui = MutableStateFlow(UiState())
     private val picker = ServerPickerState(serverSource, confirmServer, viewModelScope, localNetwork)
@@ -245,9 +251,17 @@ class ConnectViewModel(
     private fun go(next: SignInPath) {
         stop()
         /* Another server must not be given it. */
-        if (next.step == SignInStep.SERVER) password.clearText()
+        if (next.step == SignInStep.SERVER) forgetSecrets()
         _path.value = next
     }
+
+    fun useToken(instead: Boolean) {
+        stop()
+        forgetSecrets()
+        _byToken.value = instead
+    }
+
+    private fun forgetSecrets() = listOf(password, accessToken).forEach { it.clearText() }
 
     private fun stop() {
         cancelOtherWay()
@@ -342,7 +356,8 @@ class ConnectViewModel(
 
     private fun applyPrefill() {
         val prefill = (session.state.value as? SessionState.SignedOut)?.prefill
-        val texts = listOf(prefill?.baseUrl.orEmpty(), prefill?.username.orEmpty(), "")
+        val texts = listOf(prefill?.baseUrl.orEmpty(), prefill?.username.orEmpty(), "", "")
+        _byToken.value = false
         submitted = texts
         prefilled = texts.take(2)
         fill(texts)
@@ -367,7 +382,7 @@ class ConnectViewModel(
         _path.value = startPath(past = savedState.get<Boolean>(PAST_SERVER) == true)
     }
 
-    /* Never the password: saved state is written to disk. */
+    /* Never a password or a token: saved state is written to disk. */
     private fun saveTyped(typed: List<String>) {
         if (typed == prefilled) savedState.remove<ArrayList<String>>(TYPED) else savedState[TYPED] = ArrayList(prefilled + typed)
     }
@@ -383,14 +398,22 @@ class ConnectViewModel(
         val addressInput = address.text.toString()
         val usernameInput = username.text.toString()
         val passwordInput = password.text.toString()
+        val token = accessToken.text.trim().toString().takeIf { _byToken.value }
+        val server = check.value.server
         cancelOtherWay()
-        runSignIn { session.signIn(addressInput, usernameInput, passwordInput) }
+        runSignIn {
+            when {
+                token == null -> session.signIn(addressInput, usernameInput, passwordInput)
+                server == null -> SignInResult.Failed(SignInError.UNREACHABLE)
+                else -> session.signInWithToken(server.baseUrl, server.serverId, token, SignInMethod.ACCESS_TOKEN)
+            }
+        }
     }
 
     /** The address on screen as it is connected to. */
     val baseUrl: String get() = ServerAddress.parse(address.text.toString())?.baseUrl.orEmpty()
 
-    private fun again() = if (password.text.isEmpty()) connect() else signIn()
+    private fun again() = if (password.text.isEmpty() && accessToken.text.isEmpty()) connect() else signIn()
 
     /** `alias` was chosen for the address on screen; a sign-in that failed for want of it is made again. */
     fun certificateChosen(alias: String) {
@@ -412,7 +435,7 @@ class ConnectViewModel(
         runSignIn { session.signInWithToken(baseUrl, serverId, handover.token, method) }.join()
     }
 
-    private val fields get() = listOf(address, username, password)
+    private val fields get() = listOf(address, username, password, accessToken)
 
     private fun texts() = fields.map { it.text.toString() }
 
@@ -423,6 +446,7 @@ class ConnectViewModel(
             val error = (signIn() as? SignInResult.Failed)?.error
             val edited = texts() != submitted
             if (error == null) savedState.remove<ArrayList<String>>(TYPED)
+            if (error == null) accessToken.clearText()
             if (error == null || (error == SignInError.WRONG_CREDENTIALS && !edited)) {
                 password.clearText()
                 submitted = texts()

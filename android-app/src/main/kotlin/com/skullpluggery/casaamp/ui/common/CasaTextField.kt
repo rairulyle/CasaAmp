@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -94,6 +95,7 @@ fun CasaTextField(
     onImeAction: (() -> Unit)? = null,
     imeAction: ImeAction = if (onImeAction == null) ImeAction.Next else ImeAction.Done,
     doneWithAction: Boolean = false,
+    revealed: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -175,6 +177,7 @@ fun CasaTextField(
                 textStyle = textStyle,
                 keyboardOptions = keyboardOptions,
                 onKeyboardAction = onKeyboardAction,
+                textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                 interactionSource = interactions,
                 cursorBrush = cursor,
                 decorator = decorator,

@@ -37,8 +37,8 @@ private fun CodePreview(state: DeviceSignIn.State) =
     EntryPreview { OtherDeviceSignIn(ADDRESS, state, ConnectViewModel.UiState(), onNewCode = {}, onServer = {}, onPassword = {}) }
 
 @Composable
-private fun PasswordPreview(ways: ConnectViewModel.WaysUi = ConnectViewModel.WaysUi(), ui: ConnectViewModel.UiState = ConnectViewModel.UiState()) =
-    EntryPreview { PasswordSignIn(ADDRESS, TextFieldState("listener"), TextFieldState(), ui, ways, OtherWaysActions({}, {}, {}), onSignIn = {}, onServer = {}, onOtherDevice = {}, onChooseCertificate = {}) }
+private fun PasswordPreview(ways: ConnectViewModel.WaysUi = ConnectViewModel.WaysUi(), byToken: Boolean = false, ui: ConnectViewModel.UiState = ConnectViewModel.UiState()) =
+    EntryPreview { PasswordSignIn(ADDRESS, TextFieldState("listener"), TextFieldState(), TextFieldState(), byToken, {}, ui, ways, OtherWaysActions({}, {}, {}), onSignIn = {}, onServer = {}, onOtherDevice = {}, onChooseCertificate = {}) }
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -79,6 +79,10 @@ private fun EveryWayPreview() = PasswordPreview(ConnectViewModel.WaysUi(offer))
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun WrongCredentialsPreview() = PasswordPreview(ui = ConnectViewModel.UiState(error = SignInError.WRONG_CREDENTIALS))
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun TokenRejectedPreview() = PasswordPreview(byToken = true, ui = ConnectViewModel.UiState(error = SignInError.TOKEN_REJECTED))
 
 @Preview(device = "id:tv_1080p")
 @Composable

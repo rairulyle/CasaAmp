@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SignInPath
@@ -21,6 +22,7 @@ import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.frames
+import com.skullpluggery.casaamp.ui.phone
 import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
 import com.skullpluggery.casaamp.ui.settle
@@ -31,16 +33,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val ADDRESS = "https://music.example.com"
+private const val TOKEN = "made-by-the-user"
 
 class EntryScreensTest {
     @get:Rule val rule = screenRule()
 
     private var path by mutableStateOf(SignInPath())
+    private var byToken by mutableStateOf(false)
     private var servers by mutableStateOf(ServerPickerState.Ui())
     private var code by mutableStateOf<DeviceSignIn.State>(DeviceSignIn.State.Waiting("http://192.0.2.20:41234/ABCDEFGH", "ABCDEFGH"))
     private val address = TextFieldState()
     private val username = TextFieldState()
     private val password = TextFieldState()
+    private val accessToken = TextFieldState(TOKEN)
 
     private fun showFlow(layout: WindowLayout = television, motion: Boolean = true) {
         rule.show(layout, motion) {
@@ -59,6 +64,9 @@ class EntryScreensTest {
             address = ADDRESS,
             username = username,
             password = password,
+            accessToken = accessToken,
+            byToken = byToken,
+            onByToken = { byToken = it },
             ui = ConnectViewModel.UiState(),
             ways = ConnectViewModel.WaysUi(),
             waysActions = OtherWaysActions({}, {}, {}),
@@ -105,6 +113,20 @@ class EntryScreensTest {
         rule.frames(8)
         go { path = path.back()!! }
         focused("Type an address")
+    }
+
+    @Test fun aTokenTakesThePlaceOfThePasswordAndIsReadOnlyOnceAsked() {
+        startAt(SignInStep.PASSWORD, phone)
+        rule.onNodeWithText("Use an access token").performSemanticsAction(SemanticsActions.OnClick); rule.settle()
+        val field = rule.onNode(hasSetTextAction())
+        field.assertIsFocused()
+        fun shown() = mutableListOf<TextLayoutResult>().also { drawn -> field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(drawn) } }.single().layoutInput.text.text
+        assertEquals("•".repeat(TOKEN.length), shown())
+        rule.onNodeWithText("Show").performSemanticsAction(SemanticsActions.OnClick); rule.settle()
+        assertEquals(TOKEN, shown())
+        rule.onNodeWithText("Use a password").performSemanticsAction(SemanticsActions.OnClick); rule.settle()
+        rule.onNodeWithText("Access token").assertDoesNotExist()
+        rule.onNode(isFocused()).assert(hasSetTextAction())
     }
 
     @Test fun anExpiredCodeOffersANewOneUnderTheFocusAndGivesItBack() {

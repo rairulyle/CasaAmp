@@ -107,16 +107,16 @@ internal fun artworkPalette(seed: Int): ThemeColors {
     )
 }
 
-private val blackPalette = artworkPalette(NEUTRAL_SEED).copy(
+/* For OLED screens, whose black pixels are off. Nothing in it has a hue: only the artwork itself does. */
+internal val oledBlackPalette: ThemeColors = artworkPalette(NEUTRAL_SEED).copy(
     background = BLACK,
     surface = BLACK,
     surfaceFocused = RAISED_ON_BLACK,
     text = WHITE,
+    accent = WHITE,
     focus = WHITE,
+    error = WHITE,
 )
-
-/* For OLED screens, whose black pixels are off. */
-internal fun oledBlackPalette(accent: Int): ThemeColors = blackPalette.copy(accent = accent)
 
 internal fun artworkLookPalette(pixels: IntArray): ThemeColors = artworkPalette(seedOf(pixels))
 

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 class HomeHeroArtTest {
     private val seeds = listOf(0xFFE53935, 0xFF1E88E5, 0xFFFDD835, 0xFF43A047, 0xFF8E24AA, 0xFF000000, 0xFFFFFFFF, 0xFF808080).map { it.toInt() }
-    private val palettes = seeds.map { "seed $it" to themeColors(Themes.dynamic, artworkPalette(it)) } + seeds.map { "black, seed $it" to oledBlackColors(it) }
+    private val palettes = seeds.map { "seed $it" to themeColors(Themes.dynamic, artworkPalette(it)) } + ("black" to oledBlackColors)
     private val heights = List(101) { it / 100f }
 
     private fun contrast(a: Color, b: Color): Float {

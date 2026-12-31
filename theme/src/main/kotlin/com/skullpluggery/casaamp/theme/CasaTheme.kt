@@ -52,12 +52,9 @@ internal class ThemeLook(val spec: ThemeSpec) {
     val shapes = casaShapes(spec.shapes)
 }
 
-internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?, source: ColorSource = ColorSource.DYNAMIC): CasaColors {
-    val palette = fromArtwork ?: artworkPalette(spec.fallbackSeed)
-    return when (source) {
-        ColorSource.DYNAMIC -> casaColors(palette)
-        ColorSource.OLED_BLACK -> oledBlackColors(palette.accent)
-    }
+internal fun themeColors(spec: ThemeSpec, fromArtwork: ThemeColors?, source: ColorSource = ColorSource.DYNAMIC): CasaColors = when (source) {
+    ColorSource.DYNAMIC -> casaColors(fromArtwork ?: artworkPalette(spec.fallbackSeed))
+    ColorSource.OLED_BLACK -> oledBlackColors
 }
 
 /* Apart, so a palette that changes with the track recomposes only what reads colours. */

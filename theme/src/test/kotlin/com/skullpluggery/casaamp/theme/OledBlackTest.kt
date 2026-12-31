@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.Themes
+import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,17 +29,23 @@ class OledBlackTest {
         }
     }
 
+    /* Read from the class, so that a role added later is checked too. */
+    private fun rolesOf(colors: CasaColors): Map<String, Color> = CasaColors::class.java.declaredFields
+        .filter { it.type == Long::class.javaPrimitiveType && !Modifier.isStatic(it.modifiers) }
+        .associate { field -> field.name to Color(field.apply { isAccessible = true }.getLong(colors).toULong()) }
+
+    private fun assertNeutral(name: String, color: Color) = assertTrue(color.red == color.green && color.green == color.blue, "$name is $color")
+
     @Test
-    fun onlyTheAccentComesFromTheArtwork() {
-        artwork.forEach { palette ->
-            assertEquals(Color(palette.accent), themeColors(Themes.dynamic, palette, ColorSource.OLED_BLACK).accent)
-        }
-        palettes.forEach { colors ->
-            listOf(colors.fill, colors.fillFocused, colors.overArt, colors.overArtCurrent, colors.text, colors.textSecondary, colors.textTertiary, colors.outline, colors.track).forEach {
-                assertTrue(maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) < 0.01f, "$it is not neutral")
-            }
-        }
+    fun nothingButTheArtworkHasAColor() = palettes.forEach { colors ->
+        val roles = rolesOf(colors)
+        assertTrue(roles.keys.containsAll(listOf("accent", "error", "fillFocused", "tonalTop")), "${roles.keys}")
+        val derived = mapOf("shade" to colors.shade, "barSurface" to colors.barSurface, "barOutline" to colors.barOutline!!, "barMark" to colors.barMark, "overArtCurrent" to colors.overArtCurrent, "overArtFocused" to colors.overArtFocused)
+        (roles + derived).forEach { (name, color) -> assertNeutral(name, color) }
     }
+
+    @Test
+    fun theArtworkChangesNothing() = assertEquals(1, palettes.distinct().size)
 
     @Test
     fun textReadsOnEverySurface() {

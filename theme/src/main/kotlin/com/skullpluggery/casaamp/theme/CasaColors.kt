@@ -25,7 +25,7 @@ private const val GREY_CHROMA = 5.0
 private const val TINT_MAX_CHROMA = 24.0
 
 /* The palette's roles as Compose colours. `fill` and `fillFocused` are the resting and focused fill of
-   controls, chips and placeholders: `surfaceFocused`, a step above panels, and focused, the hue of `tint` a few
+   controls, chips and placeholders: `surfaceFocused`, a step above panels, and focused, the hue of `accent` a few
    tones lighter and softened, which keeps every text role at 4.5:1 on it. `tonalTop` is the top of the backdrop. `overArt`
    backs what sits over the hero (the top bar's items), dark enough behind the bar's text whatever artwork lies under it. */
 @Immutable
@@ -46,26 +46,22 @@ class CasaColors internal constructor(
     val fillFocused: Color,
     val overArt: Color,
     internal val tonalTop: Color,
-    internal val tint: Color,
 )
 
 internal fun casaColors(colors: ThemeColors): CasaColors = casaColors(
     colors = colors,
-    tint = colors.accent,
     tonalTop = tonalTopOf(colors.accent),
     overArt = Color(colors.scrim).copy(alpha = OVER_ART_ALPHA),
 )
 
-internal fun oledBlackColors(accent: Int): CasaColors = oledBlackPalette(accent).let {
-    casaColors(
-        colors = it,
-        tint = it.focus,
-        tonalTop = Color(it.background),
-        overArt = Color(it.surfaceFocused).copy(alpha = OVER_ART_ON_BLACK_ALPHA),
-    )
-}
+internal val oledBlackColors: CasaColors = casaColors(
+    colors = oledBlackPalette,
+    tonalTop = Color(oledBlackPalette.background),
+    overArt = Color(oledBlackPalette.surfaceFocused).copy(alpha = OVER_ART_ON_BLACK_ALPHA),
+    mostChroma = 0.0,
+)
 
-private fun casaColors(colors: ThemeColors, tint: Int, tonalTop: Color, overArt: Color): CasaColors {
+private fun casaColors(colors: ThemeColors, tonalTop: Color, overArt: Color, mostChroma: Double = TINT_MAX_CHROMA): CasaColors {
     val surfaceFocused = Color(colors.surfaceFocused)
     return CasaColors(
         background = Color(colors.background),
@@ -81,10 +77,9 @@ private fun casaColors(colors: ThemeColors, tint: Int, tonalTop: Color, overArt:
         error = Color(colors.error),
         scrim = Color(colors.scrim),
         fill = surfaceFocused,
-        fillFocused = inHueOf(tint, Hct.fromInt(colors.surfaceFocused).tone + FOCUSED_TONE_STEP),
+        fillFocused = inHueOf(colors.accent, Hct.fromInt(colors.surfaceFocused).tone + FOCUSED_TONE_STEP, mostChroma),
         overArt = overArt,
         tonalTop = tonalTop,
-        tint = Color(tint),
     )
 }
 
@@ -97,7 +92,7 @@ internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
 /* What the compact player and the destinations stand on, the same for both: the artwork's hue, dark, with a little of the
    artwork under it showing through; and black where the user wants black. */
 val CasaColors.barSurface: Color
-    get() = if (pureBlack) Color.Black else inHueOf(tint.toArgb(), BAR_TONE, BAR_MOST_CHROMA).copy(alpha = BAR_ALPHA)
+    get() = if (pureBlack) Color.Black else inHueOf(accent.toArgb(), BAR_TONE, BAR_MOST_CHROMA).copy(alpha = BAR_ALPHA)
 
 /* Around that where it is black on a black page, which it would else be lost in. Null where its color sets it apart. */
 val CasaColors.barOutline: Color?
@@ -109,7 +104,7 @@ val CasaColors.barMark: Color get() = text.copy(alpha = BAR_MARK_ALPHA)
 private const val BAR_MARK_ALPHA = 0.1f
 
 /* The current destination is opaque, so it stands apart in every theme; the focused item steps up from it. */
-val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, tint, OVER_ART_CURRENT_LIGHTENING)
+val CasaColors.overArtCurrent: Color get() = mix(surfaceFocused, accent, OVER_ART_CURRENT_LIGHTENING)
 val CasaColors.overArtFocused: Color get() = fillFocused
 
 /* Dark, in the accent's hue, so the music's colour reaches the whole screen. */

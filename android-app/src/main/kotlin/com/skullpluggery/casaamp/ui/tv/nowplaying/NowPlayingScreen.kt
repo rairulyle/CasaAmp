@@ -122,6 +122,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.LocalPlayerGrowth
 import com.skullpluggery.casaamp.ui.tv.frame.color
+import com.skullpluggery.casaamp.ui.tv.frame.playerHandleBend
 import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import com.skullpluggery.casaamp.ui.tv.frame.pulledDown
 import java.util.concurrent.atomic.AtomicBoolean
@@ -264,7 +265,7 @@ fun NowPlayingScreen(
             speakerLine(Modifier.align(Alignment.BottomCenter).padding(start = besideArt, bottom = layout.edges.bottom).focusProperties { up = browseFocus }, true, Modifier)
             MoreButton(more, DpSize(MoreSize, MoreSize), Modifier.align(Alignment.BottomEnd).padding(end = layout.textEdges.end, bottom = layout.edges.bottom))
         }
-        SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop))
+        SheetHandle(R.string.now_playing_close, { layers?.close(PlayerLayer.Sheet) }, Modifier.align(Alignment.TopCenter).padding(top = layout.handleTop), playerHandleBend())
         val back = listOf(more.focus)
         MoreActions(
             menu = more,

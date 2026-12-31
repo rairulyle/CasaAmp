@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -45,7 +46,9 @@ import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.ui.common.HandleBentBy
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.handleBend
 import com.skullpluggery.casaamp.ui.common.held
 import com.skullpluggery.casaamp.ui.common.settleAt
 import kotlinx.coroutines.CoroutineScope
@@ -261,6 +264,18 @@ private fun DrawScope.hairline(color: Color, edge: Float) = drawRoundRect(
     alpha = edge,
     style = Stroke(CasaSpace.hairline.toPx() * 2),
 )
+
+/* How much of an arrow the player's handle is: a pill until the sheet has come up, and an arrow on its way down. */
+@Composable
+internal fun playerHandleBend(): () -> Float {
+    val sheet = LocalPlayerSheet.current
+    val height = with(LocalDensity.current) { LocalWindowLayout.current.height.toPx() }
+    val bentBy = with(LocalDensity.current) { HandleBentBy.toPx() }
+    var cameUp by remember(sheet) { mutableStateOf(false) }
+    LaunchedEffect(sheet) { if (sheet != null) snapshotFlow { sheet.offset }.collect { cameUp = it <= 0f || cameUp && it < 1f } }
+    if (sheet == null || !LocalEffects.current.motion) return { 0f }
+    return { if (cameUp) handleBend(sheet.offset * sheet.way(height), rest = 0f, bentBy) else 0f }
+}
 
 /* Where a finger pulls the sheet down, to leave now playing as Back does. */
 @Composable

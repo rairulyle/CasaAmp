@@ -6,9 +6,11 @@ import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.library.after
 import com.skullpluggery.casaamp.core.library.followLibrary
+import com.skullpluggery.casaamp.core.library.outdates
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.HeroShelf
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -103,38 +105,36 @@ class HomeViewModel(
         retries.tryEmit(Unit)
     }
 
-    private var missedSome = false
+    /* Whose items are no longer the server's. */
+    private val outdatedRows = mutableSetOf<HomeRow>()
+    private var listened = false
 
-    private fun follow(change: LibraryChange): Boolean {
+    private fun follow(change: LibraryChange): Outdated {
         val held = (shelves.value as? Loadable.Ready)?.value.orEmpty()
-        shelves.update { rows -> rows.map { shelves -> shelves.map { shelf -> shelf.copy(items = shelf.items.map { it.after(change) }) } } }
+        val byRow = held.associate { shelf -> shelf.row to ((shelf.items as? Loadable.Ready)?.let { change.outdates(shelf.row, it.value) } ?: Outdated.PERHAPS) }
+        outdatedRows += byRow.filterValues { it != Outdated.NO }.keys
+        shelves.update { rows -> rows.map { shelves -> shelves.map { shelf -> shelf.copy(items = shelf.items.map { shelf.row.after(change, it) }) } } }
         _topArtists.update { it.after(change) }
-        if (change == LibraryChange.Unheard) missedSome = true
-        return when (change) {
-            is LibraryChange.Removed -> (shelves.value as? Loadable.Ready)?.value.orEmpty() != held
-            is LibraryChange.Updated -> false
-            is LibraryChange.Added, LibraryChange.Unheard -> true
-        }
+        if (change is LibraryChange.Played || change == LibraryChange.Unheard) listened = true
+        return byRow.values.maxOrNull() ?: Outdated.PERHAPS
     }
 
     private suspend fun readAgain() {
-        val reload = if (missedSome) Reload.Connected else Reload.Library
-        missedSome = false
-        outdated.emit(reload)
+        outdated.emit(Reload.Library)
+        if (listened) attempt { loadTopArtists() }?.let { _topArtists.value = it }
+        listened = false
     }
 
     /* False while a load runs, and after one that another cut short. */
     private var settled = false
 
-    /* A changed layout moves the shelves and loads only those that were not there, and a change of the library leaves the
-       random picks that show as they are, unless either cut a load short. */
+    /* A changed layout moves the shelves and loads only those that were not there, and a change of the library also those it
+       outdated, unless either cut a load short. */
     private suspend fun load(reload: Reload) {
-        val keeps: (HomeRow) -> Boolean = when {
-            !settled -> { _ -> false }
-            reload == Reload.Layout -> { _ -> true }
-            reload == Reload.Library -> { row -> row.isRandom }
-            else -> { _ -> false }
-        }
+        val onlySome = settled && (reload == Reload.Layout || reload == Reload.Library)
+        val due = if (reload == Reload.Layout) emptySet() else outdatedRows.toSet()
+        outdatedRows -= due
+        val keeps = { row: HomeRow -> onlySome && row !in due }
         settled = false
         load(reload, keeps)
         settled = true

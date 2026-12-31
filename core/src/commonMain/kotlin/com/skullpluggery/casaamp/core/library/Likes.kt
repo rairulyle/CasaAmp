@@ -90,7 +90,7 @@ private const val READ_AT_ONCE = 4
 
 private val itemUri = Regex("(.+?)://([^/]+)/(.+)")
 
-private fun itemAt(uri: String): MediaItem? = itemUri.matchEntire(uri)?.destructured?.let { (provider, type, itemId) ->
+internal fun itemAt(uri: String): MediaItem? = itemUri.matchEntire(uri)?.destructured?.let { (provider, type, itemId) ->
     MediaType.entries.firstOrNull { it.name.lowercase() == type }?.let { MediaItem(itemId, provider, uri = uri, mediaType = it) }
 }
 

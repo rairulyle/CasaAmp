@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryChange
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -55,10 +56,12 @@ class StatsViewModel(
     sessionState: StateFlow<SessionState>,
     changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
-    private class Loaded(val connection: Int, val stats: ListeningStats)
+    /* `of` is the connection, and how many plays were heard of since the page was opened. */
+    private class Loaded(val of: Pair<Int, Int>, val stats: ListeningStats)
 
     private val period = MutableStateFlow(initialPeriod)
     private val retries = MutableStateFlow(0)
+    private val plays = MutableStateFlow(0)
     private val loaded = mutableMapOf<StatsPeriod, Loaded>()
     private val _ui = MutableStateFlow(StatsUi(initialPeriod))
     val ui: StateFlow<StatsUi> = _ui.asStateFlow()
@@ -66,13 +69,26 @@ class StatsViewModel(
     init {
         val connections = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
         viewModelScope.launch {
-            combine(connections, retries, period) { connection, _, period -> connection to period }
-                .collectLatest { (connection, period) -> load(connection, period) }
+            combine(connections, retries, period, plays) { connection, _, period, plays -> (connection to plays) to period }
+                .collectLatest { (of, period) -> load(of, period) }
         }
         viewModelScope.launch {
             combine(connections, retries, ::Pair).collectLatest { loadOnce() }
         }
-        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), follow = { it !is LibraryChange.Updated }, ::loadTotals) }
+        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
+    }
+
+    private var played = false
+
+    private fun follow(change: LibraryChange): Outdated {
+        if (change is LibraryChange.Played) played = true
+        return if (change is LibraryChange.Played || change.outdated.isNotEmpty()) Outdated.YES else Outdated.NO
+    }
+
+    private suspend fun readAgain() {
+        if (played) plays.update { it + 1 }
+        played = false
+        loadTotals()
     }
 
     fun select(chosen: StatsPeriod) {
@@ -85,10 +101,10 @@ class StatsViewModel(
     fun retry() = retries.update { it + 1 }
 
     /* A period counts as loaded once its tracks have their artists: one left before that is read again. */
-    private suspend fun load(connection: Int, period: StatsPeriod) {
+    private suspend fun load(of: Pair<Int, Int>, period: StatsPeriod) {
         val known = loaded[period]
         show(shownFor(period))
-        if (known?.connection == connection) return
+        if (known?.of == of) return
         val stats = try {
             listening(period)
         } catch (_: StatisticsUnsupportedException) {
@@ -104,7 +120,7 @@ class StatsViewModel(
         }
         if (known == null) show(StatsContent.Ready(stats))
         val named = stats.copy(topTracks = withArtists(stats.topTracks))
-        loaded[period] = Loaded(connection, named)
+        loaded[period] = Loaded(of, named)
         show(StatsContent.Ready(named))
     }
 

@@ -22,8 +22,9 @@ enum class SortOrder(val key: String, internal val orderBy: String? = null) {
 
 /* Playing something moves it in the first two, so a list read page by page can miss what moved up past the pages it has.
    Random is shuffled anew. */
-val SortOrder.isReadAnewOnReturn: Boolean
-    get() = this == SortOrder.MOST_PLAYED || this == SortOrder.RECENTLY_PLAYED || this == SortOrder.RANDOM
+val SortOrder.isReadAnewOnReturn: Boolean get() = followsPlays || this == SortOrder.RANDOM
+
+internal val SortOrder.followsPlays: Boolean get() = this == SortOrder.MOST_PLAYED || this == SortOrder.RECENTLY_PLAYED
 
 /* One for all the pages of a list keeps them one shuffle; null for an order that needs none. */
 fun SortOrder.newSeed(): Int? = if (this == SortOrder.RANDOM) Random.nextInt(1, Int.MAX_VALUE) else null

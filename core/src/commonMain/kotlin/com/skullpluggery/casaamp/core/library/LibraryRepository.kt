@@ -47,8 +47,14 @@ data class HomeRow(
     val name: String,
     val subtitle: String?,
 ) {
+    internal val isOwn: Boolean get() = provider == LIBRARY_ROWS
+
     /* Another pick each time it is read. */
-    val isRandom: Boolean get() = provider == LIBRARY_ROWS && itemId.startsWith("random_")
+    internal val isRandom: Boolean get() = isOwn && (itemId.startsWith("random_") || itemId == "favorite_playlists")
+
+    internal val isOfFavorites: Boolean get() = isOwn && "favorite" in itemId
+
+    internal val showsNewestEpisodes: Boolean get() = isOwn && itemId == "latest_episodes"
 }
 
 /* `hasMore`: the server cut the row short, and `fullRow` lists the rest. */
@@ -105,6 +111,7 @@ private const val APPEARS_ON_LIMIT = 50
 private const val SIMILAR_LIMIT = 20
 private const val SHELF_LIMIT = 25
 private const val FIRST_PLAYLISTS = 500
+private const val MOST_AT_ONCE = 500
 
 private const val BROWSE = "music/browse"
 private const val PARENT_FOLDER = ".."
@@ -210,7 +217,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             },
         )
         val cut = row.provider == LIBRARY_ROWS && rawSizeOf(reply) >= LIBRARY_ROW_LIMIT
-        return RowItems(decoded { handledItems(reply) }, hasMore = cut && client.serverHas(VERSION_2_11))
+        return RowItems(row.inLibrary(decoded { handledItems(reply) }), hasMore = cut && client.serverHas(VERSION_2_11))
     }
 
     /* A row past the server's cut, from 2.11. The listing starts with a folder that leads back up, and a row the server
@@ -226,7 +233,20 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
         )
         val items = decoded { handledItems(reply) }
         if (offset == 0 && items.isEmpty()) throw invalidData()
-        return Page(items, rawSizeOf(reply))
+        return Page(row.inLibrary(items), rawSizeOf(reply))
+    }
+
+    /* The server keeps the newest episodes it found, for up to six hours, also of a podcast that has left the library since. */
+    private suspend fun HomeRow.inLibrary(items: List<MediaItem>): List<MediaItem> {
+        if (!showsNewestEpisodes || items.isEmpty()) return items
+        val podcasts = attempt { allOf(LibraryKind.PODCASTS) } ?: return items
+        return items.filter { episode -> episode.podcast?.let { of -> podcasts.any { it.matches(of) } } != false }
+    }
+
+    private tailrec suspend fun allOf(kind: LibraryKind, before: List<MediaItem> = emptyList(), offset: Int = 0): List<MediaItem> {
+        val page = library(kind, offset, MOST_AT_ONCE)
+        val items = before + page.items
+        return if (page.rawSize < MOST_AT_ONCE) items else allOf(kind, items, offset + page.rawSize)
     }
 
     /* Where browsing starts: a folder for each provider that has any, or the one item it has. Live inputs, which the server

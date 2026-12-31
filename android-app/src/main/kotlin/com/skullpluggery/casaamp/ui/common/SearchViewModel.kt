@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
@@ -133,11 +134,11 @@ class SearchViewModel(
     }
 
     /* A service still has what left the library, so the search can find it there instead. */
-    private fun follow(change: LibraryChange): Boolean {
-        val before = _shown.value ?: return false
+    private fun follow(change: LibraryChange): Outdated {
+        val before = _shown.value ?: return Outdated.NO
         val after = before.copy(results = before.results.after(change))
         show(before, after)
-        return change == LibraryChange.Unheard || change is LibraryChange.Removed && after != before
+        return if (change == LibraryChange.Unheard || change is LibraryChange.Removed && after != before) Outdated.YES else Outdated.NO
     }
 
     private suspend fun readAgain() {

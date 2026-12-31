@@ -200,10 +200,29 @@ class LibraryViewModelTest {
         advanceTimeBy(CHANGES_REST)
         assertEquals(11, viewModel.tab.value.page.items.size)
         val asked = library.calls.size
-        changes.emit(LibraryChange.Updated(back.copy(name = "Renamed")))
+        changes.emit(LibraryChange.Updated(back.copy(year = 1999)))
         advanceTimeBy(CHANGES_REST)
-        assertEquals("Renamed", viewModel.tab.value.page.items.last().name)
+        assertEquals(1999, viewModel.tab.value.page.items.last().year)
         assertEquals(asked, library.calls.size)
+    }
+
+    @Test
+    fun theLikedOnesLoseWhatIsNoLongerLikedAndTakeInWhatIs() = runTest(dispatcher) {
+        lastTab = LibraryKind.ALBUMS
+        library.sizes[LibraryKind.ALBUMS] = 10
+        val viewModel = viewModel()
+        viewModel.showLikedOnly(true)
+        runCurrent()
+        val load = viewModel.tab.value.load
+        val unliked = viewModel.tab.value.page.items[3]
+        library.gone += unliked.uri
+        changes.emit(LibraryChange.Liked(unliked.copy(favorite = null)))
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(9, viewModel.tab.value.page.items.size)
+        library.gone.clear()
+        changes.emit(LibraryChange.Liked(unliked.copy(favorite = true)))
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(10 to load, viewModel.tab.value.page.items.size to viewModel.tab.value.load)
     }
 
     @Test

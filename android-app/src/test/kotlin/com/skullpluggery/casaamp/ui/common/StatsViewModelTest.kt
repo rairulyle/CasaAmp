@@ -164,6 +164,19 @@ class StatsViewModelTest {
         assertEquals(shown, viewModel.ui.value.content)
     }
 
+    @Test fun theTopListsFollowWhatIsPlayed() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        changes.emit(LibraryChange.Added(track))
+        advanceUntilIdle()
+        assertEquals(1, asked.size)
+        listening = { statsOf(it, plays = 6) }
+        changes.emit(LibraryChange.Played(track))
+        advanceUntilIdle()
+        assertEquals(StatsContent.Ready(statsOf(StatsPeriod.LAST_7_DAYS, plays = 6).named()), viewModel.ui.value.content)
+        assertEquals(2, asked.size)
+    }
+
     @Test fun theTotalsFollowTheLibrary() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()

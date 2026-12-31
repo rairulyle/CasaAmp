@@ -9,6 +9,7 @@ import com.skullpluggery.casaamp.core.library.LetterStart
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortOrder
@@ -189,11 +190,11 @@ class LibraryViewModel(
         }
     }
 
-    private fun follow(change: LibraryChange): Boolean {
-        val touched = lists.value.filter { (kind, list) -> change.outdates(kind, list.pages.state.value, filtered = list.likedOnly || list.sourceKey != null) }.keys
-        outdated += touched
+    private fun follow(change: LibraryChange): Outdated {
+        val byKind = lists.value.mapValues { (kind, list) -> change.outdates(kind, list.pages.state.value.items, list.order, list.likedOnly) }
+        outdated += byKind.filterValues { it != Outdated.NO }.keys
         lists.value.values.forEach { list -> list.pages.change { it.after(change) } }
-        return touched.isNotEmpty()
+        return byKind.values.max()
     }
 
     private suspend fun readAgain() = readIfOutdated(selectedKind.value)

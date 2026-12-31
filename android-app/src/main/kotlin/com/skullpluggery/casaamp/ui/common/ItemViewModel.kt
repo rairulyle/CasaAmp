@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.library.GenreShelf
 import com.skullpluggery.casaamp.core.library.LIBRARY
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.ReleaseSection
 import com.skullpluggery.casaamp.core.library.SortChoice
@@ -234,7 +235,7 @@ class ItemViewModel(
         viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
     }
 
-    private fun follow(change: LibraryChange): Boolean {
+    private fun follow(change: LibraryChange): Outdated {
         val changesPage = change.changesPageOf(_header.value)
         if (change.endsPageOf(destination)) _gone.value = true
         _header.update { it.after(change) ?: it }
@@ -244,7 +245,7 @@ class ItemViewModel(
         listOf(_appearsOn, _similarArtists).forEach { shelf -> shelf.update { it?.after(change) } }
         _albumRows.update { it.after(change) }
         _trackRows.update { it.after(change) }
-        return changesPage && !_gone.value
+        return if (changesPage && !_gone.value) Outdated.YES else Outdated.NO
     }
 
     /* In place of what still shows. */

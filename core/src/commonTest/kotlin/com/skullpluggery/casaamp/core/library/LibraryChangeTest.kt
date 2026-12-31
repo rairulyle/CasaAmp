@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryChangeTest {
@@ -46,7 +47,7 @@ class LibraryChangeTest {
         val connections = MutableSharedFlow<Int>()
         val followed = mutableListOf<LibraryChange>()
         var reads = 0
-        backgroundScope.launch { followLibrary(changes, connections, { followed += it; it !is LibraryChange.Updated }) { reads++ } }
+        backgroundScope.launch { followLibrary(changes, connections, { followed += it; if (it is LibraryChange.Updated) Outdated.NO else Outdated.YES }) { reads++ } }
         runCurrent()
         repeat(5) { changes.emit(LibraryChange.Removed(item(MediaType.TRACK, "$it"))) }
         runCurrent()
@@ -66,17 +67,80 @@ class LibraryChangeTest {
 
     @Test fun anUpdatePutsAnItemInTheListOrTakesItOut() {
         fun podcast(id: String, isIn: Boolean = true) = member(MediaType.PODCAST, id, isIn)
-        val whole = PagedList.State(listOf(podcast("1")), endReached = true, offset = 1)
-        fun outdates(item: MediaItem, list: PagedList.State<MediaItem> = whole, kind: LibraryKind = LibraryKind.PODCASTS, filtered: Boolean = false) =
-            LibraryChange.Updated(item).outdates(kind, list, filtered)
-        assertEquals(false, outdates(podcast("1")), "it is put in place")
-        assertEquals(true, outdates(podcast("1", isIn = false)))
-        assertEquals(true, outdates(podcast("2")))
-        assertEquals(false, outdates(podcast("2", isIn = false)))
-        assertEquals(false, outdates(podcast("2"), filtered = true), "it may only not pass the filter")
-        assertEquals(false, outdates(podcast("2"), whole.copy(endReached = false)), "it may be further on")
-        assertEquals(false, outdates(podcast("2"), kind = LibraryKind.RADIO))
-        assertEquals(false, outdates(member(MediaType.ARTIST, "2"), kind = LibraryKind.ARTISTS), "it may only have no album")
+        fun outdates(item: MediaItem, kind: LibraryKind = LibraryKind.PODCASTS) =
+            LibraryChange.Updated(item).outdates(kind, listOf(podcast("1")), SortOrder.NAME_A_TO_Z, likedOnly = false)
+        assertEquals(Outdated.NO, outdates(podcast("1")), "it is put in place")
+        assertEquals(Outdated.YES, outdates(podcast("1").copy(name = "Another")), "it has another place")
+        assertEquals(Outdated.YES, outdates(podcast("1", isIn = false)))
+        assertEquals(Outdated.PERHAPS, outdates(podcast("2")), "it is new, or further on in a list that is not all there")
+        assertEquals(Outdated.NO, outdates(podcast("2", isIn = false)))
+        assertEquals(Outdated.NO, outdates(podcast("2"), kind = LibraryKind.RADIO))
+        assertEquals(Outdated.PERHAPS, LibraryChange.Updated(member(MediaType.ARTIST, "2")).outdates(LibraryKind.ARTISTS, emptyList(), SortOrder.NAME_A_TO_Z, likedOnly = false))
+    }
+
+    @Test fun aLikeMovesAnItemInAndOutOfTheLikedOnes() {
+        val album = member(MediaType.ALBUM, "1")
+        fun of(change: LibraryChange, shown: Boolean, likedOnly: Boolean = true) =
+            change.outdates(LibraryKind.ALBUMS, if (shown) listOf(album) else emptyList(), SortOrder.NAME_A_TO_Z, likedOnly)
+        val liked = LibraryChange.Liked(album.copy(favorite = true))
+        val unliked = LibraryChange.Liked(album.copy(favorite = null))
+        assertEquals(listOf(Outdated.YES, Outdated.NO), listOf(of(liked, shown = false), of(liked, shown = true)))
+        assertEquals(listOf(Outdated.NO, Outdated.YES), listOf(of(unliked, shown = false), of(unliked, shown = true)))
+        assertEquals(Outdated.NO, of(unliked, shown = true, likedOnly = false))
+        assertEquals(Outdated.YES, of(LibraryChange.Updated(album.copy(favorite = false)), shown = true), "as 2.10 says it")
+        assertEquals(Outdated.PERHAPS, of(LibraryChange.Updated(album.copy(favorite = true)), shown = false))
+    }
+
+    @Test fun aPlayOutdatesOnlyTheOrdersThatFollowIt() {
+        val played = LibraryChange.Played(item(MediaType.TRACK))
+        fun outdated(kind: LibraryKind) = SortOrder.entries.filter { played.outdates(kind, emptyList(), it, likedOnly = false) != Outdated.NO }
+        assertEquals(listOf(SortOrder.MOST_PLAYED, SortOrder.RECENTLY_PLAYED), outdated(LibraryKind.TRACKS))
+        assertEquals(emptyList(), outdated(LibraryKind.ALBUMS))
+    }
+
+    private fun row(id: String, provider: String = "recommendations") = HomeRow(id, provider, id, null)
+
+    @Test fun theServersOwnRowsLoseWhatLeftTheLibraryByAnyOfItsIds() {
+        val removed = member(MediaType.PODCAST, "1")
+        val ofService = item(MediaType.PODCAST, "s1", provider = "spotify--x")
+        val episode = item(MediaType.PODCAST_EPISODE, "e1", provider = "spotify--x").copy(podcast = ofService)
+        val shown = listOf(removed, ofService, episode, item(MediaType.PODCAST, "2"))
+        val change = LibraryChange.Removed(removed)
+        assertEquals(shown.takeLast(2), row("recently_played").after(change, shown))
+        assertEquals(shown.takeLast(1), row("latest_episodes").after(change, shown))
+        assertEquals(shown.drop(1), row("made_for_you", "spotify--x").after(change, shown), "the service may still have it")
+        assertEquals(Outdated.YES, change.outdates(row("made_for_you", "spotify--x"), listOf(ofService)))
+        assertEquals(Outdated.NO, change.outdates(row("recently_played"), shown.takeLast(1)))
+    }
+
+    @Test fun rowsAreReadAgainForWhatTheyAreOf() {
+        val liked = LibraryChange.Liked(item(MediaType.TRACK).copy(favorite = true))
+        assertEquals(listOf(Outdated.YES, Outdated.NO), listOf("recent_favorite_tracks", "recently_played").map { liked.outdates(row(it), emptyList()) })
+        val played = LibraryChange.Played(item(MediaType.TRACK))
+        assertEquals(listOf(Outdated.YES, Outdated.YES, Outdated.NO), listOf("recently_played", "in_progress", "random_artists").map { played.outdates(row(it), emptyList()) })
+        assertEquals(Outdated.PERHAPS, LibraryChange.Updated(member(MediaType.PODCAST, "1")).outdates(row("latest_episodes"), emptyList()), "it was put back")
+        assertEquals(Outdated.YES, LibraryChange.Unheard.outdates(row("random_artists"), emptyList()))
+    }
+
+    @Test fun whatOnlyPerhapsChangedIsAskedAboutLessAndLessWhileItGoesOn() = runTest {
+        val changes = MutableSharedFlow<LibraryChange>()
+        var reads = 0
+        backgroundScope.launch { followLibrary(changes, MutableSharedFlow<Int>(), { if (it is LibraryChange.Updated) Outdated.PERHAPS else Outdated.YES }) { reads++ } }
+        runCurrent()
+        repeat(600) {
+            changes.emit(LibraryChange.Updated(item(MediaType.ARTIST, "$it")))
+            advanceTimeBy(1_000)
+        }
+        assertTrue(reads in 5..20, "$reads reads in ten minutes")
+        val before = reads
+        changes.emit(LibraryChange.Added(item(MediaType.ALBUM)))
+        advanceTimeBy(2_100)
+        assertTrue(reads > before, "what surely changed does not wait")
+        advanceTimeBy(200_000)
+        val quiet = reads
+        changes.emit(LibraryChange.Updated(item(MediaType.ARTIST)))
+        advanceTimeBy(1_100)
+        assertEquals(quiet + 1, reads, "after a quiet while it is asked about at once")
     }
 
     @Test fun aPageFollowsWhatItLists() {
@@ -88,6 +152,7 @@ class LibraryChangeTest {
         assertEquals(true, LibraryChange.Removed(track).changesPageOf(album))
         assertEquals(false, LibraryChange.Removed(track).changesPageOf(playlist))
         assertEquals(true, LibraryChange.Updated(playlist).changesPageOf(playlist))
+        assertEquals(true, LibraryChange.Updated(item(MediaType.PODCAST)).changesPageOf(item(MediaType.PODCAST)), "it can have new episodes")
         assertEquals(false, LibraryChange.Updated(album).changesPageOf(album))
         assertEquals(true, LibraryChange.Unheard.changesPageOf(album))
     }

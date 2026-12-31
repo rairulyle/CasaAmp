@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -27,6 +28,7 @@ private fun ready(seq: Int) = SessionState.Ready(ServerInfo("srv", "2.11.1", 65,
 @OptIn(ExperimentalCoroutinesApi::class)
 class RowViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private val row = HomeRow("recently_played", "recommendations", "Recently played", null)
     private val changes = MutableSharedFlow<LibraryChange>()
     private val session = MutableStateFlow<SessionState>(ready(1))
 
@@ -39,7 +41,7 @@ class RowViewModelTest {
     @Test
     fun pagesThroughTheRow() = runTest(dispatcher) {
         val all = (1..LIBRARY_PAGE_SIZE + 5).map { MediaItem(itemId = "$it", name = "$it", uri = "library://album/$it") }
-        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
+        val viewModel = RowViewModel(row, { offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
         runCurrent()
         assertEquals(LIBRARY_PAGE_SIZE, viewModel.page.value.items.size)
 
@@ -52,7 +54,7 @@ class RowViewModelTest {
     @Test
     fun theRowFollowsTheLibrary() = runTest(dispatcher) {
         val all = (1..3).map { MediaItem(itemId = "$it", name = "$it", uri = "library://album/$it") }.toMutableList()
-        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
+        val viewModel = RowViewModel(row, { offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
         runCurrent()
         changes.emit(LibraryChange.Removed(all[1]))
         runCurrent()
@@ -66,7 +68,7 @@ class RowViewModelTest {
     fun aFailedPageLoadsAgainAfterAReconnect() = runTest(dispatcher) {
         val item = MediaItem(itemId = "1", name = "1", uri = "library://album/1")
         var connected = false
-        val viewModel = RowViewModel({ _, _ -> if (connected) Page(listOf(item), 1) else throw NotConnectedException() }, session, changes)
+        val viewModel = RowViewModel(row, { _, _ -> if (connected) Page(listOf(item), 1) else throw NotConnectedException() }, session, changes)
         runCurrent()
         assertTrue(viewModel.page.value.failed)
 

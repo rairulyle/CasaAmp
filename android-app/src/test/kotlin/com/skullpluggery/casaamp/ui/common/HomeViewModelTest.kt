@@ -101,6 +101,21 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun whatIsPlayedMovesTheShelvesThatFollowItAndTheTopArtists() = runTest(dispatcher) {
+        val random = row("random_artists")
+        library.rows = { listOf(played, random) }
+        library.items[random] = { listOf(album("r1")) }
+        val viewModel = viewModel()
+        library.items[played] = { listOf(album("a2"), album("a1")) }
+        library.items[random] = { listOf(album("r2")) }
+        library.topArtists = { listOf(artist) }
+        changes.emit(LibraryChange.Played(inLibrary("a2")))
+        advanceUntilIdle()
+        assertEquals(mapOf(played to listOf("a2", "a1"), random to listOf("r1")), shown(viewModel))
+        assertEquals(listOf(artist), viewModel.topArtists.value)
+    }
+
+    @Test
     fun whatNoShelfShowsIsNoReasonToReadThemAgain() = runTest(dispatcher) {
         viewModel()
         changes.emit(LibraryChange.Removed(inLibrary("elsewhere")))

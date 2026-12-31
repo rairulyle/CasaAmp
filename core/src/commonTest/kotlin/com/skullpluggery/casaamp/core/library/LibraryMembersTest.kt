@@ -184,4 +184,24 @@ class LibraryMembersTest {
         runCurrent()
         assertEquals(List<LibraryChange>(3) { LibraryChange.Unheard }, changes)
     }
+
+    @Test fun likesPlaysAndNewEpisodesAreHeardOf() = runTest {
+        val members = members()
+        val changes = mutableListOf<LibraryChange>()
+        backgroundScope.launch { members.changes.collect { changes += it } }
+        runCurrent()
+        val named = MediaItem("7", "library", uri = "library://album/7", mediaType = MediaType.ALBUM)
+        told("favorite_updated", """{"uri":"library://album/7","favorite":true}""")
+        told("favorite_updated", """{"uri":"library://album/7","favorite":null}""")
+        told("playlog_updated", """{"uri":"library://album/7","fully_played":true,"userid":null}""")
+        told("provider_event", """{"event":"recommendations_updated"}""")
+        told("provider_event", """{"event":"something_else"}""")
+        fun episodes(status: String) = """[{"id":"other","status":"running"},{"id":"recommendations_refresh_latest_episodes","status":"$status"}]"""
+        listOf("success", "running", "running", "success", "success").forEach { told("tasks_updated", episodes(it)) }
+        runCurrent()
+        assertEquals(
+            listOf(LibraryChange.Liked(named.copy(favorite = true)), LibraryChange.Liked(named), LibraryChange.Played(named), LibraryChange.Recommended, LibraryChange.Unheard),
+            changes,
+        )
+    }
 }

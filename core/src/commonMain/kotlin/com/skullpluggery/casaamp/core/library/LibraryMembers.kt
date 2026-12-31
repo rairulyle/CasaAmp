@@ -106,7 +106,7 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     val changes: SharedFlow<LibraryChange> = _changes.asSharedFlow()
 
     init {
-        scope.launch { client.events.mapNotNull(::libraryChangeOf).collect(::tell) }
+        scope.launch { LibraryEvents().run { client.events.mapNotNull(::changeOf).collect(::tell) } }
         scope.launch {
             accountEnds(session.state, session.accounts).collect {
                 _known.value = KnownMembers()
@@ -159,7 +159,7 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
             is LibraryChange.Added -> _known.update { it.with(change.item.uris, change.item.saysInLibrary, change.item.access) }
             is LibraryChange.Removed -> _known.update { it.with(change.item.uris, member = false, access = null) }
             is LibraryChange.Updated -> _known.update { it.updatedBy(change.item) }
-            LibraryChange.Unheard -> Unit
+            is LibraryChange.Liked, is LibraryChange.Played, LibraryChange.Recommended, LibraryChange.Unheard -> Unit
         }
         _changes.tryEmit(change)
     }

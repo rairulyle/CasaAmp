@@ -29,6 +29,7 @@ import com.skullpluggery.casaamp.core.library.ArtistTracksKind
 import com.skullpluggery.casaamp.core.library.Contents
 import com.skullpluggery.casaamp.core.library.FolderBrowser
 import com.skullpluggery.casaamp.core.library.ItemQualities
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryKind
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.TrackRows
@@ -50,6 +51,8 @@ import com.skullpluggery.casaamp.core.library.after
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
 import com.skullpluggery.casaamp.core.library.followLibrary
+import com.skullpluggery.casaamp.core.library.outdates
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
@@ -152,6 +155,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -2554,7 +2558,7 @@ class DevServerTest {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             followLibrary(changes, session.state.newConnections(), follow = { change ->
                 list.change { it.after(change) }
-                kind in change.outdated
+                if (kind in change.outdated) Outdated.YES else Outdated.NO
             }, readAgain = { list.refresh() })
         }
         return list
@@ -2595,6 +2599,61 @@ class DevServerTest {
         list.state.awaitFirst { page -> page.items.any { it.name == "Renamed" } }
         server.dropConnections()
         list.state.awaitFirst { page -> page.items.any { it.uri == second.uri && it.name == second.name } }
+    }
+
+    @Test
+    fun theLikedOnesFollowALikeFromAnotherAppOnEveryVersion() = devTest {
+        listOf("2.10.16", "2.11.2").forEach { version ->
+            val on = DevServer(0, serverVersion = version)
+            withSession(on) { app, appSession ->
+                val repository = LibraryRepository(app)
+                val list = PagedList(100, MediaItem::uri) { offset, limit -> repository.library(LibraryKind.ALBUMS, offset, limit, likedOnly = true) }
+                val changes = LibraryMembers(app, appSession, scope).changes
+                list.loadMore()
+                val following = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    followLibrary(changes, emptyFlow<Unit>(), follow = { change ->
+                        change.outdates(LibraryKind.ALBUMS, list.state.value.items, SortOrder.NAME_A_TO_Z, likedOnly = true).also { list.change { items -> items.after(change) } }
+                    }, readAgain = { list.refresh() })
+                }
+                val unliked = list.state.value.items.first()
+                val other = MaClient(KtorSocketFactory(http), scope)
+                val otherSession = MaSession(other, SettingsSessionStore(MapSettings()), "casaamp-dev-other", scope)
+                otherSession.start()
+                otherSession.signIn("http://127.0.0.1:${on.boundPort}", DEV_USERNAME, DEV_PASSWORD)
+                val likes = Likes(other, otherSession, scope)
+                likes.toggle(unliked)
+                list.state.awaitFirst { page -> page.items.none { it.uri == unliked.uri } }
+                likes.like(unliked)
+                list.state.awaitFirst { page -> page.items.any { it.uri == unliked.uri } }
+                following.cancel()
+                other.disconnect()
+            }
+        }
+    }
+
+    @Test
+    fun theNewestEpisodesGoWithTheirPodcastThoughTheServerKeepsThem() = devTest {
+        withSession(DevServer(0, serverVersion = "2.11.2")) { app, appSession ->
+            val repository = LibraryRepository(app)
+            val row = repository.homeRowsReader()().single { it.itemId == "latest_episodes" }
+            val podcast = repository.library(LibraryKind.PODCASTS, 0, 10).items.first { it.itemId == "1" }
+            suspend fun shows() = repository.rowItems(row).items.map { it.podcast?.name }
+            assertTrue(podcast.name in shows())
+            LibraryMembers(app, appSession, scope).remove(podcast)
+            assertTrue(shows().run { isNotEmpty() && podcast.name !in this })
+        }
+    }
+
+    @Test
+    fun whatEndsIsHeardOfAndIsTheFirstOfWhatWasPlayed() = devTest {
+        signIn()
+        val played = scope.async(start = CoroutineStart.UNDISPATCHED) { LibraryMembers(client, session, scope).changes.filterIsInstance<LibraryChange.Played>().first() }
+        val track = library.library(LibraryKind.TRACKS, 0, 1).items.single()
+        plays(track.uri)
+        client.call("player_queues/seek", buildJsonObject { put("queue_id", DevWorld.KITCHEN); put("position", track.duration - 1) })
+        assertEquals(track.uri, played.await().item.uri)
+        val row = library.homeRowsReader()().single { it.itemId == "recently_played" }
+        assertEquals(track.uri, library.rowItems(row).items.first().uri)
     }
 
     @Test

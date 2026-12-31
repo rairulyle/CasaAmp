@@ -45,7 +45,6 @@ class ThemeMappingTest {
         assertEquals(RoundedCornerShape(8.dp), shapes.card)
         assertEquals(RoundedCornerShape(4.dp), shapes.thumb)
         assertEquals(RoundedCornerShape(16.dp), shapes.art)
-        assertEquals(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), shapes.panel)
         assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
         assertEquals(CircleShape, shapes.pill)
         assertEquals(shapes.card, shapes.bar)
@@ -86,7 +85,7 @@ class ThemeMappingTest {
         val shapes = ThemeLook(other).shapes
         assertEquals(RoundedCornerShape(12.dp), shapes.card)
         assertEquals(RoundedCornerShape(20.dp), shapes.art)
-        assertEquals(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp), shapes.panel)
+        assertEquals(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), shapes.sheet)
     }
 
     private fun roleList(c: CasaColors) = listOf(c.background, c.surface, c.surfaceFocused, c.text, c.textSecondary, c.textTertiary,

@@ -125,12 +125,6 @@ object CasaMotion {
     /* A sheet's handle on its way between a pill and an arrow, behind the finger. */
     val handleBends: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
 
-    /* A side panel coming in from its side, and going back there. */
-    val panelSlides: FiniteAnimationSpec<Float> = tween(240)
-
-    /* A side panel under a finger goes on to its side or back to its place like this, as fast as the finger was. */
-    val panelSettles: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
-
     /* The lyrics' card growing into their page, and the page going back into its card. Let go by a finger, a speed over
        LYRICS_FLING decides alone (all speeds are ways a second), and else where the lyrics would be after the projected time: they
        change once they have come this part of the way. They never set out faster than LYRICS_FASTEST. */

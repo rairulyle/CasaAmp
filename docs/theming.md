@@ -54,7 +54,7 @@ flowchart LR
     theme --> colors["CasaTheme.colors<br/>roles + derived fills"]
     theme --> shapes["CasaTheme.shapes"]
     theme --> backdrop["ThemedBackdrop"]
-    theme --> surfaces["ThemedSurface"]
+    theme --> surfaces["sheetEdge<br/>messageSurface"]
     look["NowPlayingLook<br/>(the viewer's choice)"] --> nowplaying["CoverStage<br/>or Turntable"]
     theme --> nowplaying
     colors --> screens["Screens"]
@@ -214,7 +214,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behavior**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colors over any artwork (white and gray in OLED black), drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.
-- **How surfaces and the backdrop are drawn.** That is code in the theme module (`ThemedSurface`, `ThemedBackdrop`).
+- **How surfaces and the backdrop are drawn.** That is code in the theme module (`sheetEdge`, `messageSurface`, `ThemedBackdrop`).
 - **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease, the record stands still and the tonearm moves without a swing, and the backdrop and the hero switch without a crossfade. Nothing is blurred live in any case.
 
 ## Contrast

@@ -1,17 +1,7 @@
 package com.skullpluggery.casaamp.theme
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -34,22 +24,8 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
-import androidx.compose.ui.tooling.preview.Preview
-import com.skullpluggery.casaamp.core.theme.Themes
 
-/* A panel behind `content`: the palette's surface with a hairline edge. Focus stays with the caller. */
-@Composable
-fun ThemedSurface(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val colors = CasaTheme.colors
-    val shape = CasaTheme.shapes.panel
-    Box(modifier = modifier) {
-        // A sibling, not a clip on the content: a focused control scales past the surface and its ring must not be cut.
-        Box(modifier = Modifier.matchParentSize().background(colors.surface, shape).border(CasaSpace.hairline, colors.outline, shape))
-        content()
-    }
-}
-
-/* The same hairline for a sheet, which takes no border of its own. It is drawn from what is in the sheet, whose `top` is how far
+/* The hairline edge of a sheet, which takes no border of its own. It is drawn from what is in the sheet, whose `top` is how far
    down its window that begins, and the sheet's shape cuts it off below. */
 @Composable
 fun Modifier.sheetEdge(top: () -> Float): Modifier {
@@ -123,26 +99,6 @@ private class FadeNode(var inPanel: Boolean, var block: FadeScope.() -> Unit) :
                 val mask = LinearGradientShader(from, to, listOf(Color.Black.copy(alpha = fromAlpha), Color.Black.copy(alpha = toAlpha)))
                 val state = currentValueOf(LocalBackdrop)
                 paintBackdrop(state, requireLayoutCoordinates().positionInRoot() - state.origin, band, mask)
-            }
-        }
-    }
-}
-
-@Preview(device = "id:tv_1080p")
-@Composable
-private fun ThemedSurfacePreview() {
-    CasaThemePreview(Themes.dynamic) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ThemedBackdrop()
-            Row(modifier = Modifier.fillMaxSize()) {
-                Spacer(modifier = Modifier.weight(1f))
-                ThemedSurface(modifier = Modifier.weight(0.7f).padding(vertical = CasaSpace.edgeVertical)) {
-                    BasicText(
-                        text = "Panel",
-                        style = CasaType.screenTitle.copy(color = CasaTheme.colors.text),
-                        modifier = Modifier.align(Alignment.TopStart).padding(CasaSpace.large),
-                    )
-                }
             }
         }
     }

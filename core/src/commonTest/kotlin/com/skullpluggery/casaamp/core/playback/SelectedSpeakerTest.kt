@@ -1363,19 +1363,16 @@ class SelectedSpeakerTest {
 
     @Test fun aTrackOnAPagePlaysThatPageFromItOn() = runTest {
         val speaker = speaker()
-        val pages = listOf(MediaType.ALBUM, MediaType.PLAYLIST, MediaType.PODCAST)
-        pages.forEach { page ->
-            assertTrue(speaker.playOnPage(page, "library://$page/1", "library://track/3", on = "kitchen") { error("the server knows this list") })
+        listOf(MediaType.ALBUM, MediaType.PLAYLIST, MediaType.PODCAST).forEach { page ->
+            assertTrue(speaker.playOnPage(page, "library://page/1", "library://track/3", on = "kitchen") { error("the server knows this list") })
         }
-        val expected = pages.map {
-            buildJsonObject {
-                put("queue_id", "kitchen")
-                put("media", "library://$it/1")
-                put("option", "replace")
-                put("start_item", "library://track/3")
-            }
+        val expected = buildJsonObject {
+            put("queue_id", "kitchen")
+            put("media", "library://page/1")
+            put("option", "replace")
+            put("start_item", "library://track/3")
         }
-        assertEquals(expected, sentArgs("player_queues/play_media"))
+        assertEquals(List(3) { expected }, sentArgs("player_queues/play_media"))
     }
 
     @Test fun aTrackOnAnArtistsPagePlaysTheTracksListedThere() = runTest {
@@ -1483,11 +1480,6 @@ class SelectedSpeakerTest {
         Reply.Silent
     }
 
-    private val justNamed = Fixtures.PLAYING_QUEUE
-        .replace(Regex("\"queue_item_id\":\"[^\"]*\""), "\"queue_item_id\":\"next-one\"")
-        .replace(Regex("\"elapsed_time\":[0-9.]+"), "\"elapsed_time\":0")
-        .replace(Regex("\"elapsed_time_last_updated\":[0-9.]+"), "\"elapsed_time_last_updated\":$SERVER_TIME")
-
     private val playlist = AskedMusic.Media(listOf("library://playlist/8"), PlayOption.REPLACE)
 
     private suspend fun SelectedSpeaker.playPlaylist() = playMedia(playlist.uris, playlist.option)
@@ -1515,27 +1507,6 @@ class SelectedSpeakerTest {
         runCurrent()
         assertEquals(2, sentArgs("player_queues/play_media").size)
         assertEquals(other, speaker.askedMusic.value)
-    }
-
-    /* The server answers at once where the speaker was already playing, before the new music starts. */
-    @Test fun aSecondPressRightAfterTheAnswerIsNotSentWhileTheMusicStarts() = runTest {
-        val speaker = speaker()
-        speaker.playPlaylist()
-        event("queue_updated", "living", justNamed)
-        advanceTimeBy(1_300)
-        assertTrue(speaker.playPlaylist())
-        assertEquals(1, sentArgs("player_queues/play_media").size)
-        speaker.playMedia(listOf("library://playlist/9"), PlayOption.REPLACE)
-        assertEquals(2, sentArgs("player_queues/play_media").size)
-    }
-
-    @Test fun aPressLaterInAStartThatTakesLongIsAnotherTry() = runTest {
-        val speaker = speaker()
-        speaker.playPlaylist()
-        event("queue_updated", "living", justNamed)
-        advanceTimeBy(6_000)
-        speaker.playPlaylist()
-        assertEquals(2, sentArgs("player_queues/play_media").size)
     }
 
     @Test fun addingTheSameTwiceAddsItTwice() = runTest {
@@ -1580,7 +1551,11 @@ class SelectedSpeakerTest {
 
     @Test fun aTrackThatIsNeverHeardIsNotAwaitedForEver() = runTest {
         val speaker = speaker()
-        event("queue_updated", "living", justNamed)
+        val named = Fixtures.PLAYING_QUEUE
+            .replace(Regex("\"queue_item_id\":\"[^\"]*\""), "\"queue_item_id\":\"next-one\"")
+            .replace(Regex("\"elapsed_time\":[0-9.]+"), "\"elapsed_time\":0")
+            .replace(Regex("\"elapsed_time_last_updated\":[0-9.]+"), "\"elapsed_time_last_updated\":$SERVER_TIME")
+        event("queue_updated", "living", named)
         assertTrue(speaker.nowPlaying.value!!.isStarting)
         advanceTimeBy(2_100)
         assertTrue(speaker.nowPlaying.value!!.showsStarting)

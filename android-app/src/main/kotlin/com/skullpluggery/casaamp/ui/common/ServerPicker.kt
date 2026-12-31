@@ -93,6 +93,7 @@ fun ServerPicker(
     var allowFocused by remember { mutableStateOf(false) }
     var focusedUrl by remember { mutableStateOf<String?>(null) }
     var shown by remember { mutableStateOf(ui.servers) }
+    val lastSearch = lastOf(ui.takeUnless { it.localNetworkWanted }) ?: ui
     var prompts by remember { mutableStateOf(ui.localNetworkWanted) }
     val motion = LocalEffects.current.motion
     /* Focus moves to the field before a focused row or the prompt is removed: losing it would close Settings' editor and its text. */
@@ -136,8 +137,8 @@ fun ServerPicker(
                 if (prompt) LocalNetworkPrompt(Modifier.focusRequester(allowFocus).onFocusChanged { allowFocused = it.isFocused })
                 else Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                     val status = when {
-                        ui.scanning -> stringResource(R.string.server_picker_scanning)
-                        ui.searched && ui.servers.isEmpty() -> noneFound
+                        lastSearch.scanning -> stringResource(R.string.server_picker_scanning)
+                        lastSearch.searched && lastSearch.servers.isEmpty() -> noneFound
                         else -> null
                     }
                     ChangingText(
@@ -172,7 +173,7 @@ private fun AnimatedContentTransitionScope<Boolean>.promptChange(motion: Boolean
     if (!motion) {
         (fadeIn(CasaMotion.pageOnlyComes) togetherWith ExitTransition.None).using(null)
     } else {
-        (fadeIn(CasaMotion.pageFades) togetherWith fadeOut(CasaMotion.pageFades)).using(SizeTransform(clip = false) { _, _ -> CasaMotion.rowMakesRoom })
+        (fadeIn(CasaMotion.pageFades) togetherWith fadeOut(CasaMotion.pageFades)).using(SizeTransform { _, _ -> CasaMotion.rowMakesRoom })
     }
 
 @Composable

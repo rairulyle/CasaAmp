@@ -242,6 +242,8 @@ data class PlayerQueue(
     @Transient val askedToPlay: Int = 0,
     /* Until when the start is awaited that the server agreed to: see `answered`. */
     @Transient val agreedUntil: Double? = null,
+    /* When a start that was asked for here was agreed to, until a stop or a pause from here. */
+    @Transient val startedAt: Double? = null,
     /* From when on it is said that nothing is heard yet of music that is on its way, and whether that is so now. */
     @Transient val showsStartingAt: Double? = null,
     @Transient val showsStarting: Boolean = false,

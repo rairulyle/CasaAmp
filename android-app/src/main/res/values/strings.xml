@@ -362,6 +362,7 @@
     <string name="action_stop">Stop</string>
     <string name="action_stop_group">Stop group</string>
     <string name="playback_stopped">Stopped %1$s</string>
+    <string name="playback_stopped_early">%1$s stopped soon after the start. Press play to try again.</string>
     <string name="playback_stopped_group">Stopped %1$s and its group</string>
     <string name="speaker_move_here">Move music here</string>
     <string name="speaker_normalization_help">For this speaker: even loudness between tracks</string>

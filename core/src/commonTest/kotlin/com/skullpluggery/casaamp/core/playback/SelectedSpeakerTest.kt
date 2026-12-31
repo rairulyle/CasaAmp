@@ -1529,6 +1529,44 @@ class SelectedSpeakerTest {
         assertEquals(2, sentArgs("player_queues/play_media").size)
     }
 
+    private fun TestScope.heardOfStops(speaker: SelectedSpeaker) = mutableListOf<String>().also { said ->
+        backgroundScope.launch { speaker.stoppedEarly.collect { said += it } }
+        runCurrent()
+    }
+
+    private val stoppedByItself = justNamed.replace("\"state\":\"playing\"", "\"state\":\"idle\"")
+
+    @Test fun aSpeakerThatStopsByItselfSoonAfterTheStartIsTold() = runTest {
+        val speaker = speaker()
+        val said = heardOfStops(speaker)
+        speaker.playPlaylist()
+        event("queue_updated", "living", justNamed)
+        advanceTimeBy(15_000)
+        event("queue_updated", "living", stoppedByItself)
+        assertFalse(speaker.nowPlaying.value!!.run { isPlaying || isStarting })
+        advanceTimeBy(2_001)
+        assertEquals(listOf(speaker.nowPlaying.value!!.speakerName), said)
+    }
+
+    @Test fun aPauseFromHereOrAnotherStartIsNoSuchStop() = runTest {
+        val speaker = speaker()
+        val said = heardOfStops(speaker)
+        val ends = listOf<suspend () -> Unit>(
+            { speaker.pauseSelected() },
+            { speaker.stopSpeaker("living") },
+            { event("queue_updated", "living", stoppedByItself); event("queue_updated", "living", justNamed) },
+        )
+        ends.forEach { end ->
+            speaker.playPlaylist()
+            event("queue_updated", "living", justNamed)
+            advanceTimeBy(6_000)
+            end()
+            if (end !== ends.last()) event("queue_updated", "living", stoppedByItself)
+            advanceTimeBy(3_000)
+        }
+        assertEquals(emptyList(), said)
+    }
+
     @Test fun aPressLaterInAStartThatTakesLongIsAnotherTry() = runTest {
         val speaker = speaker()
         speaker.playPlaylist()

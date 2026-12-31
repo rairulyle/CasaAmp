@@ -225,6 +225,20 @@ class TrackStartTest {
         assertFalse(asked.copy(asked = 0, askedToPlay = 0).timedStart(asked, 153.1).showsStarting)
     }
 
+    @Test
+    fun aSpeakerThatStopsSoonAfterAStartFromHereStoppedEarly() {
+        val started = after(playing, named).copy(startedAt = 151.0)
+        val stopped = named.copy(state = PlaybackState.IDLE).askedAs(started)
+        assertTrue(stopped.stoppedEarly(started, 166.0))
+        assertFalse(stopped.stoppedEarly(started, 182.0), "long after the start")
+        assertFalse(stopped.stoppedEarly(started.copy(startedAt = null), 166.0), "not started, or stopped, from here")
+        assertFalse(stopped.copy(extras = QueueExtras(starting = true)).stoppedEarly(started, 166.0), "the server starts it again")
+        assertFalse(stopped.copy(asked = 1).stoppedEarly(started, 166.0), "something else was asked for")
+        assertFalse(stopped.copy(state = PlaybackState.PAUSED).stoppedEarly(started, 166.0))
+        val atItsEnd = told("b", elapsed = 190.0, at = 160.0).copy(startedAt = 151.0)
+        assertFalse(stopped.stoppedEarly(atItsEnd, 169.5))
+    }
+
     private fun pressed(state: PlaybackState) = playing.copy(state = state).let { it.copy(asked = 1, askedToPlay = 1).timedStart(it, 150.0) }
 
     @Test

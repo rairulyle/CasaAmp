@@ -152,7 +152,7 @@ fun QueuePanel(
     actions: QueueActions,
     onClose: () -> Unit,
 ) {
-    SidePanel(
+    AppPanel(
         visible = visible,
         title = stringResource(R.string.action_queue),
         subtitle = queue?.total?.takeIf { it > 0 }?.let { total ->
@@ -340,7 +340,7 @@ private fun ColumnScope.QueueContent(queue: QueueList?, partyOn: Boolean, baseUr
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1f, fill = false)
                         .fillMaxWidth()
                         .fadingEdges(top = listState.canScrollBackward, bottom = listState.canScrollForward),
                     contentPadding = PaddingValues(CasaSpace.small),

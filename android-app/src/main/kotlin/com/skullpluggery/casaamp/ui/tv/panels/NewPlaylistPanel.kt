@@ -51,7 +51,7 @@ typealias CreatePlaylist = (name: String, on: PlaylistMaker, track: MediaItem, o
 
 @Composable
 fun NewPlaylistPanel(visible: Boolean, track: MediaItem?, message: PlaybackMessage?, onCreate: CreatePlaylist, onClose: () -> Unit) {
-    SidePanel(visible = visible, title = stringResource(R.string.playlist_new), subtitle = track?.name, message = message, onClose = onClose) {
+    AppPanel(visible = visible, title = stringResource(R.string.playlist_new), subtitle = track?.name, message = message, typed = true, onClose = onClose) {
         if (track != null) NewPlaylist(track, onCreate)
     }
 }
@@ -71,7 +71,7 @@ private fun ColumnScope.NewPlaylist(track: MediaItem, onCreate: CreatePlaylist) 
         if (name.text.isBlank()) refused = true else if (maker != null) onCreate(name.text.toString(), maker, track) { refused = true }
     }
     Column(
-        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small),
+        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
         Column {

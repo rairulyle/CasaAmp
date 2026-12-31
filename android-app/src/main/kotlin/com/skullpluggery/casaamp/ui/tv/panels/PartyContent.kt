@@ -46,7 +46,7 @@ internal fun ColumnScope.PartyContent(code: PartyCode, inFront: Boolean) {
         LaunchedEffect(inFront, current) { if (inFront && current) focus.tryRequestFocus() }
         PanelMessage(text = stringResource(partyLine(shown)), focus = focus)
         if (shown is PartyCode.Ready) {
-            PanelQrCode(url = shown.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f))
+            PanelQrCode(url = shown.url, description = stringResource(R.string.party_code), modifier = Modifier.weight(1f, fill = false))
         }
     }
 }

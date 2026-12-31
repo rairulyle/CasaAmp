@@ -99,7 +99,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 These are the same for every theme:
 
-- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Over the whole of a window a panel is a page: square, without the edge and with nothing dimmed beside it. While it slides, its corners and its edge come and go with the gap beside it.
+- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Every one of them is an `AppPanel`, which the platform's modal bottom sheet (`SheetPanel`) presents, at most 640 dp wide and with the screen behind it dimmed by `scrim`. It opens halfway up where what is in it is taller than that, and whole in a low window or with a remote or keys. `WIDE_PANELS_RISE` in `WindowLayout` puts it at the side of a wide window instead (`SidePanel`).
 - **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
@@ -110,7 +110,8 @@ Whatever the app says for a moment is one pill, the same on every device and in 
 | What it is about | Where it sits |
 |---|---|
 | the app, the music, the speaker, the server, and the volume where now playing's own line does not show it | the one place for messages (`MessageArea`, `pillPlace`): over a page at its bottom, on the bars or clear of what a television cuts off; over now playing on the artwork under the handle; over the lyrics' page under the names |
-| what was asked in a side panel | in the panel, under its list, which makes room for it (`SidePanel`'s `message`) |
+| any of these while a sheet is open, and what was asked in it | over the sheet, at the bottom of the window (`LocalSheetPills`, `AppPanel`'s `message`) |
+| what was asked in a panel at the side | in the panel, under its list, which makes room for it |
 | a row, a field or a button | in that row, as its second line or its changed words, without a pill |
 | a gesture | nowhere by itself: quietly beside the name of what it does, in the list that offers it ("Change the look", "Hold OK") |
 
@@ -122,7 +123,7 @@ It fades in and out in 0.31 s and stays 4 s, or 8 s with a link and as long as t
 |---|---|
 | `cardDp` | media cards (and, at half its size, the small artwork inside a row or the compact player, so the two curves run parallel), track and queue rows, the compact player, the text field, settings rows, skeleton placeholders |
 | `artDp` | the artwork on an album or playlist page, and the placeholder on now playing when nothing plays |
-| `panelDp` | the two corners of a side panel that face what is beside it; none where it reaches the window's edge |
+| `panelDp` | the two upper corners of a sheet, and the two of a panel at the side that face what is beside it |
 
 Buttons, chips and the speaker pill are always fully round.
 
@@ -133,7 +134,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | Role | What it is for | Where the app uses it | Must contrast with |
 |---|---|---|---|
 | `background` | the darkest tone of the theme | the bottom of the backdrop, the dark part of a QR code, TV Material's background | text roles: 4.5:1; `accent`, `focus`: 3:1 |
-| `surface` | panels, one step above the background | side panels | text roles: 4.5:1; `accent`, `focus`: 3:1 |
+| `surface` | panels, one step above the background | panels | text roles: 4.5:1; `accent`, `focus`: 3:1 |
 | `surfaceFocused` | a step above `surface` | the resting fill of every button, chip and placeholder (`fill`), and the tone the focused fill steps up from | text roles: 4.5:1 |
 | `text` | primary text and icons | titles, row names, button icons, the played part and thumb of the progress bar, focused labels | every fill text can sit on (see "Contrast"): 4.5:1 |
 | `textSecondary` | secondary text | subtitles, times, artist lines, unselected chips | every fill text can sit on: 4.5:1 |
@@ -143,7 +144,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | `outline` | hairline edges | the edge of panels | decorative, no minimum |
 | `track` | the unplayed part of a bar | the progress bar's track, the speakers' volume bar, the quality badge's border | decorative, no minimum |
 | `error` | errors | what went wrong with signing in, error messages, in a pill and in panels | `background`, `surface`: 4.5:1 |
-| `scrim` | dimming behind an overlay | behind a side panel, the play glyph on a card; made opaque, the backings of the top bar's items and TV Material's scrim | — |
+| `scrim` | dimming behind an overlay | behind a panel, the play glyph on a card; made opaque, the backings of the top bar's items and TV Material's scrim | — |
 
 `background`, `surface`, `surfaceFocused`, `text`, `accent`, `focus` and `error` must be opaque. `textSecondary`, `textTertiary`, `outline`, `track` and `scrim` may be translucent.
 
@@ -202,7 +203,7 @@ Android TV has no wallpaper colors to follow, so the palette follows the music, 
 1. Open `core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/theme/Themes.kt` and change `Themes.dynamic`, or write another `ThemeSpec` with one value for each field and give it to `CasaTheme` in `CasaAmpRoot`. Settings offers the colors and the looks, not whole themes.
 2. Any opaque color can be the fallback seed; the contrast of the palettes made from a seed is tested.
 3. Run `./gradlew :core:jvmTest :theme:testDebugUnitTest`.
-4. Look at it on the emulator: Home, an album page, now playing in both looks, the card and the page of the lyrics, a side panel, the bars, and Home on several pages of its hero, over a very bright, a very dark and a missing artwork.
+4. Look at it on the emulator: Home, an album page, now playing in both looks, the card and the page of the lyrics, a panel, the bars, and Home on several pages of its hero, over a very bright, a very dark and a missing artwork.
 
 The test `ThemeMappingTest.anotherThemeNeedsOnlyASpec` maps another theme, and every role comes out set.
 
@@ -269,7 +270,8 @@ With "reduce effects" whatever travels, grows or springs is in its place at once
 | A page opens and closes | navigation | the platform's page transition: slide and fade | an eighth of the width, 0.40 s, bounce 0.05; fades 0.36 s | a custom `Transition` on the navigation | View Transitions |
 | A card's cover flies into the page it opens | navigation from a card | a shared element | there 0.51 s, bounce 0.12; back 0.6 s, easing (0.26, 0.04, 0, 1) | the zoom navigation transition | `view-transition-name` on the cover |
 | A page is carried back | the back swipe | the platform's predictive back | shrinks toward 42%, most of it within 70% of the short side; home in 0.35 s | the interactive dismissal of the zoom transition | none: the browser's own |
-| A side panel | opened, closed; swiped to its side | an animated entry, and an anchored drag of two places | 0.24 s; past 30% of its width or 800 dp/s; settles in 0.16 s | an `.inspector`, or `.transition(.move(edge:))` with a `DragGesture` | a `dialog` with `@starting-style`, and pointer events |
+| A panel | opened, closed; pulled up and down | the platform's modal bottom sheet | the platform's own | a `.sheet` with `.presentationDetents([.medium, .large])` | a `dialog` with `@starting-style`, and pointer events |
+| A panel at the side of a wide window (`WIDE_PANELS_RISE` off) | opened, closed; swiped to its side | an animated entry, and an anchored drag of two places | 0.24 s; past 30% of its width or 800 dp/s; settles in 0.16 s | an `.inspector`, or `.transition(.move(edge:))` with a `DragGesture` | a `dialog` with `@starting-style`, and pointer events |
 | A panel's page: a speaker's settings, the party's code, and back to the speakers | its control pressed, Back, the back swipe | the page transition above, seekable, in one transition for the title and the rows; the panel's buttons fade in their place | as a page: an eighth of the panel's width, 0.40 s, bounce 0.05; fades 0.36 s; the title's height goes as a row does; a finger that swipes back holds it anywhere | a `NavigationStack` in the panel | View Transitions within the panel |
 | The settings of a category, beside the categories on a wide window | another category chosen or under focus | the page transition above, for that part of the page alone | travels only the 16 dp the rows have beside them, from the side the category is on in the list; 0.40 s, bounce 0.05; fades 0.36 s | `.transition` with an `.id` on the detail column | View Transitions within the part |
 | The screens before home: who is listening, choosing a server, and the two ways to sign in | its control pressed, the server's answer, Back, the back swipe | the page transition above, seekable, with the logo and the server's address as shared elements that stay; a password and an access token fade in one place, which takes the height of the new one | as a page: an eighth of the width, 0.40 s, bounce 0.05; fades 0.36 s; what stays goes to its new place in 0.36 s, no bounce; a finger that swipes back holds it anywhere | a `NavigationStack`, with `matchedGeometryEffect` for the logo | View Transitions, with a `view-transition-name` on the logo |

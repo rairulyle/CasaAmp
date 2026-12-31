@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.ui.common.HomeRowsUi
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.frames
+import com.skullpluggery.casaamp.ui.goBack
 import com.skullpluggery.casaamp.ui.phone
 import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
@@ -63,7 +64,7 @@ class HomeRowsPanelMovesTest {
     }
 
     private fun goBack() {
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.goBack()
         rule.settle()
     }
 

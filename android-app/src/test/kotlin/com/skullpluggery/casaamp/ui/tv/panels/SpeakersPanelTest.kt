@@ -52,8 +52,10 @@ class SpeakersPanelTest {
     @Test fun thePanelsWidthAndNotTheDeviceDecidesWhetherClosedRowsShowTheirLevel() {
         val unfolded = WindowLayout(841.dp, 701.dp, television = false)
         val tv = WindowLayout(960.dp, 540.dp, television = true)
-        listOf(phone, unfolded, WindowLayout(914.dp, 411.dp, television = false), tv).forEach { assertFalse(rowsShowLevel(it), "$it") }
-        listOf(tablet, tv.copy(width = 1280.dp)).forEach { assertTrue(rowsShowLevel(it), "$it") }
+        val sideways = WindowLayout(914.dp, 411.dp, television = false)
+        assertFalse(rowsShowLevel(phone))
+        listOf(unfolded, sideways, tv, tablet).forEach { assertTrue(rowsShowLevel(it), "$it") }
+        listOf(unfolded, sideways, tv).forEach { assertFalse(rowsShowLevel(it.copy(widePanelsRise = false)), "$it") }
     }
 
     @Test fun everyChannelChoiceHasItsOwnWords() =

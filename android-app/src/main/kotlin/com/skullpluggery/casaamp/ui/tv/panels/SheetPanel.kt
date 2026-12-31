@@ -1,0 +1,120 @@
+package com.skullpluggery.casaamp.ui.tv.panels
+
+import android.view.KeyEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import com.skullpluggery.casaamp.mediaSessionKeys
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.sheetEdge
+import com.skullpluggery.casaamp.ui.common.HandsOnKeys
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
+import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
+import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
+import com.skullpluggery.casaamp.volumeKeyOf
+
+/* The pills that lie over an open sheet: it is a window of its own and covers those of the page. */
+internal val LocalSheetPills = compositionLocalOf<@Composable () -> Unit> { {} }
+
+private val activityKeys = volumeKeyOf.keys + mediaSessionKeys + KeyEvent.KEYCODE_SEARCH
+
+/* The platform's modal bottom sheet, there until it has gone down again. */
+@Composable
+internal fun SheetPanel(visible: Boolean, whole: Boolean, message: PlaybackMessage?, onClose: () -> Unit, body: @Composable (comes: Boolean, modifier: Modifier) -> Unit) {
+    var there by remember { mutableStateOf(false) }
+    if (visible || there) Sheet(visible, whole, message, onClose, onThere = { there = it }, body)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, onClose: () -> Unit, onThere: (Boolean) -> Unit, body: @Composable (comes: Boolean, modifier: Modifier) -> Unit) {
+    val layout = LocalWindowLayout.current
+    /* A sheet that is halfway up does not rise for the focus, which would go on below the window. And what the focus scrolls
+       would count as a finger's drag, and leave the sheet where that put it. */
+    val byKeys = !byTouch()
+    val skipsHalf = remember { whole || byKeys || layout.panelRisesWhole }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = skipsHalf)
+    var opened by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            onThere(true)
+            if (opened) state.show()
+            opened = true
+        } else {
+            state.hide()
+            onThere(false)
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = state,
+        sheetMaxWidth = layout.panelWidth,
+        sheetGesturesEnabled = !byKeys,
+        shape = CasaTheme.shapes.sheet,
+        containerColor = CasaTheme.colors.surface,
+        contentColor = CasaTheme.colors.text,
+        scrimColor = CasaTheme.colors.scrim,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = CasaTheme.colors.textSecondary) },
+        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets(bottom = layout.edges.bottom)) },
+    ) {
+        HandsOnKeys(activityKeys)
+        /* What is typed in would stay behind the keyboard: the platform's sheet does not rise for it. */
+        val typing = WindowInsets.isImeVisible
+        LaunchedEffect(typing) { if (typing) state.expand() }
+        SheetPills(message.takeIf { visible })
+        Box(modifier = Modifier.sheetEdge(top = state::requireOffset)) {
+            body(visible && state.currentValue == SheetValue.Hidden, Modifier.fillMaxWidth().padding(start = layout.sheetSides.start, end = layout.sheetSides.end))
+        }
+    }
+}
+
+/* At the bottom of the window however far the sheet is up, and like every message without a place of its own in what it covers. */
+@Composable
+private fun SheetPills(message: PlaybackMessage?) {
+    val layout = LocalWindowLayout.current
+    val bottom = with(LocalDensity.current) { (layout.height - layout.edges.bottom).roundToPx() }
+    Popup(popupPositionProvider = remember(bottom) { AtBottom(bottom) }) {
+        CompositionLocalProvider(LocalVolumeTravel provides null) {
+            Column(Modifier.widthIn(max = layout.width - layout.edges.start - layout.edges.end), horizontalAlignment = Alignment.CenterHorizontally) {
+                MessageChip(message)
+                LocalSheetPills.current()
+            }
+        }
+    }
+}
+
+/* A popup is told of a window without the system's bars, under which the sheet's reaches. */
+private class AtBottom(private val bottom: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+        IntOffset((windowSize.width - popupContentSize.width) / 2, bottom - popupContentSize.height)
+}

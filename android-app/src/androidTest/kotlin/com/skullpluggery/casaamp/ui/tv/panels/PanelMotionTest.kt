@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.requestFocus
+import androidx.test.platform.app.InstrumentationRegistry
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.playback.SpeakerRow
@@ -26,7 +28,9 @@ import com.skullpluggery.casaamp.core.playback.QueueList
 import com.skullpluggery.casaamp.debug.FloorActivity
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.phone
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,8 +47,11 @@ class PanelMotionTest {
     private fun speaker(id: String) =
         SpeakerRow(Player(playerId = id, name = id), selected = false, followerCount = 0, canReceiveQueue = false, status = SpeakerStatus.Idle, isOwn = false)
 
-    private fun show(reduced: Boolean, panel: @Composable () -> Unit) = rule.activityRule.scenario.onActivity {
-        it.setContent { CasaTheme(spec = Themes.dynamic, artUrl = null, reduceEffects = reduced) { CasaAmpTheme(panel) } }
+    private fun show(reduced: Boolean, panel: @Composable () -> Unit) {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        rule.activityRule.scenario.onActivity {
+            it.setContent { CasaTheme(spec = Themes.dynamic, artUrl = null, reduceEffects = reduced) { CompositionLocalProvider(LocalWindowLayout provides phone) { CasaAmpTheme(panel) } } }
+        }
     }
 
     private var first by mutableStateOf(speaker("First"))
@@ -92,7 +99,11 @@ class PanelMotionTest {
 
     private fun assertAtOnce(places: List<Float>) = assertTrue(places.distinct().size <= 2, "moves: $places")
 
-    private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+    private fun edge() = rule.onNodeWithText("Above").fetchSemanticsNode().positionInRoot
+
+    /* Within the panel, which a sheet makes higher for what comes. */
+    private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y - edge().y
+    private fun settings() = pills("Settings").single().positionInRoot - edge()
     private fun pills(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes()
 
     private fun offerBoth() {
@@ -104,9 +115,15 @@ class PanelMotionTest {
     }
 
     private fun gliding(change: () -> Unit) {
-        val before = top("Second") to pills("Settings").single().positionInRoot
+        val before = top("Second") to settings()
+        val sheet = edge().y
         change()
-        val frames = eachFrame { top("Second") to pills("Settings").single().positionInRoot }
+        val edges = mutableListOf(sheet)
+        val frames = eachFrame {
+            edges += edge().y
+            top("Second") to settings()
+        }
+        assertNeverJumps(edges)
         assertGlides(listOf(before.first) + frames.map { it.first })
         assertNeverJumps(listOf(before.second.x) + frames.map { it.second.x })
         assertGlides(listOf(before.second.y) + frames.map { it.second.y })

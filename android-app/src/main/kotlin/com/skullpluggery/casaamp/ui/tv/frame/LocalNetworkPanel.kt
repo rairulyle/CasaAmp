@@ -46,7 +46,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.panels.PanelIndent
-import com.skullpluggery.casaamp.ui.tv.panels.SidePanel
+import com.skullpluggery.casaamp.ui.tv.panels.AppPanel
 
 /** Lets the user allow the local network: with the explanation, or in the system's settings where only those still help. */
 val LocalNetworkFixer = staticCompositionLocalOf<() -> Unit> { {} }
@@ -92,7 +92,7 @@ fun AsksForLocalNetwork(permission: LocalNetworkPermission, content: @Composable
 
 @Composable
 private fun LocalNetworkPanel(visible: Boolean, onContinue: () -> Unit, onClose: () -> Unit) {
-    SidePanel(visible = visible, title = stringResource(R.string.local_network_title), onClose = onClose) {
+    AppPanel(visible = visible, title = stringResource(R.string.local_network_title), onClose = onClose) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { first.tryRequestFocus() }
         Column(

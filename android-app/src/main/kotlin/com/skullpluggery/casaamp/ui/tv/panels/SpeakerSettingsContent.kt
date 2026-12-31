@@ -75,7 +75,7 @@ internal fun ColumnScope.SpeakerSettingsContent(
     val scroll = rememberScrollState()
     Column(
         modifier = Modifier
-            .weight(1f)
+            .weight(1f, fill = false)
             .fillMaxWidth()
             .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
             .verticalScroll(scroll)

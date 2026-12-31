@@ -40,7 +40,7 @@ class WindowLayoutTest {
         assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
         assertEquals(tv.edges, tv.textEdges)
         assertEquals(LIBRARY_COLUMNS, tv.libraryColumns)
-        assertEquals(384.dp, tv.panelWidth)
+        assertEquals(384.dp, tv.copy(widePanelsRise = false).panelWidth)
         assertEquals(256.dp, tv.itemArtSize)
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(0.dp, tv.indexBarInList)
@@ -91,14 +91,25 @@ class WindowLayoutTest {
         }
     }
 
-    @Test fun panelsFillACompactWindowAndLeaveSomethingBesideThemElsewhere() {
-        phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
+    @Test fun aPanelRisesInEveryWindowAndNoWiderThanThePlatformsSheet() {
+        (phones + tv).forEach {
+            assertTrue(it.panelRises, "$it")
+            assertEquals(minOf(it.width, 640.dp), it.panelWidth, "$it")
+        }
+        assertTrue(touched(891.dp, 411.dp).panelRisesWhole)
+        assertFalse(touched(411.dp, 891.dp).panelRisesWhole || touched(1280.dp, 800.dp).panelRisesWhole)
     }
 
-    @Test fun aPanelIsAPageOnlyWhereItReachesBothSidesOfTheWindow() {
-        listOf(320.dp, 411.dp, 599.dp).forEach { assertTrue(touched(it, 800.dp).panelFills, "$it") }
-        listOf(600.dp, 616.dp, 823.dp, 914.dp, 1280.dp).forEach { assertFalse(touched(it, 411.dp).panelFills, "$it") }
-        assertFalse(tv.panelFills)
+    @Test fun atTheSideAPanelLeavesSomethingBesideItAndANarrowWindowHasASheetAllTheSame() {
+        (phones + tv).map { it.copy(widePanelsRise = false) }.forEach {
+            assertEquals(it.compact, it.panelRises, "$it")
+            if (!it.compact) assertTrue(it.panelWidth < it.width * 0.6f, "$it")
+        }
+    }
+
+    @Test fun whatIsInASheetKeepsClearOfACutoutThatTheSheetReaches() {
+        fun start(width: Int) = WindowLayout(width.dp, 360.dp, television = false, insets = Edges(start = 60.dp)).sheetSides.start
+        assertEquals(listOf(60.dp, 40.dp, CasaSpace.large), listOf(640, 680, 914).map(::start))
     }
 
     @Test fun nowPlayingStacksOnlyInANarrowWindowOrOneMuchHigherThanWide() {

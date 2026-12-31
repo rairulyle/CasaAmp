@@ -218,7 +218,7 @@ fun SpeakersPanel(
         )
     }
     val back = { if (page == SpeakersPage.Party) actions.showParty(false) else actions.closeSettings() }
-    SidePanel(
+    AppPanel(
         visible = visible,
         title = title(page),
         words = {
@@ -377,7 +377,7 @@ private fun ColumnScope.SpeakersContent(
                 val scroll = rememberScrollState()
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
                         .verticalScroll(scroll)
                         .padding(start = CasaSpace.small, end = CasaSpace.small, bottom = CasaSpace.small),

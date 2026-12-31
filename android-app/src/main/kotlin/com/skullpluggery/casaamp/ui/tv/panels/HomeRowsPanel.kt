@@ -122,7 +122,7 @@ fun HomeRowsPanel(visible: Boolean, ui: HomeRowsUi, message: PlaybackMessage?, a
     val title: @Composable (HomeRowsPage) -> String = { stringResource(if (it == HomeRowsPage.List) R.string.home_rows else R.string.home_rows_rename) }
     val toList = { page = HomeRowsPage.List }
     LaunchedEffect(visible) { if (visible) actions.read() else toList() }
-    SidePanel(
+    AppPanel(
         visible = visible,
         title = title(page),
         words = { pages.Part { shown, _ -> PanelWords(title(shown), subtitle = renamed?.name?.takeIf { shown != HomeRowsPage.List }) } },
@@ -238,7 +238,7 @@ private fun ColumnScope.Rows(rows: List<HomeRowChoice>, inFront: Boolean, startA
     LazyColumn(
         state = list,
         modifier = Modifier
-            .weight(1f)
+            .weight(1f, fill = false)
             .fillMaxWidth()
             .fadingEdges(top = list.canScrollBackward, bottom = list.canScrollForward),
         contentPadding = PaddingValues(CasaSpace.small),

@@ -121,7 +121,7 @@ fun AudioPathPanel(
     onFix: (PathFix) -> Unit,
     onClose: () -> Unit,
 ) {
-    SidePanel(visible = visible, title = stringResource(R.string.audio_path_title), message = message, onClose = onClose) {
+    AppPanel(visible = visible, title = stringResource(R.string.audio_path_title), message = message, onClose = onClose) {
         val shownPath = lastOf(path)
         PanelState(path != null) { there, inFront ->
             val first = remember { FocusRequester() }
@@ -150,7 +150,7 @@ private fun ColumnScope.PathContent(sheet: PathSheet, first: FocusRequester, vis
     CompositionLocalProvider(LocalBringIntoViewSpec provides scrolling) {
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .onFocusChanged { focusInside = it.hasFocus }
                 .fillMaxWidth()
                 .fadingEdges(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)

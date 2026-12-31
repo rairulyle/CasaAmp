@@ -19,7 +19,15 @@ class ThemeColorsOnlyTest {
         val plain = setOf("Border", "ClickableSurfaceBorder", "ClickableSurfaceColors", "ClickableSurfaceDefaults", "ClickableSurfaceScale", "ClickableSurfaceShape", "ColorScheme", "Icon", "LocalContentColor", "MaterialTheme", "Surface", "SurfaceDefaults", "Text", "darkColorScheme")
         val imported = sources.flatMap { file -> Regex("import androidx\\.tv\\.material3\\.(\\w+)").findAll(file.readText()).map { it.groupValues[1] } }.toSet()
         assertEquals(emptySet(), imported - plain)
-        assertEquals(emptySet(), using("androidx\\.compose\\.material"))
+        assertEquals(setOf("SheetPanel.kt"), using("androidx\\.compose\\.material"))
+    }
+
+    @Test
+    fun theSheetIsAllThatIsTakenFromMaterialAndHasTheAppsColors() {
+        val sheet = sources.single { it.name == "SheetPanel.kt" }.readText()
+        val taken = Regex("import androidx\\.compose\\.material3\\.(\\w+)").findAll(sheet).map { it.groupValues[1] }.toSet()
+        assertEquals(setOf("BottomSheetDefaults", "ExperimentalMaterial3Api", "ModalBottomSheet", "SheetValue", "rememberModalBottomSheetState"), taken)
+        listOf("shape = CasaTheme", "containerColor = CasaTheme", "contentColor = CasaTheme", "scrimColor = CasaTheme", "DragHandle\\(color = CasaTheme").forEach { assertTrue(Regex(it) in sheet, it) }
     }
 
     @Test
@@ -42,7 +50,7 @@ class ThemeColorsOnlyTest {
     fun whatTheAppSaysForAMomentStandsOnOneSurface() {
         assertEquals(setOf("MessageSurface.kt", "MessageArea.kt"), using("messageSurface\\("))
         assertEquals(setOf("CasaColors.kt", "MessageSurface.kt", "TopBar.kt"), using("overArtCurrent"))
-        assertEquals(setOf("MessageArea.kt", "SidePanel.kt"), using("\\bMessageSays\\("))
+        assertEquals(setOf("MessageArea.kt", "AppPanel.kt"), using("\\bMessageSays\\("))
         /* The parts of a bar, a dot and the circle behind an icon. */
         assertEquals(
             setOf("MessageSurface.kt", "SpeakersPanel.kt", "LyricsTiming.kt", "MoreActions.kt"),

@@ -206,6 +206,7 @@ import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
 import com.skullpluggery.casaamp.ui.tv.panels.HomeRowsActions
 import com.skullpluggery.casaamp.ui.tv.panels.HomeRowsPanel
+import com.skullpluggery.casaamp.ui.tv.panels.LocalSheetPills
 import com.skullpluggery.casaamp.ui.tv.panels.NewPlaylistPanel
 import com.skullpluggery.casaamp.ui.tv.panels.NewReleasePanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
@@ -592,54 +593,61 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
             PlayerSheetHost(sheet, panelOpen = { panel != null }, player) }
-            QueuePanelRoute(
-                visible = panel == Panel.Queue,
-                playback = playback,
-                message = message,
-                onNavigate = openFromNowPlaying,
-                onClose = closePanel,
-            )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, atVolume = atVolume, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
-            TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
-            HomeRowsPanelRoute(visible = panel == Panel.HomeRows, message = message, onClose = closePanel)
-            AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
-            NewPlaylistPanel(
-                visible = panel == Panel.NewPlaylist,
-                track = newPlaylistFor,
-                message = message,
-                onCreate = { name, on, track, onRefused -> playback.createPlaylist(name, on, track) { made -> if (made) closePanel() else onRefused() } },
-                onClose = closePanel,
-            )
-            newRelease.release.collectAsStateWithLifecycle().value?.let { release ->
-                NewReleasePanel(
-                    visible = panel == Panel.NewRelease,
-                    release = release,
-                    onOpenPage = {
-                        newRelease.decline()
-                        openReleasePage(pageOf(release), returnFocus)
+            val levelInPanel = panel != null && panelShowsLevel
+            CompositionLocalProvider(LocalSheetPills provides {
+                ConnectionPill(notice)
+                VolumeIndicator(volumePill, hidden = levelInPanel, travel = null)
+            }) {
+                QueuePanelRoute(
+                    visible = panel == Panel.Queue,
+                    playback = playback,
+                    message = message,
+                    onNavigate = openFromNowPlaying,
+                    onClose = closePanel,
+                )
+                SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, atVolume = atVolume, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
+                TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
+                HomeRowsPanelRoute(visible = panel == Panel.HomeRows, message = message, onClose = closePanel)
+                AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
+                NewPlaylistPanel(
+                    visible = panel == Panel.NewPlaylist,
+                    track = newPlaylistFor,
+                    message = message,
+                    onCreate = { name, on, track, onRefused -> playback.createPlaylist(name, on, track) { made -> if (made) closePanel() else onRefused() } },
+                    onClose = closePanel,
+                )
+                newRelease.release.collectAsStateWithLifecycle().value?.let { release ->
+                    NewReleasePanel(
+                        visible = panel == Panel.NewRelease,
+                        release = release,
+                        onOpenPage = {
+                            newRelease.decline()
+                            openReleasePage(pageOf(release), returnFocus)
+                        },
+                        onDecline = {
+                            newRelease.decline()
+                            closePanel()
+                        },
+                    )
+                }
+                ReleasePagePanel(visible = panel == Panel.ReleasePage, page = releasePage, onClose = closePanel)
+                AudioPathPanelRoute(
+                    visible = panel == Panel.AudioPath,
+                    audio = audio,
+                    playback = playback,
+                    message = message,
+                    onOpenSetting = {
+                        settingsStart = it
+                        leavePanel()
+                        backStack.navigate(Destination.Settings, backStack.openingOver(Destination.Settings))
                     },
-                    onDecline = {
-                        newRelease.decline()
-                        closePanel()
-                    },
+                    onClose = closePanel,
                 )
             }
-            ReleasePagePanel(visible = panel == Panel.ReleasePage, page = releasePage, onClose = closePanel)
-            AudioPathPanelRoute(
-                visible = panel == Panel.AudioPath,
-                audio = audio,
-                playback = playback,
-                message = message,
-                onOpenSetting = {
-                    settingsStart = it
-                    leavePanel()
-                    backStack.navigate(Destination.Settings, backStack.openingOver(Destination.Settings))
-                },
-                onClose = closePanel,
-            )
+            val underSheet = panel != null && layout.panelRises
             val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
             val pillOver = if (top != Destination.NowPlaying || volumePill.travels) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
-            val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelOpen = panel != null)
+            val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelBeside = panel != null && !underSheet)
             val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
             /* On every other page the compact player tells it. */
             val silence = PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info).takeIf { silentHere && pillOver == PillOver.PLAYER }
@@ -648,8 +656,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 MessageChip(pageMessage)
                 openInstalledPage?.let { open -> UpdatedPill(onHome = atHome && panel == null, onOpenNotes = { open(listOf(frame.requesters.getValue(BarItem.Home))) }) }
                 /* The account picker tells itself how signing in goes. */
-                ConnectionPill(notice.takeUnless { top == Destination.Accounts })
-                VolumeIndicator(volumePill, hidden = panel != null && panelShowsLevel)
+                ConnectionPill(notice.takeUnless { underSheet || top == Destination.Accounts })
+                VolumeIndicator(volumePill, hidden = underSheet || levelInPanel)
                 VolumeHintPill(
                     listens = panel == null && top != Destination.Accounts,
                     place = placeOfVolume,

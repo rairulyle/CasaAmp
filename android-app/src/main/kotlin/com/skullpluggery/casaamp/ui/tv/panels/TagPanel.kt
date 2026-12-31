@@ -80,7 +80,7 @@ internal fun textOf(result: TagWriteResult?): Int = when (result) {
 
 @Composable
 fun TagPanel(visible: Boolean, subject: TagSubject?, speakers: List<Player>, message: PlaybackMessage?, onClose: () -> Unit) {
-    SidePanel(visible = visible, title = stringResource(R.string.action_write_tag), subtitle = subject?.name, message = message, onClose = onClose) {
+    AppPanel(visible = visible, title = stringResource(R.string.action_write_tag), subtitle = subject?.name, message = message, onClose = onClose) {
         if (subject != null) TagContent(subject, speakers, writes = visible)
     }
 }
@@ -96,7 +96,7 @@ private fun ColumnScope.TagContent(subject: TagSubject, speakers: List<Player>, 
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { firstFocus.tryRequestFocus() }
     val first = Modifier.focusRequester(firstFocus)
-    Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small)) {
+    Column(modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small)) {
         if (subject.speakerId == null) {
             TagChoice(
                 icon = AppIcons.Speaker,

@@ -4,8 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -41,7 +39,7 @@ internal fun pageOf(release: AppRelease) = ReleasePage(R.string.release_title, r
 /* The page as a code to scan, on a device that cannot open it itself. */
 @Composable
 internal fun ReleasePagePanel(visible: Boolean, page: ReleasePage, onClose: () -> Unit) {
-    SidePanel(
+    AppPanel(
         visible = visible,
         title = stringResource(page.title),
         subtitle = stringResource(R.string.settings_summary_version, page.version),
@@ -49,9 +47,9 @@ internal fun ReleasePagePanel(visible: Boolean, page: ReleasePage, onClose: () -
     ) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.tryRequestFocus() }
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
             PanelMessage(text = stringResource(R.string.release_scan), focus = focus)
-            PanelQrCode(url = page.url, description = stringResource(R.string.release_code))
+            PanelQrCode(url = page.url, description = stringResource(R.string.release_code), modifier = Modifier.weight(1f, fill = false))
             Text(
                 text = page.address,
                 style = CasaType.caption,

@@ -46,6 +46,7 @@ class ThemeMappingTest {
         assertEquals(RoundedCornerShape(4.dp), shapes.thumb)
         assertEquals(RoundedCornerShape(16.dp), shapes.art)
         assertEquals(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), shapes.panel)
+        assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
         assertEquals(CircleShape, shapes.pill)
         assertEquals(shapes.card, shapes.bar)
         assertEquals(RoundedCornerShape(28.dp), casaShapes(ThemeShapes(cardDp = 28, artDp = 16, panelDp = 24)).card)

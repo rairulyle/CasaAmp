@@ -1,6 +1,10 @@
 package com.skullpluggery.casaamp.ui
 
 import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,9 +53,15 @@ fun ScreenRule.show(layout: WindowLayout = television, motion: Boolean = true, c
     mainClock.autoAdvance = false
 }
 
+/* A sheet's window is in front of the activity's, and a pill's takes no keys. */
+private fun inFront(): View =
+    WindowInspector.getGlobalWindowViews().last { (it.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 }
+
 fun ScreenRule.press(vararg keys: Int) = runOnUiThread {
-    keys.forEach { key -> listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { activity.dispatchKeyEvent(KeyEvent(it, key)) } }
+    keys.forEach { key -> listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { inFront().dispatchKeyEvent(KeyEvent(it, key)) } }
 }
+
+fun ScreenRule.goBack() = runOnUiThread { checkNotNull(inFront().findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher.onBackPressed() }
 
 fun ScreenRule.frames(count: Int) = repeat(count) { mainClock.advanceTimeByFrame() }
 

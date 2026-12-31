@@ -30,15 +30,15 @@ data class AboutText(val name: String, val text: String)
 
 @Composable
 fun AboutPanel(visible: Boolean, about: AboutText?, message: PlaybackMessage?, onClose: () -> Unit) {
-    SidePanel(visible = visible, title = about?.name.orEmpty(), message = message, onClose = onClose) {
-        if (about == null) return@SidePanel
+    AppPanel(visible = visible, title = about?.name.orEmpty(), message = message, onClose = onClose) {
+        if (about == null) return@AppPanel
         val list = rememberLazyListState()
         val focus = remember { FocusRequester() }
         LaunchedEffect(about) { focus.tryRequestFocus() }
         LazyColumn(
             state = list,
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .fadingEdges(top = list.canScrollBackward, bottom = list.canScrollForward)
                 .focusRequester(focus)

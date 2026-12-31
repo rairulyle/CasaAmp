@@ -61,8 +61,8 @@ class ConnectionIndicatorTest {
     private fun tabsBottom(layout: WindowLayout): Dp = barBottom(layout) + BarGap + ScrollRoom + tabsHeight + if (layout.chipsBelowTabs) tabsHeight + CasaSpace.small else 0.dp
 
     /* What a pill of any width lies in. */
-    private fun pill(layout: WindowLayout, over: PillOver, panelOpen: Boolean = false): DpRect {
-        val place = pillPlace(layout, over, bottomBar(layout), panelOpen)
+    private fun pill(layout: WindowLayout, over: PillOver, panelBeside: Boolean = false): DpRect {
+        val place = pillPlace(layout, over, bottomBar(layout), panelBeside)
         val top = if (place.atTop) place.away else layout.height - place.away - pillHeight(layout)
         return DpRect(place.start, top, layout.width - place.end, top + pillHeight(layout))
     }
@@ -129,7 +129,7 @@ class ConnectionIndicatorTest {
 
     /* Without music there is no compact player, and no place kept for one. */
     @Test fun withoutMusicThePillComesDownToTheDestinations() = layouts.filter { it.sectionsBelow }.forEach { layout ->
-        val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false), panelOpen = false)
+        val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false), panelBeside = false)
         assertEquals(BarHeight + BarGap + layout.edges.bottom, place.away, "$layout")
     }
 
@@ -142,7 +142,7 @@ class ConnectionIndicatorTest {
 
     @Test fun onATelevisionNoPillStandsWhereTheScreenMayCutItOff() {
         listOf(1f, 1.3f, 1.5f).map { television.copy(fontScale = it, textScale = SystemText(it)) }.forEach { layout ->
-            PillOver.entries.flatMap { over -> listOf(true, false).map { pill(layout, over, panelOpen = it) } }.forEach { pill ->
+            PillOver.entries.flatMap { over -> listOf(true, false).map { pill(layout, over, panelBeside = it) } }.forEach { pill ->
                 assertTrue(pill.top >= CasaSpace.edgeVertical && pill.bottom <= layout.height - CasaSpace.edgeVertical, "$pill in $layout")
                 assertTrue(pill.left >= CasaSpace.edgeHorizontal && pill.right <= layout.width - CasaSpace.edgeHorizontal, "$pill in $layout")
             }
@@ -166,10 +166,10 @@ class ConnectionIndicatorTest {
         if (layout.lyricsBeside) assertTrue(pill.right <= layout.lyricsControlsWidth, "$pill in $layout") else assertTrue(pill.top >= lyricsHeaderBottom(layout), "$pill in $layout")
     }
 
-    @Test fun thePillKeepsBesideAPanelAndToTheBottomOfOneThatFillsTheWindow() = shown.forEach { layout ->
+    @Test fun thePillKeepsBesideAPanelThatStandsAtTheSide() = shown.map { it.copy(widePanelsRise = false) }.filterNot { it.panelRises }.forEach { layout ->
         PillOver.entries.forEach { over ->
-            val pill = pill(layout, over, panelOpen = true)
-            if (layout.compact) assertEquals(layout.height - layout.edges.bottom, pill.bottom, "$over $layout") else assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
+            val pill = pill(layout, over, panelBeside = true)
+            assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
             assertTrue(pill.right - pill.left >= TouchTarget * 3, "$over $pill in $layout")
         }
     }

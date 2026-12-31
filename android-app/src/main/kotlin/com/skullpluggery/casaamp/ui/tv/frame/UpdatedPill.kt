@@ -9,19 +9,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.update.VersionChange
-import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.update.thisBuild
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
-
-/* Longer than a message without anything to press. */
-private val updatedDuration = 8.seconds
 
 /* Tells once, on Home, that the app was updated. It takes no focus: Up from the bar leads to it, and it stays while it has it. */
 @Composable
@@ -32,11 +27,11 @@ internal fun UpdatedPill(onHome: Boolean, onOpenNotes: () -> Unit) {
     LaunchedEffect(onHome) { told = onHome && preferences.takeVersionChange(BuildConfig.VERSION_NAME) == VersionChange.UPDATED }
     LaunchedEffect(told, focused) {
         if (!told || focused) return@LaunchedEffect
-        delay(updatedDuration)
+        delay(CasaMotion.messageWithLinkStays)
         told = false
     }
     MessagePill(thisBuild.identity.takeIf { told && onHome }) { version ->
-        Text(text = stringResource(R.string.release_updated, version), style = pillText, color = CasaTheme.colors.textSecondary)
+        PillWords(stringResource(R.string.release_updated, version))
         PillLink(stringResource(R.string.release_whats_new), onOpenNotes, Modifier.onFocusChanged { focused = it.hasFocus })
     }
 }

@@ -1,7 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,26 +11,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.VolumeHint
 import com.skullpluggery.casaamp.playback.ownVolumeChanges
-import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.volumeKeysReachApps
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
-
-/* As long as the other message with something to press. */
-private val hintDuration = 8.seconds
 
 /* Where the volume of the selected speaker is changed on a device that keeps its volume keys to itself, and how that is said. */
 enum class VolumePlace(@StringRes val hint: Int, @StringRes val action: Int, @StringRes val help: Int) {
@@ -64,18 +56,12 @@ internal fun VolumeHintPill(listens: Boolean, place: VolumePlace, onAdjust: (() 
     var focused by remember { mutableStateOf(false) }
     LaunchedEffect(target?.playerId, focused) {
         if (target != null && focused) return@LaunchedEffect
-        if (target != null) delay(hintDuration)
+        if (target != null) delay(CasaMotion.messageWithLinkStays)
         hint.done()
     }
     MessagePill(target) { speaker ->
         val name = if (speaker.grouped) stringResource(R.string.volume_hint_group, speaker.name) else speaker.name
-        Text(
-            text = stringResource(place.hint, name),
-            style = pillText,
-            color = CasaTheme.colors.textSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f, fill = false).padding(vertical = CasaSpace.small / 2),
-        )
+        PillWords(stringResource(place.hint, name))
         if (onAdjust != null) PillLink(
             text = stringResource(place.action),
             onClick = {

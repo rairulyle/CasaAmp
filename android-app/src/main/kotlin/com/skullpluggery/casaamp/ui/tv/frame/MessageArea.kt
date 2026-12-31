@@ -2,9 +2,12 @@ package com.skullpluggery.casaamp.ui.tv.frame
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -13,16 +16,16 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -30,26 +33,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.session.ConnectionNotice
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.overArtCurrent
+import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.messageSurface
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.TextLink
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.lastOf
+import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.tv.nowplaying.handleRoom
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsBeside
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsControlsWidth
 import com.skullpluggery.casaamp.ui.tv.nowplaying.lyricsHeaderBottom
 
-internal val pillText = CasaType.caption.copy(lineHeight = 16.sp)
-
-internal fun pillHeight(layout: WindowLayout): Dp = layout.lineOf(pillText) + CasaSpace.small
+internal fun pillHeight(layout: WindowLayout): Dp = layout.lineOf(CasaType.message) + CasaSpace.small
 
 internal enum class PillOver { PAGE, PLAYER, LYRICS }
 
@@ -57,6 +62,9 @@ internal enum class PillOver { PAGE, PLAYER, LYRICS }
    the destinations. */
 internal fun pillsStandOn(layout: WindowLayout, bars: Dp, playerThere: Boolean): Dp =
     if (layout.bars == BarArrangement.TWO_AT_BOTTOM && !playerThere) minOf(bars, destinationsRoom(layout)) else bars
+
+/* What the pills keep from each other. */
+private val pillGap = CasaSpace.small
 
 /* `away` is from the window's top edge or its bottom one, `start` and `end` from its sides. */
 internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, val end: Dp)
@@ -88,36 +96,56 @@ internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, pane
 internal fun BoxScope.MessageArea(place: PillPlace, messages: @Composable () -> Unit) {
     val sides = Modifier.padding(start = place.start, end = place.end)
     val area = if (place.atTop) sides.align(Alignment.TopCenter).padding(top = place.away) else sides.align(Alignment.BottomCenter).padding(bottom = place.away)
-    Column(
-        modifier = area,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-    ) { messages() }
-}
-
-/* Opaque: it can lie over artwork. */
-@Composable
-internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, content: @Composable RowScope.(T) -> Unit) {
-    val layout = LocalWindowLayout.current
-    var last by remember { mutableStateOf(shown) }
-    if (shown != null) last = shown
-    AnimatedVisibility(
-        visible = shown != null,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-                .background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.pill)
-                .heightIn(min = pillHeight(layout))
-                .padding(horizontal = CasaSpace.medium),
-            horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { last?.let { content(it) } }
+    CompositionLocalProvider(LocalPillsAtTop provides place.atTop) {
+        Column(modifier = area, horizontalAlignment = Alignment.CenterHorizontally) { messages() }
     }
 }
+
+private val LocalPillsAtTop = compositionLocalOf { false }
+
+/* Two at once stand one over the other. The one at the edge the pills stand on only fades; the others make room for it. */
+@Composable
+internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, content: @Composable RowScope.(T) -> Unit) {
+    val said = lastOf(shown)
+    val atTop = LocalPillsAtTop.current
+    val edge = if (atTop) Alignment.Top else Alignment.Bottom
+    val motion = LocalEffects.current.motion
+    AnimatedVisibility(
+        visible = shown != null,
+        enter = fadeIn(CasaMotion.messageFades) + if (motion) expandVertically(CasaMotion.rowMakesRoom, edge, clip = false) else EnterTransition.None,
+        exit = fadeOut(CasaMotion.messageFades) + if (motion) shrinkVertically(CasaMotion.rowMakesRoom, edge, clip = false) else ExitTransition.None,
+        modifier = modifier,
+    ) {
+        MessageSays(Modifier.padding(top = if (atTop) 0.dp else pillGap, bottom = if (atTop) pillGap else 0.dp)) { said?.let { content(it) } }
+    }
+}
+
+/* The pill itself, for a message that has its place in a layout, as in a panel. */
+@Composable
+internal fun MessageSays(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier = modifier
+        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+        .messageSurface()
+        .heightIn(min = pillHeight(LocalWindowLayout.current))
+        .padding(horizontal = CasaSpace.medium),
+    horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+    verticalAlignment = Alignment.CenterVertically,
+    content = content,
+)
+
+/* The words of a message. What can be pressed beside them, and what they name, is in `text`. */
+@Composable
+internal fun RowScope.PillWords(text: String, color: Color = CasaTheme.colors.textSecondary) = Text(
+    text = text,
+    style = CasaType.message,
+    color = color,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.weight(1f, fill = false).padding(vertical = CasaSpace.small / 2),
+)
+
+/* The last thing asked of a speaker or the server, and what came of it. */
+@Composable
+internal fun MessageChip(message: PlaybackMessage?) = MessagePill(message) { PillWords(textOf(it), it.tone.color) }
 
 @StringRes
 internal fun wordsOf(notice: ConnectionNotice): Int = when (notice) {
@@ -139,7 +167,7 @@ internal fun PillLink(text: String, onClick: () -> Unit, modifier: Modifier = Mo
     }
     TextLink(
         text = text,
-        style = pillText,
+        style = CasaType.message,
         color = CasaTheme.colors.text,
         onClick = onClick,
         modifier = modifier
@@ -155,13 +183,6 @@ internal fun PillLink(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 /* The one place that says in words that there is no connection. */
 @Composable
 fun ConnectionPill(notice: ConnectionNotice?, modifier: Modifier = Modifier) = MessagePill(notice, modifier) {
-    val fixable = it == ConnectionNotice.LOCAL_NETWORK_WANTED
-    Text(
-        text = stringResource(wordsOf(it)),
-        style = pillText,
-        color = if (fixable) CasaTheme.colors.textSecondary else CasaTheme.colors.text,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.weight(1f, fill = false),
-    )
-    if (fixable) PillLink(stringResource(R.string.local_network_allow), LocalNetworkFixer.current)
+    PillWords(stringResource(wordsOf(it)))
+    if (it == ConnectionNotice.LOCAL_NETWORK_WANTED) PillLink(stringResource(R.string.local_network_allow), LocalNetworkFixer.current)
 }

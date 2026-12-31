@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.lyrics.LINES_MOVE_MS
+import kotlin.time.Duration.Companion.seconds
 
 /* How everything in the app moves, the same on every screen and device: plain springs, times and parts of the way, which any
    platform can take. "Motion" in docs/theming.md says what each is used with. */
@@ -100,6 +101,11 @@ object CasaMotion {
     /* A row going to another place among the others, at the same pace: in a list, and by its bounds in a column. */
     val rowMoves: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = IntOffset.VisibilityThreshold)
     val rowBoundsMove: FiniteAnimationSpec<Rect> = spring(dampingRatio = 1f, stiffness = 304.6f, visibilityThreshold = Rect.VisibilityThreshold)
+
+    /* A message coming and going, those beside it making room as rows do. It stays this long, or longer with something to press. */
+    val messageFades: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 400f)
+    val messageStays = 4.seconds
+    val messageWithLinkStays = 8.seconds
 
     /* A page while effects are reduced. */
     val pageOnlyComes: FiniteAnimationSpec<Float> = tween(220, easing = LinearOutSlowInEasing)

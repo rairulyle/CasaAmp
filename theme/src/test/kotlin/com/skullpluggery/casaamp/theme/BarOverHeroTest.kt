@@ -44,6 +44,14 @@ class BarOverHeroTest {
     }
 
     @Test
+    fun everyWordOfAMessageReadsOnItsSurface() {
+        (palettes + ("black" to oledBlackColors)).forEach { (name, colors) ->
+            assertEquals(1f, colors.overArtCurrent.alpha, name)
+            listOf(colors.text, colors.textSecondary, colors.error).forEach { assertTrue(contrast(it.compositeOver(colors.overArtCurrent), colors.overArtCurrent) >= 4.5f, "$name: $it") }
+        }
+    }
+
+    @Test
     fun theBarsWordsAndIconsReadOverAnyPage() {
         palettes.forEach { (name, colors) ->
             listOf(Color.Black, Color.White).forEach { page ->

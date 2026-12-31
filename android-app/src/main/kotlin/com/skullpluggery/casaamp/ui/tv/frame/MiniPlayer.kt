@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -77,12 +76,10 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MarqueeGroup
 import com.skullpluggery.casaamp.ui.common.MarqueeText
 import com.skullpluggery.casaamp.ui.common.MessageTone
-import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.rememberMarqueeGroup
 import com.skullpluggery.casaamp.ui.common.showsPointerControls
-import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
@@ -314,12 +311,6 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
     }
 }
 
-/* A short message about the last thing asked of the speaker; it goes by itself. */
-@Composable
-fun MessageChip(message: PlaybackMessage?, modifier: Modifier = Modifier) = MessagePill(message, modifier) {
-    Text(text = textOf(it), style = pillText, color = it.tone.color, textAlign = TextAlign.Center)
-}
-
 internal val previewSpeaker = Player(playerId = "living", name = "Living Room")
 
 internal val previewNowPlaying = NowPlaying(
@@ -372,7 +363,3 @@ private fun SpeakerButtonPreview() = PlayerPreview {
         SpeakerButton(SpeakerFace.Awaited, playing = false, onClick = {})
     }
 }
-
-@Preview
-@Composable
-private fun MessageChipPreview() = PlayerPreview { MessageChip(PlaybackMessage(R.string.playback_failed, MessageTone.Error)) }

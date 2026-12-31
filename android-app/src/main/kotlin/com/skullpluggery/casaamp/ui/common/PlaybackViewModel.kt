@@ -64,6 +64,7 @@ import com.skullpluggery.casaamp.core.tags.TapResult
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.playbackLog
+import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -85,7 +86,6 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private val messageDuration = 4.seconds
 private val stepsOver = 500.milliseconds
 
 enum class MessageTone { Error, Info }
@@ -524,7 +524,7 @@ class PlaybackViewModel(
         _message.value = message
         _messageShown.tryEmit(Unit)
         messageTimer = viewModelScope.launch {
-            delay(messageDuration)
+            delay(CasaMotion.messageStays)
             _message.value = null
         }
     }

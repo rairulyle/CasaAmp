@@ -1,13 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +56,9 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.frame.LocalNetworkFixer
+import com.skullpluggery.casaamp.ui.tv.nav.PageChange
+import com.skullpluggery.casaamp.ui.tv.nav.PageWay
+import com.skullpluggery.casaamp.ui.tv.nav.transform
 
 /* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
    however many servers answer. */
@@ -132,7 +129,7 @@ fun ServerPicker(
             }
             underField()
         }
-        AnimatedContent(prompts, transitionSpec = { promptChange(motion) }, label = "localNetworkPrompt") { prompt ->
+        AnimatedContent(prompts, transitionSpec = { PageChange.Fade.transform(PageWay.Forward) using if (motion) SizeTransform { _, _ -> CasaMotion.rowMakesRoom } else null }, label = "localNetworkPrompt") { prompt ->
             CompositionLocalProvider(LocalLeaves provides (prompt != prompts || LocalLeaves.current)) {
                 if (prompt) LocalNetworkPrompt(Modifier.focusRequester(allowFocus).onFocusChanged { allowFocused = it.isFocused })
                 else Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
@@ -168,13 +165,6 @@ fun ServerPicker(
         }
     }
 }
-
-private fun AnimatedContentTransitionScope<Boolean>.promptChange(motion: Boolean): ContentTransform =
-    if (!motion) {
-        (fadeIn(CasaMotion.pageOnlyComes) togetherWith ExitTransition.None).using(null)
-    } else {
-        (fadeIn(CasaMotion.pageFades) togetherWith fadeOut(CasaMotion.pageFades)).using(SizeTransform { _, _ -> CasaMotion.rowMakesRoom })
-    }
 
 @Composable
 private fun LocalNetworkPrompt(allowModifier: Modifier) {

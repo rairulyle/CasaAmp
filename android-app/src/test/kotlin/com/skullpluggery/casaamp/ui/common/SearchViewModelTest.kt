@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -51,6 +52,7 @@ class SearchViewModelTest {
     private val calls = mutableListOf<String>()
     private var answer: suspend (String) -> SearchResults = { resultsFor(it) }
     private val session = MutableStateFlow<SessionState>(ready(1))
+    private val changes = MutableSharedFlow<LibraryChange>()
     private val recent = MutableStateFlow(emptyList<String>())
     private val options = listOf(SourceOption("library", null), SourceOption("spotify", ProviderSource("Spotify", null), listOf("spotify--1")))
     private val offered = MutableSharedFlow<List<SourceOption>>(replay = 1)
@@ -78,6 +80,7 @@ class SearchViewModelTest {
         forgetAll = { recent.value = emptyList() },
         sessionState = session,
         saved = saved,
+        changes = changes,
     ).also { runCurrent() }
 
     // No recomposer runs in a unit test, so the edit is announced to snapshot observers by hand.
@@ -101,6 +104,29 @@ class SearchViewModelTest {
         advanceTimeBy(2)
         assertEquals(listOf("lan"), calls)
         assertEquals(answered("lan"), viewModel.results.value)
+    }
+
+    @Test
+    fun resultsFollowTheLibrary() = runTest(dispatcher) {
+        fun found(provider: String, name: String = "lan") = resultsFor("lan").copy(
+            artists = listOf(MediaItem(itemId = "1", provider = provider, name = name, uri = "$provider://artist/1", mediaType = MediaType.ARTIST)),
+        )
+        answer = { found("library") }
+        val viewModel = viewModel()
+        type(viewModel, "lan")
+        advanceUntilIdle()
+        changes.emit(LibraryChange.Updated(found("library", "Renamed").artists.single()))
+        runCurrent()
+        assertEquals(Loadable.Ready(SearchAnswer("lan", found("library", "Renamed"))), viewModel.results.value)
+
+        answer = { found("spotify--1") }
+        changes.emit(LibraryChange.Removed(found("library").artists.single()))
+        runCurrent()
+        assertEquals(emptyList(), viewModel.shown.value?.results?.artists)
+        advanceUntilIdle()
+        assertEquals(Loadable.Ready(SearchAnswer("lan", found("spotify--1"))), viewModel.results.value, "the service still has it")
+        assertEquals(2, calls.size)
+        assertEquals(emptyList(), recent.value)
     }
 
     @Test
@@ -287,9 +313,12 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(answered("lan"), viewModel.results.value)
 
+        assertEquals(listOf("lan", "lan"), calls)
+
+        answer = { throw NotConnectedException() }
         session.value = ready(3)
         advanceUntilIdle()
-        assertEquals(listOf("lan", "lan"), calls)
+        assertEquals(answered("lan"), viewModel.results.value, "what shows stays when it cannot be read again")
         assertEquals(emptyList(), viewModel.recent.value)
     }
 

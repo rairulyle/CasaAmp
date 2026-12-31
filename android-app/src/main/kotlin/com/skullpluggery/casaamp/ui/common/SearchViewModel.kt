@@ -7,10 +7,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SearchResults
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.after
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -52,6 +56,7 @@ class SearchViewModel(
     private val forgetAll: () -> Unit,
     sessionState: StateFlow<SessionState>,
     private val saved: SavedStateHandle,
+    changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
     constructor(
         library: LibraryRepository,
@@ -59,6 +64,7 @@ class SearchViewModel(
         preferences: AccountPreferences,
         session: MaSession,
         saved: SavedStateHandle,
+        changes: Flow<LibraryChange>,
         accountId: String = session.accountId,
     ) : this(
         search = { query, source -> library.search(query, source) },
@@ -70,6 +76,7 @@ class SearchViewModel(
         forgetAll = { preferences.update(accountId) { it.copy(recentSearches = emptyList()) } },
         sessionState = session.state,
         saved = saved,
+        changes = changes,
     )
 
     val recent: StateFlow<List<String>> = recentSearches.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -122,7 +129,28 @@ class SearchViewModel(
         viewModelScope.launch {
             sessionState.newConnections().collect { if (_results.value == Loadable.Failed) wanted.update { it?.copy(attempt = ++attempts) } }
         }
+        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
     }
+
+    /* A service still has what left the library, so the search can find it there instead. */
+    private fun follow(change: LibraryChange): Boolean {
+        val before = _shown.value ?: return false
+        val after = before.copy(results = before.results.after(change))
+        show(before, after)
+        return change == LibraryChange.Unheard || change is LibraryChange.Removed && after != before
+    }
+
+    private suspend fun readAgain() {
+        val shown = _shown.value ?: return
+        attempt { search(shown.query, sourceOf(shown.sourceKey)) }?.let { found -> _shown.value?.takeIf { it.isFor(shown) }?.let { show(it, it.copy(results = found)) } }
+    }
+
+    private fun show(before: SearchAnswer, after: SearchAnswer) {
+        _shown.value = after
+        _results.update { if (it == Loadable.Ready(before)) Loadable.Ready(after) else it }
+    }
+
+    private fun SearchAnswer.isFor(other: SearchAnswer) = query == other.query && sourceKey == other.sourceKey
 
     fun searchNow() = want(typed(), typing = false)
 

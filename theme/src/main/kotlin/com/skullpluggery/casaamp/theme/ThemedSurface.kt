@@ -8,16 +8,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -28,16 +35,39 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.skullpluggery.casaamp.core.theme.Themes
 
-/* A panel behind `content`: the palette's surface with a hairline edge. Focus stays with the caller. */
+/* A corner is never larger than the gap beside it, so a panel that slides to the window's edge arrives there square. */
+fun panelCorner(corner: Float, gap: Float): Float = gap.coerceIn(0f, corner)
+
+/* The hairline tells a panel from what is beside it, and goes with the corners. */
+internal fun edgeShown(gap: Float, corner: Float): Float = (gap / corner.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+internal class PanelShape(private val rounded: RoundedCornerShape, private val gap: () -> Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val (top, bottom) = listOf(rounded.topStart, rounded.bottomStart).map { CornerSize(panelCorner(it.toPx(size, density), gap())) }
+        return rounded.copy(topStart = top, bottomStart = bottom).createOutline(size, layoutDirection, density)
+    }
+}
+
+/* A panel behind `content`: the palette's surface with a hairline edge. Focus stays with the caller. `gap` is how many pixels
+   of the window show beside the panel's start edge, read as it is drawn. */
 @Composable
-fun ThemedSurface(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun ThemedSurface(modifier: Modifier = Modifier, gap: () -> Float = { Float.POSITIVE_INFINITY }, content: @Composable BoxScope.() -> Unit) {
     val colors = CasaTheme.colors
-    val shape = CasaTheme.shapes.panel
+    val rounded = CasaTheme.shapes.panel
+    val shape = remember(rounded, gap) { PanelShape(rounded, gap) }
     Box(modifier = modifier) {
         // A sibling, not a clip on the content: a focused control scales past the surface and its ring must not be cut.
-        Box(modifier = Modifier.matchParentSize().background(colors.surface, shape).border(CasaSpace.hairline, colors.outline, shape))
+        Box(modifier = Modifier.matchParentSize().background(colors.surface, shape))
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = edgeShown(gap(), rounded.topStart.toPx(size, this)) }
+                .border(CasaSpace.hairline, colors.outline, shape),
+        )
         content()
     }
 }

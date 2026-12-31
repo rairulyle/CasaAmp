@@ -5,7 +5,16 @@ import com.skullpluggery.casaamp.core.api.maJson
 import kotlinx.serialization.Serializable
 
 /** How an account was signed in to here. */
-enum class SignInMethod(internal val stored: String) { PASSWORD("password"), HOME_ASSISTANT("home_assistant"), OTHER_BROWSER("browser"), ANOTHER_DEVICE("another_device"), APPROVAL("approval") }
+enum class SignInMethod(internal val stored: String) {
+    PASSWORD("password"),
+    HOME_ASSISTANT("home_assistant"),
+    OTHER_BROWSER("browser"),
+    ANOTHER_DEVICE("another_device"),
+    APPROVAL("approval"),
+
+    /** Made by the user in Music Assistant, perhaps not for CasaAmp alone: the app forgets it, but never ends it at the server. */
+    ACCESS_TOKEN("access_token"),
+}
 
 /** How and when an account was signed in to, by the clock of this device. */
 @Serializable

@@ -122,7 +122,7 @@ val SessionState.baseUrl: String
         is SessionState.SignedOut -> ""
     }
 
-enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, WRONG_CREDENTIALS, FAILED, BUSY }
+enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, WRONG_CREDENTIALS, TOKEN_REJECTED, FAILED, BUSY }
 
 sealed interface SignInResult {
     data object Success : SignInResult
@@ -186,6 +186,11 @@ private val ConnectionState.localNetworkWanted get() = this is ConnectionState.C
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
 private fun failed(error: ChangeAddressError) = ChangeAddressResult.Failed(error)
+
+private val StoredSession.endsWithItsAccount get() = signedIn?.method != SignInMethod.ACCESS_TOKEN
+
+/* The server says the same of a token that was never one, has run out or was taken back. */
+private val SignInMethod.refusal get() = if (this == SignInMethod.ACCESS_TOKEN) SignInError.TOKEN_REJECTED else SignInError.FAILED
 
 internal val StoredSession.prefill get() = Prefill(baseUrl, username)
 
@@ -314,7 +319,7 @@ class MaSession(
     suspend fun signInWithToken(addressInput: String, serverId: String, token: String, method: SignInMethod = SignInMethod.ANOTHER_DEVICE): SignInResult = try {
         told(method, addressInput) { acceptedToken(addressInput, serverId, token, method) }
     } finally {
-        if (store.load().accounts.none { it.token == token }) discardToken(addressInput, serverId, token)
+        if (method != SignInMethod.ACCESS_TOKEN && store.load().accounts.none { it.token == token }) discardToken(addressInput, serverId, token)
     }
 
     /* Ends a sign-in another device made for this one and that is not used here: nobody else could end it. */
@@ -328,7 +333,7 @@ class MaSession(
         try {
             if (!isSignedOut()) return SignInResult.Failed(SignInError.BUSY)
             val address = ServerAddress.parse(addressInput) ?: return SignInResult.Failed(SignInError.INVALID_ADDRESS)
-            if (!isPlausibleToken(token)) return SignInResult.Failed(SignInError.FAILED)
+            if (!isPlausibleToken(token)) return SignInResult.Failed(method.refusal)
             return signInTo(address) { connected -> acceptToken(connected, serverId, token, method) }
         } finally {
             busy.unlock()
@@ -428,7 +433,7 @@ class MaSession(
                     } else {
                         connectionOf(account)
                     }
-                    if (connection != null) client.call("auth/logout", on = connection)
+                    if (connection != null && account.endsWithItsAccount) client.call("auth/logout", on = connection)
                 }
             } catch (_: MaException) {
             } catch (_: NotConnectedException) {
@@ -493,7 +498,7 @@ class MaSession(
     /* Another account may be signed in, so this uses a connection of its own, opened for the removed account's address. */
     private suspend fun revoke(session: StoredSession) {
         val address = ServerAddress.parse(session.baseUrl)
-        if (session.token == null || address == null) return
+        if (session.token == null || address == null || !session.endsWithItsAccount) return
         certificates.lending(address.tlsEndpoint, session.clientCertificate) {
             withTimeoutOrNull(revokeTimeout) {
                 client.withSecondClient { second ->
@@ -560,7 +565,7 @@ class MaSession(
                 save(stored.activating(session).presenting(address.tlsEndpoint, session.clientCertificate))
                 /* It is the same server, at an address that works now; the replaced sign-in's own may be why it was replaced. */
                 stored.sameAs(session)?.takeIf { it.token != session.token }?.let { replaced ->
-                    scope.launch { revoke(session.copy(token = replaced.token)) }
+                    scope.launch { revoke(session.copy(token = replaced.token, signedIn = replaced.signedIn)) }
                 }
                 // Before the state: whoever sees Ready may ask for the token at once.
                 current.value = session
@@ -626,7 +631,7 @@ class MaSession(
 
     private suspend fun acceptToken(connected: ConnectionState.Connected, serverId: String, token: String, method: SignInMethod): Grant {
         if (connected.server.serverId != serverId) throw SignInFailure(SignInError.FAILED)
-        val user = signInCall { client.auth(token, connected) }?.takeIf { it.username != null }
+        val user = signInCall(refused = method.refusal) { client.auth(token, connected) }?.takeIf { it.username != null }
             ?: signInCall { (client.call("auth/me", on = connected) as? JsonObject)?.let(::userOf) }
         val username = user?.username ?: throw SignInFailure(SignInError.FAILED)
         return Grant(newSession(connected, username, token, user, method), connected, authenticated = true)
@@ -648,12 +653,12 @@ class MaSession(
         return Grant(session.learned(user, connected.server), connected, authenticated = true, resumed = session)
     }
 
-    private suspend fun <T> signInCall(call: suspend () -> T): T = try {
+    private suspend fun <T> signInCall(refused: SignInError = SignInError.FAILED, call: suspend () -> T): T = try {
         call()
     } catch (_: NotConnectedException) {
         throw SignInFailure(SignInError.UNREACHABLE)
-    } catch (_: MaException) {
-        throw SignInFailure(SignInError.FAILED)
+    } catch (e: MaException) {
+        throw SignInFailure(if (e.errorCode in tokenRejectedCodes) refused else SignInError.FAILED)
     }
 
     private suspend fun abandon() = withContext(NonCancellable) { lock.withLock { client.disconnect() } }

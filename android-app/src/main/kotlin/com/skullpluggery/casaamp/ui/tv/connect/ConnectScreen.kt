@@ -75,6 +75,7 @@ internal fun SignInError.message(canChooseCertificate: Boolean): Int? = when (th
     SignInError.LOCAL_NETWORK -> R.string.error_local_network
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
+    SignInError.TOKEN_REJECTED -> R.string.error_token_rejected
     SignInError.FAILED -> R.string.error_sign_in_failed
     SignInError.BUSY -> null
 }
@@ -86,7 +87,7 @@ internal fun certificateMessage(canChoose: Boolean): Int =
 
 internal fun SignInError.isAboutAddress(): Boolean = when (this) {
     SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
-    SignInError.CLIENT_CERTIFICATE, SignInError.LOCAL_NETWORK, SignInError.WRONG_CREDENTIALS, SignInError.FAILED, SignInError.BUSY -> false
+    SignInError.CLIENT_CERTIFICATE, SignInError.LOCAL_NETWORK, SignInError.WRONG_CREDENTIALS, SignInError.TOKEN_REJECTED, SignInError.FAILED, SignInError.BUSY -> false
 }
 
 @Composable

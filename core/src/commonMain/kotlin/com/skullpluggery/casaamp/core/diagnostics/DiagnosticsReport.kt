@@ -246,6 +246,7 @@ class DiagnosticsReport(
         SignInMethod.OTHER_BROWSER -> "another page in the browser"
         SignInMethod.ANOTHER_DEVICE -> "the QR code's page on another device"
         SignInMethod.APPROVAL -> "approval on another device"
+        SignInMethod.ACCESS_TOKEN -> "an access token"
     }
 
     /* The name of a way that is not Home Assistant can be a person's own. */

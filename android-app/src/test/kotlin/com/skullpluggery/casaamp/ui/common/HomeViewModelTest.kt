@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -83,6 +84,13 @@ class HomeViewModelTest {
 
     private fun shown(viewModel: HomeViewModel) =
         (viewModel.rows.value as Loadable.Ready).value.associate { shelf -> shelf.row to (shelf.items as Loadable.Ready).value.map { it.itemId } }
+
+    /* As on a device, where what the model starts runs before its constructor is done. */
+    @Test
+    fun aHomeThatOpensWhileConnectedLoadsAtOnce() = runTest(dispatcher) {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        assertEquals(mapOf(played to listOf("a1"), added to listOf("b1")), shown(viewModel()))
+    }
 
     @Test
     fun whatLeavesTheLibraryLeavesTheShelvesAtOnceAndTheyFillUpAgain() = runTest(dispatcher) {

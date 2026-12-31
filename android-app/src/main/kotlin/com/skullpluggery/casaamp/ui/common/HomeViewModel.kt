@@ -87,6 +87,13 @@ class HomeViewModel(
     private val _topArtists = MutableStateFlow(emptyList<MediaItem>())
     val topArtists: StateFlow<List<MediaItem>> = _topArtists.asStateFlow()
 
+    /* Whose items are no longer the server's. */
+    private val outdatedRows = mutableSetOf<HomeRow>()
+    private var listened = false
+
+    /* False while a load runs, and after one that another cut short. */
+    private var settled = false
+
     init {
         val connections = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
         viewModelScope.launch {
@@ -105,10 +112,6 @@ class HomeViewModel(
         retries.tryEmit(Unit)
     }
 
-    /* Whose items are no longer the server's. */
-    private val outdatedRows = mutableSetOf<HomeRow>()
-    private var listened = false
-
     private fun follow(change: LibraryChange): Outdated {
         val held = (shelves.value as? Loadable.Ready)?.value.orEmpty()
         val byRow = held.associate { shelf -> shelf.row to ((shelf.items as? Loadable.Ready)?.let { change.outdates(shelf.row, it.value) } ?: Outdated.PERHAPS) }
@@ -124,9 +127,6 @@ class HomeViewModel(
         if (listened) attempt { loadTopArtists() }?.let { _topArtists.value = it }
         listened = false
     }
-
-    /* False while a load runs, and after one that another cut short. */
-    private var settled = false
 
     /* A changed layout moves the shelves and loads only those that were not there, and a change of the library also those it
        outdated, unless either cut a load short. */

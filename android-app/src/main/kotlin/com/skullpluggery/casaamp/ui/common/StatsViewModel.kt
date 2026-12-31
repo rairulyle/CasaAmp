@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.library.LibraryChange
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.statistics.LibraryTotals
 import com.skullpluggery.casaamp.core.statistics.ListeningStats
 import com.skullpluggery.casaamp.core.statistics.PlayedItem
@@ -15,12 +18,14 @@ import com.skullpluggery.casaamp.core.statistics.StatisticsRepository
 import com.skullpluggery.casaamp.core.statistics.StatisticsUnsupportedException
 import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,6 +53,7 @@ class StatsViewModel(
     private val firstDay: suspend () -> String?,
     private val libraryTotals: suspend () -> LibraryTotals,
     sessionState: StateFlow<SessionState>,
+    changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
     private class Loaded(val connection: Int, val stats: ListeningStats)
 
@@ -66,6 +72,7 @@ class StatsViewModel(
         viewModelScope.launch {
             combine(connections, retries, ::Pair).collectLatest { loadOnce() }
         }
+        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), follow = { it !is LibraryChange.Updated }, ::loadTotals) }
     }
 
     fun select(chosen: StatsPeriod) {
@@ -108,13 +115,17 @@ class StatsViewModel(
     private suspend fun loadOnce() = coroutineScope {
         if (_ui.value.since == null) launch { attempt(firstDay)?.let { day -> _ui.update { it.copy(since = day) } } }
         if (_ui.value.library?.isComplete != true) launch {
-            val totals = libraryTotals()
-            _ui.update { it.copy(library = totals.filledFrom(it.library)) }
+            loadTotals()
         }
     }
 
+    private suspend fun loadTotals() {
+        val totals = libraryTotals()
+        _ui.update { it.copy(library = totals.filledFrom(it.library)) }
+    }
+
     companion object {
-        fun of(statistics: StatisticsRepository, preferences: Preferences, session: MaSession): StatsViewModel {
+        fun of(statistics: StatisticsRepository, preferences: Preferences, session: MaSession, changes: Flow<LibraryChange>): StatsViewModel {
             val account = session.accountId
             return StatsViewModel(
                 initialPeriod = preferences.statsPeriod(account),
@@ -124,6 +135,7 @@ class StatsViewModel(
                 firstDay = statistics::firstDay,
                 libraryTotals = statistics::libraryTotals,
                 sessionState = session.state,
+                changes = changes,
             )
         }
     }

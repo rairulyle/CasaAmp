@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.statistics.LibraryTotals
 import com.skullpluggery.casaamp.core.statistics.ListeningStats
 import com.skullpluggery.casaamp.core.statistics.PlayBucket
@@ -15,6 +16,7 @@ import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -53,6 +55,7 @@ class StatsViewModelTest {
     fun setUp() = Dispatchers.setMain(dispatcher)
 
     private var totalsRead = 0
+    private val changes = MutableSharedFlow<LibraryChange>()
     private var playlists: Int? = totals.playlists
 
     @AfterTest
@@ -72,6 +75,7 @@ class StatsViewModelTest {
         firstDay = { "2026-12-18" },
         libraryTotals = { totals.also { totalsRead++ }.copy(playlists = playlists) },
         sessionState = session,
+        changes = changes,
     ).also { runCurrent() }
 
     @Test
@@ -158,5 +162,14 @@ class StatsViewModelTest {
         session.value = ready(3)
         runCurrent()
         assertEquals(shown, viewModel.ui.value.content)
+    }
+
+    @Test fun theTotalsFollowTheLibrary() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        playlists = 0
+        changes.emit(LibraryChange.Unheard)
+        advanceUntilIdle()
+        assertEquals(0, viewModel.ui.value.library?.playlists)
     }
 }

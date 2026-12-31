@@ -77,6 +77,7 @@ import com.skullpluggery.casaamp.ui.common.ActionMenu
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalLeaves
@@ -164,7 +165,7 @@ fun QueuePanel(
             val offered = !queue?.items.isNullOrEmpty()
             AnimatedVisibility(offered, enter = fadeIn(CasaMotion.pageFades), exit = fadeOut(CasaMotion.pageFades)) {
                 CompositionLocalProvider(LocalLeaves provides !offered) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium)) { QueueButtons(onSave = actions.save, onClear = actions.clear) }
+                    Row { QueueButtons(onSave = actions.save, onClear = actions.clear) }
                 }
             }
         },
@@ -185,7 +186,7 @@ private fun QueueButtons(onSave: (String) -> Unit, onClear: () -> Unit) {
     val resources = LocalResources.current
     val saveBlock = remember { PlayBlock() }
     var clearing by remember { mutableStateOf(false) }
-    if (!clearing) {
+    ComingBeside(visible = !clearing) {
         val description = stringResource(R.string.queue_save_description)
         CasaPill(
             text = stringResource(R.string.queue_save),
@@ -193,7 +194,7 @@ private fun QueueButtons(onSave: (String) -> Unit, onClear: () -> Unit) {
                 saveBlock.unlessBlocked { onSave(resources.getString(R.string.queue_saved_name, savedAt(context))) }
                 saveBlock.start()
             },
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier.padding(end = CasaSpace.medium).semantics { contentDescription = description },
         )
     }
     ClearButton(onClear = onClear, onArmed = { clearing = it })
@@ -208,6 +209,7 @@ private fun ClearButton(onClear: () -> Unit, onArmed: (Boolean) -> Unit) {
     LaunchedEffect(confirming.asking) { onArmed(confirming.asking) }
     CasaPill(
         text = stringResource(if (confirming.asking) R.string.queue_clear_confirm else R.string.queue_clear),
+        changes = true,
         textColor = if (confirming.asking) CasaTheme.colors.error else null,
         onClick = { if (confirming.press()) onClear() },
         modifier = Modifier.onFocusChanged { if (!it.isFocused) confirming.drop() },

@@ -80,6 +80,7 @@ fun CasaPill(
     endIcon: AppIcon? = null,
     selected: Boolean? = null,
     colors: ClickableSurfaceColors? = null,
+    changes: Boolean = false,
 ) {
     CasaSurface(
         onClick = onClick,
@@ -105,15 +106,19 @@ fun CasaPill(
                     modifier = Modifier.size(pillIconSize),
                 )
             }
-            Text(
-                text = text,
-                style = style,
-                color = textColor ?: Color.Unspecified,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                /* A weight takes nothing in a row that scrolls sideways, where the text would vanish. */
-                modifier = if (endIcon == null) Modifier else Modifier.weight(1f, fill = false),
-            )
+            if (changes) {
+                ChangingText(text = text, style = style, color = textColor ?: Color.Unspecified, maxLines = 1)
+            } else {
+                Text(
+                    text = text,
+                    style = style,
+                    color = textColor ?: Color.Unspecified,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    /* A weight takes nothing in a row that scrolls sideways, where the text would vanish. */
+                    modifier = if (endIcon == null) Modifier else Modifier.weight(1f, fill = false),
+                )
+            }
             endIcon?.let { CasaIcon(icon = it, contentDescription = null, modifier = Modifier.size(pillIconSize)) }
         }
     }

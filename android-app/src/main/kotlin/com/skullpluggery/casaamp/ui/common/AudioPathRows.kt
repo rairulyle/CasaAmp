@@ -8,25 +8,27 @@ import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.PathFix
-import com.skullpluggery.casaamp.core.audio.PathPlace
+import com.skullpluggery.casaamp.core.audio.PathOutcome
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.audio.ServerSetting
-import com.skullpluggery.casaamp.core.audio.isLossy
 import com.skullpluggery.casaamp.core.audio.tierOf
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspState
+import com.skullpluggery.casaamp.core.model.MeasurementSource
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.detailsLine
+import com.skullpluggery.casaamp.core.model.formatTime
 import java.util.Locale
 import kotlin.reflect.KClass
 
 private const val ARROW = " \u2192 "
 private const val STEREO = 2
+private const val BYTES_PER_MEGABYTE = 1_000_000.0
 
 /* What kind of quality something has: a tier shows as its badge, lossy as its word. */
 sealed interface QualityClass {
@@ -34,39 +36,45 @@ sealed interface QualityClass {
     data class Word(val text: String) : QualityClass
 }
 
-sealed interface PathFactRow {
-    val label: String
+/* `note` says in small what the value alone does not. */
+data class Fact(val label: String, val value: String, val note: String? = null)
 
-    data class Words(override val label: String, val value: String) : PathFactRow
-    data class Quality(override val label: String, val value: QualityClass) : PathFactRow
-}
-
-data class PathStageRows(val heading: String, val facts: List<PathFactRow>)
+/* One step of the path. */
+data class PathCard(val title: String, val quality: QualityClass?, val facts: List<Fact>)
 
 /* `cost` is the stars this change takes off. `kind` stays the same as its text goes from one volume or rate to another. */
 data class PathChange(val kind: KClass<out NotBitPerfectReason>, val text: String, val cost: Double, val fix: PathFixAction? = null)
 
 data class PathFixAction(val label: String, val fix: PathFix)
 
-/* `stars` is null where the path cannot be judged. `settings` opens this device's audio settings, unless a change already does. */
-data class PathSheet(
-    val verdict: String,
-    val subtitle: String?,
+/* The first card: `headline` is what is left of the music at the end of the path, `why` names the step that decides it, and
+   `facts` are what is heard. `rating` and `stars` are null where the path cannot be judged. */
+data class PathSummary(
+    val headline: String,
+    val why: String,
+    val quality: QualityClass?,
+    val rating: String?,
     val stars: Double?,
-    val changes: List<PathChange>,
-    val stages: List<PathStageRows>,
-    val settings: PathFixAction?,
+    val facts: List<Fact>,
 )
 
-/* A stage says only what neither `changes` nor another stage says, and is left out when that is nothing. */
+/* `settings` opens this device's audio settings, unless a change already does. */
+data class PathSheet(val summary: PathSummary, val changes: List<PathChange>, val cards: List<PathCard>, val settings: PathFixAction?)
+
+/* A card has only the facts that are known, and is left out where that is none. */
 fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, PathFix> = emptyMap()): PathSheet = PathSheet(
-    verdict = s.get(path.verdict?.let(::verdictText) ?: R.string.audio_verdict_unknown),
-    subtitle = path.verdict?.let { subtitleText(path.limitedAt, s) },
-    stars = path.stars,
+    summary = PathSummary(
+        headline = s.get(outcomeText(path.outcome)),
+        why = whyText(path, s),
+        quality = path.line?.tier?.let(QualityClass::Badge),
+        rating = path.verdict?.let { s.get(verdictText(it)) },
+        stars = path.stars,
+        facts = heardFacts(path, s),
+    ),
     changes = path.reasons.zip(path.starCosts) { reason, cost ->
         PathChange(reason::class, reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
-    stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
+    cards = path.stages.mapNotNull { cardOf(it, path, s) }.filter { it.facts.isNotEmpty() },
     settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.StreamFormat).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },
 )
 
@@ -84,21 +92,78 @@ fun verdictText(verdict: PathVerdict): Int = when (verdict) {
     PathVerdict.POOR -> R.string.audio_verdict_poor
 }
 
-private fun subtitleText(places: List<PathPlace>, s: Strings): String {
-    val names = places.map { s.get(placeText(it)) }.ifEmpty { listOf(s.get(R.string.audio_place_dac)) }
-    return s.get(
-        if (places.any { it.isLossy }) R.string.audio_limited_by else R.string.audio_handled_by,
-        names.reduce { first, second -> s.get(R.string.audio_two_places, first, second) },
-    )
+@StringRes
+fun outcomeText(outcome: PathOutcome): Int = when (outcome) {
+    PathOutcome.BIT_PERFECT -> R.string.audio_outcome_bit_perfect
+    PathOutcome.LOSSLESS -> R.string.audio_outcome_lossless
+    PathOutcome.ADJUSTED -> R.string.audio_outcome_adjusted
+    PathOutcome.CONVERTED -> R.string.audio_outcome_converted
+    PathOutcome.LOSSY_SOURCE -> R.string.audio_reason_lossy_source
+    PathOutcome.LOSSY_DELIVERY -> R.string.audio_outcome_lossy_delivery
+    PathOutcome.LOSSY_BLUETOOTH -> R.string.audio_outcome_lossy_bluetooth
+    PathOutcome.LOSSLESS_SOURCE -> R.string.audio_outcome_lossless_source
+    PathOutcome.UNKNOWN -> R.string.audio_verdict_unknown
 }
 
-@StringRes
-private fun placeText(place: PathPlace): Int = when (place) {
-    PathPlace.SOURCE -> R.string.audio_place_source
-    PathPlace.SERVER -> R.string.audio_stage_server
-    PathPlace.DELIVERY -> R.string.audio_place_delivery
-    PathPlace.DEVICE -> R.string.audio_place_device
+private inline fun <reified T : PathStage> AudioPath.stage(): T? = stages.firstNotNullOfOrNull { it as? T }
+
+/* The one sentence under the headline. */
+private fun whyText(path: AudioPath, s: Strings): String = when (path.outcome) {
+    PathOutcome.BIT_PERFECT -> s.get(R.string.audio_why_bit_perfect)
+    PathOutcome.LOSSY_SOURCE -> path.stage<PathStage.Source>().let { source ->
+        val codec = source?.format?.codec
+        val provider = source?.provider?.name
+        when {
+            codec == null -> s.get(R.string.audio_why_lossy_source)
+            provider == null -> s.get(R.string.audio_why_lossy_source_codec, codec)
+            else -> s.get(R.string.audio_why_lossy_source_from, codec, provider)
+        }
+    }
+    PathOutcome.LOSSY_DELIVERY -> path.stage<PathStage.Delivery>().let { delivery ->
+        val codec = delivery?.format?.codec.orEmpty()
+        s.get(if (delivery?.asked?.codec == codec) R.string.audio_why_lossy_asked else R.string.audio_why_lossy_delivery, codec)
+    }
+    PathOutcome.LOSSY_BLUETOOTH -> s.get(R.string.audio_why_lossy_bluetooth)
+    PathOutcome.LOSSLESS_SOURCE -> s.get(R.string.audio_why_not_described)
+    PathOutcome.UNKNOWN -> s.get(R.string.audio_why_unknown)
+    PathOutcome.LOSSLESS, PathOutcome.ADJUSTED, PathOutcome.CONVERTED -> path.decidedBy?.let { whyText(it, s) }.orEmpty()
 }
+
+private fun whyText(reason: NotBitPerfectReason, s: Strings): String {
+    val rate = { hertz: Int -> s.get(R.string.audio_khz, kiloHertz(hertz)) }
+    val depth = { bits: Int -> s.get(R.string.audio_bits, bits) }
+    return when (reason) {
+        is NotBitPerfectReason.Resampled -> s.get(R.string.audio_why_resampled, rate(reason.from), rate(reason.to))
+        is NotBitPerfectReason.ReducedDepth -> s.get(R.string.audio_why_reduced_depth, depth(reason.from), depth(reason.to))
+        is NotBitPerfectReason.ChannelsChanged -> s.get(R.string.audio_why_channels, reason.from, reason.to)
+        is NotBitPerfectReason.ChannelRouting -> s.get(
+            when (reason.channel) {
+                LEFT -> R.string.audio_why_left
+                RIGHT -> R.string.audio_why_right
+                BOTH -> R.string.audio_why_mixed_to_mono
+                else -> R.string.audio_why_one_channel
+            },
+        )
+        is NotBitPerfectReason.OutputResampled -> s.get(R.string.audio_why_output_resampled, rate(reason.from), rate(reason.to))
+        is NotBitPerfectReason.OutputReducedDepth -> s.get(R.string.audio_why_output_reduced_depth, depth(reason.from), depth(reason.to))
+        NotBitPerfectReason.Dsp -> s.get(R.string.audio_why_dsp)
+        is NotBitPerfectReason.PlaybackSpeed -> s.get(R.string.audio_why_speed, shortNumber(reason.speed))
+        NotBitPerfectReason.Overlay -> s.get(R.string.audio_why_overlay)
+        NotBitPerfectReason.Normalisation -> s.get(R.string.audio_why_loudness)
+        NotBitPerfectReason.Crossfade -> s.get(R.string.audio_why_crossfade)
+        NotBitPerfectReason.VoiceOver -> s.get(R.string.audio_why_voice_over)
+        is NotBitPerfectReason.InAppVolume -> s.get(R.string.audio_why_volume, reason.level)
+        NotBitPerfectReason.Muted -> s.get(R.string.audio_why_muted)
+        NotBitPerfectReason.ServerUnconfirmed -> s.get(R.string.audio_why_unconfirmed)
+        NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_why_output_not_detected)
+        NotBitPerfectReason.TimingAdjusted -> s.get(R.string.audio_why_timing)
+        is NotBitPerfectReason.LossySource, is NotBitPerfectReason.LossyDelivery, NotBitPerfectReason.Bluetooth -> ""
+    }
+}
+
+/* What Now playing's line says, taken apart. How Bluetooth encodes it is not known, so nothing is said of that. */
+private fun heardFacts(path: AudioPath, s: Strings): List<Fact> =
+    path.line?.format?.takeUnless { path.outcome == PathOutcome.LOSSY_BLUETOOTH }?.let { formatFacts(it, s, from = path.stage<PathStage.Source>()?.format) }.orEmpty()
 
 private fun qualityClass(quality: AudioQuality, s: Strings): QualityClass? = when {
     quality == AudioQuality.UNKNOWN -> null
@@ -153,65 +218,85 @@ private fun fixText(fix: PathFix, s: Strings): String = when (fix) {
     )
 }
 
-private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageRows {
-    /* A judged path has a lossy format's bit rate among its changes. */
-    val formatRow = { format: FormatParts? ->
-        format?.let { PathFactRow.Words(s.get(R.string.audio_fact_format), formatText(if (path.verdict == null) it else it.copy(bitRate = null), s)) }
-    }
-    val sourceName = path.stages.firstNotNullOfOrNull { (it as? PathStage.Source)?.provider?.name } ?: s.get(R.string.audio_place_source)
-    val words = { label: Int, value: String -> PathFactRow.Words(s.get(label), value) }
+/* `from` is the source's format, whose rate and depth are noted where these are others. */
+private fun formatFacts(format: FormatParts, s: Strings, from: FormatParts? = null): List<Fact> {
+    val note = { source: Int?, own: Int, text: (Int) -> String -> source?.takeIf { it != own }?.let { s.get(R.string.audio_note_from, text(it)) } }
+    val rate = { hertz: Int -> s.get(R.string.audio_khz, kiloHertz(hertz)) }
+    val depth = { bits: Int -> s.get(R.string.audio_bits, bits) }
+    return listOfNotNull(
+        Fact(s.get(R.string.audio_fact_format), codecText(format, s)),
+        format.sampleRate?.let { Fact(s.get(R.string.audio_fact_sample_rate), rate(it), note(from?.sampleRate, it, rate)) },
+        format.bitDepth?.takeUnless { format.isFloat }?.let { Fact(s.get(R.string.audio_fact_bit_depth), depth(it), note(from?.bitDepth, it, depth)) },
+        format.bitRate?.let { Fact(s.get(R.string.audio_fact_bit_rate), s.get(R.string.audio_kbps, it)) },
+    )
+}
+
+private fun cardOf(stage: PathStage, path: AudioPath, s: Strings): PathCard? {
+    val source = path.stage<PathStage.Source>()
+    val fact = { label: Int, value: String -> Fact(s.get(label), value) }
     return when (stage) {
-        is PathStage.Source -> PathStageRows(
+        is PathStage.Source -> PathCard(
             s.get(R.string.audio_stage_source),
-            listOfNotNull(
-                formatRow(stage.format),
-                stage.channels?.takeUnless { channels -> channels == STEREO || path.reasons.any { it is NotBitPerfectReason.ChannelsChanged } }
-                    ?.let { words(R.string.audio_fact_channels, if (it == 1) s.get(R.string.audio_reason_mono) else it.toString()) },
-                stage.provider?.let { PathFactRow.Words(s.get(R.string.audio_fact_from), it.name) },
-                qualityRow(stage.quality, s),
-            ),
+            qualityClass(stage.quality, s),
+            listOfNotNull(stage.provider?.let { fact(R.string.audio_fact_from, it.name) }) +
+                stage.format?.let { formatFacts(it, s) }.orEmpty() +
+                listOfNotNull(
+                    stage.channels?.let { fact(R.string.audio_fact_channels, channelsText(it, s)) },
+                    stage.loudness?.let { fact(R.string.audio_fact_loudness, loudnessText(it, s)) },
+                    stage.albumLoudness?.let { fact(R.string.audio_fact_album_loudness, loudnessText(it, s)) },
+                    stage.size?.let { fact(R.string.audio_fact_size, s.get(R.string.audio_megabytes, oneDecimal(it / BYTES_PER_MEGABYTE))) },
+                    stage.duration?.let { fact(R.string.audio_fact_length, formatTime(it)) },
+                ),
         )
-        is PathStage.Server -> PathStageRows(
+        is PathStage.Server -> PathCard(
             s.get(R.string.audio_stage_server),
-            listOfNotNull(
-                formatRow(stage.pcm),
-                normalisation(stage.normalization, sourceName, s)?.let { PathFactRow.Words(s.get(R.string.audio_normalisation), it) },
-                crossfadeText(stage.crossfade)?.let { PathFactRow.Words(s.get(R.string.audio_crossfade), s.get(it, sourceName)) },
-                dsp(stage.dsp, s)?.let { PathFactRow.Words(s.get(R.string.audio_dsp), it) },
-            ),
+            quality = null,
+            stage.pcm?.let { formatFacts(it, s) }.orEmpty() +
+                normalizationFacts(stage.normalization, source?.provider?.name ?: s.get(R.string.audio_place_source), s) +
+                listOfNotNull(
+                    crossfadeText(stage.crossfade)?.let { fact(R.string.audio_crossfade, s.get(it, source?.provider?.name ?: s.get(R.string.audio_place_source))) },
+                    dsp(stage.dsp, s)?.let { fact(R.string.audio_dsp, it) },
+                    stage.playbackSpeed?.takeIf { it != 1.0 }?.let { fact(R.string.audio_fact_speed, s.get(R.string.audio_speed, shortNumber(it))) },
+                    fact(R.string.audio_reason_overlay, s.get(R.string.settings_on)).takeIf { stage.overlay },
+                ),
         )
-        is PathStage.Delivery -> PathStageRows(
+        is PathStage.Delivery -> PathCard(
             s.get(R.string.audio_stage_delivery),
-            listOfNotNull(
-                stage.asked?.let { words(R.string.audio_fact_asked_for, formatText(it, s)) },
-                formatRow(stage.format),
-                stage.via?.let { words(R.string.audio_fact_via, it) },
-                qualityRow(stage.quality, s),
-            ),
+            qualityClass(stage.quality, s),
+            listOfNotNull(stage.asked?.let { fact(R.string.audio_fact_asked_for, formatText(it, s)) }) +
+                stage.format?.let { formatFacts(it, s, from = source?.format?.takeIf { from -> from.lossless && it.lossless }) }.orEmpty() +
+                listOfNotNull(stage.via?.let { fact(R.string.audio_fact_via, it) }),
         )
-        is PathStage.Decoder -> PathStageRows(
-            s.get(R.string.audio_stage_decoder),
-            listOfNotNull(formatRow(stage.decoded.takeUnless { decoded -> path.stages.any { it is PathStage.Delivery && it.format == decoded } })),
+        is PathStage.Decoder -> stage.decoded?.takeUnless { it == path.stage<PathStage.Delivery>()?.format }
+            ?.let { PathCard(s.get(R.string.audio_stage_decoder), quality = null, formatFacts(it, s)) }
+        /* It is the output's. */
+        is PathStage.Volume -> null
+        is PathStage.Output -> PathCard(
+            s.get(R.string.audio_stage_output),
+            quality = null,
+            stage.output?.let { outputFacts(it, path, s) }.orEmpty() +
+                listOfNotNull(
+                    path.stage<PathStage.Volume>()?.let {
+                        fact(R.string.audio_stage_volume, s.get(R.string.tag_volume_value, it.level)).copy(note = s.get(R.string.audio_reason_muted).takeIf { _ -> it.muted })
+                    },
+                ),
         )
-        /* Any volume but the full one is among the changes. */
-        is PathStage.Volume -> PathStageRows(s.get(R.string.audio_stage_volume), emptyList())
-        is PathStage.Output -> PathStageRows(s.get(R.string.audio_stage_output), stage.output?.let { outputRows(it, path, s) }.orEmpty())
-        is PathStage.Speaker -> PathStageRows(s.get(R.string.audio_stage_output), listOf(words(R.string.audio_fact_speaker, stage.name)))
+        is PathStage.Speaker -> PathCard(s.get(R.string.audio_stage_output), quality = null, listOf(fact(R.string.audio_fact_speaker, stage.name)))
     }
 }
 
 /* Some systems name the device after its connection. Where the output does not report its depth, what it is given is said instead. */
-private fun outputRows(output: OutputFormat, path: AudioPath, s: Strings): List<PathFactRow> {
+private fun outputFacts(output: OutputFormat, path: AudioPath, s: Strings): List<Fact> {
     val device = output.device
     val route = device?.route?.let { s.get(routeText(it)) }
-    val given = path.stages.firstNotNullOfOrNull { (it as? PathStage.Decoder)?.decoded }?.takeIf { output.bitDepth == null && it.bitDepth != null }
+    val given = path.stage<PathStage.Decoder>()?.decoded?.takeIf { output.bitDepth == null && it.bitDepth != null }
     return listOfNotNull(
         device?.name?.takeUnless { it.equals(route, ignoreCase = true) }?.let { R.string.audio_fact_device to it },
-        route?.takeUnless { NotBitPerfectReason.Bluetooth in path.reasons }?.let { R.string.audio_fact_connection to it },
+        route?.let { R.string.audio_fact_connection to it },
         given?.let { depthAndRate(it.bitDepth, it.sampleRate, s) }?.let { R.string.audio_fact_receives to it },
         depthAndRate(output.bitDepth, output.sampleRate, s)?.let { R.string.audio_fact_running_at to it },
         depthAndRate(device?.maxBitDepth, device?.maxSampleRate, s)?.let { R.string.audio_fact_supports to it },
-    ).map { (label, value) -> PathFactRow.Words(s.get(label), value) }
+    ).map { (label, value) -> Fact(s.get(label), value) }
 }
 
 /* Without the device's own name, which people choose: a diagnostics report shows this line. */
@@ -235,8 +320,15 @@ private fun routeText(route: OutputRoute): Int = when (route) {
     OutputRoute.BUILT_IN -> R.string.audio_route_built_in
 }
 
-private fun qualityRow(quality: AudioQuality, s: Strings): PathFactRow? =
-    qualityClass(quality, s)?.let { PathFactRow.Quality(s.get(R.string.audio_fact_quality), it) }
+private fun channelsText(channels: Int, s: Strings): String = when (channels) {
+    1 -> s.get(R.string.audio_reason_mono)
+    STEREO -> s.get(R.string.audio_channels_stereo)
+    else -> channels.toString()
+}
+
+private fun oneDecimal(value: Double): String = String.format(Locale.ROOT, "%.1f", value)
+
+private fun loudnessText(lufs: Double, s: Strings): String = s.get(R.string.audio_lufs, signedDecibels(lufs))
 
 private fun codecAndBitRate(format: FormatParts, s: Strings) = listOfNotNull(format.codec, format.bitRate?.let { s.get(R.string.audio_kbps, it) }).joinToString(" ")
 
@@ -244,11 +336,21 @@ private fun rates(from: Int, to: Int, s: Strings) = s.get(R.string.audio_khz, ki
 
 private fun depths(from: Int, to: Int, s: Strings) = "$from$ARROW${s.get(R.string.audio_bits, to)}"
 
-/* The server leaves normalisation out both when it is off and when its mode is unknown. */
-private fun normalisation(normalization: Normalization?, sourceName: String, s: Strings): String? {
-    val mode = normalization?.mode?.let(::normalisationText)?.let { s.get(it, sourceName) } ?: return null
-    val gain = normalization.appliedGainDb?.takeIf { normalization.mode != NormalizationMode.SOURCE } ?: return mode
-    return listOf(mode, s.get(R.string.audio_decibels, signedDecibels(gain))).joinToString(DETAIL_SEPARATOR)
+/* The server leaves normalization out both when it is off and when its mode is unknown. What the source applied has no figures. */
+private fun normalizationFacts(normalization: Normalization?, sourceName: String, s: Strings): List<Fact> {
+    val mode = normalization?.mode?.let(::normalisationText)?.let { s.get(it, sourceName) } ?: return emptyList()
+    val by = when (normalization.measurementSource) {
+        MeasurementSource.TRACK -> s.get(R.string.audio_note_by_track)
+        MeasurementSource.ALBUM -> s.get(R.string.audio_note_by_album)
+        MeasurementSource.LIVE, MeasurementSource.FALLBACK, MeasurementSource.UNKNOWN -> null
+    }
+    val applied = Fact(s.get(R.string.audio_normalisation), mode, by)
+    if (normalization.mode == NormalizationMode.SOURCE) return listOf(applied.copy(note = null))
+    return listOfNotNull(
+        applied,
+        normalization.appliedGainDb?.let { Fact(s.get(R.string.audio_filter_gain), s.get(R.string.audio_decibels, signedDecibels(it))) },
+        normalization.targetLufs?.let { Fact(s.get(R.string.audio_fact_target), loudnessText(it, s)) },
+    )
 }
 
 private fun dsp(dsp: DspDetails?, s: Strings): String? = when (dsp?.state) {

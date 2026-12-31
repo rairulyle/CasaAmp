@@ -99,7 +99,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 
 ### 🎧 Audio quality
 - A hi-res or lossless badge on every track, and the format that really reaches the speaker
-- The audio path: five stars, what each change costs, and which stage made it
+- The audio path: what you really hear in plain words, five stars, what each change costs, and a card for every step
 - Turn off normalization, DSP or crossfade for a speaker straight from the panel
 - For the device itself: the output it plays through, the format it runs at and what it supports
 

@@ -49,7 +49,7 @@ fun formatText(parts: FormatParts, s: Strings, codec: Boolean = true): String = 
     parts.bitRate?.let { s.get(R.string.audio_kbps, it) },
 ).joinToString(DETAIL_SEPARATOR)
 
-private fun codecText(parts: FormatParts, s: Strings): String =
+internal fun codecText(parts: FormatParts, s: Strings): String =
     parts.bitDepth?.takeIf { parts.isFloat }?.let { s.get(R.string.audio_float_pcm, it) } ?: parts.codec
 
 /* SHORT leaves out the codec, as the badge already says what kind of format it is; NONE leaves the format out. */

@@ -1306,11 +1306,11 @@ private fun AudioPathPanelRoute(
     onOpenSetting: (Setting) -> Unit,
     onClose: () -> Unit,
 ) {
-    val path by audio.path.collectAsStateWithLifecycle()
+    val playing by audio.playing.collectAsStateWithLifecycle()
     val fixes by audio.fixes.collectAsStateWithLifecycle()
     AudioPathPanel(
         visible = visible,
-        path = path,
+        playing = playing,
         fixes = fixes,
         message = message,
         onFix = { fix ->

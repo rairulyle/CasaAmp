@@ -304,7 +304,7 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?, process
     put("media_type", media.mediaType)
     put("stream_type", if (media is Radio) "icy" else "custom")
     put("duration", wireSeconds(media))
-    put("size", JsonNull)
+    put("size", (media as? Track)?.let { sizeOf(it, stream.source) })
     val song = (media as? Radio)?.song
     put(
         "stream_metadata",
@@ -315,13 +315,17 @@ private fun streamDetailsJson(media: Playable, playerIds: List<String>?, process
             }
         } ?: JsonNull,
     )
-    put("loudness", JsonNull)
-    put("loudness_album", JsonNull)
+    put("loudness", (media as? Track)?.let { stream.loudness ?: loudnessOf(it.itemId) })
+    put("loudness_album", (media as? Track)?.let { loudnessOf(it.album.itemId) })
     put("prefer_album_loudness", false)
     put("target_loudness", JsonNull)
     put("audio_processing", playerIds?.let { stream.chainJson(it, processing) } ?: JsonNull)
     put("stream_title", song?.let { "${it.artist} - ${it.title}" })
 }
+
+/* A FLAC file is about six tenths of what it holds. */
+private fun sizeOf(track: Track, format: Format): Long =
+    if (format.bitRate > 0) track.duration * format.bitRate * 125L else track.duration * format.sampleRate.toLong() * format.bitDepth / 4 * 6 / 10
 
 /* Qobuz listings send their rate as `44.1 * 1000` (providers/qobuz/__init__.py), so 44.1 kHz goes out as 44100.0. */
 private fun wireRate(rate: Int): JsonPrimitive = if (rate == 44_100) JsonPrimitive(rate.toDouble()) else JsonPrimitive(rate)

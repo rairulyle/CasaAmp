@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathFixes
+import com.skullpluggery.casaamp.core.audio.PathOutcome
 import com.skullpluggery.casaamp.core.audio.PathStage
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
@@ -1190,6 +1191,21 @@ class DevServerTest {
         assertEquals(null, stream(11).audioProcessing)
         val radio = maJson.decodeFromJsonElement(QueueItem.serializer(), itemJson("q", Item("r", library.radios.first()), 0, listOf("p")))
         assertEquals(PathVerdict.POOR, audioPathOf(radio.streamDetails, "p", "p", null, names)!!.verdict)
+    }
+
+    @Test
+    fun aTrackTellsItsSizeAndLoudnessAndTheWebPlayerIsSentOpus() {
+        val library = DevLibrary()
+        fun path(trackId: Int, playerId: String) = maJson.decodeFromJsonElement(
+            QueueItem.serializer(),
+            itemJson("q", Item("i", library.tracks.single { it.itemId == "$trackId" }), 0, listOf(playerId)),
+        ).let { audioPathOf(it.streamDetails, playerId, playerId, null, ProviderNames.NONE)!! }
+        val source = path(6, "p").stages.first() as PathStage.Source
+        assertEquals(-10.8, source.loudness!!, 0.001)
+        assertTrue(source.size!! > 0 && source.duration!! > 0 && source.albumLoudness!! < 0)
+        assertEquals(PathOutcome.BIT_PERFECT, path(4, "p").outcome)
+        assertEquals(PathOutcome.LOSSY_DELIVERY, path(4, DevWorld.SHOWN_WEB_PLAYER).outcome)
+        assertEquals(PathOutcome.LOSSY_SOURCE, path(2, DevWorld.SHOWN_WEB_PLAYER).outcome)
     }
 
     private fun reasonsAt(playing: PlayingStream?) =

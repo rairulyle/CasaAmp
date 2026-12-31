@@ -45,7 +45,7 @@ All names are invented.
 | Office | unavailable |
 | Garage Subwoofer | `hide_in_ui`, so the app does not list it |
 | Lobby Web Player | `private` and `hide_in_ui`, so the app does not list it |
-| Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker |
+| Study Web Player | `private` but not hidden, so the app lists it; cannot group with any speaker; is sent Opus, whatever plays |
 | Alcove Light | type `light`, not hidden, as Music Assistant 2.11 shows a client without audio; the app does not list it, though it is first by name |
 
 The queues hold library tracks. As on the real server, a queue's `sources` name the artists, albums, playlists and endless mixes that were played or added to it; Bedroom and the big queue start without any, for checks of a server that names none. Tracks are 25 to 40 s long, so track changes can be watched. Two are longer: track 16, Bedroom's current item, is 4 minutes long, with dense synced lyrics, for watching the lyrics scroll; track 24, "Harbour Song" on "Hollow Gardens" (album 3), is 3:38, FLAC 24/96, bit-perfect, with synced lyrics and a cover of its own (a harbour at dusk), for screenshots of now playing.
@@ -120,6 +120,8 @@ These settings start on, belong to a speaker or its queue, and can be changed fr
 | Crossfade, per queue | `player_queues/crossfade` | from the next track, as on the real server; the queue's `crossfade_enabled` at once |
 | Speed, per queue item (Bedroom's) | `player_queues/set_playback_speed` | at once |
 | Ambient sound, per queue (Bedroom's) | `player_queues/overlay` | at once |
+
+`streamdetails` of tracks also have a `size`, a `loudness` and a `loudness_album`; what is normalized measures −10.8 LUFS. Study Web Player is sent Opus at 256 kbps, for a lossless source that a lossy stream brings down; with `own_player` set to it and the stream format set to Opus, this device is the one that asked for it.
 
 Radio stations stream MP3 at 128 kbps from RadioBrowser (Poor). Albums list the album's FLAC from Dev Files, except the first three of "Recently added albums", which list the real server's placeholder (`content_type` `?`, 16/44.1): the tracks of Sleepless Orchard (59) are all FLAC 24/96, those of Paper Thimbles (60) list no format either, and Live at the Slow Compass (58) is also on Spotify, which lists FLAC 16/44.1 for it, while its tracks are also FLAC 24/96 from Dev Files: its badge starts as lossless from Spotify and becomes hi-res from Dev Files. The tracks of all three stream their album's FLAC untouched, outside the cycle above. "Hollow Gardens" (3) lists FLAC 24/96 from Dev Files while its tracks follow the cycle, down to MP3 128 kbps from SoundCloud: it must read hi-res from Dev Files however it is opened. Playlists, artists and radios keep their single mapping.
 

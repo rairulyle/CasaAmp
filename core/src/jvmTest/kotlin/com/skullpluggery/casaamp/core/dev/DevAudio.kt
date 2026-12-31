@@ -91,6 +91,10 @@ internal val SPOTIFY_LISTED = Format("ogg", 44_100, 16, bitRate = 320, codecType
 internal val MP3_128 = Format("mp3", 44_100, 16, bitRate = 128)
 private val FLOAT_48 = Format("f32le", 48_000, 32)
 private val PCM_48 = Format("s16le", 48_000, 16)
+private val OPUS = Format("opus", 48_000, 16, bitRate = 256)
+
+/* Sent Opus, whatever plays, as a player that asked for it is. */
+internal val opusSpeakers = setOf(DevWorld.SHOWN_WEB_PLAYER)
 
 /** One branch of the audio path each; see docs/dev-server.md for which track shows which. */
 internal enum class PathCase {
@@ -154,6 +158,9 @@ internal class Chain(
 )
 
 internal class DevStream(val provider: String, val source: Format, private val chain: Chain?) {
+    /* In LUFS, as Music Assistant measured the track: what its normalization makes up for. */
+    val loudness: Double? get() = chain?.normalisedGain?.let { TARGET_LUFS - it }
+
     fun chainJson(playerIds: List<String>, processing: Processing): JsonElement = chain?.let { chainJson(it, playerIds, processing) } ?: JsonNull
 }
 
@@ -210,7 +217,8 @@ private fun chainJson(chain: Chain, playerIds: List<String>, processing: Process
         put("overlay_active", processing.ambientSound)
     }
     putJsonArray("outputs") {
-        playerIds.groupBy { it in equalised }.forEach { (withDsp, ids) ->
+        playerIds.groupBy { (it in equalised) to (it in opusSpeakers) }.forEach { (kind, ids) ->
+            val (withDsp, asOpus) = kind
             addJsonObject {
                 putJsonArray("player_ids") { ids.forEach(::add) }
                 putJsonObject("dsp") {
@@ -221,10 +229,10 @@ private fun chainJson(chain: Chain, playerIds: List<String>, processing: Process
                     put("preset_id", JsonNull)
                 }
                 put("source_channel", JsonNull)
-                put("output_format", audioFormatJson(chain.delivered))
+                put("output_format", audioFormatJson(if (asOpus) OPUS else chain.delivered))
                 putJsonObject("fidelity") {
-                    put("quality", chain.output)
-                    put("bit_perfect", chain.bitPerfect && !queueProcesses && !withDsp)
+                    put("quality", if (asOpus && chain.input != "low") "standard" else chain.output)
+                    put("bit_perfect", chain.bitPerfect && !queueProcesses && !withDsp && !asOpus)
                 }
             }
         }
@@ -232,6 +240,10 @@ private fun chainJson(chain: Chain, playerIds: List<String>, processing: Process
 }
 
 private const val EQUALISER_GAIN = -2.0
+private const val TARGET_LUFS = -17.0
+
+/* Made up from its id. */
+internal fun loudnessOf(itemId: String): Double = TARGET_LUFS + itemId.hashCode().mod(80) / 10.0
 
 /* `config/players/dsp/get` as a speaker starts out: switched on, though only some tracks show it. */
 internal val dspConfigJson: JsonObject
@@ -246,8 +258,8 @@ internal val dspConfigJson: JsonObject
 private fun normalisationJson(gain: Double): JsonObject = buildJsonObject {
     put("mode", "measurement_only")
     put("measurement_source", "track")
-    put("target_lufs", -17.0)
-    put("measured_lufs", -17.0 - gain)
+    put("target_lufs", TARGET_LUFS)
+    put("measured_lufs", TARGET_LUFS - gain)
     put("applied_gain_db", gain)
 }
 

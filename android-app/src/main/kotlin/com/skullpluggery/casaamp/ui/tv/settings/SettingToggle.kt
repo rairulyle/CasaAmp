@@ -47,6 +47,7 @@ fun SettingToggle(icon: AppIcon, label: String, help: String, on: Boolean, onTog
         icon = icon,
         label = label,
         detail = help,
+        detailInFull = true,
         onClick = { onToggle(!on) },
         modifier = modifier.semantics {
             role = Role.Switch

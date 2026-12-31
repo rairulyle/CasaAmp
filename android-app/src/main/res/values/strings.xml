@@ -431,7 +431,7 @@
     <string name="settings_hide_buttons_30">30 seconds</string>
     <string name="settings_hide_buttons_never">Never</string>
     <string name="settings_volume_in_player">Volume in the player</string>
-    <string name="settings_volume_in_player_help">For other speakers and groups, on now playing</string>
+    <string name="settings_volume_in_player_help">Adjust the volume of the selected speaker or group with this device\'s physical volume buttons. Turn this on to also show a slider on now playing for other speakers and groups.</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

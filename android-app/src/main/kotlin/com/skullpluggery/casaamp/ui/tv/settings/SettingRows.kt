@@ -106,6 +106,7 @@ fun SettingRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    detailInFull: Boolean = false,
     note: RowNote? = null,
     end: @Composable () -> Unit = {},
 ) {
@@ -127,7 +128,7 @@ fun SettingRow(
             Column(modifier = Modifier.weight(1f)) {
                 ChangingText(text = label, style = CasaType.body, maxLines = lines)
                 ComingRow(visible = detail != null) {
-                    lastOf(detail)?.let { ChangingText(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = lines) }
+                    lastOf(detail)?.let { ChangingText(text = it, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = if (detailInFull) Int.MAX_VALUE else lines) }
                 }
                 ComingNote(note)
             }

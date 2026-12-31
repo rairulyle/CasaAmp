@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
@@ -60,8 +60,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.PageChange
 import com.skullpluggery.casaamp.ui.tv.nav.PageWay
 import com.skullpluggery.casaamp.ui.tv.nav.transform
 
-/* One row and a glimpse of the next: on Connect the form around the list just fits the screen with that,
-   however many servers answer. */
+/* One row and a glimpse of the next, however many servers answer. */
 private val foundListMaxHeight = 88.dp
 
 /* A focused row grows about 6 dp on each side and draws its 3 dp ring outside that; the list clips at its edges. */
@@ -78,9 +77,7 @@ fun ServerPicker(
     onRefresh: () -> Unit,
     onPicked: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String? = null,
-    placeholder: String? = null,
-    noneFound: String = stringResource(R.string.server_picker_none_found),
+    noneFound: String,
     onImeAction: (() -> Unit)? = null,
     besideField: @Composable () -> Unit = {},
     underField: @Composable () -> Unit = {},
@@ -103,14 +100,12 @@ fun ServerPicker(
         prompts = ui.localNetworkWanted
     }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.CenterVertically) {
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     CasaTextField(
                         state = state,
                         focusRequester = focusRequester,
-                        placeholder = placeholder,
                         keyboardType = KeyboardType.Uri,
                         onImeAction = onImeAction,
                         /* It stands at the end of its row, where going down from the field would pass it. */
@@ -187,16 +182,18 @@ private fun LocalNetworkPrompt(allowModifier: Modifier) {
 private fun FoundServers(rows: @Composable () -> Unit) {
     Column(
         modifier = Modifier
-            .layout { measurable, constraints ->
-                val room = rowFocusRoomX.roundToPx()
-                val wider = constraints.copy(minWidth = constraints.minWidth + 2 * room, maxWidth = constraints.maxWidth + 2 * room)
-                val placeable = measurable.measure(wider)
-                layout(constraints.maxWidth, placeable.height) { placeable.place(-room, 0) }
-            }
+            .reachingOut(rowFocusRoomX)
             .heightIn(max = foundListMaxHeight)
             .verticalScroll(rememberScrollState())
             .padding(start = rowFocusRoomX, end = rowFocusRoomX, bottom = rowFocusRoomY),
     ) { rows() }
+}
+
+/* For what clips its rows: `room` more on each side, which the rows leave free for a focused one to grow into. */
+internal fun Modifier.reachingOut(room: Dp): Modifier = layout { measurable, constraints ->
+    val more = room.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + 2 * more, maxWidth = constraints.maxWidth + 2 * more))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-more, 0) }
 }
 
 internal fun focusedRowLeaves(focusedUrl: String?, servers: List<DiscoveredServer>) =
@@ -268,8 +265,7 @@ private fun ServerPickerPreview(ui: ServerPickerState.Ui) {
                     ui = ui,
                     onRefresh = {},
                     onPicked = {},
-                    label = stringResource(R.string.connect_address),
-                    placeholder = stringResource(R.string.connect_address_hint),
+                    noneFound = stringResource(R.string.settings_address_none_found),
                     modifier = Modifier.width(560.dp),
                 )
             }

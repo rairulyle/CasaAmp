@@ -112,6 +112,7 @@ import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
+import com.skullpluggery.casaamp.ui.common.isTelevision
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.PageRequests
 import com.skullpluggery.casaamp.ui.tv.search.SearchRequests
@@ -350,6 +351,7 @@ val appModule = module {
             },
             newBrowserSignIn = { scope -> BrowserSignIn(calls, get<LoopbackDoor>(), scope, end) },
             calls = calls,
+            television = isTelevision(context),
             hasBrowser = hasBrowser(context),
             browserCanKeepNothing = { browserCanKeepNothing(context) },
             deviceName = SESSION_DEVICE_NAME,

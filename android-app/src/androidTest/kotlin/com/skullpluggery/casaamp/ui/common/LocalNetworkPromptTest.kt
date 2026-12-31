@@ -39,7 +39,7 @@ class LocalNetworkPromptTest {
 
     private fun showPicker(motion: Boolean = true) = rule.show(motion = motion) {
         Column {
-            ServerPicker(address, addressFocus, ui, onRefresh = {}, onPicked = {}, modifier = Modifier.onFocusChanged { focusHeld += it.hasFocus }.focusGroup())
+            ServerPicker(address, addressFocus, ui, onRefresh = {}, onPicked = {}, noneFound = "None", modifier = Modifier.onFocusChanged { focusHeld += it.hasFocus }.focusGroup())
             Text("Below")
         }
     }

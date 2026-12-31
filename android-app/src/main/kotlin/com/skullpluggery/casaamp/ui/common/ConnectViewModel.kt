@@ -28,8 +28,11 @@ import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInOffer
+import com.skullpluggery.casaamp.core.session.SignInPath
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.session.SignInStep
 import com.skullpluggery.casaamp.core.session.SignInStop
+import com.skullpluggery.casaamp.core.session.signInWays
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +41,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
@@ -46,16 +50,17 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private const val TYPED = "typed"
+private const val PAST_SERVER = "past_server"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectViewModel(
@@ -66,6 +71,7 @@ class ConnectViewModel(
     newDeviceSignIn: (CoroutineScope) -> DeviceSignIn,
     newBrowserSignIn: (CoroutineScope) -> BrowserSignIn,
     private val calls: SignInCalls,
+    private val television: Boolean,
     private val hasBrowser: Boolean,
     private val browserCanKeepNothing: () -> Boolean,
     private val deviceName: String,
@@ -77,7 +83,7 @@ class ConnectViewModel(
     private val browserSignIn = newBrowserSignIn(viewModelScope)
     private val approvalSignIn = ApprovalSignIn(calls, viewModelScope, ::end)
 
-    data class UiState(val signingIn: Boolean = false, val error: SignInError? = null)
+    data class UiState(val signingIn: Boolean = false, val connecting: Boolean = false, val error: SignInError? = null)
 
     val address = TextFieldState()
     val username = TextFieldState()
@@ -103,6 +109,9 @@ class ConnectViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, ServerCheck())
     private val checked = check.map { it.server }
 
+    /** The server to sign in to, once it answers. */
+    val server: StateFlow<CheckedServer?> = checked.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /* That the address wants a certificate, or the local network, is known before anyone signs in, and is needed for the
        other ways to sign in too: they show only once the server answers. */
     val ui: StateFlow<UiState> = combine(_ui, check) { ui, check ->
@@ -114,21 +123,7 @@ class ConnectViewModel(
         if (refusal != null && !ui.signingIn && ui.error == null) ui.copy(error = refusal) else ui
     }.stateIn(viewModelScope, SharingStarted.Eagerly, _ui.value)
 
-    /** `visible` keeps the block's place through the moments the page is off: between two codes, during a sign-in, and
-     *  while a changed address is checked. */
-    data class OtherDeviceUi(val visible: Boolean = false, val state: DeviceSignIn.State = DeviceSignIn.State.Off)
-
-    val otherDevice: StateFlow<OtherDeviceUi> = combine(check, deviceSignIn.state, ::Pair)
-        .scan(OtherDeviceUi()) { previous, (check, state) ->
-            val kept = previous.visible && (check.checking || check.server != null)
-            val visible = when (state) {
-                is DeviceSignIn.State.Waiting, DeviceSignIn.State.Expired, DeviceSignIn.State.Received -> check.server != null || kept
-                DeviceSignIn.State.Unavailable -> false
-                DeviceSignIn.State.Off -> kept
-            }
-            OtherDeviceUi(visible, state)
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, OtherDeviceUi())
+    val otherDevice: StateFlow<DeviceSignIn.State> = deviceSignIn.state
 
     private data class Offered(val server: CheckedServer, val offer: SignInOffer)
 
@@ -143,6 +138,26 @@ class ConnectViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val _path = MutableStateFlow(SignInPath())
+    val path: StateFlow<SignInPath> = _path.asStateFlow()
+
+    /* Asked anew with each of these; a network that goes meanwhile is noticed as the page opens. */
+    private val pageOpens: StateFlow<Boolean> = combine(shown, _path, offered, deviceSignIn.state) { _, _, _, _ -> deviceSignIn.canOpen() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, deviceSignIn.canOpen())
+
+    private data class Choice(val offered: Offered?, val ways: List<SignInStep>)
+
+    private val choice: StateFlow<Choice> = combine(offered, pageOpens, ::choiceOf)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, choiceOf(null, pageOpens.value))
+
+    private fun choiceOf(offered: Offered?, pageOpens: Boolean): Choice {
+        val offer = offered?.offer ?: SignInOffer()
+        return Choice(offered, signInWays(television, here = offer.without(hasBrowser), otherDevice = pageOpens && offer.wantsPage))
+    }
+
+    /** The ways to sign in that work, the one to offer first before the other. */
+    val offeredWays: StateFlow<List<SignInStep>> = choice.map { it.ways }.stateIn(viewModelScope, SharingStarted.Eagerly, choice.value.ways)
+
     /** The ways to sign in besides another device's own page. `noWay` when the server has none that works here. */
     data class WaysUi(
         val offer: SignInOffer = SignInOffer(),
@@ -155,11 +170,10 @@ class ConnectViewModel(
             get() = (browser as? BrowserSignIn.State.Stopped)?.why ?: (approval as? ApprovalSignIn.State.Stopped)?.why
     }
 
-    val ways: StateFlow<WaysUi> = combine(offered, browserSignIn.state, approvalSignIn.state, deviceSignIn.state) { offered, browser, approval, page ->
+    val ways: StateFlow<WaysUi> = combine(choice, browserSignIn.state, approvalSignIn.state) { (offered, ways), browser, approval ->
         val here = offered?.offer?.without(hasBrowser) ?: SignInOffer()
-        val pageHelps = offered?.offer?.isEmpty == false && page != DeviceSignIn.State.Unavailable
         val keepsSignIn = (browser as? BrowserSignIn.State.Waiting)?.bringsToken == true && !browserCanKeepNothing()
-        WaysUi(here, browser, approval, noWay = here.isEmpty && !pageHelps, browserKeepsSignIn = keepsSignIn)
+        WaysUi(here, browser, approval, noWay = here.isEmpty && SignInStep.OTHER_DEVICE !in ways, browserKeepsSignIn = keepsSignIn)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WaysUi())
 
     /** The page to open in this device's browser, each once. */
@@ -194,7 +208,56 @@ class ConnectViewModel(
         return offered.value?.server
     }
 
+    /** Goes on to sign in once the server at the address on screen answers. */
+    fun connect() {
+        connecting?.cancel()
+        submitted = texts()
+        val baseUrl = ServerAddress.parse(address.text.toString())?.baseUrl
+        _ui.value = if (baseUrl == null) UiState(error = SignInError.INVALID_ADDRESS) else UiState(connecting = true)
+        if (baseUrl == null) return
+        connecting = viewModelScope.launch {
+            if (check.value.server?.baseUrl != baseUrl) {
+                rechecks.update { it + 1 }
+                check.first { it.checking }
+            }
+            val answer = check.first { !it.checking && it.server.let { server -> server == null || server.baseUrl == baseUrl } }
+            val ways = answer.server?.let { server -> choice.first { it.offered?.server == server }.ways }
+            _ui.value = UiState(error = answer.problem)
+            if (ways != null) _path.update { it.at(ways) }
+            if (answer.localNetworkWanted) localNetwork.needed()
+        }
+    }
+
+    private val ServerCheck.problem: SignInError?
+        get() = when {
+            server != null -> null
+            certificateWanted -> SignInError.CLIENT_CERTIFICATE
+            localNetworkWanted -> SignInError.LOCAL_NETWORK
+            tooOld -> SignInError.SERVER_TOO_OLD
+            else -> SignInError.UNREACHABLE
+        }
+
+    fun signInBy(way: SignInStep) = go(_path.value.to(way))
+
+    /** Whether there was a screen to go back to. */
+    fun back(): Boolean = _path.value.back()?.let(::go) != null
+
+    private fun go(next: SignInPath) {
+        stop()
+        /* Another server must not be given it. */
+        if (next.step == SignInStep.SERVER) password.clearText()
+        _path.value = next
+    }
+
+    private fun stop() {
+        cancelOtherWay()
+        connecting?.cancel()
+        signInJob?.cancel()
+        _ui.value = UiState()
+    }
+
     private val renewals = MutableStateFlow(0)
+    private val pageShown = combine(shown, _path) { isShown, path -> isShown && path.step == SignInStep.OTHER_DEVICE }
 
     /** Whether Connect is on screen with the app in front. */
     fun setShown(isShown: Boolean) {
@@ -213,6 +276,10 @@ class ConnectViewModel(
 
     private var prefilled = listOf("", "")
 
+    private var connecting: Job? = null
+    private var signInJob: Job? = null
+    private var backedOut = false
+
     init {
         applyPrefill()
         restoreTyped()
@@ -220,11 +287,20 @@ class ConnectViewModel(
         viewModelScope.launch {
             session.state.drop(1).filter { it is SessionState.SignedOut }.collect { applyPrefill() }
         }
-        /* The one place that decides whether the sign-in page may run: a checked server on Connect, the app in
+        viewModelScope.launch { offeredWays.collect { ways -> _path.update { it.within(ways) } } }
+        viewModelScope.launch { _path.collect { savedState[PAST_SERVER] = it.step != SignInStep.SERVER } }
+        viewModelScope.launch {
+            var asking = false
+            check.collect { answer ->
+                if (asking && !answer.checking) settled(answer)
+                asking = answer.checking
+            }
+        }
+        /* The one place that decides whether the sign-in page may run: its screen shown for a checked server, the app in
            front, signed out and no sign-in under way. Every start, a retry after a failed hand-over included,
            comes from here, and the page stops the moment the answer turns to no. */
         viewModelScope.launch {
-            combine(offered, shown, session.state.map { it is SessionState.SignedOut }, _ui.map { it.signingIn }, renewals) {
+            combine(offered, pageShown, session.state.map { it is SessionState.SignedOut }, _ui.map { it.signingIn }, renewals) {
                     offered, isShown, signedOut, signingIn, renewal ->
                 offered.takeIf { isShown && signedOut && !signingIn && it?.offer?.wantsPage == true } to renewal
             }.distinctUntilChanged().collect { (offered, _) ->
@@ -242,28 +318,26 @@ class ConnectViewModel(
             localNetwork.allowed.collect {
                 rechecks.update { it + 1 }
                 newCode()
-                if (_ui.value.error == SignInError.LOCAL_NETWORK && password.text.isNotEmpty()) signIn()
+                if (_ui.value.error == SignInError.LOCAL_NETWORK) again()
             }
         }
         viewModelScope.launch {
             snapshotFlow { texts() }
                 .drop(1)
                 .filter { it != submitted }
-                .collect { _ui.update { it.copy(error = null) } }
+                .collect {
+                    connecting?.cancel()
+                    _ui.update { it.copy(connecting = false, error = null) }
+                }
         }
     }
-
-    private var signInJob: Job? = null
-    private var backedOut = false
 
     /** Going back to the accounts ends a running sign-in and drops what was typed, so the next visit starts from
      *  its own prefill. */
     fun discard() {
         backedOut = true
-        cancelOtherWay()
-        signInJob?.cancel()
+        stop()
         applyPrefill()
-        _ui.value = UiState()
     }
 
     private fun applyPrefill() {
@@ -272,12 +346,25 @@ class ConnectViewModel(
         submitted = texts
         prefilled = texts.take(2)
         fill(texts)
+        _path.value = startPath(past = texts.first().isNotEmpty())
+    }
+
+    /* The server of a known account was chosen long ago. */
+    private fun startPath(past: Boolean) = SignInPath().let { if (past) it.at(choiceOf(null, deviceSignIn.canOpen()).ways) else it }
+
+    /* An address that was passed over, as its account's server or as the one of the last time, and turns out not to answer. */
+    private fun settled(answer: ServerCheck) {
+        if (answer.server != null || _ui.value.signingIn || _path.value.step == SignInStep.SERVER) return
+        go(SignInPath())
+        _ui.value = UiState(error = answer.problem)
     }
 
     /* Restored only over the prefill it was typed over: the screen may come back for another account. */
     private fun restoreTyped() {
         val (over, typed) = savedState.get<ArrayList<String>>(TYPED)?.chunked(2) ?: return
-        if (over == prefilled) fill(typed)
+        if (over != prefilled) return
+        fill(typed)
+        _path.value = startPath(past = savedState.get<Boolean>(PAST_SERVER) == true)
     }
 
     /* Never the password: saved state is written to disk. */
@@ -288,7 +375,7 @@ class ConnectViewModel(
     private fun addressAndUsername() = listOf(address, username).map { it.text.toString() }
 
     private fun fill(texts: List<String>) = Snapshot.withMutableSnapshot {
-        listOf(address, username, password).zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
+        fields.zip(texts).forEach { (field, text) -> field.setTextAndPlaceCursorAtEnd(text) }
     }
 
     fun signIn() {
@@ -303,12 +390,14 @@ class ConnectViewModel(
     /** The address on screen as it is connected to. */
     val baseUrl: String get() = ServerAddress.parse(address.text.toString())?.baseUrl.orEmpty()
 
+    private fun again() = if (password.text.isEmpty()) connect() else signIn()
+
     /** `alias` was chosen for the address on screen; a sign-in that failed for want of it is made again. */
     fun certificateChosen(alias: String) {
         viewModelScope.launch {
             session.chooseCertificate(address.text.toString(), alias)
             rechecks.update { it + 1 }
-            if (_ui.value.error == SignInError.CLIENT_CERTIFICATE) signIn()
+            if (_ui.value.error == SignInError.CLIENT_CERTIFICATE) again()
         }
     }
 
@@ -319,11 +408,13 @@ class ConnectViewModel(
 
     private suspend fun signInWith(handover: Handover, method: SignInMethod) {
         val (baseUrl, _, serverId) = handover.server
-        if (_ui.value.signingIn || backedOut || !handover.isWanted) return end(handover)
+        if (_ui.value.signingIn || backedOut || !handover.isWanted || (method == SignInMethod.ANOTHER_DEVICE && _path.value.step != SignInStep.OTHER_DEVICE)) return end(handover)
         runSignIn { session.signInWithToken(baseUrl, serverId, handover.token, method) }.join()
     }
 
-    private fun texts() = listOf(address, username, password).map { it.text.toString() }
+    private val fields get() = listOf(address, username, password)
+
+    private fun texts() = fields.map { it.text.toString() }
 
     private fun runSignIn(signIn: suspend () -> SignInResult): Job {
         _ui.value = UiState(signingIn = true)

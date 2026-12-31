@@ -44,7 +44,16 @@ private val itemArtLarge = 256.dp
 private val itemButtonsWidth = 320.dp
 private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
-private val connectBesideFrom = 900.dp
+private val entryBrandAboveFrom = 640.dp
+private val entryBrandBesideFrom = 640.dp
+private val entryBrandNamedFrom = 880.dp
+private const val ENTRY_TOP = 0.4f
+private val aroundCode = 278.dp
+private val aroundCodeBeside = 144.dp
+private val aroundCodeUnderBrand = 144.dp
+private val codeLeast = 160.dp
+private val codeLeastUpright = 240.dp
+private val codeMost = 400.dp
 private val deckTextWidth = 340.dp
 
 /* What a turntable that fills the left half leaves before the text's own margin, for its shadow. */
@@ -179,8 +188,23 @@ data class WindowLayout(
     val settingsCategoriesWidth = 264.dp
     val settingsPanesGap = CasaSpace.medium
 
-    val connectBeside = width >= connectBesideFrom
-    val connectGap = 48.dp
+    /* The screens before Home: the logo stands over what is on them, always at the same height, or in the corner of a window too
+       low for that. */
+    val entryBrandAbove = height >= entryBrandAboveFrom || width < entryBrandBesideFrom
+    val entryBrandNamed = width >= entryBrandNamedFrom && !short
+    val entryTop = (edges.top + CasaSpace.small).coerceAtLeast((height - entryBrandAboveFrom) * ENTRY_TOP)
+
+    /* A low window has beside each other what else stands in one column: two fields, and the words with the code for another
+       device, which is as large as the window lets it be. */
+    val entryBeside = short && width >= entryBrandBesideFrom
+    val codeSize = run {
+        val around = when {
+            entryBeside -> aroundCodeBeside
+            entryBrandAbove -> aroundCode + aroundCodeUnderBrand + entryTop
+            else -> aroundCode
+        }
+        (height - around).coerceIn(if (entryBrandAbove) codeLeastUpright else codeLeast, codeMost).coerceAtMost(width - textEdges.start - textEdges.end)
+    }
 
     /* A short phone's page has its play button in view without scrolling, and clear of the fade over the bars under a high
        status bar. Beside the artwork the buttons have the room for one row. */

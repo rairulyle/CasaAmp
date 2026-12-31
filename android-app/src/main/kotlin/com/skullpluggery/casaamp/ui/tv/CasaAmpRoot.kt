@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -76,7 +74,6 @@ import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.canPlay24Bit
-import com.skullpluggery.casaamp.signin.openInBrowser
 import com.skullpluggery.casaamp.signin.rememberCertificateChooser
 import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -87,7 +84,6 @@ import com.skullpluggery.casaamp.theme.preloadArtwork
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
 import com.skullpluggery.casaamp.ui.common.AudioPathViewModel
 import com.skullpluggery.casaamp.ui.common.BrowseViewModel
-import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.CoverFlights
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.HomeShelf
@@ -139,8 +135,7 @@ import com.skullpluggery.casaamp.ui.common.showsPointerControls
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.accounts.AccountPickerScreen
-import com.skullpluggery.casaamp.ui.tv.connect.ConnectScreen
-import com.skullpluggery.casaamp.ui.tv.connect.OtherWaysActions
+import com.skullpluggery.casaamp.ui.tv.connect.EntryFlow
 import com.skullpluggery.casaamp.ui.tv.connect.SignedOutReport
 import com.skullpluggery.casaamp.ui.tv.connect.WithProblemLink
 import com.skullpluggery.casaamp.ui.tv.frame.AsksForLocalNetwork
@@ -252,7 +247,6 @@ fun CasaAmpRoot() {
     val playback = koinViewModel<PlaybackViewModel>()
     val heroes = koinViewModel<HeroViewModel>()
     val accounts = koinViewModel<AccountsViewModel>()
-    val signingIn by accounts.signingIn.collectAsStateWithLifecycle()
     val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val colours by heroes.focused.colours.collectAsStateWithLifecycle()
     var top by remember { mutableStateOf<NavKey?>(null) }
@@ -268,13 +262,13 @@ fun CasaAmpRoot() {
                     /* Signing out takes SignedInRoot out of composition, and with it the entry decorator's store
                        provider, which clears every entry's ViewModels: nothing browsed survives into the next session.
                        The key does the same for a switch so quick that signed out never reached a frame. */
+                    if (signedOut) ThemedBackdrop()
                     when {
                         !signedOut -> key(storedAccounts.firstOrNull { it.active }?.id) {
                             SignedInRoot(playback, heroes, accounts, onTop = { top = it })
                         }
                         reporting -> SignedOutReport(koinViewModel(), onClose = { reporting = false })
-                        signingIn -> WithProblemLink(onReport = { reporting = true }) { ConnectRoute(adding = accounts.adding && storedAccounts.isNotEmpty(), onBack = accounts::backToAccounts.takeIf { storedAccounts.isNotEmpty() }) }
-                        else -> WithProblemLink(onReport = { reporting = true }) { AccountsRoute(accounts, onClose = {}) }
+                        else -> WithProblemLink(onReport = { reporting = true }) { EntryFlow(accounts) { AccountsRoute(accounts, onClose = {}) } }
                     }
                 }
             } } }
@@ -299,44 +293,6 @@ private fun AccountsRoute(viewModel: AccountsViewModel, onClose: () -> Unit) {
         onPick = { viewModel.pick(it, onInUse = onClose) },
         onAdd = viewModel::add,
         onChooseCertificate = chooser?.let { { account -> it.choose(account.baseUrl) { alias -> viewModel.certificateChosen(account.id, alias) } } },
-    )
-}
-
-@Composable
-private fun ConnectRoute(adding: Boolean, onBack: (() -> Unit)?) {
-    val viewModel = koinViewModel<ConnectViewModel>()
-    val ui by viewModel.ui.collectAsStateWithLifecycle()
-    val servers by viewModel.servers.collectAsStateWithLifecycle()
-    val otherDevice by viewModel.otherDevice.collectAsStateWithLifecycle()
-    val ways by viewModel.ways.collectAsStateWithLifecycle()
-    val chooser = rememberCertificateChooser()
-    val activity = LocalActivity.current
-    LaunchedEffect(viewModel, activity) {
-        viewModel.pages.collect { page -> if (activity?.openInBrowser(page.url, keepNothing = page.bringsToken) != true) viewModel.cancelOtherWay() }
-    }
-    LifecycleStartEffect(viewModel) {
-        viewModel.setShown(true)
-        onStopOrDispose { viewModel.setShown(false) }
-    }
-    LaunchedEffect(viewModel) { viewModel.arrived() }
-    BackHandler(enabled = onBack != null) {
-        viewModel.discard()
-        onBack?.invoke()
-    }
-    ConnectScreen(
-        adding = adding,
-        address = viewModel.address,
-        username = viewModel.username,
-        password = viewModel.password,
-        ui = ui,
-        servers = servers,
-        otherDevice = otherDevice,
-        ways = ways,
-        waysActions = remember(viewModel) { OtherWaysActions(viewModel::signInWith, viewModel::askForApproval, viewModel::cancelOtherWay) },
-        onFindServers = viewModel::findServers,
-        onSignIn = viewModel::signIn,
-        onNewCode = viewModel::newCode,
-        onChooseCertificate = chooser?.let { { it.choose(viewModel.baseUrl, viewModel::certificateChosen) } },
     )
 }
 

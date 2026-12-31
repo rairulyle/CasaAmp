@@ -25,6 +25,7 @@ import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
+import com.skullpluggery.casaamp.core.session.SignInStep
 import com.skullpluggery.casaamp.core.session.SignInStop
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.FakePortal
@@ -132,6 +133,8 @@ class ConnectViewModelTest {
     private data class Setup(val viewModel: ConnectViewModel, val session: MaSession, val server: FakeServer)
 
     private var hasBrowser = true
+    private var television = true
+    private var lan: String? = "192.0.2.20"
     private var offersApproval = true
     private var browserCanKeepNothing = true
     private val door = object : ReturnDoor {
@@ -150,6 +153,8 @@ class ConnectViewModelTest {
             }
         }
     }
+
+    private var answers = true
 
     private var access = LocalNetworkAccess.NOT_NEEDED
     private val localNetwork = LocalNetworkPermission(MapSettings()) { access }
@@ -206,11 +211,12 @@ class ConnectViewModelTest {
             serverInfo = {
                 if (server.localNetworkDenied) throw LocalNetworkDeniedException()
                 if (server.wantsCertificate) throw ClientCertificateRequiredException()
-                ServerInfo("srv", "2.10.16", 65, "Home")
+                ServerInfo("srv", "2.10.16", 65, "Home").takeIf { answers }
             },
-            newDeviceSignIn = { scope -> DeviceSignIn(portal, { "192.0.2.20" }, { testTexts }, calls, end, scope, dispatcher) },
+            newDeviceSignIn = { scope -> DeviceSignIn(portal, { lan }, { testTexts }, calls, end, scope, dispatcher) },
             newBrowserSignIn = { scope -> BrowserSignIn(calls, door, scope, end) },
             calls = calls,
+            television = television,
             hasBrowser = hasBrowser,
             browserCanKeepNothing = { browserCanKeepNothing },
             deviceName = "CasaAmp on Test",
@@ -226,8 +232,8 @@ class ConnectViewModelTest {
         val viewModel = setup.viewModel
         Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
         viewModel.setShown(true)
-        advanceTimeBy(1_000); runCurrent()
-        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
+        viewModel.connect(); settle()
+        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
         return setup
     }
 
@@ -244,6 +250,7 @@ class ConnectViewModelTest {
         setup.server.replies["auth/device/poll"] = """{"success":false,"status":"pending"}"""
         Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
         setup.viewModel.setShown(true)
+        setup.viewModel.connect()
         settle()
         return setup
     }
@@ -269,9 +276,10 @@ class ConnectViewModelTest {
         access = LocalNetworkAccess.GRANTED
         localNetwork.refresh()
         settle()
+        setup.viewModel.connect(); settle()
         assertEquals(null, setup.viewModel.ui.value.error)
         assertEquals(1, setup.viewModel.ways.value.offer.inBrowser.size)
-        assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state)
+        assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value)
         assertIs<SessionState.SignedOut>(setup.session.state.value)
     }
 
@@ -282,7 +290,7 @@ class ConnectViewModelTest {
 
     @Test fun signingInWithHomeAssistantUsesTheBrowserAndGivesOneAccount() = runTest(dispatcher) {
         val (viewModel, session, server) = offering(133, homeAssistant)
-        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
+        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
         val method = viewModel.ways.value.offer.inBrowser.single()
         viewModel.signInWith(method)
         settle()
@@ -355,15 +363,14 @@ class ConnectViewModelTest {
             assertEquals(false, offer.approval)
             assertEquals(true, offer.password)
             assertEquals(if (browser) 1 else 0, offer.inBrowser.size)
-            assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value.state)
-            assertEquals(true, viewModel.otherDevice.value.visible)
+            assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
             assertEquals(true, "Sign in with Home Assistant" in portal.page!!.html)
         }
     }
 
     @Test fun whereAnotherDeviceMayApproveThePageStaysClosed() = runTest(dispatcher) {
         val (viewModel, session, server) = offering(147, homeAssistant, passwords = false)
-        assertEquals(DeviceSignIn.State.Off, viewModel.otherDevice.value.state)
+        assertEquals(DeviceSignIn.State.Off, viewModel.otherDevice.value)
         assertEquals(false, viewModel.ways.value.offer.password)
         viewModel.askForApproval()
         settle()
@@ -436,7 +443,7 @@ class ConnectViewModelTest {
         assertEquals(1, portal.hosts.size)
 
         setup.viewModel.setShown(true); runCurrent()
-        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value).code)
         assertEquals(true, portal.open)
     }
 
@@ -468,7 +475,6 @@ class ConnectViewModelTest {
         advanceTimeBy(60_000); runCurrent()
         assertEquals(false, portal.open)
         assertEquals(1, portal.hosts.size)
-        assertEquals(false, setup.viewModel.otherDevice.value.visible)
     }
 
     @Test fun aRejectedHandOverOnTheStepShowsTheErrorAndANewCode() = runTest(dispatcher) {
@@ -476,23 +482,7 @@ class ConnectViewModelTest {
         handOver("rejected-token")
         advanceTimeBy(1_000); runCurrent()
         assertEquals(SignInError.FAILED, setup.viewModel.ui.value.error)
-        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
-        assertEquals(true, setup.viewModel.otherDevice.value.visible)
-    }
-
-    @Test fun theBlockKeepsItsPlaceWhileAChangedAddressIsChecked() = runTest(dispatcher) {
-        val setup = waitingOnConnect()
-        val shown = mutableListOf<Boolean>()
-        backgroundScope.launch { setup.viewModel.otherDevice.collect { shown += it.visible } }
-        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com:8095") }
-        runCurrent()
-        assertEquals(false, portal.open)
-        advanceTimeBy(1_000); runCurrent()
-        assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state)
-        assertEquals(true, shown.all { it })
-        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("") }
-        runCurrent()
-        assertEquals(false, setup.viewModel.otherDevice.value.visible)
+        assertEquals("CODE0002", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value).code)
     }
 
     @Test fun anErrorForAnAddressCorrectedMeanwhileIsNotShown() = runTest(dispatcher) {
@@ -535,6 +525,7 @@ class ConnectViewModelTest {
         assertBackedOut(setup)
         Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
         setup.viewModel.setShown(true)
+        setup.viewModel.connect()
         advanceTimeBy(1_000); runCurrent()
         handOver(GOOD_TOKEN)
         advanceTimeBy(1_000); runCurrent()
@@ -567,7 +558,7 @@ class ConnectViewModelTest {
     @Test fun aNewCodeIsShownOnlyWhereThePageMayRun() = runTest(dispatcher) {
         val setup = waitingOnConnect()
         portal.end(SignInPortal.Outcome.Expired); runCurrent()
-        assertEquals(DeviceSignIn.State.Expired, setup.viewModel.otherDevice.value.state)
+        assertEquals(DeviceSignIn.State.Expired, setup.viewModel.otherDevice.value)
         setup.viewModel.setShown(false); runCurrent()
         setup.viewModel.newCode(); runCurrent()
         assertEquals(false, portal.open)
@@ -575,7 +566,138 @@ class ConnectViewModelTest {
         assertEquals(true, portal.open)
         portal.end(SignInPortal.Outcome.Expired); runCurrent()
         setup.viewModel.newCode(); runCurrent()
-        assertEquals("CODE0003", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value.state).code)
+        assertEquals("CODE0003", assertIs<DeviceSignIn.State.Waiting>(setup.viewModel.otherDevice.value).code)
+    }
+
+    private fun ConnectViewModel.step() = path.value.step
+
+    private fun TestScope.connected(address: String = "https://music.example.com", savedState: SavedStateHandle = SavedStateHandle()): Setup = newSetup(savedState).also {
+        Snapshot.withMutableSnapshot { it.viewModel.address.setTextAndPlaceCursorAtEnd(address) }
+        it.viewModel.setShown(true)
+        it.viewModel.connect()
+        settle()
+    }
+
+    @Test fun nothingListensUntilTheOtherDevicesScreenIsAskedFor() = runTest(dispatcher) {
+        television = false
+        val viewModel = connected().viewModel
+        assertEquals(SignInStep.PASSWORD, viewModel.step())
+        assertEquals(listOf(SignInStep.PASSWORD, SignInStep.OTHER_DEVICE), viewModel.offeredWays.value)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(emptyList(), portal.hosts)
+
+        viewModel.signInBy(SignInStep.OTHER_DEVICE); runCurrent()
+        assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
+        assertEquals(true, portal.open)
+
+        assertEquals(true, viewModel.back()); runCurrent()
+        assertEquals(SignInStep.PASSWORD, viewModel.step())
+        assertEquals(false, portal.open)
+        assertEquals(DeviceSignIn.State.Off, viewModel.otherDevice.value)
+    }
+
+    @Test fun onATelevisionThePageClosesWithItsScreen() = runTest(dispatcher) {
+        val viewModel = connected().viewModel
+        assertEquals(SignInStep.OTHER_DEVICE, viewModel.step())
+        assertEquals(true, portal.open)
+        viewModel.signInBy(SignInStep.PASSWORD); runCurrent()
+        assertEquals(false, portal.open)
+        assertEquals(listOf(true, true, false), List(3) { viewModel.back() })
+        assertEquals(SignInStep.SERVER, viewModel.step())
+        runCurrent()
+        assertEquals(false, portal.open)
+    }
+
+    @Test fun anotherDeviceIsOfferedOnlyOnAHomeNetwork() = runTest(dispatcher) {
+        lan = null
+        listOf(true, false).forEach {
+            television = it
+            val viewModel = connected().viewModel
+            assertEquals(SignInStep.PASSWORD, viewModel.step())
+            assertEquals(listOf(SignInStep.PASSWORD), viewModel.offeredWays.value)
+            lan = "192.0.2.20"
+            viewModel.setShown(false); runCurrent()
+            viewModel.setShown(true); runCurrent()
+            assertEquals(SignInStep.PASSWORD, viewModel.step(), "the screen in use stays")
+            assertTrue(SignInStep.OTHER_DEVICE in viewModel.offeredWays.value)
+            lan = null
+        }
+        assertEquals(emptyList(), portal.hosts)
+    }
+
+    @Test fun aPageThatCannotBeOpenedGivesWayToThePasswordAndIsNotOfferedAgain() = runTest(dispatcher) {
+        portal.refuse = true
+        val viewModel = connected().viewModel
+        assertEquals(SignInStep.PASSWORD, viewModel.step())
+        assertEquals(listOf(SignInStep.PASSWORD), viewModel.offeredWays.value)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, portal.hosts.size)
+    }
+
+    @Test fun aServerThatTakesNoPasswordOffersNoScreenForOne() = runTest(dispatcher) {
+        hasBrowser = false
+        assertEquals(listOf(SignInStep.OTHER_DEVICE), offering(145, homeAssistant, passwords = false).viewModel.offeredWays.value)
+    }
+
+    @Test fun anAddressThatIsNoneOrDoesNotAnswerSaysSoOnTheServersScreen() = runTest(dispatcher) {
+        assertEquals(SignInError.INVALID_ADDRESS, connected("not an address").viewModel.ui.value.error)
+        answers = false
+        val viewModel = connected().viewModel
+        assertEquals(ConnectViewModel.UiState(error = SignInError.UNREACHABLE), viewModel.ui.value)
+        assertEquals(SignInStep.SERVER, viewModel.step())
+        answers = true
+        viewModel.connect(); runCurrent()
+        assertEquals(ConnectViewModel.UiState(connecting = true), viewModel.ui.value)
+        settle()
+        assertEquals(SignInStep.OTHER_DEVICE, viewModel.step())
+    }
+
+    @Test fun anotherAddressEndsTheConnecting() = runTest(dispatcher) {
+        val viewModel = newSetup().viewModel
+        Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        viewModel.setShown(true)
+        viewModel.connect(); runCurrent()
+        Snapshot.withMutableSnapshot { viewModel.address.setTextAndPlaceCursorAtEnd("https://other.example.com") }
+        settle()
+        assertEquals(ConnectViewModel.UiState(), viewModel.ui.value)
+        assertEquals(SignInStep.SERVER, viewModel.step())
+    }
+
+    @Test fun aServerWaitingForACertificateIsGoneOnToOnceItHasOne() = runTest(dispatcher) {
+        val setup = wantingACertificate()
+        setup.viewModel.connect(); settle()
+        assertEquals(SignInError.CLIENT_CERTIFICATE, setup.viewModel.ui.value.error)
+        setup.server.wantsCertificate = false
+        setup.viewModel.certificateChosen("home"); settle(); settle()
+        assertEquals(SignInStep.OTHER_DEVICE, setup.viewModel.step())
+    }
+
+    @Test fun aKnownAccountGoesStraightToSigningInUnlessItsServerDoesNotAnswer() = runTest(dispatcher) {
+        val setup = waitingOnConnect()
+        handOver(GOOD_TOKEN); settle()
+        setup.viewModel.setShown(false)
+        setup.session.leave(); runCurrent()
+        setup.viewModel.setShown(true)
+        assertEquals(SignInStep.OTHER_DEVICE, setup.viewModel.step())
+        answers = false
+        localNetwork.answered()
+        setup.viewModel.certificateChosen("home"); settle()
+        assertEquals(SignInStep.SERVER, setup.viewModel.step())
+        assertEquals(SignInError.UNREACHABLE, setup.viewModel.ui.value.error)
+    }
+
+    @Test fun goingBackToTheServerForgetsThePasswordAndEndsASignIn() = runTest(dispatcher) {
+        television = false
+        val setup = connected()
+        setup.server.loginGate = CompletableDeferred()
+        type(setup, "listener")
+        setup.viewModel.signIn(); runCurrent()
+        assertEquals(true, setup.viewModel.ui.value.signingIn)
+        assertEquals(true, setup.viewModel.back()); runCurrent()
+        assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
+        assertEquals("" to "listener", setup.viewModel.password.text.toString() to setup.viewModel.username.text.toString())
+        setup.server.loginGate.complete(Unit); settle()
+        assertIs<SessionState.SignedOut>(setup.session.state.value)
     }
 
     private fun TestScope.signInTyped(setup: Setup) {
@@ -637,14 +759,12 @@ class ConnectViewModelTest {
     @Test fun anAddressThatWantsACertificateSaysSoBeforeAnyoneSignsIn() = runTest(dispatcher) {
         val setup = wantingACertificate()
         assertEquals(SignInError.CLIENT_CERTIFICATE, setup.viewModel.ui.value.error)
-        assertEquals(false, setup.viewModel.otherDevice.value.visible)
         setup.server.wantsCertificate = false
         setup.viewModel.certificateChosen("home")
         advanceTimeBy(1_000); runCurrent()
         assertEquals(ConnectViewModel.UiState(), setup.viewModel.ui.value)
         assertEquals("home", setup.session.certificateFor("music.example.com:443"))
-        assertEquals(true, setup.viewModel.otherDevice.value.visible)
-        assertEquals(listOf("auth/providers"), setup.server.commands)
+        assertEquals(setOf("auth/providers"), setup.server.commands.toSet())
     }
 
     @Test fun aSignInRefusedForWantOfACertificateIsMadeAgainWithTheOneChosen() = runTest(dispatcher) {

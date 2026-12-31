@@ -7,8 +7,12 @@
     <string name="server_picker_refresh">Look for servers again</string>
     <string name="server_picker_scanning">Looking for servers…</string>
     <string name="server_picker_none_found">No servers found on this network. Type the address instead.</string>
+    <string name="server_picker_found">On your network</string>
     <string name="server_picker_not_encrypted">Not encrypted</string>
     <string name="server_picker_version">Music Assistant %1$s</string>
+    <string name="connect_type_address">Type an address</string>
+    <string name="connect_continue">Continue</string>
+    <string name="connect_connecting">Connecting…</string>
     <string name="connect_username">Username</string>
     <string name="connect_password">Password</string>
     <string name="connect_sign_in">Sign in</string>
@@ -19,7 +23,9 @@
     <string name="error_wrong_credentials">Wrong username or password.</string>
     <string name="error_token_rejected">This token isn\'t valid. It may have expired or been deleted.</string>
     <string name="error_sign_in_failed">Couldn\'t sign in. Try again.</string>
-    <string name="other_device_title">Or sign in from another device</string>
+    <string name="other_device_title">Sign in from another device</string>
+    <string name="other_device_scan">Scan to sign in</string>
+    <string name="other_device_open">Or open %1$s</string>
     <string name="other_device_waiting">Waiting for the other device…</string>
     <string name="other_device_expired">This code has expired.</string>
     <string name="other_device_new_code">Show a new code</string>
@@ -32,10 +38,11 @@
     <string name="other_device_page_setup">This Music Assistant server isn\'t set up yet. Finish its setup, then try again.</string>
     <string name="other_device_page_back">You can go back to CasaAmp now.</string>
     <string name="other_device_page_back_to_app">Go back to CasaAmp</string>
+    <string name="sign_in_by_password">Sign in with a password</string>
     <string name="sign_in_with">Sign in with %1$s</string>
     <string name="sign_in_in_browser">Finish in your browser, then come back here.</string>
     <string name="sign_in_browser_keeps">This browser will stay signed in to Music Assistant too. Signing out there signs CasaAmp out.</string>
-    <string name="connect_unencrypted">This address isn\'t encrypted: others on the network could read the sign-in.</string>
+    <string name="connect_unencrypted">Not encrypted: others on the network could read the sign-in.</string>
     <string name="other_device_unencrypted">That page isn\'t encrypted. Use it only on a network you trust.</string>
     <string name="other_device_page_private_tab">Not your own device? Open this page in a private tab. The browser may stay signed in to Music Assistant, and signing out there signs CasaAmp out.</string>
     <string name="sign_in_cancel">Cancel</string>

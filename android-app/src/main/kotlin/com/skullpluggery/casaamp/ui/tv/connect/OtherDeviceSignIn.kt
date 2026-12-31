@@ -1,101 +1,152 @@
 package com.skullpluggery.casaamp.ui.tv.connect
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.LoadingRing
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.QrCode
-import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
+import com.skullpluggery.casaamp.ui.common.lastOf
+import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.nav.PageChange
+import com.skullpluggery.casaamp.ui.tv.nav.PageWay
+import com.skullpluggery.casaamp.ui.tv.nav.transform
 
-val otherDeviceWidth = 300.dp
-internal val qrSize = 200.dp
+private val wordsWidth = 320.dp
 
-internal fun focusedNewCodeLeaves(focused: Boolean, next: DeviceSignIn.State) = focused && next != DeviceSignIn.State.Expired
-
-/** The block beside the sign-in fields. Between two codes it holds its place with only the title. */
+/** The code is what this screen is for; everything else is around it, or beside it in a low window. */
 @Composable
-fun OtherDeviceSignIn(
+internal fun OtherDeviceSignIn(
+    address: String,
     state: DeviceSignIn.State,
-    signingIn: Boolean,
-    addressEncrypted: Boolean,
+    ui: ConnectViewModel.UiState,
     onNewCode: () -> Unit,
-    takeFocus: () -> Unit,
-    modifier: Modifier = Modifier,
+    onServer: () -> Unit,
+    onPassword: (() -> Unit)?,
 ) {
-    var newCodeFocused by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf(state) }
-    /* Focus moves away before the focused button is removed: removing it first would leave nothing focused. */
-    LaunchedEffect(state) {
-        if (focusedNewCodeLeaves(newCodeFocused, state)) takeFocus()
-        shown = state
+    val layout = LocalWindowLayout.current
+    val passwordFocus = remember { FocusRequester() }
+    val serverFocus = remember { FocusRequester() }
+    val codeFocus = remember { FocusRequester() }
+    var inUse by remember { mutableStateOf(false) }
+    val leaveCode: () -> Unit = { (if (onPassword == null) serverFocus else passwordFocus).tryRequestFocus() }
+    PageFocusEffect { leaveCode() }
+    LaunchedEffect(state) { if (state == DeviceSignIn.State.Expired && inUse) codeFocus.tryRequestFocus() }
+
+    val code = @Composable {
+        Code(state = state, focus = codeFocus) {
+            /* The button goes with the code that has expired, and the focus with it. */
+            leaveCode()
+            onNewCode()
+        }
     }
-    Column(modifier = modifier.width(otherDeviceWidth), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
-        Text(text = stringResource(R.string.other_device_title), style = CasaType.body, color = CasaTheme.colors.text)
-        when (val current = shown) {
-            is DeviceSignIn.State.Waiting -> {
-                Code(current.url)
-                /* The page itself has no encryption, whatever the server has. Without that either, the form has said so. */
-                if (addressEncrypted) Said(stringResource(R.string.other_device_unencrypted))
-            }
-            DeviceSignIn.State.Received, DeviceSignIn.State.Off -> if (current == DeviceSignIn.State.Received || signingIn) Text(
-                text = stringResource(R.string.connect_signing_in),
-                style = CasaType.caption,
-                color = CasaTheme.colors.textSecondary,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            DeviceSignIn.State.Expired -> {
-                Text(text = stringResource(R.string.other_device_expired), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-                CasaSurface(
-                    onClick = onNewCode,
-                    modifier = Modifier.onFocusChanged { newCodeFocused = it.isFocused },
-                    shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.pill),
-                    colors = CasaFocus.colors(),
-                    border = CasaFocus.border(CasaTheme.shapes.pill),
-                    scale = CasaFocus.scale,
-                ) {
-                    Text(
-                        text = stringResource(R.string.other_device_new_code),
-                        style = CasaType.body,
-                        modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
-                    )
+    val waiting = lastOf(state as? DeviceSignIn.State.Waiting)
+    val words = @Composable {
+        if (waiting != null) Said(stringResource(R.string.other_device_open, waiting.url))
+        SignInSafety(address, pageShown = true)
+    }
+    val password = @Composable {
+        if (onPassword != null) FormButton(text = stringResource(R.string.sign_in_by_password), onClick = onPassword, modifier = Modifier.focusRequester(passwordFocus), quiet = true)
+    }
+    val title = stringResource(R.string.other_device_scan)
+    val used = Modifier.onFocusChanged { inUse = it.hasFocus }
+    if (layout.entryBeside) {
+        val clearOfLogo = layout.width - (layout.edges.start + logoSize + CasaSpace.medium) * 2
+        EntryFrame(title = null, width = (layout.codeSize + CasaSpace.edgeHorizontal + wordsWidth).coerceAtMost(clearOfLogo)) {
+            Row(modifier = used, horizontalArrangement = Arrangement.spacedBy(CasaSpace.edgeHorizontal), verticalAlignment = Alignment.CenterVertically) {
+                code()
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    EntryTitle(title)
+                    ServerLink(address, onServer, Modifier.focusRequester(serverFocus))
+                    Column(modifier = Modifier.padding(vertical = CasaSpace.medium)) { words() }
+                    password()
+                    Problem(ui.error, onChooseCertificate = null, leave = leaveCode)
                 }
             }
-            DeviceSignIn.State.Unavailable -> Unit
+        }
+    } else {
+        EntryFrame(title = title) {
+            Column(modifier = used, horizontalAlignment = Alignment.CenterHorizontally) {
+                ServerLink(address, onServer, Modifier.focusRequester(serverFocus))
+                Box(modifier = Modifier.padding(top = CasaSpace.medium, bottom = CasaSpace.control)) { code() }
+                words()
+                Problem(ui.error, onChooseCertificate = null, leave = leaveCode)
+                Box(modifier = Modifier.padding(top = CasaSpace.small)) { password() }
+            }
         }
     }
 }
 
+/* Everything the code gives way to has its size, so nothing around it moves. */
 @Composable
-private fun Code(url: String) {
-    QrCode(text = url, dark = CasaTheme.colors.background, light = CasaTheme.colors.text, modifier = Modifier.size(qrSize).clip(CasaTheme.shapes.card))
-    Text(text = url, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
-    Text(
-        text = stringResource(R.string.other_device_waiting),
-        style = CasaType.caption,
-        color = CasaTheme.colors.textSecondary,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+private fun Code(state: DeviceSignIn.State, focus: FocusRequester, onNewCode: () -> Unit) {
+    AnimatedContent(
+        targetState = state,
+        modifier = Modifier.size(LocalWindowLayout.current.codeSize),
+        transitionSpec = { PageChange.Fade.transform(PageWay.Forward) using null },
+        contentKey = { (it as? DeviceSignIn.State.Waiting)?.url ?: it::class },
+        label = "code",
+    ) { shown ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when (shown) {
+                is DeviceSignIn.State.Waiting -> {
+                    val about = stringResource(R.string.other_device_waiting)
+                    QrCode(
+                        text = shown.url,
+                        dark = CasaTheme.colors.background,
+                        light = CasaTheme.colors.text,
+                        modifier = Modifier.fillMaxSize().clip(CasaTheme.shapes.card).semantics { contentDescription = about },
+                    )
+                }
+                DeviceSignIn.State.Received -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+                    LoadingRing()
+                    Said(stringResource(R.string.connect_signing_in))
+                }
+                DeviceSignIn.State.Off, DeviceSignIn.State.Unavailable -> LoadingRing(Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                DeviceSignIn.State.Expired -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+                    Said(stringResource(R.string.other_device_expired))
+                    FormButton(text = stringResource(R.string.other_device_new_code), onClick = onNewCode, modifier = Modifier.focusRequester(focus))
+                }
+            }
+        }
+    }
+}
+
+/* Who could read along: on the way to the server, or on the way to the page here, which never has encryption of its own. */
+@Composable
+internal fun SignInSafety(address: String, pageShown: Boolean) {
+    val encrypted = ServerAddress.parse(address)?.isSecure != false
+    when {
+        !encrypted -> Said(stringResource(R.string.connect_unencrypted))
+        pageShown -> Said(stringResource(R.string.other_device_unencrypted))
+    }
 }

@@ -61,6 +61,12 @@ class DeviceSignIn(
     private val _state = MutableStateFlow<State>(State.Off)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /* Where the page could not be opened, for whatever reason: it is not offered there again. */
+    private var refusedAt: String? = null
+
+    /** Whether there is a home network to show the page on. Asking opens nothing. */
+    fun canOpen(): Boolean = lanAddress().let { it != null && it != refusedAt }
+
     private val handovers = Handovers(scope, end)
     val tokens: Flow<Handover> = handovers.tokens
 
@@ -148,7 +154,9 @@ class DeviceSignIn(
             portal.open(host, { code -> deviceSignInPage(server.name, server.baseUrl, deviceName, code, words, offer) }, Links(current, next, words)) { outcome ->
                 tell(Command.Ended(current, server, outcome))
             }
-        } ?: return run { _state.value = State.Unavailable }
+        }
+        refusedAt = host.takeIf { opened == null }
+        if (opened == null) return run { _state.value = State.Unavailable }
         _state.value = State.Waiting("http://$host:${opened.port}/${opened.code}", opened.code)
         expiry = scope.launch {
             delay(CODE_LIFETIME)

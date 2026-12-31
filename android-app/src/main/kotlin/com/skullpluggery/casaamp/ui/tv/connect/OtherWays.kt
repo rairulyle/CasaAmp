@@ -13,15 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.session.ApprovalSignIn
@@ -34,6 +32,7 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.QrCode
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
@@ -75,7 +74,7 @@ internal fun clockOf(seconds: Int): String = "${seconds / 60}:${(seconds % 60).t
 
 /** The ways to sign in that need no password typed here: one button each, and in their place the one that is under way. */
 @Composable
-fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherWaysActions, firstFocus: FocusRequester) {
+fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherWaysActions, firstFocus: FocusRequester, modifier: Modifier = Modifier) {
     val shown = ways.shown
     var pressed by remember { mutableStateOf(false) }
     /* The button that was pressed gives way to another one, which then has the focus. */
@@ -86,7 +85,7 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
     val intoView = remember { BringIntoViewRequester() }
     val asked = ways.approval is ApprovalSignIn.State.Waiting
     LaunchedEffect(asked) { if (asked) intoView.bringIntoView() }
-    Column(modifier = Modifier.bringIntoViewRequester(intoView), verticalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
+    Column(modifier = modifier.fillMaxWidth().bringIntoViewRequester(intoView), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(CasaSpace.control)) {
         when (shown) {
             WaysShown.CHOICE -> {
                 val buttons = ways.offer.inBrowser.map { Triple(stringResource(R.string.sign_in_with, it.name), it.mark, { actions.signInWith(it) }) } +
@@ -100,6 +99,7 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
                         },
                         modifier = if (index == 0) first else Modifier,
                         mark = mark,
+                        wide = true,
                     )
                 }
                 val problem = ways.stopped?.message() ?: R.string.sign_in_no_way.takeIf { ways.noWay }
@@ -122,17 +122,9 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
 @Composable
 private fun Approval(waiting: ApprovalSignIn.State.Waiting) {
     waiting.link?.let {
-        QrCode(text = it, dark = CasaTheme.colors.background, light = CasaTheme.colors.text, modifier = Modifier.size(qrSize).clip(CasaTheme.shapes.card))
+        QrCode(text = it, dark = CasaTheme.colors.background, light = CasaTheme.colors.text, modifier = Modifier.size(LocalWindowLayout.current.codeSize).clip(CasaTheme.shapes.card))
     }
     Text(text = readableCode(waiting.userCode), style = CasaType.screenTitle, color = CasaTheme.colors.text)
     Said(stringResource(R.string.approve_elsewhere_help))
     Text(text = stringResource(R.string.approve_elsewhere_left, clockOf(waiting.secondsLeft)), style = CasaType.caption, color = CasaTheme.colors.textSecondary)
 }
-
-@Composable
-internal fun Said(text: String, isError: Boolean = false) = Text(
-    text = text,
-    style = CasaType.caption,
-    color = if (isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary,
-    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-)

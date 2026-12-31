@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.ui.tv.connect.entryWidth
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,7 +45,7 @@ class WindowLayoutTest {
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(0.dp, tv.indexBarInList)
         assertFalse(tv.compact || tv.sectionsBelow || tv.artAbove)
-        assertTrue(tv.settingsPanes && tv.connectBeside && tv.deckInHalf && tv.artShown)
+        assertTrue(tv.settingsPanes && tv.deckInHalf && tv.artShown)
     }
 
     @Test fun contentStaysClearOfTheSystemsBarsAndTheCutout() {
@@ -192,6 +193,22 @@ class WindowLayoutTest {
     @Test fun libraryHasAsManyColumnsAsFitAFold() {
         assertEquals(listOf(2, 4, 5, 3), Folds.fold8.map { it.libraryColumns })
         assertEquals(listOf(2, 5, 5, 5), Folds.ultra.map { it.libraryColumns })
+    }
+
+    @Test fun theCodeForAnotherDeviceIsLargeAndWholeInEveryWindow() {
+        assertEquals(262.dp, tv.codeSize)
+        assertFalse(tv.entryBeside || tv.entryBrandAbove)
+        (phones + Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra + tv).forEach {
+            val room = it.width - it.textEdges.start - it.textEdges.end
+            assertTrue(it.codeSize >= 160.dp && it.codeSize <= room, "$it")
+            assertTrue(it.codeSize + it.edges.top + it.edges.bottom <= it.height, "$it")
+        }
+    }
+
+    @Test fun theLogoInTheCornerIsClearOfTheColumn() {
+        (phones + Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra + tv).filter { !it.entryBrandAbove }.forEach {
+            assertTrue((it.width - entryWidth) / 2 >= (if (it.entryBrandNamed) 200.dp else 80.dp), "$it")
+        }
     }
 
     @Test fun aFold8HasTheArrangementOfAPhoneClosedAndOfATabletOpen() {

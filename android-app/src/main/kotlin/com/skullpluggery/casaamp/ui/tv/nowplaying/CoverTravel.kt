@@ -83,11 +83,12 @@ internal fun WithTravelingCover(stage: LyricsStage, look: NowPlayingLook, layout
             val lands = if (stage.open) page ?: art else art
             SideEffect { growth.landing = lands }
             if (lands != null && growth.involves(player = true)) Box(modifier = with(growth) { Modifier.at(lands.place).cover(player = true) }) { if (growth.moving) TravelingPlayerCover(growth) }
-            if (art != null && url != null && lyrics.involves(there = false)) Box(modifier = Modifier.at(art.place).lyricsCover(shared, lyrics, page = false)) { if (lyrics.moving) TravelingCover(growth.pictures, art.look, pageLook, lyrics::far) }
+            if (art != null && url != null && lyrics.involves(there = false)) Box(modifier = Modifier.at(art.place).lyricsCover(shared, lyrics, page = false)) { if (lyrics.moving) TravelingCover(growth.pictures, art.look, pageLook, far = lyrics::far) }
         }
         if (page != null) {
-            Artwork(url = url, missing = missing, modifier = Modifier.at(page.place).graphicsLayer { alpha = if (travel.travels || lyrics.far < 1f) 0f else 1f }, shape = RoundedCornerShape(headerCoverCorner))
-            if (growth != null && lyrics.involves(there = true)) Box(modifier = Modifier.at(page.place).lyricsCover(shared, lyrics, page = true)) { if (lyrics.moving) TravelingCover(growth.pictures, art?.look ?: pageLook, pageLook, lyrics::far) }
+            val atRest = Modifier.at(page.place).graphicsLayer { alpha = if (travel.travels || lyrics.far < 1f) 0f else 1f }
+            if (growth != null) TravelingCover(growth.pictures, pageLook, modifier = atRest) else Artwork(url = url, missing = missing, modifier = atRest, shape = RoundedCornerShape(headerCoverCorner))
+            if (growth != null && lyrics.involves(there = true)) Box(modifier = Modifier.at(page.place).lyricsCover(shared, lyrics, page = true)) { if (lyrics.moving) TravelingCover(growth.pictures, art?.look ?: pageLook, pageLook, far = lyrics::far) }
         }
     }
 }

@@ -146,7 +146,10 @@ internal val LocalPlayerGrowth = staticCompositionLocalOf<PlayerGrowth?> { null 
 @Composable
 fun PlayerGrows(sheet: PlayerSheet, track: NowPlaying?, content: @Composable () -> Unit) {
     val change = rememberScrubbed(sheet::setsOut) { 1f - sheet.offset }
-    val pictures = rememberCoverPictures(track?.artUrl(ArtSize.S160), track?.artUrl(ArtSize.S512), track?.artUrl(ArtSize.S1024))
+    /* The compact player keeps its cover while it leaves. */
+    var last by remember { mutableStateOf(track) }
+    if (track != null) last = track
+    val pictures = rememberCoverPictures(last?.artUrl(ArtSize.S160), last?.artUrl(ArtSize.S512), last?.artUrl(ArtSize.S1024))
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         val growth = remember(this, sheet, change, pictures) { PlayerGrowth(this, sheet, change, pictures) }
         CompositionLocalProvider(LocalPlayerGrowth provides growth) { Box(modifier = Modifier.fillMaxSize().onSizeChanged { growth.window = it.width.toFloat() }) { content() } }
@@ -204,19 +207,26 @@ internal fun Modifier.barColored(growth: PlayerGrowth): Modifier {
     }
 }
 
-/* In the place of the compact player's cover. The one at rest stays ready while the other travels. */
+/* In the place of the compact player's cover: the one that travels, drawn at rest too. `alone` is for a player that grows into
+   nothing. */
 @Composable
-internal fun BoxScope.CompactCover(atRest: @Composable () -> Unit) {
-    val growth = LocalPlayerGrowth.current ?: return atRest()
-    Box(modifier = Modifier.matchParentSize().onGloballyPositioned { if (!growth.moving) growth.cover = it.boundsInRoot() }.graphicsLayer { alpha = if (growth.moving) 0f else 1f }, propagateMinConstraints = true) { atRest() }
+internal fun BoxScope.CompactCover(alone: @Composable () -> Unit) {
+    val growth = LocalPlayerGrowth.current ?: return alone()
+    val look = compactLook()
+    Box(modifier = Modifier.matchParentSize().onGloballyPositioned { if (!growth.moving) growth.cover = it.boundsInRoot() }.graphicsLayer { alpha = if (growth.moving) 0f else 1f }, propagateMinConstraints = true) { TravelingCover(growth.pictures, look) }
     if (growth.involves(player = false)) Box(modifier = with(growth) { Modifier.matchParentSize().cover(player = false) }) { if (growth.moving) TravelingPlayerCover(growth) }
+}
+
+@Composable
+private fun compactLook(): CoverLook {
+    val corner = CasaTheme.shapes.inBar
+    return remember(corner) { CoverLook(corner = { corner.topStart.toPx(it, this) }) }
 }
 
 /* The one cover, drawn alike by either end of its way. */
 @Composable
 internal fun TravelingPlayerCover(growth: PlayerGrowth) {
-    val corner = CasaTheme.shapes.inBar
-    val from = remember(corner) { CoverLook(corner = { corner.topStart.toPx(it, this) }) }
+    val from = compactLook()
     TravelingCover(growth.pictures, from, growth.landing?.look ?: from, far = growth::open)
 }
 

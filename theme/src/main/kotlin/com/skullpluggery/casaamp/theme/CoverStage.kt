@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -96,7 +97,7 @@ fun CoverStage(artUrl: String?, place: CoverPlace?, statusBar: Dp, modifier: Mod
         retry.failed = bare && artUrl != null
         if (bare && images.above?.keeps(artUrl, place) == true) return@LaunchedEffect
         val melting = cover?.image?.toBitmap()?.asImageBitmap()
-        if (place != null) pictures?.melted = artUrl to melting
+        if (place != null) pictures?.melts(artUrl, melting)
         images.begin(
             StageImages(artUrl, window, place, surface?.image?.toBitmap()?.asImageBitmap(), melting, bare),
             crossfade = motion,
@@ -138,9 +139,9 @@ private class StageImages(val url: String?, val window: IntSize, val place: Cove
 
 /* Two images faded one after the other would let what is behind both through twice, and a change between two bright covers
    would go dark halfway. */
-internal inline fun DrawScope.asOne(strength: Float, draw: DrawScope.() -> Unit) {
+internal inline fun DrawScope.asOne(strength: Float, blend: BlendMode = BlendMode.SrcOver, draw: DrawScope.() -> Unit) {
     if (strength <= 0f) return
-    if (strength < 1f) drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength })
+    if (strength < 1f) drawContext.canvas.saveLayer(size.toRect(), Paint().apply { alpha = strength; blendMode = blend })
     draw()
     if (strength < 1f) drawContext.canvas.restore()
 }

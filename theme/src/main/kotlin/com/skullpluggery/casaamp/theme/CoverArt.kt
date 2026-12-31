@@ -2,8 +2,6 @@ package com.skullpluggery.casaamp.theme
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.ComposeShader
-import android.graphics.PorterDuff
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toRect
+import androidx.compose.ui.util.lerp
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
@@ -119,7 +119,7 @@ internal fun HeldArtwork(url: String?, modifier: Modifier = Modifier, alpha: Flo
             plain()
             images.forEachShown { held, strength ->
                 val image = held.image
-                if (image == null) asOne(strength, missing) else drawCropped(image, IntRect(IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt())), alpha * strength)
+                if (image == null) asOne(strength, draw = missing) else drawCropped(image, IntRect(IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt())), alpha * strength)
             }
         },
     )
@@ -232,14 +232,15 @@ private fun alphaAt(stops: List<Pair<Float, Float>>, at: Float): Float {
     }
 }
 
-private fun fadeShader(stops: List<Pair<Float, Float>>, color: Color, from: Offset, to: Offset) =
-    LinearGradientShader(from, to, stops.map { color.copy(alpha = color.alpha * it.second) }, stops.map { it.first })
+/* `color` as it melts away over `area`: whole where `melt` is 0, as a cover at its place where it is 1. */
+internal fun meltBrush(shape: FadeShape, area: Rect, color: Color, melt: Float = 1f): ShaderBrush {
+    val end = if (shape == FadeShape.BELOW) area.bottomLeft else area.topRight
+    return ShaderBrush(LinearGradientShader(area.topLeft, end, meltStops.map { color.copy(alpha = color.alpha * lerp(1f, it.second, melt)) }, meltStops.map { it.first }))
+}
 
 /* With no artwork: the fill, drawn through the same fade as a cover, and the icon of what it is in its middle. */
 internal fun DrawScope.drawPlaceholder(missing: Placeholder, shape: FadeShape, bounds: IntRect, colors: CasaColors) {
     val area = bounds.toRect()
-    val down = fadeShader(downStops(shape), Color.Black, area.topLeft, area.bottomLeft)
-    val across = fadeShader(acrossStops(shape), colors.fill, area.topLeft, area.topRight)
-    drawRect(ShaderBrush(ComposeShader(across, down, PorterDuff.Mode.DST_IN)), topLeft = area.topLeft, size = area.size)
+    drawRect(meltBrush(shape, area, colors.fill), topLeft = area.topLeft, size = area.size)
     drawPlaceholderIcon(missing, area, STAGE_ICON, colors.textTertiary)
 }

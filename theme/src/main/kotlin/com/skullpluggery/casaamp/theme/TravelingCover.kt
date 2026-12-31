@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,14 +35,40 @@ import androidx.compose.ui.util.lerp
 import coil3.toBitmap
 
 /* The pictures of the cover that travels between the compact player, now playing and the lyrics, at hand before it sets out:
-   one that had to be loaded first would leave it empty for its first frames. */
+   one that had to be loaded first would leave it empty for its first frames. The previous track's stays until the next one's
+   is there, wherever the cover is, and they fade into each other as they do on now playing. */
 @Stable
 class CoverPictures internal constructor() {
-    internal var url by mutableStateOf<String?>(null)
-    internal var picture by mutableStateOf<ImageBitmap?>(null)
+    internal val shown = Crossfade<CoverPicture>(fadeOut = true)
+    private var melted: Pair<String?, ImageBitmap?>? = null
+
+    /* Null for both once it is known that there is none. */
+    internal fun has(url: String?, small: ImageBitmap?, large: ImageBitmap?, crossfade: Boolean) {
+        val held = shown.above?.takeIf { it.url == url }
+        if (held == null || held.bare && (small ?: large) != null) {
+            shown.begin(CoverPicture(url, small, large, melted?.takeIf { it.first == url }?.second), crossfade)
+            return
+        }
+        small?.let { held.small = it }
+        large?.let { held.large = it }
+    }
 
     /* As it melts away on now playing's cover stage, which hands it over. */
-    internal var melted by mutableStateOf<Pair<String?, ImageBitmap?>?>(null)
+    internal fun melts(url: String?, image: ImageBitmap?) {
+        melted = url to image
+        shown.above?.takeIf { it.url == url }?.melted = image
+    }
+}
+
+@Stable
+internal class CoverPicture(val url: String?, small: ImageBitmap?, large: ImageBitmap?, melted: ImageBitmap?) {
+    var small by mutableStateOf(small)
+    var large by mutableStateOf(large)
+    var melted by mutableStateOf(melted)
+    val bare: Boolean get() = small == null && large == null
+
+    /* The larger one, shrunk to the compact player's size, would lose its fine lines. */
+    fun of(side: Float): ImageBitmap? = if (side <= SMALL_PX) small ?: large else large ?: small
 }
 
 /* `small` is what the compact player shows already; `large` takes its place when it is there. `url` is how the stage knows
@@ -50,18 +77,17 @@ class CoverPictures internal constructor() {
 fun rememberCoverPictures(small: String?, large: String?, url: String?): CoverPictures {
     val context = LocalContext.current
     val pictures = remember { CoverPictures() }
-    LaunchedEffect(small, large, url) {
-        if (small == null || large == null) {
-            pictures.picture = null
-            pictures.url = url
-            return@LaunchedEffect
-        }
-        listOf(small to SMALL_PX, large to LARGE_PX).forEach { (from, side) ->
-            val image = load(context, from, IntSize(side, side), baking = null)?.image?.toBitmap()?.asImageBitmap() ?: return@forEach
-            pictures.picture = image
-            pictures.url = url
-        }
+    val motion by rememberUpdatedState(LocalEffects.current.motion)
+    val retry = rememberImageRetry(url)
+    LaunchedEffect(small, large, url, retry.askedOn) {
+        suspend fun picture(from: String?, side: Int) = from?.let { load(context, it, IntSize(side, side), baking = null) }?.image?.toBitmap()?.asImageBitmap()
+        val smaller = picture(small, SMALL_PX)
+        if (smaller != null) pictures.has(url, smaller, large = null, crossfade = motion)
+        val larger = picture(large, LARGE_PX)
+        retry.failed = url != null && smaller == null && larger == null
+        pictures.has(url, smaller, larger, crossfade = motion)
     }
+    RunCrossfade(pictures.shown)
     return pictures
 }
 
@@ -69,16 +95,18 @@ private const val SMALL_PX = 160
 private const val LARGE_PX = 512
 
 /* How the cover looks in one of its places. */
-class CoverLook(
+class CoverLook internal constructor(
     internal val corner: Density.(Size) -> Float,
     internal val fromTop: Float = 0.5f,
-    internal val melts: Boolean = false,
+    internal val melts: FadeShape? = null,
     internal val strength: Float = 1f,
     internal val turned: () -> Float = { 0f },
     internal val spindle: Boolean = false,
 ) {
+    constructor(corner: Density.(Size) -> Float) : this(corner, melts = null)
+
     companion object {
-        fun stage(place: CoverPlace) = CoverLook(corner = { 0f }, fromTop = cropFromTop(place.melt), melts = true)
+        fun stage(place: CoverPlace) = CoverLook(corner = { 0f }, fromTop = cropFromTop(place.melt), melts = place.melt)
 
         fun label(turned: () -> Float) = CoverLook(corner = { it.minDimension / 2 }, strength = LABEL_ALPHA, turned = turned, spindle = true)
     }
@@ -87,31 +115,24 @@ class CoverLook(
 /* The one cover between two places, as it is `far` from the look of the first toward that of the second. At either end it is
    just what is drawn there at rest, so that nobody sees one take over from the other. */
 @Composable
-fun TravelingCover(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: () -> Float, modifier: Modifier = Modifier) {
+fun TravelingCover(pictures: CoverPictures, from: CoverLook, to: CoverLook = from, modifier: Modifier = Modifier, far: () -> Float = { 0f }) {
     val colors = CasaTheme.colors
     val metals = remember(colors) { Metals(colors) }
     Spacer(modifier.fillMaxSize().drawBehind { drawTraveling(pictures, from, to, far().coerceIn(0f, 1f), colors.fill, metals) })
 }
 
-private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, plain: Color, metals: Metals) {
+internal fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, plain: Color, metals: Metals) {
     if (size.minDimension <= 0f) return
     val corner = lerp(from.corner(this, size), to.corner(this, size), far)
-    val melted = pictures.melted?.takeIf { it.first == pictures.url }?.second
-    val melt = if (melted == null) 0f else lerp(if (from.melts) 1f else 0f, if (to.melts) 1f else 0f, far).let(::partThere)
     val outline = Path().apply { addRoundRect(RoundRect(size.toRect(), CornerRadius(corner))) }
+    val shown = pictures.shown
     rotate(shortTurn(from.turned()) * partThere(1f - far) + shortTurn(to.turned()) * partThere(far)) {
         clipPath(outline) {
-            if (melt >= 1f && melted != null) return@clipPath drawWhole(melted)
-            /* The two weigh one together at every point, where one faded over the other would let the ground through. */
-            val asOne = melt > 0f && melted != null
-            if (asOne) drawContext.canvas.saveLayer(size.toRect(), Paint())
-            val strength = lerp(from.strength, to.strength, far)
-            val picture = pictures.picture
-            if (strength < 1f || picture == null) drawRect(plain, alpha = 1f - melt)
-            if (picture != null) drawFilling(picture, lerp(from.fromTop, to.fromTop, far), strength * (1f - melt))
-            if (asOne && melted != null) {
-                drawWhole(melted, melt, BlendMode.Plus)
-                drawContext.canvas.restore()
+            when {
+                shown.above == null -> drawRect(plain)
+                shown.below == null -> shown.forEachShown { picture, _ -> drawPicture(picture, from, to, far, plain) }
+                /* They weigh one together at every point, where one faded over the other would let the ground through. */
+                else -> layered { shown.forEachShown { picture, strength -> asOne(strength, BlendMode.Plus) { drawPicture(picture, from, to, far, plain) } } }
             }
         }
     }
@@ -119,6 +140,37 @@ private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to
     if (through > 0f) {
         val side = size.minDimension * (1f - SPINDLE_RADIUS / (LABEL_RADIUS * RECORD_RADIUS))
         asOne(through) { inset(side / 2) { drawSpindle(metals) } }
+    }
+}
+
+private inline fun DrawScope.layered(draw: DrawScope.() -> Unit) {
+    drawContext.canvas.saveLayer(size.toRect(), Paint())
+    draw()
+    drawContext.canvas.restore()
+}
+
+private fun DrawScope.drawPicture(shown: CoverPicture, from: CoverLook, to: CoverLook, far: Float, plain: Color) {
+    val melted = shown.melted
+    val shape = from.melts ?: to.melts
+    val melt = lerp(if (from.melts != null) 1f else 0f, if (to.melts != null) 1f else 0f, far).let(::partThere)
+    if (melt >= 1f && melted != null) return drawWhole(melted)
+    val picture = shown.of(size.maxDimension)
+    val strength = lerp(from.strength, to.strength, far)
+    fun DrawScope.drawSharp(alpha: Float) {
+        if (strength < 1f || picture == null) drawRect(plain, alpha = alpha)
+        if (picture != null) drawFilling(picture, lerp(from.fromTop, to.fromTop, far), strength * alpha)
+    }
+    when {
+        melt <= 0f || shape == null -> drawSharp(1f)
+        /* The stage has not handed over its own yet. */
+        melted == null -> layered {
+            drawSharp(1f)
+            drawRect(meltBrush(shape, size.toRect(), Color.Black, melt), blendMode = BlendMode.DstIn)
+        }
+        else -> layered {
+            drawSharp(1f - melt)
+            drawWhole(melted, melt, BlendMode.Plus)
+        }
     }
 }
 

@@ -215,7 +215,7 @@ internal fun starCostsOf(reasons: List<NotBitPerfectReason>): List<Double> {
 private fun verdictFor(stars: Double): PathVerdict = PathVerdict.entries[MAX_STARS - ceil(stars).toInt()]
 
 /* Without a verdict the path cannot be judged, and `reasons` is empty; otherwise they come most significant first. `line` is
-   the path in short, as Now playing and the lists show it. */
+   the path in short, as Now playing and the lists show it, and `outcome` what is left of the music at the end of it. */
 data class AudioPath(
     val judged: Boolean,
     val sourceQuality: AudioQuality,
@@ -223,6 +223,7 @@ data class AudioPath(
     val reasons: List<NotBitPerfectReason>,
     val onThisDevice: Boolean,
     val line: QualityLine? = null,
+    val outcome: PathOutcome = PathOutcome.UNKNOWN,
 ) {
     /* Matches `reasons`; together they are what `stars` misses. */
     val starCosts: List<Double> = starCostsOf(reasons)
@@ -230,6 +231,9 @@ data class AudioPath(
     val stars: Double? = if (judged) MAX_STARS - starCosts.sum() else null
 
     val verdict: PathVerdict? = stars?.let(::verdictFor)
+
+    /* The change that makes the outcome what it is; null where there is none, or the path cannot be judged. */
+    val decidedBy: NotBitPerfectReason? get() = reasons.firstOrNull { it.outcome == outcome }
 
     /* A lossy source or delivery limits the path whatever else is done to the audio. */
     val limitedAt: List<PathPlace>
@@ -251,12 +255,10 @@ internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: Str
 
 /* What plays has no lossless rating once anything up to the listener is lossy, whatever the server rates its part. Only the
    source itself, in the lists and at the start of the path, keeps its own. */
-internal fun playedQualityOf(rated: AudioQuality, source: AudioFormat?, delivered: AudioFormat?, local: LocalStage?): AudioQuality {
-    val lossy = source?.family == CodecFamily.LOSSY || delivered?.family == CodecFamily.LOSSY || local?.isBluetooth == true
-    return if (lossy && tierOf(rated) != null) AudioQuality.UNKNOWN else rated
-}
+internal fun playedQualityOf(rated: AudioQuality, lossyAt: LossyStep?): AudioQuality =
+    if (lossyAt != null && tierOf(rated) != null) AudioQuality.UNKNOWN else rated
 
-private val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
+internal val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
 
 /* Hi-res goes only where the output is known to take it away: a depth it does not report counts as kept. */
 internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source: AudioFormat?, delivered: AudioFormat?): AudioQuality {
@@ -283,13 +285,16 @@ fun audioPathOf(
     val source = sourceStageOf(stream, sourceQuality, providers)
     val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
     val output = outputFor(chain, speakerId, leaderId, local)
-        ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line)
+    val lossyAt = lossyStepOf(stream.audioFormat, sourceQuality, output?.outputFormat, local)
+    if (output == null) {
+        return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line, outcomeOf(lossyAt, null, sourceQuality))
+    }
 
     val queue = chain?.queueProcessing
     val delivered = output.outputFormat
     val reaching = delivered ?: local?.decoded?.asFormat()
     val outputStage = local?.let { outputStageOf(it, stream.audioFormat, reaching) }
-    val delivery = deliveryStageOf(stream.audioFormat, delivered, output, local, speaker?.reachedVia)
+    val delivery = deliveryStageOf(stream.audioFormat, delivered, output, lossyAt, local, speaker?.reachedVia)
     val stages = listOfNotNull(
         source,
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp, output.sourceChannel) },
@@ -306,6 +311,7 @@ fun audioPathOf(
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
         line = line,
+        outcome = outcomeOf(lossyAt, reasons, sourceQuality),
     )
 }
 
@@ -325,7 +331,7 @@ private fun sourceStageOf(stream: StreamDetails, quality: AudioQuality, provider
 }
 
 /* The server counts the G.711 telephone codecs as lossless, being named PCM; without a bit rate they rate as what they are. */
-private fun sourceQualityOf(source: AudioFormat?, rated: AudioQuality): AudioQuality = when {
+internal fun sourceQualityOf(source: AudioFormat?, rated: AudioQuality): AudioQuality = when {
     source?.family == CodecFamily.LOSSY && tierOf(rated) != null -> ratingOf(source).takeUnless { it == AudioQuality.UNKNOWN } ?: AudioQuality.LOW
     rated != AudioQuality.UNKNOWN -> rated
     else -> source?.let(::ratingOf) ?: AudioQuality.UNKNOWN
@@ -337,6 +343,7 @@ private fun deliveryStageOf(
     source: AudioFormat?,
     delivered: AudioFormat?,
     output: OutputDetails,
+    lossyAt: LossyStep?,
     local: LocalStage?,
     via: String?,
 ): PathStage.Delivery {
@@ -346,7 +353,7 @@ private fun deliveryStageOf(
     val reduced = sourceDepth != null && deliveredDepth != null && deliveredDepth < sourceDepth
     return PathStage.Delivery(
         format = delivered?.let(::partsOf),
-        quality = playedQualityOf(output.fidelity.quality, source, delivered, local),
+        quality = playedQualityOf(output.fidelity.quality, lossyAt),
         bitPerfect = output.fidelity.bitPerfect,
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
         depthReducedFrom = sourceDepth?.takeIf { reduced && it > 0 },
@@ -406,7 +413,7 @@ private fun reasonsOf(
     return (upToDelivery + local?.reasonsOf(outputStage).orEmpty()).sortedByDescending { it.cap }
 }
 
-private fun lossyCapOf(quality: AudioQuality): PathVerdict? = when (quality) {
+internal fun lossyCapOf(quality: AudioQuality): PathVerdict? = when (quality) {
     AudioQuality.LOW -> PathVerdict.POOR
     AudioQuality.STANDARD -> PathVerdict.FAIR
     else -> null

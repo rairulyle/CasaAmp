@@ -36,9 +36,11 @@ fun qualityLineOf(
     val parts = linePartsOf(format) ?: return null
     val output = outputFor(stream.audioProcessing, speakerId, leaderId, local)
     val delivered = output?.outputFormat
+    val sourceQuality = sourceQualityOf(format, stream.audioProcessing?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
+    val played = { rated: AudioQuality -> playedQualityOf(rated, lossyStepOf(format, sourceQuality, delivered, local)) }
     val rating = output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: ratingOf(delivered ?: format)
     return QualityLine(
-        tier = tierOf(capForThisDevice(playedQualityOf(rating, format, delivered, local), local, format, delivered)),
+        tier = tierOf(capForThisDevice(played(rating), local, format, delivered)),
         format = when {
             delivered != null && parts.lossless && delivered.family == CodecFamily.LOSSY -> linePartsOf(delivered) ?: parts
             local != null -> reachingOutput(parts, local, format, delivered)

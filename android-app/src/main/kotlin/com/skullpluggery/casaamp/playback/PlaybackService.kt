@@ -39,8 +39,11 @@ import com.skullpluggery.casaamp.core.car.CarLyrics
 import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.car.carTabs
 import com.skullpluggery.casaamp.core.car.sessionButtonsOf
+import com.skullpluggery.casaamp.core.library.LibraryMembers
 import com.skullpluggery.casaamp.core.library.Likes
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.PlayingLikes
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -58,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -108,6 +112,7 @@ class PlaybackService : MediaLibraryService() {
     private val maSession: MaSession by inject()
     private val client: MaClient by inject()
     private val likes: Likes by inject()
+    private val members: LibraryMembers by inject()
     private val preferences: Preferences by inject()
     private val carIds: CarIds by inject()
     private val sessionId = UUID.randomUUID().toString()
@@ -171,6 +176,17 @@ class PlaybackService : MediaLibraryService() {
         mainScope.launch {
             merge(maSession.state.newConnections().map {}, accountEnds(maSession.state, maSession.accounts))
                 .collect { carTabs.forEach { built.notifyChildrenChanged(carIds.idOf(it), Int.MAX_VALUE, null) } }
+        }
+        mainScope.launch {
+            val outdated = mutableSetOf<String>()
+            followLibrary(members.changes, connections = emptyFlow<Unit>(), follow = { change ->
+                val touched = callback.outdatedBy(change)
+                outdated += touched.keys
+                touched.values.maxOrNull() ?: Outdated.NO
+            }) {
+                outdated.forEach { built.notifyChildrenChanged(it, Int.MAX_VALUE, null) }
+                outdated.clear()
+            }
         }
     }
 

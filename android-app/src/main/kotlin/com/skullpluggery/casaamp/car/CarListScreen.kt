@@ -16,16 +16,21 @@ import androidx.car.app.model.RowSection
 import androidx.car.app.model.SectionedItemTemplate
 import androidx.car.app.model.Template
 import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.car.CarItem
 import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.car.CarTroubleException
+import com.skullpluggery.casaamp.core.car.outdates
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.baseUrl
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.ui.common.drawable
 import kotlinx.coroutines.launch
 
@@ -115,12 +120,31 @@ private fun CarApp.retryRow(trouble: CarTrouble, retry: () -> Unit): Row = Row.B
 private fun CarApp.playerButton(): Action = Action.Builder(Action.MEDIA_PLAYBACK).setOnClickListener { showNowPlaying() }.build()
 
 /* A list on a screen of its own. */
-internal class CarListScreen(private val app: CarApp, private val node: CarNode.Folder, private val title: String) : Screen(app.carContext) {
-    private var list: CarList = CarList.Loading
+internal class CarListScreen(
+    private val app: CarApp,
+    private val node: CarNode.Folder,
+    private val title: String,
+    private var list: CarList = CarList.Loading,
+) : Screen(app.carContext) {
+    /* What was read anew, until this is the screen that shows. */
+    private var newer: CarList.Ready? = null
 
     init {
-        load()
+        if (list == CarList.Loading) load()
+        lifecycleScope.launch { followLibrary(app.changes, app.session.state.newConnections(), { it.outdates(node) }, ::readAgain) }
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                lifecycleScope.launch { showNewer() }
+            }
+        })
     }
+
+    private suspend fun readAgain() {
+        newer = (app.listOf(node) as? CarList.Ready)?.takeIf { it != list } ?: return
+        showNewer()
+    }
+
+    private fun showNewer() = newer?.let { app.replace(this, CarListScreen(app, node, title, it)) }
 
     private fun load() {
         lifecycleScope.launch {

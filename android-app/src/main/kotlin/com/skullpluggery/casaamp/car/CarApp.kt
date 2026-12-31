@@ -20,10 +20,12 @@ import com.skullpluggery.casaamp.core.car.CarAsk
 import com.skullpluggery.casaamp.core.car.CarLyrics
 import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.car.CarPlayback
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.playbackLog
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -45,6 +47,7 @@ internal class CarApp(
     val playback: CarPlayback,
     val lyrics: CarLyrics,
     val preferences: Preferences,
+    val changes: Flow<LibraryChange>,
 ) {
     val scope = owner.lifecycleScope
     private val screens: ScreenManager get() = carContext.getCarService(ScreenManager::class.java)

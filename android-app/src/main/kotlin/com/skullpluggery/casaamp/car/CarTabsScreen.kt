@@ -21,15 +21,22 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.car.carTabs
+import com.skullpluggery.casaamp.core.car.outdates
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/* A car closes an app whose screen changes too often, so what was read anew waits until the driver comes to the tab. */
+/* A car closes an app whose screen changes five times without the driver, so what was read anew waits until the driver comes
+   to the tab, but for the first few times that the library changed. */
+private const val CHANGES_ON_SCREEN = 3
+
 private class CarTab(private val app: CarApp, val node: CarNode.Folder) {
+    private var changesLeft = CHANGES_ON_SCREEN
     private var latest: CarList = CarList.Loading
     private var loading: Job? = null
     var shown: CarList = CarList.Loading
@@ -49,6 +56,16 @@ private class CarTab(private val app: CarApp, val node: CarNode.Folder) {
 
     fun catchUp() {
         shown = latest
+        changesLeft = CHANGES_ON_SCREEN
+    }
+
+    suspend fun follow(onShown: () -> Unit): Unit = followLibrary(app.changes, app.session.state.newConnections(), { it.outdates(node) }) {
+        val read = app.listOf(node) as? CarList.Ready ?: return@followLibrary
+        latest = read
+        if (read == shown || changesLeft == 0) return@followLibrary
+        changesLeft--
+        shown = read
+        onShown()
     }
 
     fun forget() {
@@ -87,6 +104,10 @@ internal class CarTabsScreen(private val app: CarApp) : Screen(app.carContext) {
                 invalidate()
             }
         }
+    }
+
+    init {
+        tabs.forEach { tab -> lifecycleScope.launch { tab.follow { if (tab === active) invalidate() } } }
     }
 
     private fun load() = tabs.forEach { tab -> tab.load { if (tab === active) invalidate() } }

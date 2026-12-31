@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.library.LibraryMembers
 import org.koin.core.context.GlobalContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,7 +41,7 @@ class CarScreensTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             result = runCatching {
                 owner.lifecycle.currentState = Lifecycle.State.RESUMED
-                block(CarApp(TestCarContext.createCarContext(ApplicationProvider.getApplicationContext()), owner, koin.get(), koin.get(), koin.get(), koin.get()))
+                block(CarApp(TestCarContext.createCarContext(ApplicationProvider.getApplicationContext()), owner, koin.get(), koin.get(), koin.get(), koin.get(), koin.get<LibraryMembers>().changes))
             }
         }
         return checkNotNull(result).getOrThrow()

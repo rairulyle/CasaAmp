@@ -35,6 +35,9 @@ import com.skullpluggery.casaamp.core.car.CarNode
 import com.skullpluggery.casaamp.core.car.CarPlayback
 import com.skullpluggery.casaamp.core.car.CarTrouble
 import com.skullpluggery.casaamp.core.car.CarTroubleException
+import com.skullpluggery.casaamp.core.car.outdates
+import com.skullpluggery.casaamp.core.library.LibraryChange
+import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.model.RepeatMode
 import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.playback.playbackLog
@@ -66,6 +69,8 @@ private val steps = setOf(
     Player.COMMAND_SEEK_FORWARD, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
 )
 
+private const val OPENED_KEPT = 20
+
 private val log = playbackLog("Car")
 
 /* What the media session gives to a car: the lists, the search and the plays. Everything else that holds the session, such as
@@ -80,6 +85,12 @@ internal class CarSessionCallback(
     private val toggleLike: suspend () -> Unit,
     private val scope: CoroutineScope,
 ) : MediaLibrarySession.Callback {
+    /* What cars have open or came through, the last of it at the end. */
+    private val opened = LinkedHashSet<CarNode.Folder>()
+
+    /** By the ids of the lists. */
+    fun outdatedBy(change: LibraryChange): Map<String, Outdated> = opened.associate { ids.idOf(it) to change.outdates(it) }.filterValues { it != Outdated.NO }
+
     private var lastSearch: Pair<String, List<CarItem>>? = null
 
     /* Only since a car can bind the service can any app: one that may not control media gets nothing, as before. */
@@ -154,6 +165,9 @@ internal class CarSessionCallback(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val node = ids.nodeOf(parentId) as? CarNode.Folder ?: return Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+        opened -= node
+        opened += node
+        if (opened.size > OPENED_KEPT) opened -= opened.first()
         return scope.listed(node, params) { tree.itemsOf(car.children(node)).pageOf(page, pageSize) }
     }
 

@@ -22,6 +22,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.skullpluggery.casaamp.playback.PlaybackService
+import com.skullpluggery.casaamp.core.library.LibraryMembers
 import org.koin.android.ext.android.get
 
 /* CasaAmp's own screens in a car whose Android Auto knows the media templates; any other lists the browse tree of the media
@@ -36,7 +37,7 @@ class CasaCarAppService : CarAppService() {
         }
 
     override fun onCreateSession(sessionInfo: SessionInfo): Session = CarSession { session ->
-        CarApp(session.carContext, session, get(), get(), get(), get())
+        CarApp(session.carContext, session, get(), get(), get(), get(), get<LibraryMembers>().changes)
     }
 }
 

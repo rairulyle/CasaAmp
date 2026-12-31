@@ -91,6 +91,11 @@ class AccountPreferencesTest {
         assertFalse(settings.hasKey(DEVICE_SORT))
     }
 
+    @Test fun aStoredSortOfPopularTracksIsForgotten() {
+        settings.putString("account_choices", """{"${demo.id}":{"sorts":{"artist.popular":"name_a_to_z","artist.albums":"most_popular"}}}""")
+        assertEquals(AccountChoices().withSort(SortSection.ARTIST_ALBUMS, SortOrder.MOST_POPULAR), AccountPreferences(settings).of(demo.id))
+    }
+
     @Test fun recentSearchesAreTheLastEightTheLatestFirst() {
         val searched = (1..9).fold(AccountChoices()) { choices, i -> choices.withSearch("search $i") }
         assertEquals((9 downTo 2).map { "search $it" }, searched.recentSearches)

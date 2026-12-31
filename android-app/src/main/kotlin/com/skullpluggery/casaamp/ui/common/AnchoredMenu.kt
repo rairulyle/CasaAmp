@@ -155,7 +155,7 @@ private fun MenuWindow(open: Boolean, onClose: () -> Unit, onLeaves: (Boolean) -
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(messageShown) { messageShown.collect { close() } }
     Popup(popupPositionProvider = position, onDismissRequest = onClose, properties = PopupProperties(focusable = open)) {
-        HandsOnVolumeKeys()
+        HandsOnKeys(volumeKeyOf.keys)
         ClosesByTouchBeside { close() }
         Box(modifier = Modifier.outOfReach(!open).onTouched(inputUsed).ignoresPressFromBefore().onPreviewKeyEvent { event ->
             menuTakes(event.key, event.type, inputUsed) { activity?.dispatchKeyEvent(event.nativeKeyEvent) == true }
@@ -231,13 +231,13 @@ internal fun menuOrigin(anchor: IntRect, at: IntOffset, menu: IntSize) = Transfo
     pivotFractionY = if (anchor.center.y * 2 >= at.y * 2 + menu.height) 1f else 0f,
 )
 
-/* Opened by touch nothing in the menu has focus, so no key handler in it hears a key. */
+/* From a window other than the app's own: with nothing focused in it, as when opened by touch, no key handler in it hears a key. */
 @Composable
-private fun HandsOnVolumeKeys() {
+internal fun HandsOnKeys(keys: Set<Int>) {
     val activity = LocalActivity.current
     val view = LocalView.current
-    DisposableEffect(view, activity) {
-        val listener = View.OnUnhandledKeyEventListener { _, event -> event.keyCode in volumeKeyOf && activity?.dispatchKeyEvent(event) == true }
+    DisposableEffect(view, activity, keys) {
+        val listener = View.OnUnhandledKeyEventListener { _, event -> event.keyCode in keys && activity?.dispatchKeyEvent(event) == true }
         view.addOnUnhandledKeyEventListener(listener)
         onDispose { view.removeOnUnhandledKeyEventListener(listener) }
     }

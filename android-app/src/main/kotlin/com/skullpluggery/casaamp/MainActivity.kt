@@ -59,7 +59,7 @@ private val mediaActions: Map<Int, suspend SelectedSpeaker.() -> Unit> = mapOf(
 
 /* Every key the platform would hand to a media session if the app left it unhandled (KeyEvent.isMediaSessionKey
    needs API 31): consumed here, so in the app none reaches this TV's own session. */
-private val mediaSessionKeys = mediaActions.keys + setOf(
+internal val mediaSessionKeys = mediaActions.keys + setOf(
     KeyEvent.KEYCODE_HEADSETHOOK,
     KeyEvent.KEYCODE_MEDIA_STOP,
     KeyEvent.KEYCODE_MEDIA_RECORD,

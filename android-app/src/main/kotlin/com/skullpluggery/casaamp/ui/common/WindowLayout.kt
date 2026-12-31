@@ -48,9 +48,21 @@ private val entryBrandAboveFrom = 640.dp
 private val entryBrandBesideFrom = 640.dp
 private val entryBrandNamedFrom = 880.dp
 private const val ENTRY_TOP = 0.4f
-private val aroundCode = 278.dp
-private val aroundCodeBeside = 144.dp
-private val aroundCodeUnderBrand = 144.dp
+private val entryHalvesMost = 880.dp
+
+/* Between the two halves, for the rule and its word. */
+internal val EntryOrWidth = 64.dp
+
+/* The title, the server's address and the line over the code; the button under the halves; the words under a code that
+   stands over them, with the rule between; the logo over it all; and the strip with the link to report a problem. */
+private val codeHeading = 112.dp
+private val codeButton = 72.dp
+private val codeWords = 208.dp
+private val codeBrand = 72.dp
+private val codeReportStrip = 56.dp
+
+/* In a low window that link stands in the corner, where the code would reach under it. */
+internal val EntryReportLine = 28.dp
 private val codeLeast = 160.dp
 private val codeLeastUpright = 240.dp
 private val codeMost = 400.dp
@@ -194,16 +206,23 @@ data class WindowLayout(
     val entryBrandNamed = width >= entryBrandNamedFrom && !short
     val entryTop = (edges.top + CasaSpace.small).coerceAtLeast((height - entryBrandAboveFrom) * ENTRY_TOP)
 
-    /* A low window has beside each other what else stands in one column: two fields, and the words with the code for another
-       device, which is as large as the window lets it be. */
+    /* A low window has two fields beside each other, and the way to a password among the words for another device. */
     val entryBeside = short && width >= entryBrandBesideFrom
+
+    /* The code to scan and the words for a browser stand beside each other, except in one column. */
+    val entryHalves = !compact
+    val entryHalvesWidth = (width - textEdges.start - textEdges.end).coerceAtMost(entryHalvesMost)
     val codeSize = run {
-        val around = when {
-            entryBeside -> aroundCodeBeside
-            entryBrandAbove -> aroundCode + aroundCodeUnderBrand + entryTop
-            else -> aroundCode
+        val strip = when {
+            television -> 0.dp
+            entryBeside -> EntryReportLine
+            else -> codeReportStrip
         }
-        (height - around).coerceIn(if (entryBrandAbove) codeLeastUpright else codeLeast, codeMost).coerceAtMost(width - textEdges.start - textEdges.end)
+        val brand = if (entryBrandAbove) codeBrand + entryTop - edges.top else 0.dp
+        val under = (if (entryBeside) 0.dp else codeButton) + if (entryHalves) 0.dp else codeWords
+        val room = height - edges.top - edges.bottom - codeHeading - under - brand - strip
+        val across = if (entryHalves) (entryHalvesWidth - EntryOrWidth) / 2 else entryHalvesWidth
+        room.coerceIn(if (entryHalves) codeLeast else codeLeastUpright, codeMost).coerceAtMost(across)
     }
 
     /* A short phone's page has its play button in view without scrolling, and clear of the fade over the bars under a high

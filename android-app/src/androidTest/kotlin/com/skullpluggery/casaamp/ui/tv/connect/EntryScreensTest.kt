@@ -129,6 +129,15 @@ class EntryScreensTest {
         rule.onNode(isFocused()).assert(hasSetTextAction())
     }
 
+    @Test fun theAddressAndTheCodeAreToldApartAndGoWithTheCode() {
+        startAt(SignInStep.OTHER_DEVICE, phone)
+        rule.onNodeWithText("http://192.0.2.20:41234").assertExists()
+        rule.onNodeWithText("ABCD-EFGH").assertExists()
+        go { code = DeviceSignIn.State.Expired }
+        rule.onNodeWithText("This code has expired.").assertExists()
+        rule.onNodeWithText("ABCD-EFGH").assertDoesNotExist()
+    }
+
     @Test fun anExpiredCodeOffersANewOneUnderTheFocusAndGivesItBack() {
         startAt(SignInStep.OTHER_DEVICE)
         go { code = DeviceSignIn.State.Expired }

@@ -360,8 +360,8 @@ Use the debug or perf build. The emulator sees announcements only from some netw
 
 You need a phone, tablet or computer with a camera or a browser, on the same Wi-Fi as the TV.
 
-1. Sign out (Settings, Account, "Sign out", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second, beside the fields, "Or sign in from another device", a QR code, its address in text ("http://<the TV's address>:<port>/<eight characters>") and "Waiting for the other device…". Nothing on the screen moves while you wait.
-2. Scan the code with the other device's camera (or type the address into its browser). Expected: a page "Sign in to CasaAmp" with your server's name and address, a username and a password field. A password manager offers to fill them.
+1. Sign out (Settings, Account, "Sign out", OK twice). On the Connect screen, pick your server from the list or type its address. Expected: within about a second "Sign in from another device": on the left an address ("http://<the TV's address>:<port>") and a code of eight characters, on the right a QR code, and "Sign in with a password" under both, with the focus. Nothing on the screen moves while you wait.
+2. Scan the code with the other device's camera (or type the address into its browser, and the code into the page that opens; try a wrong code first: "That code isn't right. Check it in CasaAmp."). Expected: a page "Sign in to CasaAmp" with your server's name and address, a username and a password field. A password manager offers to fill them.
 3. Reload the page three times. Expected: it opens each time and the TV keeps showing the same code (not "This code has expired.").
 4. Sign in on that page with your Music Assistant account. Expected: the page says "Signed in. Go back to CasaAmp."; the TV shows "Signing in…" and then Home, signed in as your user. The code on the TV is gone.
 5. In Music Assistant's own web interface, open your user's list of sessions (tokens). Expected: a new one named "CasaAmp on <this TV's model>".

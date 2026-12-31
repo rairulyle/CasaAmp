@@ -196,13 +196,20 @@ class WindowLayoutTest {
     }
 
     @Test fun theCodeForAnotherDeviceIsLargeAndWholeInEveryWindow() {
-        assertEquals(262.dp, tv.codeSize)
+        assertEquals(302.dp, tv.codeSize)
         assertFalse(tv.entryBeside || tv.entryBrandAbove)
         (phones + Folds.fold8AtOtherSizes + Folds.fold8 + Folds.ultra + tv).forEach {
             val room = it.width - it.textEdges.start - it.textEdges.end
             assertTrue(it.codeSize >= 160.dp && it.codeSize <= room, "$it")
             assertTrue(it.codeSize + it.edges.top + it.edges.bottom <= it.height, "$it")
         }
+    }
+
+    @Test fun theCodeAndTheWordsStandBesideEachOtherExceptInOneColumn() {
+        val tablet = touched(1280.dp, 800.dp)
+        assertTrue((listOf(tv, tablet, unfoldedLandscape, unfoldedPortrait, coverSideways) + Folds.wide + Folds.upright).all { it.entryHalves })
+        assertFalse((listOf(cover, halfBeside) + Folds.cover + Folds.ultraCover).any { it.entryHalves })
+        assertTrue((phones + tablet + tv).filter { it.entryHalves }.all { it.codeSize * 2 + EntryOrWidth <= it.entryHalvesWidth })
     }
 
     @Test fun theLogoInTheCornerIsClearOfTheColumn() {

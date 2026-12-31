@@ -317,19 +317,27 @@ class DevWorld(
     private fun left(queue: Queue, stillOn: Boolean = false) {
         val item = queue.current ?: return
         if (queue.state == State.IDLE) return
-        (item.media as? Spoken)?.let { spoken ->
-            spoken.played(queue.position(now()).toInt(), stillOn)
-            if (!stillOn) event("playlog_updated", spoken.uri, playlogJson(spoken))
-        }
+        val position = queue.position(now()).toInt()
+        (item.media as? Spoken)?.played(position, stillOn)
+        if (!stillOn) heard(item.media, position)
         item.startsAt = null
     }
 
-    private fun playlogJson(spoken: Spoken) = buildJsonObject {
-        put("uri", spoken.uri)
-        put("media_type", spoken.mediaType)
-        put("fully_played", spoken.fullyPlayed == true)
-        put("seconds_played", spoken.playedSeconds ?: 0)
-        put("userid", JsonNull)
+    /* As the real server, which leaves out what was on for less than five seconds. */
+    private fun heard(media: Playable, position: Int) {
+        if (position < 5 && media !is Spoken) return
+        library.heard(media)
+        event(
+            "playlog_updated",
+            media.uri,
+            buildJsonObject {
+                put("uri", media.uri)
+                put("media_type", media.mediaType)
+                put("fully_played", if (media is Spoken) media.fullyPlayed == true else position >= (media.duration ?: Int.MAX_VALUE) * 0.9)
+                put("seconds_played", if (media is Spoken) media.playedSeconds ?: 0 else position)
+                put("userid", JsonNull)
+            },
+        )
     }
 
     private fun startsInside(uri: String) = !uri.startsWith(ENDLESS_MIX) && ("://album/" in uri || "://playlist/" in uri)
@@ -435,7 +443,10 @@ class DevWorld(
             if (queue.position(at) < duration) break
             val endedAt = queue.endsAt(duration)
             val index = queue.currentIndex!!
-            (queue.current?.media as? Spoken)?.played(duration, stillOn = false)
+            queue.current?.media?.let { media ->
+                (media as? Spoken)?.played(duration, stillOn = false)
+                heard(media, duration)
+            }
             val next = when {
                 queue.repeat == "one" -> index
                 index + 1 < queue.items.size -> index + 1

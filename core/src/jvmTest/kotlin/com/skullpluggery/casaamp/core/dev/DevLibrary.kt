@@ -438,7 +438,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
             generatedTracks.filterIndexed { i, _ -> i % 37 == 0 }.take(10), enabledByDefault = false,
         ),
         Row("recent_favorite_tracks", "Recently favorited tracks", "mdi-heart", emptyList()),
-    )
+    ) + if (is210) emptyList() else listOf(Row("latest_episodes", "Latest podcast episodes", "mdi-podcast", podcasts.mapNotNull { it.episodes.lastOrNull() }, wire = ::fullJson))
 
     internal val folders = DevBrowse(this)
 
@@ -464,8 +464,20 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
 
     fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
 
+    /* What was heard since the start, the last of it first. */
+    private val heard = CopyOnWriteArrayList<LibraryItem>()
+
+    internal fun heard(item: LibraryItem) {
+        heard.removeIf { it.uri == item.uri }
+        heard.add(0, item)
+    }
+
+    /* The newest episodes stay as they were found, as on the real server, also when their podcast is gone. */
     fun recommendationItems(provider: String, itemId: String): JsonArray =
-        JsonArray(row(provider, itemId)?.let { row -> row.items.filter { it.uri !in removed }.map(row.wire) }.orEmpty())
+        JsonArray(row(provider, itemId)?.let { row ->
+            val items = if (itemId == "recently_played") (heard + row.items).distinctBy { it.uri } else row.items
+            items.filter { it.uri !in removed }.map(row.wire)
+        }.orEmpty())
 
     /* As 2.11 lists `discover://<provider>/<row>`: the way back up, then the whole row. */
     fun browseRow(path: String): JsonArray {

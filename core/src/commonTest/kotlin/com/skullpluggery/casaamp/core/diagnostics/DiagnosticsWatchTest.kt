@@ -13,12 +13,15 @@ import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.model.PlayerMedia
+import com.skullpluggery.casaamp.core.model.PlayerQueue
+import com.skullpluggery.casaamp.core.model.QueueItem
 import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.SignInMethod
 import com.skullpluggery.casaamp.core.session.SignInResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -33,6 +36,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -42,11 +46,13 @@ class DiagnosticsWatchTest {
     private val connection = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     private val den = Player("ma-den", name = "Zoë's Den", currentMedia = PlayerMedia(title = "Harbour Song"))
     private val players = MutableStateFlow(listOf(den))
+    private val queues = MutableStateFlow(emptyMap<String, PlayerQueue>())
+    private val stoppedEarly = MutableSharedFlow<String>()
     private fun TestScope.ring() = LogRing { currentTime }
     private fun LogRing.text() = lines.value.map { "${it.tag}: ${it.message}" }
 
     private fun TestScope.watch(ring: LogRing) = DiagnosticsWatch(ring, Aliases()) { currentTime }.also {
-        it.follow(backgroundScope, connection, flowOf(SessionState.SignedOut()), players.map { it.first() }, players, flowOf(emptyMap()))
+        it.follow(backgroundScope, connection, flowOf(SessionState.SignedOut()), players.map { it.first() }, players, queues, stoppedEarly)
         runCurrent()
     }
 
@@ -79,9 +85,48 @@ class DiagnosticsWatchTest {
         assertEquals(1_500.milliseconds, watch.lastStart?.heardAfter)
         assertEquals(
             listOf("Command: players/cmd/play sent, the queue as it was", "Command: players/cmd/play answered after 700 ms", "Playing: heard 1500 ms after it was asked for", "Playing: speaker#1, playing, item#1"),
-            ring.text().takeLast(4),
+            ring.text().filterNot { it.startsWith("Start:") }.takeLast(4),
         )
         assertTrue(ring.text().none { "Den" in it || "Harbour" in it })
+    }
+
+    @Test
+    fun theStepsOfAStartAreWrittenDownForAMinute() = runTest {
+        val ring = ring()
+        val watch = watch(ring)
+        val item = QueueItem("i1", "ma-den", name = "Harbour Song")
+        val waiting = PlayerQueue("ma-den", active = true, itemCount = 1, state = PlaybackState.PLAYING, currentItem = item, startsBy = 20.0)
+        watch.calling("player_queues/play_media", null)
+        advanceTimeBy(1_100)
+        players.value = listOf(den.copy(provider = "heos--Xy12", playbackState = PlaybackState.PLAYING)); runCurrent()
+        queues.value = mapOf("ma-den" to waiting); runCurrent()
+        queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26)); runCurrent()
+        advanceTimeBy(14_400)
+        queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26, startsBy = null, state = PlaybackState.IDLE)); runCurrent()
+        stoppedEarly.emit("ma-den"); runCurrent()
+        advanceTimeBy(60_000)
+        queues.value = mapOf("ma-den" to waiting.copy(itemCount = 26, startsBy = null, elapsedTime = 12.34)); runCurrent()
+        assertEquals(
+            listOf(
+                "Start: after 1100 ms queue none, heos speaker playing",
+                "Start: after 1100 ms queue playing, heos speaker playing, no position told yet, item#1, 1 in the queue",
+                "Start: after 1100 ms queue playing, heos speaker playing, no position told yet, item#1, 26 in the queue",
+                "Start: after 15500 ms queue idle, heos speaker playing, told at 0.0 s, item#1, 26 in the queue",
+            ),
+            ring.text().filter { it.startsWith("Start:") },
+        )
+        assertTrue("Playing: speaker#1 stopped soon after the start, though nothing here stopped it" in ring.text())
+    }
+
+    @Test
+    fun aStartWithoutAPositionIsOnlyTakenAsHeard() = runTest {
+        val ring = ring()
+        val watch = watch(ring)
+        watch.calling("player_queues/play_media", null)
+        val item = QueueItem("i1", "ma-den", name = "Harbour Song")
+        queues.value = mapOf("ma-den" to PlayerQueue("ma-den", state = PlaybackState.PLAYING, currentItem = item, startsBy = 20.0, gaveUpWaiting = true)); runCurrent()
+        assertTrue("Playing: no position told, taken as heard 0 ms after it was asked for" in ring.text())
+        assertFalse(watch.lastStart!!.positionTold)
     }
 
     @Test

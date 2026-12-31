@@ -290,7 +290,7 @@ class DiagnosticsReport(
         val start = lastStart ?: return listOf(ReportRow("Last start", "none asked for here"))
         val outcome = start.outcome?.let { "${textOf(it)} after ${start.answeredAfter?.inWholeMilliseconds} ms" } ?: "not answered yet"
         val named = start.namedAfter?.let { "another item named after ${it.inWholeMilliseconds} ms${since(start.answeredAfter, it)}" }
-        val heard = start.heardAfter?.let { "heard after ${it.inWholeMilliseconds} ms${since(start.namedAfter ?: start.answeredAfter, it)}" } ?: "not heard"
+        val heard = start.heardAfter?.let { "heard after ${it.inWholeMilliseconds} ms${since(start.namedAfter ?: start.answeredAfter, it)}${if (start.positionTold) "" else ", as far as is known: no position was told"}" } ?: "not heard"
         return listOf(
             ReportRow("Last start", listOfNotNull(start.command, start.thing, ago(start.atMillis)).joinToString(", ")),
             ReportRow("How it went", listOfNotNull(outcome, named, heard).joinToString(", ")),

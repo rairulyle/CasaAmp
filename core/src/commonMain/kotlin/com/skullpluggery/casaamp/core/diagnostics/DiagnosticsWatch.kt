@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -41,6 +42,9 @@ data class ConnectionHistory(
 
 /* Reads come by the dozen on every page: only one that was slow or failed tells anything. */
 private val slow = 1.seconds
+
+/* How long after a press on play each step of the start is written down. */
+private const val START_FOLLOWED_MILLIS = 60_000L
 private val reads = listOf("music/", "metadata/", "statistics/", "config/", "providers", "time", "auth/me", "auth/scopes", "auth/providers", "auth/signin_methods", "players/all", "player_queues/all", "player_queues/items", "player_queues/get")
 
 internal fun isTelling(command: String, outcome: CallOutcome, took: Duration): Boolean =
@@ -135,11 +139,17 @@ class DiagnosticsWatch(private val ring: LogRing, private val aliases: Aliases, 
         selected: Flow<Player?>,
         players: Flow<List<Player>>,
         queues: Flow<Map<String, PlayerQueue>>,
+        stoppedEarly: Flow<String> = emptyFlow(),
     ) {
         connection.onEach(::connectionIs).launchIn(scope)
         session.map(::lineOf).distinctUntilChanged().onEach { ring.add("Session", it) }.launchIn(scope)
-        combine(selected, players, queues) { player, all, queueMap -> player?.let { sourceOf(it, all, queueMap) } }
-            .map { source ->
+        stoppedEarly.onEach { ring.add("Playing", "${aliases.speaker(it)} stopped soon after the start, though nothing here stopped it") }.launchIn(scope)
+        val sources = combine(selected, players, queues) { player, all, queueMap -> player?.let { sourceOf(it, all, queueMap) } }
+        sources.map { source -> source?.let(::stepOf) }.distinctUntilChanged().onEach { step ->
+            val since = timer.value.last?.let { now() - it.atMillis }
+            if (step != null && since != null && since < START_FOLLOWED_MILLIS) ring.add("Start", "after $since ms $step")
+        }.launchIn(scope)
+        sources.map { source ->
                 val title = source?.title?.ifEmpty { null }
                 val heard = source?.isPlaying == true && !source.isStarting
                 val before = timer.value.last
@@ -151,17 +161,37 @@ class DiagnosticsWatch(private val ring: LogRing, private val aliases: Aliases, 
             .distinctUntilChanged().onEach { (available, all) -> ring.add("Speakers", "$available of $all available") }.launchIn(scope)
     }
 
+    /* The queue and its speaker are told of apart, and a speaker that has yet to change to a new stream has no position. */
+    private fun stepOf(source: PlaybackSource): String {
+        val queue = source.activeQueue
+        val speaker = source.leader.activeProtocol?.domain?.ifEmpty { null } ?: source.leader.provider.substringBefore("--")
+        return listOfNotNull(
+            "queue ${queue?.state?.name?.lowercase() ?: "none"}",
+            "${codeOf(speaker)} speaker ${source.leader.playbackState.name.lowercase()}",
+            "server works on a start".takeIf { queue?.extras?.starting == true },
+            queue?.let(::positionTextOf),
+            source.transportQueue?.currentItem?.let { aliases.item(it.title) },
+            queue?.let { "${it.itemCount} in the queue" },
+        ).joinToString(", ")
+    }
+
+    private fun positionTextOf(queue: PlayerQueue): String = when {
+        queue.gaveUpWaiting -> "no position told, counted all the same"
+        queue.startsBy != null -> "no position told yet"
+        else -> "told at ${(queue.elapsedTime * 10).toLong() / 10.0} s"
+    }
+
     private fun playingItemOf(source: PlaybackSource?, title: String?, heard: Boolean): PlayingItem {
         val item = source?.transportQueue?.currentItem
         val provider = item?.streamDetails?.provider ?: item?.mediaItem?.providerMappings?.firstOrNull { it.available }?.providerInstance
-        return PlayingItem(item?.queueItemId ?: title, heard, source?.activeQueue?.itemCount, provider?.ifEmpty { null }?.let { codeOf(it.substringBefore("--")) })
+        return PlayingItem(item?.queueItemId ?: title, heard, source?.activeQueue?.itemCount, provider?.ifEmpty { null }?.let { codeOf(it.substringBefore("--")) }, positionTold = source?.activeQueue?.gaveUpWaiting != true)
     }
 
     private fun tellStart(before: MusicStart?, now: MusicStart) {
         now.namedAfter?.takeIf { before?.namedAfter == null }?.let {
             ring.add("Playing", listOfNotNull("another item named ${it.inWholeMilliseconds} ms after it was asked for", now.items?.let { count -> "$count in the queue" }, now.source?.let { from -> "from $from" }).joinToString(", "))
         }
-        now.heardAfter?.takeIf { before?.heardAfter == null }?.let { ring.add("Playing", "heard ${it.inWholeMilliseconds} ms after it was asked for") }
+        now.heardAfter?.takeIf { before?.heardAfter == null }?.let { ring.add("Playing", "${if (now.positionTold) "heard" else "no position told, taken as heard"} ${it.inWholeMilliseconds} ms after it was asked for") }
     }
 
     private fun connectionIs(state: ConnectionState) {

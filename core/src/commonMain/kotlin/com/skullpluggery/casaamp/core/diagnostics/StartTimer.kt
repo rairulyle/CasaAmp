@@ -7,6 +7,7 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * The last time music was asked for here: what, when, and how long until the server answered, until it named another item than
  * before, and until that was heard. All are counted from the asking. `items` and `source` are of the queue once it was named.
+ * `positionTold` is false where the server only said that it plays, for so long that it was taken as heard.
  */
 data class MusicStart(
     val command: String,
@@ -18,10 +19,11 @@ data class MusicStart(
     val heardAfter: Duration? = null,
     val items: Int? = null,
     val source: String? = null,
+    val positionTold: Boolean = true,
 )
 
 /** What plays, as far as a start is concerned. `item` is the queue's own id of it. */
-internal data class PlayingItem(val item: String? = null, val heard: Boolean = false, val items: Int? = null, val source: String? = null)
+internal data class PlayingItem(val item: String? = null, val heard: Boolean = false, val items: Int? = null, val source: String? = null, val positionTold: Boolean = true)
 
 private const val PLAY_PAUSE = "play_pause"
 
@@ -50,7 +52,7 @@ internal data class StartTimer(val last: MusicStart? = null, private val now: Pl
         val heard = since.takeIf { moved && next.heard }
         val told = named != null || heard != null
         return copy(
-            last = start.copy(namedAfter = named, heardAfter = heard, items = next.items.takeIf { told }, source = next.source.takeIf { told }),
+            last = start.copy(namedAfter = named, heardAfter = heard, items = next.items.takeIf { told }, source = next.source.takeIf { told }, positionTold = next.positionTold),
             now = next,
             changed = moved && heard == null,
         )

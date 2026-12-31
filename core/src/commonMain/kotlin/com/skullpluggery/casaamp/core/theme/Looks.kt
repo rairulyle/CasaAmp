@@ -3,7 +3,7 @@ package com.skullpluggery.casaamp.core.theme
 /* The viewer's choices in Settings, each on its own: where the colours of the whole app come from, and how each part of
    it is laid out. */
 
-/* DYNAMIC: the artwork in view. OLED_BLACK: black and greys, with only the accent from the artwork. */
+/* DYNAMIC: the artwork in view. OLED_BLACK: black, white and grays, where only the pictures themselves have a color. */
 enum class ColorSource { DYNAMIC, OLED_BLACK }
 
 enum class HomeLook { STANDARD }

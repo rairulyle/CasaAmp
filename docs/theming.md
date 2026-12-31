@@ -4,7 +4,7 @@ This guide describes how CasaAmp gets its appearance, for someone who has not re
 
 | Row | What it decides | Choices today |
 |---|---|---|
-| **Colors** | where the whole app's colors come from | Dynamic (the artwork in view), OLED black (black and grays) |
+| **Colors** | where the whole app's colors come from | Dynamic (the artwork in view), OLED black (black, white and grays) |
 | **Home** | how Home is laid out | Standard |
 | **Now playing** | how now playing is laid out | Cover (the artwork, large), Vinyl (a record on a turntable) |
 | **Library** | how Library is laid out | Standard |
@@ -83,15 +83,16 @@ The colors follow the music. The app takes a seed color from the artwork in view
 
 ### OLED black
 
-Its colors are `oledBlackColors` in the theme module; screens draw with the same roles and know nothing of it.
+Its colors are `oledBlackColors` in the theme module; screens draw with the same roles and know nothing of it. Nothing has a hue but the pictures themselves: covers, photos of artists and the pictures of accounts.
 
 - `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Panels and menus are told from what is behind them by their `outline` edge.
 - `focus` and `text` are exactly white; the other text roles, `outline` and `track` are Material's neutral grays.
 - `fill` is `#1A1A1A`, and the focused fill steps up from it in gray instead of in the accent's hue. The bars are black.
-- `accent` alone comes from the artwork: what is playing, what is on or chosen, and the bars of the plays chart. The quality badges keep their own colors.
+- `accent` and `error` are white too, so the artwork changes no role. What is on, chosen or wrong is told by its icon, its fill or its words, and what is off right beside it takes `off`, which is quieter here and is `text` in Dynamic.
+- What has a color whatever the palette goes through the theme as well: `own` gives the turntable's metal and vinyl a gray of the same lightness, `ownFilter` does so for the logos of providers, and `badges` makes `HI-RES` white and `LOSSLESS` gray.
 - The turntable is an object, not a background: its plinth is mixed from `surface` as in Dynamic, so it is black to `#1C1C1C`.
 
-`OledBlackTest` checks the blacks, the white ring, the grays and the contrast.
+`OledBlackTest` checks the blacks, the white ring, that no role has a hue, and the contrast. `ThemeColorsOnlyTest` keeps components from bringing colors of their own.
 
 ### Surfaces and the backdrop
 
@@ -187,7 +188,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Layouts.** Where things sit on each screen belongs to the screens, to the look chosen for them (see "Looks") and to the window (`docs/tablet.md`).
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behavior**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
-- **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colors in every theme, drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.
+- **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colors over any artwork (white and gray in OLED black), drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.
 - **How surfaces and the backdrop are drawn.** That is code in the theme module (`ThemedSurface`, `ThemedBackdrop`).
 - **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease, the record stands still and the tonearm moves without a swing, and the backdrop and the hero switch without a crossfade. Nothing is blurred live in any case.
 

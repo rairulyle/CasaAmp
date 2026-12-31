@@ -149,8 +149,7 @@ internal fun PasswordSignIn(
         }
         Problem(ui.error, onChooseCertificate, leave = { (if (typed != null) signInFocus else waysFocus).tryRequestFocus() })
         if (!underWay) {
-            Column(modifier = Modifier.padding(top = CasaSpace.medium, bottom = CasaSpace.small)) { SignInSafety(address, pageShown = false) }
-            FlowRow(maxItemsInEachRow = if (beside) 2 else 1, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            FlowRow(maxItemsInEachRow = if (beside) 2 else 1, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().padding(top = CasaSpace.medium)) {
                 if (!byToken || ways.offer.password) FormButton(
                     text = stringResource(if (byToken) R.string.connect_use_password else R.string.connect_use_token),
                     onClick = { onByToken(!byToken) },

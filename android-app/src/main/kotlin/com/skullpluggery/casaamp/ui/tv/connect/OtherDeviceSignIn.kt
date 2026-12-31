@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -72,7 +71,6 @@ internal fun OtherDeviceSignIn(
     val waiting = lastOf(state as? DeviceSignIn.State.Waiting)
     val words = @Composable {
         if (waiting != null) Said(stringResource(R.string.other_device_open, waiting.url))
-        SignInSafety(address, pageShown = true)
     }
     val password = @Composable {
         if (onPassword != null) FormButton(text = stringResource(R.string.sign_in_by_password), onClick = onPassword, modifier = Modifier.focusRequester(passwordFocus), quiet = true)
@@ -138,15 +136,5 @@ private fun Code(state: DeviceSignIn.State, focus: FocusRequester, onNewCode: ()
                 }
             }
         }
-    }
-}
-
-/* Who could read along: on the way to the server, or on the way to the page here, which never has encryption of its own. */
-@Composable
-internal fun SignInSafety(address: String, pageShown: Boolean) {
-    val encrypted = ServerAddress.parse(address)?.isSecure != false
-    when {
-        !encrypted -> Said(stringResource(R.string.connect_unencrypted))
-        pageShown -> Said(stringResource(R.string.other_device_unencrypted))
     }
 }

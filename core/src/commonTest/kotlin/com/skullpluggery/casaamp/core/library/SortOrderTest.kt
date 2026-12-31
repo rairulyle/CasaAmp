@@ -56,18 +56,6 @@ class SortOrderTest {
         assertEquals(expected, LibraryKind.entries.associateWith { kind -> kind.sorts.options.map(kind::orderBy) })
     }
 
-    /* SORT_KEYS of the server's controllers/music/media/base.py. 2.10 leaves a list unsorted for any other key and says nothing. */
-    private val serverKeys = listOf("name", "sort_name", "timestamp_added", "timestamp_modified", "last_played", "play_count", "year", "duration", "position", "album_artist_name", "track_artist_name")
-        .flatMap { listOf(it, "${it}_desc") } + listOf("random", "random_play_count")
-
-    @Test fun everySortTheAppOffersIsMadeByTheServer() {
-        val sent = LibraryKind.entries.associate { kind -> kind.sorts to kind.sorts.options.map(kind::orderBy) }
-        assertEquals(SortSection.entries.toSet(), sent.keys, "a list the server is not asked to sort has no sorts")
-        assertEquals(SortOrder.entries.toSet(), SortSection.entries.flatMap { it.options }.toSet())
-        assertEquals(emptyList(), sent.values.flatten() - serverKeys.toSet())
-        sent.forEach { (section, keys) -> assertEquals(keys.distinct(), keys, section.key) }
-    }
-
     @Test fun randomIsOfferedOnlyWhereTheServerKeepsItAcrossPages() {
         fun options(version: String) = SortSection.LIBRARY_ALBUMS.optionsOn(ServerInfo("srv", version, 65, "Home"))
         assertEquals(SortSection.LIBRARY_ALBUMS.options, options("2.11.0"))

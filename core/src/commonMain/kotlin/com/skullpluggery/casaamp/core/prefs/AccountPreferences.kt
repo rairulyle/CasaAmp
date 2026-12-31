@@ -65,6 +65,8 @@ data class AccountChoices(
         return copy(lyricsShifts = if (shift == 0) others else (others + (key to shift)).entries.toList().takeLast(LYRICS_SHIFT_LIMIT).associate { it.toPair() })
     }
 
+    fun withoutLyricsShift(itemId: String, provider: String): AccountChoices = copy(lyricsShifts = lyricsShifts - "$provider/$itemId")
+
     fun withSort(section: SortSection, order: SortOrder): AccountChoices =
         copy(sorts = if (order == section.default) sorts - section.key else sorts + (section.key to order.key))
 

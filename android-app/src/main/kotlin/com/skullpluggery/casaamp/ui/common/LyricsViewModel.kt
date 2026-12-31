@@ -69,6 +69,10 @@ class LyricsViewModel(
         shifted.value?.let { key -> preferences.update(key.accountId) { it.withLyricsStep(key.itemId, key.provider, later) } }
     }
 
+    fun resetShift() {
+        shifted.value?.let { key -> preferences.update(key.accountId) { it.withoutLyricsShift(key.itemId, key.provider) } }
+    }
+
     private suspend fun FlowCollector<TrackLyrics>.emitLyrics(key: LyricsKey) {
         val before = last.copy(before = null)
         val loading = TrackLyrics(key.itemId to key.provider, Lyrics.None, before.present, before)

@@ -122,6 +122,13 @@ class AccountPreferencesTest {
     @Test fun aLyricsShiftBackAtZeroKeepsNothing() =
         assertEquals(AccountChoices(), AccountChoices().withLyricsStep("7", "library", later = true).withLyricsStep("7", "library", later = false))
 
+    @Test fun aLyricsShiftThatIsUndoneLeavesTheOthers() {
+        val shifted = listOf("7", "8").fold(AccountChoices()) { choices, id -> choices.withLyricsStep(id, "library", later = true) }
+        val undone = shifted.withoutLyricsShift("7", "library")
+        assertEquals(0, undone.lyricsShift("7", "library"))
+        assertEquals(500, undone.lyricsShift("8", "library"))
+    }
+
     @Test fun lyricsShiftsAreKeptForTheLastHundredTracksAdjusted() {
         val hundred = (1..100).fold(AccountChoices()) { choices, i -> choices.withLyricsStep("$i", "library", later = true) }
         val again = hundred.withLyricsStep("1", "library", later = true).withLyricsStep("101", "library", later = true)

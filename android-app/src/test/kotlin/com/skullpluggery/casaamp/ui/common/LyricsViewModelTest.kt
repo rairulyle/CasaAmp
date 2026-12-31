@@ -262,6 +262,16 @@ class LyricsViewModelTest {
     }
 
     @Test
+    fun aShiftIsUndoneAtOnce() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        play("a")
+        repeat(3) { viewModel.stepShift(later = false) }
+        viewModel.resetShift()
+        runCurrent()
+        assertEquals(0, viewModel.shiftMs.value)
+    }
+
+    @Test
     fun withoutATrackThereIsNothingToShift() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.stepShift(later = true)

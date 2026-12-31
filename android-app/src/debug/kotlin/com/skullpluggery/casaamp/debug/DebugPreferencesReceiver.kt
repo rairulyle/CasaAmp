@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.skullpluggery.casaamp.car.CarConnected
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.ControlsStay
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -27,6 +28,8 @@ class DebugPreferencesReceiver : BroadcastReceiver(), KoinComponent {
         intent.getStringExtra("color_source")?.let { name -> preferences.setColorSource(ColorSource.valueOf(name.uppercase())) }
         intent.getStringExtra("now_playing_look")?.let { name -> preferences.setNowPlayingLook(NowPlayingLook.valueOf(name.uppercase())) }
         intent.getStringExtra("player_controls_stay")?.let { name -> preferences.setControlsStay(ControlsStay.valueOf(name.uppercase())) }
+        intent.getStringExtra("stream_format")?.let { name -> preferences.setStreamFormat(StreamFormat.valueOf(name.uppercase())) }
+        if (intent.hasExtra("stream_24_bit")) preferences.setPrefer24Bit(intent.getBooleanExtra("stream_24_bit", true))
         if (intent.hasExtra("reduce_effects")) preferences.setReduceEffects(intent.getBooleanExtra("reduce_effects", false))
         if (intent.hasExtra("show_lyrics")) preferences.setShowLyrics(intent.getBooleanExtra("show_lyrics", true))
         if (intent.hasExtra("volume_in_player")) preferences.setShowVolumeInPlayer(intent.getBooleanExtra("volume_in_player", true))

@@ -119,6 +119,10 @@ class SettingsViewModel(
 
     fun setStreamFormat(format: StreamFormat) = preferences.setStreamFormat(format)
 
+    val prefer24Bit: StateFlow<Boolean> = preferences.prefer24Bit
+
+    fun setPrefer24Bit(on: Boolean) = preferences.setPrefer24Bit(on)
+
     val speakerDelayMs: StateFlow<Int> = preferences.speakerDelayMs
 
     fun stepSpeakerDelay(up: Boolean) = preferences.stepSpeakerDelay(up)

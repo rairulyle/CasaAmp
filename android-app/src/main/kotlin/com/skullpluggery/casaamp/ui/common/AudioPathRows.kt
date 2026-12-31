@@ -67,7 +67,7 @@ fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, Pat
         PathChange(reason::class, reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
     stages = path.stages.map { stageRows(it, path, s) }.filter { it.facts.isNotEmpty() },
-    settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.MatchOutput).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },
+    settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.StreamFormat).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },
 )
 
 /* Music Assistant's AudioChannel. */
@@ -140,7 +140,7 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
 fun shortNumber(value: Double): String = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
 private fun fixText(fix: PathFix, s: Strings): String = when (fix) {
-    PathFix.MatchOutput -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))
+    PathFix.MatchOutput, PathFix.StreamFormat -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))
     is PathFix.Server -> s.get(
         when (fix.setting) {
             ServerSetting.NORMALISATION -> R.string.audio_fix_normalisation

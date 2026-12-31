@@ -145,6 +145,8 @@ data class SettingsValues(
     val useAsSpeaker: Boolean,
     val matchOutput: Boolean,
     val streamFormat: StreamFormat,
+    val prefer24Bit: Boolean,
+    val canPlay24Bit: Boolean,
     val speakerDelayMs: Int,
     val autoSignIn: Boolean,
     val appVersion: String,
@@ -179,6 +181,7 @@ class SettingsActions(
     val setUseAsSpeaker: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
     val setStreamFormat: (StreamFormat) -> Unit,
+    val setPrefer24Bit: (Boolean) -> Unit,
     val stepSpeakerDelay: (up: Boolean) -> Unit,
     val switchAccount: () -> Unit,
     val setAutoSignIn: (Boolean) -> Unit,
@@ -511,6 +514,11 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         )
         Setting.SpeakerDelay -> SpeakerDelayRow(values.speakerDelayMs, actions.stepSpeakerDelay, modifier)
         Setting.StreamFormat -> LookSetting(icon, label, StreamFormat.entries, values.streamFormat, { it.words }, actions.setStreamFormat, modifier)
+        Setting.Stream24Bit -> if (values.canPlay24Bit) {
+            toggle(R.string.settings_stream_24_bit_help, values.prefer24Bit, actions.setPrefer24Bit)
+        } else {
+            shown(stringResource(R.string.settings_stream_24_bit_unavailable))
+        }
         Setting.MatchOutput -> toggle(R.string.settings_match_output_help, values.matchOutput, actions.setMatchOutput)
         Setting.SignedInAs -> shown(detailsLine(values.displayName.takeIf { it != values.session.username }, values.session.username))
         Setting.SwitchAccount -> opens(actions.switchAccount)
@@ -747,7 +755,9 @@ private val previewValues = SettingsValues(
     reduceEffects = false,
     useAsSpeaker = true,
     matchOutput = true,
-    streamFormat = StreamFormat.AUTOMATIC,
+    streamFormat = StreamFormat.FLAC,
+    prefer24Bit = true,
+    canPlay24Bit = true,
     speakerDelayMs = 120,
     autoSignIn = true,
     appVersion = "0.1.0",
@@ -774,6 +784,7 @@ private val previewActions = SettingsActions(
     setUseAsSpeaker = {},
     setMatchOutput = {},
     setStreamFormat = {},
+    setPrefer24Bit = {},
     stepSpeakerDelay = {},
     switchAccount = {},
     setAutoSignIn = {},

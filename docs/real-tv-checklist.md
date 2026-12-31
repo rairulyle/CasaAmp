@@ -98,7 +98,7 @@ Do this before any Home press, with the music playing.
 3. Seek forward and back with the progress bar or the media keys. Expected: the line stays and keeps the same values.
 4. In Music Assistant's web UI, open this TV player's now-playing details. Expected with the matching On: PCM at 48 kHz and 16 bits on an output that runs at 48 kHz / 16-bit (FLAC at 16 bits on another 16-bit output), so the server made the one resample, as step 27.7 checks. With the matching Off (step 27.9): FLAC at 44.1 or 48 kHz, never a higher rate.
 5. Failure, line: no badge and no format while sound plays, or the line stays empty after a seek. A moment without it at a track change is normal.
-6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): force 16-bit for the rest of the session. In `android-app/src/main/kotlin/com/skullpluggery/casaamp/playback/SpeakerConfig.kt`, change `HI_RES_MIN_SDK` from `31` to `99`, then run `./gradlew :android-app:installDebug` (an update install: the app's data and the TV's identity are kept). Reopen the app and play again. Write down that you did. There is no setting for this: with "Match this device's audio output" on in Settings, a 16-bit output already gets 16-bit music.
+6. **If 24-bit audio is wrong** (noise or distortion on 24-bit albums only, while 16-bit albums play fine): in Settings, This device, set "Stream format" to FLAC and turn "24-bit audio" off, then play again. Write down that you did.
 
 ## 9. A 44.1 kHz album then a 48 kHz one in one queue
 

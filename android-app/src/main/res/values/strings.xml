@@ -397,6 +397,9 @@
     <string name="settings_match_output">Match this device\'s audio output</string>
     <string name="settings_match_output_help">Music Assistant converts music for HDMI or USB that takes only 16-bit</string>
     <string name="settings_stream_format">Stream format</string>
+    <string name="settings_stream_24_bit">24-bit audio</string>
+    <string name="settings_stream_24_bit_help">Uses more data. HDMI or USB that takes only 16-bit still plays 16-bit.</string>
+    <string name="settings_stream_24_bit_unavailable">Needs Android 12 or later</string>
     <string name="stream_format_lossless">Lossless</string>
     <string name="stream_format_lossless_description">FLAC or PCM, to suit the audio output</string>
     <string name="stream_format_automatic">Automatic</string>

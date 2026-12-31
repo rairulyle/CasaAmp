@@ -20,6 +20,8 @@ sealed interface PathFix {
     data class Server(val setting: ServerSetting, val playerId: String, val playerName: String, val allowed: Boolean) : PathFix
 
     data object MatchOutput : PathFix
+
+    data object StreamFormat : PathFix
 }
 
 /* The changes the user can undo from here. The others are the source's, or a choice or limit of the speaker's hardware,

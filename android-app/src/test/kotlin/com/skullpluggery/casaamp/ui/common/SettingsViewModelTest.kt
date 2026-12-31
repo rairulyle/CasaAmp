@@ -137,6 +137,9 @@ class SettingsViewModelTest {
         viewModel.setStreamFormat(StreamFormat.PCM)
         assertEquals(StreamFormat.PCM, viewModel.streamFormat.value)
         assertEquals(StreamFormat.PCM, Preferences(settings).streamFormat.value)
+        viewModel.setPrefer24Bit(false)
+        assertEquals(false, viewModel.prefer24Bit.value)
+        assertEquals(false, Preferences(settings).prefer24Bit.value)
     }
 
     @Test

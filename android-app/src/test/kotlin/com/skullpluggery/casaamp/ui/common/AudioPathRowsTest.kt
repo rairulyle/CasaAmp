@@ -185,7 +185,7 @@ class AudioPathRowsTest {
 
     @Test fun theAudioSettingsAreOfferedOnceAndOnlyOnThisDevice() {
         val local = thisDevice(OutputFormat(48000, 16, fromDevice = true))
-        assertEquals(PathFixAction("Audio settings", PathFix.MatchOutput), sheet(stream(), local).settings)
+        assertEquals(PathFixAction("Audio settings", PathFix.StreamFormat), sheet(stream(), local).settings)
         assertEquals("Audio settings", sheet(stream(chain = false), local).settings?.label)
         assertNull(sheet(stream()).settings)
         val path = audioPathOf(stream(), "living", "living", local, names)!!

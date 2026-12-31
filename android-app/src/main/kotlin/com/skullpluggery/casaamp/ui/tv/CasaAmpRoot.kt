@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -74,6 +75,7 @@ import com.skullpluggery.casaamp.core.statistics.offersStatistics
 import com.skullpluggery.casaamp.core.theme.Themes
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
+import com.skullpluggery.casaamp.playback.canPlay24Bit
 import com.skullpluggery.casaamp.signin.openInBrowser
 import com.skullpluggery.casaamp.signin.rememberCertificateChooser
 import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
@@ -1089,6 +1091,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
     val streamFormat by viewModel.streamFormat.collectAsStateWithLifecycle()
+    val prefer24Bit by viewModel.prefer24Bit.collectAsStateWithLifecycle()
     val speakerDelayMs by viewModel.speakerDelayMs.collectAsStateWithLifecycle()
     val autoSignIn by viewModel.autoSignIn.collectAsStateWithLifecycle()
     val clientCertificate by viewModel.clientCertificate.collectAsStateWithLifecycle()
@@ -1119,6 +1122,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setUseAsSpeaker = viewModel::setUseAsSpeaker,
             setMatchOutput = viewModel::setMatchOutput,
             setStreamFormat = viewModel::setStreamFormat,
+            setPrefer24Bit = viewModel::setPrefer24Bit,
             stepSpeakerDelay = viewModel::stepSpeakerDelay,
             switchAccount = { onNavigate(Destination.Accounts) },
             setAutoSignIn = viewModel::setAutoSignIn,
@@ -1155,6 +1159,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             useAsSpeaker = useAsSpeaker,
             matchOutput = matchOutput,
             streamFormat = streamFormat,
+            prefer24Bit = prefer24Bit,
+            canPlay24Bit = canPlay24Bit(Build.VERSION.SDK_INT),
             speakerDelayMs = speakerDelayMs,
             autoSignIn = autoSignIn,
             appVersion = thisBuild.identity,
@@ -1301,6 +1307,7 @@ private fun AudioPathPanelRoute(
             when (fix) {
                 is PathFix.Server -> playback.fix(fix)
                 PathFix.MatchOutput -> onOpenSetting(Setting.MatchOutput)
+                PathFix.StreamFormat -> onOpenSetting(Setting.StreamFormat)
             }
         },
         onClose = onClose,

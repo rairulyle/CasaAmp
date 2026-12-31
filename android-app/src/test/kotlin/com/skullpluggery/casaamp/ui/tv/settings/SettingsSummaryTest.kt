@@ -40,6 +40,8 @@ class SettingsSummaryTest {
         useAsSpeaker = true,
         matchOutput = true,
         streamFormat = StreamFormat.AUTOMATIC,
+        prefer24Bit = true,
+        canPlay24Bit = true,
         speakerDelayMs = 0,
         autoSignIn = true,
         appVersion = "0.1.0",
@@ -81,6 +83,10 @@ class SettingsSummaryTest {
     fun matchingTheOutputIsNotOfferedForAStreamItDoesNotChange() {
         val matched = StreamFormat.entries.filter { Setting.MatchOutput.isShown(values.copy(streamFormat = it)) }
         assertEquals(listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC), matched)
+        val deep = StreamFormat.entries.filter { Setting.Stream24Bit.isShown(values.copy(streamFormat = it)) }
+        assertEquals(listOf(StreamFormat.FLAC, StreamFormat.PCM), deep)
+        assertEquals(false, Setting.Stream24Bit.isShown(values.copy(streamFormat = StreamFormat.FLAC, useAsSpeaker = false)))
+        assertEquals(true, Setting.Stream24Bit.isShown(values.copy(streamFormat = StreamFormat.FLAC, canPlay24Bit = false)), "it says why it is not available")
     }
 
     @Test
@@ -92,6 +98,7 @@ class SettingsSummaryTest {
             assertEquals(emptyList(), gone.filterNot { it.givesFocusTo(now)?.isShown(now) == true })
         }
         assertEquals(Setting.StreamFormat, Setting.MatchOutput.givesFocusTo(all))
+        assertEquals(Setting.StreamFormat, Setting.Stream24Bit.givesFocusTo(all))
         assertEquals(Setting.SignOut, Setting.RemoveAccount.givesFocusTo(all))
     }
 

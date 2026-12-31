@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.update.VersionChange
 import com.skullpluggery.casaamp.core.update.versionChange
@@ -85,6 +86,7 @@ class Preferences(private val settings: Settings) {
     private val colors = Choice("color_source", ColorSource.entries, ColorSource.DYNAMIC)
     private val home = Choice("home_look", HomeLook.entries, HomeLook.STANDARD)
     private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
+    private val lyricsStyle = Choice("lyrics_look", LyricsLook.entries, LyricsLook.CLASSIC)
     private val library = Choice("library_look", LibraryLook.entries, LibraryLook.STANDARD)
     private val controls = Choice("player_controls_stay", ControlsStay.entries, ControlsStay.SECONDS_3)
     private val format = Choice(STREAM_FORMAT_KEY, StreamFormat.entries, StreamFormat.LOSSLESS)
@@ -92,6 +94,7 @@ class Preferences(private val settings: Settings) {
     val colorSource: StateFlow<ColorSource> = colors.value
     val homeLook: StateFlow<HomeLook> = home.value
     val nowPlayingLook: StateFlow<NowPlayingLook> = nowPlaying.value
+    val lyricsLook: StateFlow<LyricsLook> = lyricsStyle.value
     val libraryLook: StateFlow<LibraryLook> = library.value
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val showVolumeInPlayer: StateFlow<Boolean> = volumeInPlayer.value
@@ -127,6 +130,7 @@ class Preferences(private val settings: Settings) {
     fun setColorSource(source: ColorSource) = colors.set(source)
     fun setHomeLook(look: HomeLook) = home.set(look)
     fun setNowPlayingLook(look: NowPlayingLook) = nowPlaying.set(look)
+    fun setLyricsLook(look: LyricsLook) = lyricsStyle.set(look)
     fun setLibraryLook(look: LibraryLook) = library.set(look)
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setShowVolumeInPlayer(on: Boolean) = volumeInPlayer.set(on)

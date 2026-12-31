@@ -11,4 +11,7 @@ enum class HomeLook { STANDARD }
 /* COVER: the artwork, melting into the backdrop. VINYL: a record on a turntable. */
 enum class NowPlayingLook { COVER, VINYL }
 
+/* How synced lyrics look and move from line to line (`LyricsStyle`). */
+enum class LyricsLook { CLASSIC, CASCADE, SPOTLIGHT, BOUNCE }
+
 enum class LibraryLook { STANDARD }

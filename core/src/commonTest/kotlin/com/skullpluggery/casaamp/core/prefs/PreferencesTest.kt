@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.statistics.StatsPeriod
 import com.skullpluggery.casaamp.core.theme.ColorSource
 import com.skullpluggery.casaamp.core.theme.HomeLook
 import com.skullpluggery.casaamp.core.theme.LibraryLook
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.core.update.VersionChange
 import kotlin.test.Test
@@ -118,10 +119,10 @@ class PreferencesTest {
         assertEquals(StatsPeriod.default, Preferences(settings).statsPeriod("srv/other"))
     }
 
-    private fun Preferences.looks() = listOf(colorSource.value, homeLook.value, nowPlayingLook.value, libraryLook.value)
+    private fun Preferences.looks() = listOf(colorSource.value, homeLook.value, nowPlayingLook.value, lyricsLook.value, libraryLook.value)
 
-    private val defaults = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.COVER, LibraryLook.STANDARD)
-    private val vinylPlayer = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.VINYL, LibraryLook.STANDARD)
+    private val defaults = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.COVER, LyricsLook.CLASSIC, LibraryLook.STANDARD)
+    private val vinylPlayer = listOf(ColorSource.DYNAMIC, HomeLook.STANDARD, NowPlayingLook.VINYL, LyricsLook.CLASSIC, LibraryLook.STANDARD)
 
     @Test fun everyLookStartsWithItsFirstChoice() {
         assertEquals(defaults, Preferences(settings).looks())
@@ -140,6 +141,12 @@ class PreferencesTest {
             mapOf("color_source" to "dynamic", "home_look" to "standard", "now_playing_look" to "vinyl", "library_look" to "standard"),
             settings.keys.associateWith { settings.getStringOrNull(it) },
         )
+    }
+
+    @Test fun theLyricsLookIsKept() = LyricsLook.entries.forEach { look ->
+        Preferences(settings).setLyricsLook(look)
+        assertEquals(look.name.lowercase(), settings.getStringOrNull("lyrics_look"))
+        assertEquals(look, Preferences(settings).lyricsLook.value)
     }
 
     @Test fun oledBlackIsKept() {

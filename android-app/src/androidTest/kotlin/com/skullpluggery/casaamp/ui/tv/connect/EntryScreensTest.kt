@@ -1,7 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.connect
 
 import android.view.KeyEvent
-import android.view.ViewGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,9 +15,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SignInPath
@@ -27,6 +23,7 @@ import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.frames
+import com.skullpluggery.casaamp.ui.openKeyboard
 import com.skullpluggery.casaamp.ui.phone
 import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
@@ -139,11 +136,7 @@ class EntryScreensTest {
         startAt(SignInStep.PASSWORD)
         rule.press(KeyEvent.KEYCODE_DPAD_DOWN)
         rule.settle()
-        val insets = WindowInsetsCompat.Builder()
-            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, with(rule.density) { 240.dp.roundToPx() }))
-            .setVisible(WindowInsetsCompat.Type.ime(), true)
-            .build()
-        rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), insets) }
+        rule.openKeyboard(240.dp)
         rule.settle()
         val field = rule.onNode(isFocused()).assert(hasSetTextAction()).fetchSemanticsNode()
         assertTrue(field.boundsInRoot.height >= field.size.height - 1, "the field is cut: ${field.boundsInRoot} of ${field.size}")

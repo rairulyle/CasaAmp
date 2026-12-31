@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui
 
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
@@ -15,7 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.tooling.PreviewActivity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skullpluggery.casaamp.core.theme.Themes
@@ -62,6 +67,13 @@ fun ScreenRule.press(vararg keys: Int) = runOnUiThread {
 }
 
 fun ScreenRule.goBack() = runOnUiThread { checkNotNull(inFront().findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher.onBackPressed() }
+
+/* Tells the window in front that a keyboard is there, which some of a television's are without any height. */
+fun ScreenRule.openKeyboard(height: Dp) {
+    val ime = WindowInsetsCompat.Type.ime()
+    val insets = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, with(density) { height.roundToPx() })).setVisible(ime, true).build()
+    runOnUiThread { ViewCompat.dispatchApplyWindowInsets(inFront().findViewById<ViewGroup>(android.R.id.content).getChildAt(0), insets) }
+}
 
 fun ScreenRule.frames(count: Int) = repeat(count) { mainClock.advanceTimeByFrame() }
 

@@ -66,6 +66,7 @@ import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.StepperWidth
+import com.skullpluggery.casaamp.ui.common.clearOfKeyboard
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -226,6 +227,10 @@ fun SaveButton(edit: SettingEdit, gap: Dp = 0.dp) = ComingBeside(visible = edit.
    that text unchanged drops it. `onConfirm` says whether the field closes: if not, it stays open with the text and `refused`, `note` or `help` under it, and it
    closes once `value` changes.
    Focus moves between the row and the field while both are shown, so it is never dropped. */
+/* What is typed in on a television stands clear of the settings' lower edge, where a row that is cut fades out. */
+@Composable
+internal fun Modifier.typedIn(): Modifier = if (LocalWindowLayout.current.television) clearOfKeyboard(below = ExpandableRowHeight) else this
+
 @Composable
 fun SettingEditRow(
     icon: AppIcon,

@@ -4,38 +4,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -48,7 +32,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
@@ -58,6 +41,7 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ComingRow
+import com.skullpluggery.casaamp.ui.common.KeyboardRoom
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
@@ -76,16 +60,11 @@ private fun Brand(named: Boolean = true) = Row(
     if (named) Text(text = stringResource(R.string.app_name), style = CasaType.rowTitle, color = CasaTheme.colors.text)
 }
 
-/* A television's keyboard lies over the screen, and some tell nothing of their size. */
-private const val TELEVISION_KEYBOARD = 0.45f
-
 /** What every screen before Home stands in: the logo, a title, and what the screen is for in one centered column. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EntryFrame(title: String?, width: Dp = entryWidth, sideRoom: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val layout = LocalWindowLayout.current
-    val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-    val typing = !layout.television && keyboard > 0.dp
+    val typing = !layout.television && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
         if (!layout.entryBrandAbove && !typing) Box(modifier = Modifier.padding(start = layout.edges.start, top = layout.edges.top)) {
             Brand(named = layout.entryBrandNamed)
@@ -110,22 +89,9 @@ internal fun EntryFrame(title: String?, width: Dp = entryWidth, sideRoom: Boolea
                     Column(modifier = Modifier.widthIn(max = width).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
                 }
             }
-            ComingRow(visible = layout.television && WindowInsets.isImeVisible) { Spacer(Modifier.height((layout.height * TELEVISION_KEYBOARD - keyboard).coerceAtLeast(0.dp))) }
+            KeyboardRoom()
         }
     }
-}
-
-/* A field that is typed in shows whole, with its label and its ring: by itself only its cursor stays in view over the keyboard. */
-@Composable
-internal fun Modifier.clearOfKeyboard(): Modifier {
-    val requester = remember { BringIntoViewRequester() }
-    var focused by remember { mutableStateOf(false) }
-    var size by remember { mutableStateOf(Size.Zero) }
-    val density = LocalDensity.current
-    val keyboard = WindowInsets.ime.getBottom(density)
-    val ring = with(density) { CasaSpace.small.toPx() }
-    LaunchedEffect(focused, keyboard) { if (focused && keyboard > 0) requester.bringIntoView(Rect(0f, 0f, size.width, size.height + ring)) }
-    return bringIntoViewRequester(requester).onFocusChanged { focused = it.hasFocus }.onSizeChanged { size = it.toSize() }
 }
 
 /* What a form is sent with. The answer stands under it, where the keyboard would cover it. */

@@ -79,6 +79,7 @@ fun ServerPicker(
     modifier: Modifier = Modifier,
     noneFound: String,
     onImeAction: (() -> Unit)? = null,
+    fieldModifier: Modifier = Modifier,
     besideField: @Composable () -> Unit = {},
     underField: @Composable () -> Unit = {},
 ) {
@@ -109,7 +110,7 @@ fun ServerPicker(
                         keyboardType = KeyboardType.Uri,
                         onImeAction = onImeAction,
                         /* It stands at the end of its row, where going down from the field would pass it. */
-                        modifier = Modifier.weight(1f).focusProperties { if (prompts) down = allowFocus },
+                        modifier = fieldModifier.weight(1f).focusProperties { if (prompts) down = allowFocus },
                     )
                     besideField()
                 }

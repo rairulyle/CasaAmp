@@ -19,18 +19,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.goBack
+import com.skullpluggery.casaamp.ui.openKeyboard
 import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
 import com.skullpluggery.casaamp.ui.settle
@@ -187,4 +193,18 @@ class AppPanelTest {
         assertEquals(false, first)
         rule.onNodeWithTag("opener").assertIsFocused()
     }
+
+    private fun aFieldStandsOver(keyboard: Dp) {
+        rule.show(window) { NewPlaylistPanel(visible = first, track = MediaItem(itemId = "1", name = "Track"), message = null, onCreate = { _, _, _, _ -> }, onClose = {}) }
+        open()
+        rule.openKeyboard(keyboard)
+        settle()
+        val field = rule.onNode(isFocused()).assert(hasSetTextAction()).fetchSemanticsNode()
+        val floor = with(rule.density) { (window.height - maxOf(keyboard, window.height * 0.45f)).toPx() }
+        assertTrue(field.boundsInRoot.height >= field.size.height - 1 && field.boundsInRoot.bottom <= floor, "${field.boundsInRoot} of ${field.size} over $floor")
+    }
+
+    @Test fun aFieldStandsOverATelevisionKeyboardThatTellsNothing() = aFieldStandsOver(0.dp)
+
+    @Test fun aFieldStandsOverATelevisionKeyboardThatTellsItsSize() = aFieldStandsOver(300.dp)
 }

@@ -47,6 +47,7 @@ import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.sheetEdge
 import com.skullpluggery.casaamp.ui.common.HandleBentBy
 import com.skullpluggery.casaamp.ui.common.HandsOnKeys
+import com.skullpluggery.casaamp.ui.common.KeyboardRoom
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.byTouch
@@ -114,9 +115,10 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         val typing = WindowInsets.isImeVisible
         LaunchedEffect(typing) { if (typing) state.expand() }
         SheetPills(message.takeIf { visible })
-        Box(modifier = Modifier.sheetEdge(top = state::requireOffset)) {
+        Box(modifier = Modifier.weight(1f, fill = false).sheetEdge(top = state::requireOffset)) {
             body(visible && state.currentValue == SheetValue.Hidden, Modifier.fillMaxWidth().padding(start = layout.sheetSides.start, end = layout.sheetSides.end))
         }
+        KeyboardRoom()
     }
 }
 

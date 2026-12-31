@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -90,6 +92,7 @@ import com.skullpluggery.casaamp.ui.common.ChangingText
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ComingRows
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.KeyboardRoom
 import com.skullpluggery.casaamp.ui.common.LocalLeaves
 import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
@@ -288,9 +291,9 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
             categoriesFocus.tryRequestFocus()
             if (layout.settingsPanes) goesOnInto = place.category
         }
-        Box(
+        Column(
             modifier = modifier
-                .padding(bottom = bottom)
+                .windowInsetsPadding(WindowInsets(bottom = bottom))
                 .onFocusChanged {
                     rowsFocused = it.hasFocus
                     if (inFront) held[0] = it.hasFocus
@@ -298,11 +301,14 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
                 }
                 .leftOnlyUpOrAcross(focusBar),
         ) {
-            CompositionLocalProvider(LocalLeaves provides !inFront) {
-                rowStates.SaveableStateProvider(category.name) {
-                    CategoryRows(category, values, actions, place, if (inFront) Modifier.focusRequester(rowsFocus) else Modifier)
+            Box(modifier = Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalLeaves provides !inFront) {
+                    rowStates.SaveableStateProvider(category.name) {
+                        CategoryRows(category, values, actions, place, if (inFront) Modifier.focusRequester(rowsFocus) else Modifier)
+                    }
                 }
             }
+            KeyboardRoom()
         }
     }
     Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
@@ -581,7 +587,7 @@ private fun SpeakerNameField(edit: SettingEdit) {
                 focusRequester = edit.focus,
                 placeholder = if (voice.listening) stringResource(R.string.voice_listening) else null,
                 onImeAction = edit.confirm,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).typedIn(),
             )
             SaveButton(edit, gap = CasaSpace.control)
         }
@@ -638,6 +644,7 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
                 onPicked = { edit.focus.tryRequestFocus() },
                 noneFound = stringResource(R.string.settings_address_none_found),
                 onImeAction = edit.confirm,
+                fieldModifier = Modifier.typedIn(),
                 besideField = { SaveButton(edit, gap = CasaSpace.medium) },
                 underField = edit.note,
             )

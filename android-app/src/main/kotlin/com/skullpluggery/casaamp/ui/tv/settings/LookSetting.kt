@@ -20,18 +20,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.res.stringResource
@@ -60,10 +68,15 @@ import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
+import com.skullpluggery.casaamp.ui.common.LocalOpens
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
+import com.skullpluggery.casaamp.ui.common.confirmKeys
+import com.skullpluggery.casaamp.ui.common.focusMoves
+import com.skullpluggery.casaamp.ui.common.ignoresPressFromBefore
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.whileOpens
 
 private val iconSize = 24.dp
 
@@ -155,7 +168,10 @@ internal fun <T : Any> LookSetting(
     }
 }
 
-/* A row that opens a list under it, on `firstFocus`. The list is given what closes it, back on the row. */
+private val choiceKeys = focusMoves.filterValues { it == FocusDirection.Down || it == FocusDirection.Up }
+
+/* A row that opens a list under it, on `firstFocus`. The list is given what closes it, back on the row. Until the list has
+   the focus, a frame or two after the press, the keys are already meant for it: `early` keeps them and is null once it has. */
 @Composable
 internal fun SettingChoices(
     icon: AppIcon,
@@ -170,8 +186,22 @@ internal fun SettingChoices(
     var open by remember { mutableStateOf(initiallyOpen) }
     val rowFocus = remember { FocusRequester() }
     var hadFocus by remember { mutableStateOf(false) }
+    var early by remember { mutableStateOf<List<FocusDirection>?>(null) }
+    val focusManager = LocalFocusManager.current
     val belowList = with(LocalDensity.current) { ExpandableRowHeight.toPx() }
-    LaunchedEffect(open) { if (open) firstFocus.tryRequestFocus() }
+    LaunchedEffect(open) {
+        if (open) {
+            firstFocus.tryRequestFocus()
+            while (!early.isNullOrEmpty()) {
+                withFrameNanos {}
+                early?.let { keys ->
+                    early = keys.drop(1)
+                    focusManager.moveFocus(keys.first().whileOpens(true))
+                }
+            }
+        }
+        early = null
+    }
     val close = {
         rowFocus.tryRequestFocus()
         open = false
@@ -183,6 +213,12 @@ internal fun SettingChoices(
                 if (closesOnFocusChange(hadFocus, it.hasFocus)) open = false
                 hadFocus = it.hasFocus
             }
+            .onPreviewKeyEvent { event ->
+                val keys = early ?: return@onPreviewKeyEvent false
+                val direction = choiceKeys[event.key]
+                if (direction != null && event.type == KeyEventType.KeyDown) early = keys + direction
+                direction != null || event.key in confirmKeys
+            }
             .focusGroup(),
     ) {
         SettingRow(
@@ -190,15 +226,27 @@ internal fun SettingChoices(
             label = label,
             detail = detail,
             note = note,
-            onClick = { open = !open },
+            onClick = {
+                early = emptyList<FocusDirection>().takeUnless { open }
+                open = !open
+            },
             modifier = Modifier.focusRequester(rowFocus),
             end = { OpensInPlace(open) },
         )
         ComingRow(visible = open) {
-            Column(modifier = Modifier.then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
+            Column(modifier = Modifier.ignoresPressFromBefore().downWhileOpens().then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
                 choices(close)
             }
         }
+    }
+}
+
+@Composable
+private fun Modifier.downWhileOpens(): Modifier {
+    if (!LocalOpens.current) return this
+    val focusManager = LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown && focusManager.moveFocus(FocusDirection.Down.whileOpens(true))
     }
 }
 

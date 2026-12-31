@@ -10,7 +10,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 
-private val confirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+internal val confirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /* A held key auto-repeats about 20 times a second; acting on each repeat floods the server, so the
    first press always acts and repeats act at most once per interval. */

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateBounds
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.unit.Dp
@@ -46,12 +48,15 @@ val LocalPanelComes = compositionLocalOf { false }
 /* A row that is still taking its room: what is under it has not come out from behind it yet. */
 val LocalOpens = compositionLocalOf { false }
 
+/* Down goes by the order of the rows then: by their places it would pass over the one that is still covered. */
+fun FocusDirection.whileOpens(opens: Boolean): FocusDirection = if (opens && this == FocusDirection.Down) FocusDirection.Next else this
+
 /* A part of a column that comes and goes: what is under it makes room for it and closes up again. `gap` is the space above
    it, which comes and goes with it as the column's own spacing would not. */
 @Composable
 fun ComingRow(visible: Boolean, modifier: Modifier = Modifier, gap: Dp = 0.dp, content: @Composable () -> Unit) {
     val (comes, goes) = rowChange(LocalEffects.current.motion && !LocalPanelComes.current)
-    AnimatedVisibility(visible, modifier, comes, goes, label = "comingRow") { ComingPlace(Modifier.padding(top = gap), leaves = !visible, opens = visible && transition.isRunning, content = content) }
+    AnimatedVisibility(visible, modifier, comes, goes, label = "comingRow") { ComingPlace(Modifier.padding(top = gap), leaves = !visible, opens = visible && transition.currentState != EnterExitState.Visible, content = content) }
 }
 
 /* The same beside something in a row, which gives it room and takes it back. */

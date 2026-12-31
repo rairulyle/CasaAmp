@@ -60,7 +60,7 @@ import com.skullpluggery.casaamp.ui.common.theme.focusRing
 import kotlinx.coroutines.launch
 
 private val leadingIconSize = 24.dp
-private val focusMoves = mapOf(
+internal val focusMoves = mapOf(
     Key.DirectionDown to FocusDirection.Down,
     Key.DirectionUp to FocusDirection.Up,
     Key.DirectionLeft to FocusDirection.Left,
@@ -129,7 +129,7 @@ fun CasaTextField(
         val direction = focusMoves[event.key]
         when {
             event.type != KeyEventType.KeyDown -> false
-            direction != null -> !keyboardOpen && focusManager.moveFocus(if (opens && direction == FocusDirection.Down) FocusDirection.Next else direction)
+            direction != null -> !keyboardOpen && focusManager.moveFocus(direction.whileOpens(opens))
             event.key in openKeyboardKeys -> true.also {
                 scope.launch {
                     typing = false

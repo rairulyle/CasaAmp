@@ -180,8 +180,8 @@ internal suspend fun MaClient.itemOrNull(command: String, args: JsonObject): Med
 }
 
 class LibraryRepository(private val client: MaClient, private val decoding: CoroutineDispatcher = Dispatchers.Default) {
-    /* Told by 2.11 when anything about the signed-in user changes, the home layout included. */
-    val homeLayoutChanges: Flow<Unit> = client.events.filter { it.event == "user_updated" }.map {}
+    /* Told by 2.11 when anything about the signed-in user changes, the home layout and the menu included. */
+    val userChanges: Flow<Unit> = client.events.filter { it.event == "user_updated" }.map {}
 
     private val knownEmpty = MutableStateFlow(EmptyItems())
 

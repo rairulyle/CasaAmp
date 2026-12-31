@@ -73,7 +73,7 @@ class HomeViewModel(
     changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
     constructor(library: LibraryRepository, statistics: StatisticsRepository, session: MaSession, changes: Flow<LibraryChange>) :
-        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.homeLayoutChanges, changes)
+        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.userChanges, changes)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

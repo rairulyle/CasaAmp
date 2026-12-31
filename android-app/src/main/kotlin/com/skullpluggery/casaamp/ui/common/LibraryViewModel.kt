@@ -39,12 +39,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -123,6 +125,7 @@ class LibraryViewModel(
     private val storeKind: (LibraryKind) -> Unit,
     sessionState: StateFlow<SessionState>,
     changes: Flow<LibraryChange> = emptyFlow(),
+    userChanges: Flow<Unit> = emptyFlow(),
 ) : ViewModel() {
     constructor(
         library: LibraryRepository,
@@ -144,6 +147,7 @@ class LibraryViewModel(
         storeKind = { kind -> preferences.update(accountId) { it.withLibraryKind(kind) } },
         sessionState = session.state,
         changes = changes,
+        userChanges = library.userChanges,
     )
 
     private var sourceKey = storedSource
@@ -171,11 +175,11 @@ class LibraryViewModel(
     init {
         loadFirstPage()
         viewModelScope.launch { readKinds() }
+        viewModelScope.launch { merge(sessionState.newConnections(), userChanges).collectLatest { readKinds() } }
         viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
         viewModelScope.launch {
             sessionState.newConnections().collect {
                 finding.clear()
-                launch { readKinds() }
                 sourcesOf(selectedKind.value)
                 lists.value.forEach { (kind, list) ->
                     if (list.pages.state.value.failed) launch { load(kind, list) }

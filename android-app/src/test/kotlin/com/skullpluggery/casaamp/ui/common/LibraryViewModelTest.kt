@@ -99,6 +99,7 @@ class LibraryViewModelTest {
     private val offered = mutableMapOf<LibraryKind, List<SourceOption>>()
     private var storedSource: String? = null
     private val changes = MutableSharedFlow<LibraryChange>()
+    private val userChanges = MutableSharedFlow<Unit>()
     private var findKinds: () -> List<LibraryKind> = { LibraryKind.entries }
 
     @BeforeTest
@@ -120,6 +121,7 @@ class LibraryViewModelTest {
         storeKind = { lastTab = it },
         sessionState = session,
         changes = changes,
+        userChanges = userChanges,
     ).also { runCurrent() }
 
     @Test
@@ -219,6 +221,34 @@ class LibraryViewModelTest {
         findKinds = { LibraryKind.entries - LibraryKind.PODCASTS }
         assertEquals(LibraryKind.ARTISTS, viewModel().tab.value.kind)
         assertEquals(LibraryKind.ARTISTS, lastTab)
+    }
+
+    @Test
+    fun theTabsFollowWhatTheUserHidesOnTheServer() = runTest(dispatcher) {
+        lastTab = LibraryKind.PODCASTS
+        val viewModel = viewModel()
+        findKinds = { LibraryKind.entries - LibraryKind.PODCASTS }
+        userChanges.emit(Unit)
+        runCurrent()
+        assertEquals(LibraryKind.entries - LibraryKind.PODCASTS, viewModel.tab.value.kinds)
+        assertEquals(LibraryKind.ARTISTS, viewModel.tab.value.kind)
+        findKinds = { LibraryKind.entries }
+        userChanges.emit(Unit)
+        runCurrent()
+        assertEquals(LibraryKind.entries, viewModel.tab.value.kinds)
+    }
+
+    @Test
+    fun aTabStaysWhenTheLastItemOfItsKindLeavesTheLibrary() = runTest(dispatcher) {
+        lastTab = LibraryKind.PODCASTS
+        library.sizes[LibraryKind.PODCASTS] = 1
+        val viewModel = viewModel()
+        val last = viewModel.tab.value.page.items.single()
+        library.gone += last.uri
+        changes.emit(LibraryChange.Removed(last.copy(mediaType = MediaType.PODCAST)))
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(emptyList(), viewModel.tab.value.page.items)
+        assertEquals(LibraryKind.PODCASTS to LibraryKind.entries, viewModel.tab.value.run { kind to kinds })
     }
 
     @Test

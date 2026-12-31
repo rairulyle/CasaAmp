@@ -1,7 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.connect
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +15,11 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -42,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,11 +63,7 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 internal val entryWidth = 440.dp
 internal val entryWidthBeside = 600.dp
 private val markSize = 20.dp
-internal val logoSize = 56.dp
-
-/* A launcher icon shows the middle 72 of its 108 parts. */
-private const val ICON_DRAWN = 108f / 72
-private const val ICON_CORNER = 24
+internal val logoSize = 48.dp
 
 @Composable
 private fun Brand(named: Boolean = true) = Row(
@@ -81,9 +71,7 @@ private fun Brand(named: Boolean = true) = Row(
     horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Box(modifier = Modifier.size(logoSize).clip(RoundedCornerShape(ICON_CORNER)).background(colorResource(R.color.brand_background)), contentAlignment = Alignment.Center) {
-        Image(painter = painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(logoSize * ICON_DRAWN))
-    }
+    Icon(painter = painterResource(R.drawable.brand_mark), contentDescription = null, tint = CasaTheme.colors.text, modifier = Modifier.size(logoSize))
     if (named) Text(text = stringResource(R.string.app_name), style = CasaType.rowTitle, color = CasaTheme.colors.text)
 }
 

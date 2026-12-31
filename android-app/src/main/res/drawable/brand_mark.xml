@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="92"
+    android:viewportHeight="92">
+    <group
+        android:translateX="-4"
+        android:translateY="-3.3">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="@string/brand_mark_path" />
+    </group>
+</vector>

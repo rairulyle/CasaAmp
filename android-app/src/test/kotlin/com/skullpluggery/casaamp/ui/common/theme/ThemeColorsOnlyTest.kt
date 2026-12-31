@@ -40,4 +40,14 @@ class ThemeColorsOnlyTest {
     @Test
     fun aFixedColorIsWrittenOnlyWhereThePaletteCanReplaceIt() =
         assertEquals(setOf("QualityBadge.kt"), using("Color\\(0x|Color\\.(Red|Green|Blue|Yellow|Cyan|Magenta|Gray|DarkGray|LightGray)\\b"))
+
+    @Test
+    fun noScreenTakesAColorOrTheLauncherIconFromTheResources() =
+        assertEquals(setOf("PlaybackWidgets.kt"), using("R\\.color\\.|ic_launcher|R\\.mipmap\\."))
+
+    @Test
+    fun theLogoIsTheMarkAloneInTheThemesColor() {
+        assertEquals(1, Regex("<path").findAll(File("../android-app/src/main/res/drawable/brand_mark.xml").readText()).count())
+        assertTrue(sources.single { it.name == "EntryFrame.kt" }.readText().contains("R.drawable.brand_mark), contentDescription = null, tint = CasaTheme.colors.text"))
+    }
 }

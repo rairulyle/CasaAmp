@@ -59,6 +59,14 @@ class CheckedServerTest {
         assertEquals(ServerCheck(), seen.last())
     }
 
+    @Test fun aServerThatIsTooOldSaysSo() = runTest {
+        answers["https://old.example.com"] = ServerInfo("srv", "2.9.0", 44, "Old")
+        val seen = mutableListOf<ServerCheck>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { MutableStateFlow("old.example.com").checkedServers(info).collect { seen += it } }
+        advanceTimeBy(1_000)
+        assertEquals(ServerCheck(tooOld = true), seen.last())
+    }
+
     @Test fun anAddressThatWantsACertificateSaysSoAndIsAskedAgain() = runTest {
         var refuses = true
         val again = MutableStateFlow(0)

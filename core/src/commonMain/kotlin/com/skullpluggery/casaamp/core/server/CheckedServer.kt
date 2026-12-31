@@ -20,8 +20,14 @@ data class CheckedServer(val baseUrl: String, val name: String, val serverId: St
 
 /** `checking` from a change of the address until it is known whether the new one is such a server; `certificateWanted`
  *  when the address refuses to say without a client certificate, `localNetworkWanted` when it is on the local network, which
- *  the app may not use. */
-data class ServerCheck(val server: CheckedServer? = null, val checking: Boolean = false, val certificateWanted: Boolean = false, val localNetworkWanted: Boolean = false)
+ *  the app may not use, `tooOld` when it is a server CasaAmp no longer supports. */
+data class ServerCheck(
+    val server: CheckedServer? = null,
+    val checking: Boolean = false,
+    val certificateWanted: Boolean = false,
+    val localNetworkWanted: Boolean = false,
+    val tooOld: Boolean = false,
+)
 
 private val settleTime = 600.milliseconds
 
@@ -46,7 +52,8 @@ fun Flow<String>.checkedServers(
             } catch (_: LocalNetworkDeniedException) {
                 return@transformLatest emit(ServerCheck(localNetworkWanted = true))
             }
-            val server = answer?.takeIf { isServerSupported(it) && it.serverId.isNotBlank() }
+            if (answer != null && !isServerSupported(answer)) return@transformLatest emit(ServerCheck(tooOld = true))
+            val server = answer?.takeIf { it.serverId.isNotBlank() }
             emit(ServerCheck(server?.let { CheckedServer(baseUrl, cleanText(it.name, MAX_SERVER_NAME_LENGTH) ?: Url(baseUrl).host, it.serverId) }))
         }
         .distinctUntilChanged()

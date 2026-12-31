@@ -36,7 +36,7 @@ A change of look keeps the screen, the back stack, open panels and the loaded ar
 
 1. Add an entry to its enum in `Looks.kt`.
 2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingScreen` draws beside the text (`ColumnLayout`, `NothingPlaying`) and where its buttons stand (`primaryPlace`). Home's or Library's second look is where their screens start to take the look as a parameter, and a color source is mapped to its colors in `themeColors` (`CasaTheme.kt`).
-3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list. Holding now playing, or a held OK on any of its controls, offers its looks as cards (`LookPicker`); it lists the enum, draws each card with the real screen and writes the same preference, so it needs nothing either.
+3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list. Holding now playing, a held OK on any of its controls, or "Change the look" in its list of actions offers its looks as cards (`LookPicker`); it lists the enum, draws each card with the real screen and writes the same preference, so it needs nothing either.
 
 ## What a theme is
 
@@ -103,6 +103,19 @@ These are the same for every theme:
 - **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
+### Messages
+
+Whatever the app says for a moment is one pill, the same on every device and in every look: `overArtCurrent` (tinted from the artwork, opaque so that it reads on any cover, gray in OLED black), fully round, one line of `CasaType.message` high (24 dp) and higher only where its words need a second line, 16 dp at its ends. The words are `textSecondary`, or `error` for what went wrong; a name with a value beside it, and the one link it may have (`PillLink`, reached with Up from the bar), are `text`. A message brings no surface, color or shape of its own: use `MessagePill`, and `ThemeColorsOnlyTest` fails for another one.
+
+| What it is about | Where it sits |
+|---|---|
+| the app, the music, the speaker, the server, the volume | the one place for messages (`MessageArea`, `pillPlace`): over a page at its bottom, on the bars or clear of what a television cuts off; over now playing on the artwork under the handle; over the lyrics' page under the names |
+| what was asked in a side panel | in the panel, under its list, which makes room for it (`SidePanel`'s `message`) |
+| a row, a field or a button | in that row, as its second line or its changed words, without a pill |
+| a gesture | nowhere by itself: quietly beside the name of what it does, in the list that offers it ("Change the look", "Hold OK") |
+
+It fades in and out in 0.31 s and stays 4 s, or 8 s with a link and as long as the link has focus; what tells of a state, as "Reconnecting…", stays while that lasts. Two at once stand one over the other: the one at the edge keeps its place and the other makes room for it in 0.36 s, at once with "reduce effects". Messages show whether the player's buttons are hidden or not. Only what has to be said while the system's own settings are in front is a toast of the system.
+
 ### Shapes
 
 | Field | Used for |
@@ -120,7 +133,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | Role | What it is for | Where the app uses it | Must contrast with |
 |---|---|---|---|
 | `background` | the darkest tone of the theme | the bottom of the backdrop, the dark part of a QR code, TV Material's background | text roles: 4.5:1; `accent`, `focus`: 3:1 |
-| `surface` | panels, one step above the background | side panels, the message chip | text roles: 4.5:1; `accent`, `focus`: 3:1 |
+| `surface` | panels, one step above the background | side panels | text roles: 4.5:1; `accent`, `focus`: 3:1 |
 | `surfaceFocused` | a step above `surface` | the resting fill of every button, chip and placeholder (`fill`), and the tone the focused fill steps up from | text roles: 4.5:1 |
 | `text` | primary text and icons | titles, row names, button icons, the played part and thumb of the progress bar, focused labels | every fill text can sit on (see "Contrast"): 4.5:1 |
 | `textSecondary` | secondary text | subtitles, times, artist lines, unselected chips | every fill text can sit on: 4.5:1 |
@@ -129,7 +142,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | `focus` | the focus ring | the ring around the focused card, row, button and progress bar | `background`, `surface`, `fill`, the top of the backdrop: 3:1 |
 | `outline` | hairline edges | the edge of panels | decorative, no minimum |
 | `track` | the unplayed part of a bar | the progress bar's track, the speakers' volume bar, the quality badge's border | decorative, no minimum |
-| `error` | errors | what went wrong with signing in, error messages in the message chip and panels | `background`, `surface`: 4.5:1 |
+| `error` | errors | what went wrong with signing in, error messages, in a pill and in panels | `background`, `surface`: 4.5:1 |
 | `scrim` | dimming behind an overlay | behind a side panel, the play glyph on a card; made opaque, the backings of the top bar's items and TV Material's scrim | — |
 
 `background`, `surface`, `surfaceFocused`, `text`, `accent`, `focus` and `error` must be opaque. `textSecondary`, `textTertiary`, `outline`, `track` and `scrim` may be translucent.
@@ -263,6 +276,7 @@ With "reduce effects" whatever travels, grows or springs is in its place at once
 | The servers that were found, and the question for the local network that stands for them | the system's answer | an animated change of content, fading, with its height | in 0.22 s, out 0.09 s; its height 0.36 s, no bounce | `.transition(.opacity)` in a `withAnimation` | View Transitions, and `interpolate-size` for the height |
 | A row goes to another place among the others: a speaker by its new name, a song in the queue | the server, a row's menu | animated bounds in a column, only while the order changes; the list's own animated placement in a list | 0.36 s, no bounce | `withAnimation` around the change of a `ForEach` | View Transitions, or `transform` from the old place |
 | A row of Home that is picked up with OK, or dragged, in the editor of Home's rows | Up and Down, a finger | the list's own animated placement for all but the one under the finger, which follows it and then settles; the list scrolls at its edges | 0.36 s, no bounce; a held key moves it a place each 0.12 s | `onMove` of a `List` | the Drag and Drop API with View Transitions |
+| A message comes and goes, and those over or under it make room | what it tells of | an animated entry that takes its room and gives it back | fades 0.31 s, no bounce; the room 0.36 s, no bounce | `.transition(.opacity)` in a `withAnimation` | CSS transitions, `interpolate-size` for the room |
 | A panel's loading, empty and failed states, and what they stand for | the server | an animated change of content, fading | in 0.22 s, out 0.09 s | `.transition(.opacity)` | View Transitions |
 | The stars of the audio path, and its verdict | another song | an animated value; an animated change of content | the stars 0.36 s; the verdict as the hero's words | `.animation`; `.transition` | CSS transitions |
 | A choice is ticked; the arrow of a row that opens turns; the chosen category lights; a number between its two buttons, a text in a row, or the words of the button that copied the report, changes | pressed, the server | an animated value; an animated change of content | the tick, the arrow and a ground 0.2 s; a number or a text as the hero's words | `.animation`; `.contentTransition(.numericText())` | CSS transitions |

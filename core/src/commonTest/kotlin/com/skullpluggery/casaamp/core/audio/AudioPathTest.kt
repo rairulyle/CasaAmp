@@ -323,7 +323,6 @@ class AudioPathTest {
         fun via(route: OutputRoute?, volume: Int = 100) = local(OutputFormat(44100, 16, true, OutputDevice("Headphones", route, null, null)), volume)
         val bluetooth = via(OutputRoute.BLUETOOTH)
         assertVerdict(PathVerdict.FAIR, path(stream(), bluetooth), Reason.Bluetooth, Reason.TimingAdjusted)
-        assertEquals(listOf(PathPlace.DEVICE), path(stream(), bluetooth).limitedAt)
         assertVerdict(PathVerdict.FAIR, path(stream(), via(OutputRoute.BLUETOOTH, volume = 80)), Reason.Bluetooth, Reason.InAppVolume(80), Reason.TimingAdjusted)
         (OutputRoute.entries - OutputRoute.BLUETOOTH + null).forEach { assertVerdict(PathVerdict.EXCELLENT, path(stream(), via(it)), Reason.TimingAdjusted) }
         val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
@@ -363,7 +362,6 @@ class AudioPathTest {
             val reason = Reason.LossyDelivery(FormatParts("OPUS", lossless = false, sampleRate = 48000), PathVerdict.FAIR)
             assertVerdict(PathVerdict.FAIR, it, reason, Reason.TimingAdjusted)
             assertEquals(listOf(3.0, 0.0), it.starCosts)
-            assertEquals(listOf(PathPlace.DELIVERY), it.limitedAt)
             val delivery = it.stages.filterIsInstance<PathStage.Delivery>().single()
             assertEquals("OPUS", delivery.format?.codec)
             assertNull(tierOf(delivery.quality))
@@ -547,26 +545,6 @@ class AudioPathTest {
             assertNull(it.stars)
             assertEquals(emptyList(), it.reasons)
         }
-    }
-
-    @Test fun aPathIsLimitedWhereTheChangesThatCostStarsAreMade() {
-        val normalised = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, appliedGainDb = -6.2))
-        assertEquals(emptyList(), path(stream()).limitedAt)
-        assertEquals(listOf(PathPlace.DEVICE), path(stream(), local()).limitedAt)
-        assertEquals(listOf(PathPlace.SERVER), path(stream(bitPerfect = false, queue = normalised)).limitedAt)
-        assertEquals(listOf(PathPlace.DEVICE), path(stream(), local(volume = 80)).limitedAt)
-        assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(stream(bitPerfect = false, queue = normalised), local(volume = 80)).limitedAt)
-        val resampledTo = { queue: QueueProcessing -> stream(FLAC_24_96, FLAC_24_48, AudioQuality.HI_RES, bitPerfect = false, queue = queue) }
-        val quieter = local(OutputFormat(48000, 24, true), volume = 80)
-        assertEquals(listOf(PathPlace.SERVER, PathPlace.DEVICE), path(resampledTo(UNTOUCHED), quieter).limitedAt)
-        assertEquals(
-            listOf(PathPlace.SERVER),
-            path(resampledTo(normalised.copy(crossfadeMode = CrossfadeMode.STANDARD_CROSSFADE)), quieter).limitedAt,
-            "the volume costs nothing after three changes",
-        )
-        val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
-        assertEquals(listOf(PathPlace.SOURCE), path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false, queue = normalised)).limitedAt)
-        assertEquals(listOf(PathPlace.DELIVERY), path(stream(FLAC_16_44, mp3, outputQuality = AudioQuality.STANDARD, bitPerfect = false)).limitedAt)
     }
 
     @Test fun theSourceHasWhatTheServerMeasuredOfIt() {

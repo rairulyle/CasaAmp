@@ -234,13 +234,6 @@ data class AudioPath(
 
     /* The change that makes the outcome what it is; null where there is none, or the path cannot be judged. */
     val decidedBy: NotBitPerfectReason? get() = reasons.firstOrNull { it.outcome == outcome }
-
-    /* A lossy source or delivery limits the path whatever else is done to the audio. */
-    val limitedAt: List<PathPlace>
-        get() {
-            val places = reasons.zip(starCosts).filter { (_, cost) -> cost > 0 }.map { (reason, _) -> reason.place }.distinct().sorted()
-            return places.filter { it.isLossy }.ifEmpty { places }
-        }
 }
 
 /* Music Assistant can go on describing the old format after this device reconnects with another, so where the two disagree

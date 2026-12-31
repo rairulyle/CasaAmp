@@ -122,6 +122,9 @@ object CasaMotion {
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
 
+    /* A sheet's handle on its way between a pill and an arrow, behind the finger. */
+    val handleBends: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)
+
     /* A side panel coming in from its side, and going back there. */
     val panelSlides: FiniteAnimationSpec<Float> = tween(240)
 

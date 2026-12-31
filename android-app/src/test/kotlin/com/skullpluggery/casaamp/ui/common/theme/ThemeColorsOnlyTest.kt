@@ -26,8 +26,8 @@ class ThemeColorsOnlyTest {
     fun theSheetIsAllThatIsTakenFromMaterialAndHasTheAppsColors() {
         val sheet = sources.single { it.name == "SheetPanel.kt" }.readText()
         val taken = Regex("import androidx\\.compose\\.material3\\.(\\w+)").findAll(sheet).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("BottomSheetDefaults", "ExperimentalMaterial3Api", "ModalBottomSheet", "SheetValue", "rememberModalBottomSheetState"), taken)
-        listOf("shape = CasaTheme", "containerColor = CasaTheme", "contentColor = CasaTheme", "scrimColor = CasaTheme", "DragHandle\\(color = CasaTheme").forEach { assertTrue(Regex(it) in sheet, it) }
+        assertEquals(setOf("BottomSheetDefaults", "ExperimentalMaterial3Api", "ModalBottomSheet", "SheetState", "SheetValue", "rememberModalBottomSheetState"), taken)
+        listOf("shape = CasaTheme", "containerColor = CasaTheme", "contentColor = CasaTheme", "scrimColor = CasaTheme", "val color = CasaTheme").forEach { assertTrue(Regex(it) in sheet, it) }
     }
 
     @Test

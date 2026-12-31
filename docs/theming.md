@@ -99,7 +99,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 These are the same for every theme:
 
-- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Every one of them is an `AppPanel`, which the platform's modal bottom sheet (`SheetPanel`) presents, at most 640 dp wide and with the screen behind it dimmed by `scrim`. It opens halfway up where what is in it is taller than that, and whole in a low window or with a remote or keys. `WIDE_PANELS_RISE` in `WindowLayout` puts it at the side of a wide window instead (`SidePanel`).
+- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Every one of them is an `AppPanel`, which the platform's modal bottom sheet (`SheetPanel`) presents, at most 640 dp wide and with the screen behind it dimmed by `scrim`. Its handle bends into an arrow while it is pulled down (`drawHandle`). It opens halfway up where what is in it is taller than that, and whole in a low window or with a remote or keys. `WIDE_PANELS_RISE` in `WindowLayout` puts it at the side of a wide window instead (`SidePanel`).
 - **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.panels
 
 import android.view.KeyEvent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,39 +14,54 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import com.skullpluggery.casaamp.mediaSessionKeys
+import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.sheetEdge
+import com.skullpluggery.casaamp.ui.common.HandleBentBy
 import com.skullpluggery.casaamp.ui.common.HandsOnKeys
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.byTouch
+import com.skullpluggery.casaamp.ui.common.drawHandle
+import com.skullpluggery.casaamp.ui.common.handleBend
 import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.volumeKeyOf
+import kotlinx.coroutines.flow.collectLatest
 
 /* The pills that lie over an open sheet: it is a window of its own and covers those of the page. */
 internal val LocalSheetPills = compositionLocalOf<@Composable () -> Unit> { {} }
 
+private val handleLength = 32.dp
+private val handleThickness = 4.dp
 private val activityKeys = volumeKeyOf.keys + mediaSessionKeys + KeyEvent.KEYCODE_SEARCH
 
 /* The platform's modal bottom sheet, there until it has gone down again. */
@@ -75,8 +91,11 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
             onThere(false)
         }
     }
+    var height by remember { mutableIntStateOf(0) }
+    val bend = rememberBend(state) { height }
     ModalBottomSheet(
         onDismissRequest = onClose,
+        modifier = Modifier.onSizeChanged { height = it.height },
         sheetState = state,
         sheetMaxWidth = layout.panelWidth,
         sheetGesturesEnabled = !byKeys,
@@ -84,7 +103,10 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         containerColor = CasaTheme.colors.surface,
         contentColor = CasaTheme.colors.text,
         scrimColor = CasaTheme.colors.scrim,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = CasaTheme.colors.textSecondary) },
+        dragHandle = {
+            val color = CasaTheme.colors.textSecondary
+            BottomSheetDefaults.DragHandle(Modifier.drawWithContent { drawHandle(color, handleLength, handleThickness, bend.value) }, handleLength, handleThickness)
+        },
         contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets(bottom = layout.edges.bottom)) },
     ) {
         HandsOnKeys(activityKeys)
@@ -97,6 +119,27 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         }
     }
 }
+
+/* The platform's handle does not change. Where the sheet belongs is the place it was last in, or the one it is on its way to, so
+   that the handle is an arrow only on the way down. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberBend(state: SheetState, height: () -> Int): State<Float> {
+    val motion = LocalEffects.current.motion
+    val window = with(LocalDensity.current) { LocalWindowLayout.current.height.toPx() }
+    val bentBy = with(LocalDensity.current) { HandleBentBy.toPx() }
+    val bend = remember(state) { Animatable(0f) }
+    LaunchedEffect(state, window, bentBy, motion) {
+        snapshotFlow {
+            val place = state.targetValue.takeIf { state.isAnimationRunning && it != SheetValue.Hidden } ?: state.currentValue
+            if (!motion || state.currentValue == SheetValue.Hidden) 0f else handleBend(state.requireOffset(), sheetRest(place, window, height()), bentBy)
+        }.collectLatest { bend.animateTo(it, CasaMotion.handleBends) }
+    }
+    return bend.asState()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun sheetRest(place: SheetValue, window: Float, height: Int): Float = window - if (place == SheetValue.PartiallyExpanded) minOf(height.toFloat(), window / 2) else height.toFloat()
 
 /* At the bottom of the window however far the sheet is up, and like every message without a place of its own in what it covers. */
 @Composable

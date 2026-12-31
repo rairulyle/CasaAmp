@@ -62,7 +62,7 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 - **Speakers:** play to any Music Assistant speaker, group them and move the music between them. Your device can be one too.
 - **Queue:** play next, shuffle, endless mix, or save it as a playlist.
 - **Stats:** your plays over time and your top tracks, artists and albums.
-- **Accounts:** sign in with a password, an access token, or Home Assistant where your server offers it. Several people can share one device.
+- **Accounts:** sign in with a password or an access token, or by scanning a code with another device. Several people can share one device.
 - **Looks:** colors from the artwork, or pure black for OLED screens.
 - **Extras:** a home screen widget, and NFC tags that start an album or a playlist.
 
@@ -76,7 +76,7 @@ CasaAmp is in beta and not on Google Play yet.
 
 For updates, add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium) and turn on "Include prereleases".
 
-**Auto needs testers.** It has only run on an emulator so far. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Tell us how it went in an [issue](../../issues).
+**Auto needs testers.** It has only run on an emulator so far. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
 
 ## Requirements
 

@@ -65,15 +65,19 @@ import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.Stepper
+import com.skullpluggery.casaamp.ui.common.StepperWidth
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 
-private val stepperBesideFrom = 320.dp
 private val rowIconSize = 24.dp
 private const val HALF_TURN = 180f
+
+/* What a step row's icon and buttons take beside its words, and the least that leaves these readable. */
+private val besideStepWords = rowIconSize + CasaSpace.medium * 2 + StepperWidth
+private const val STEP_WORDS_EMS = 10f
 
 /** A line under a row: what it is doing in the secondary colour, or why something failed in the error colour. */
 class RowNote(val text: String, val isError: Boolean = false)
@@ -137,8 +141,8 @@ fun SettingRow(
     }
 }
 
-/* Not a SettingRow, whose whole surface is one button: this one holds two, under its words where a narrow panel has no room
-   beside them. */
+/* Not a SettingRow, whose whole surface is one button: this one holds two, under its words where these would keep too
+   little room beside them. */
 @Composable
 fun SettingStepRow(
     icon: AppIcon,
@@ -151,7 +155,7 @@ fun SettingStepRow(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.focusGroup().fillMaxWidth().padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small)) {
-        val beside = maxWidth >= stepperBesideFrom
+        val beside = maxWidth - besideStepWords >= LocalWindowLayout.current.emsOf(CasaType.body, STEP_WORDS_EMS)
         val stepper = @Composable { Stepper(value = value, less = less, more = more, onStep = onStep) }
         Row(
             modifier = Modifier.heightIn(min = ExpandableRowHeight - CasaSpace.small * 2),

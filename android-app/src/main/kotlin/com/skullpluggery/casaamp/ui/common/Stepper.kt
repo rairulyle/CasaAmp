@@ -18,6 +18,9 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 
 private val valueWidth = 64.dp
+
+/* With a value that is not longer than usual. */
+val StepperWidth = FieldButtonSize * 2 + CasaSpace.small * 2 + valueWidth
 private const val REPEAT_MILLIS = 150L
 
 /* A number between the two buttons that change it, which go on while held. */

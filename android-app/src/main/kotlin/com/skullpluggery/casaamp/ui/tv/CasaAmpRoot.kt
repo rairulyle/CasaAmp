@@ -647,10 +647,9 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     onClose = closePanel,
                 )
             }
-            val underSheet = panel != null && layout.panelRises
             val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
             val pillOver = if (top != Destination.NowPlaying || volumePill.travels) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
-            val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelBeside = panel != null && !underSheet)
+            val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere))
             val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
             /* On every other page the compact player tells it. */
             val silence = PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info).takeIf { silentHere && pillOver == PillOver.PLAYER }
@@ -659,8 +658,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 MessageChip(pageMessage)
                 openInstalledPage?.let { open -> UpdatedPill(onHome = atHome && panel == null, onOpenNotes = { open(listOf(frame.requesters.getValue(BarItem.Home))) }) }
                 /* The account picker tells itself how signing in goes. */
-                ConnectionPill(notice.takeUnless { underSheet || top == Destination.Accounts })
-                VolumeIndicator(volumePill, hidden = underSheet || levelInPanel)
+                ConnectionPill(notice.takeUnless { panel != null || top == Destination.Accounts })
+                VolumeIndicator(volumePill, hidden = panel != null)
                 VolumeHintPill(
                     listens = panel == null && top != Destination.Accounts,
                     place = placeOfVolume,

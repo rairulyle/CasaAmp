@@ -840,8 +840,7 @@ private fun VolumeControls(
 }
 
 /* A finger drags the level up or down from where it is, wherever on the bar it starts, and a tap sends it toward where that
-   was. How much either can raise it is said beside `LevelDrag`. A quick swipe to the right is not for the bar: it closes the
-   panel. */
+   was. How much either can raise it is said beside `LevelDrag`. A quick swipe to the right leaves the level alone. */
 @Composable
 internal fun Modifier.dragsLevel(level: Int?, wholeRange: Dp = Dp.Unspecified, onChange: ((by: Int) -> Unit)?): Modifier {
     if (level == null || onChange == null || LocalWindowLayout.current.television) return this

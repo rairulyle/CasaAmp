@@ -28,7 +28,7 @@ All of it is in `WindowLayout` (`ui/common/WindowLayout.kt`), which `WindowLayou
 | wider | one bar carries both, the compact player at its left. It stands in the middle at the bottom, with the same row at the top; in a low window (under 480 dp, from 760 dp wide) and on a TV it stands at the top, with the speaker and the account beside it. Without a compact player it is as wide as its destinations |
 | under 840 dp, unless low | Library's heart, source and order go under the tabs |
 | under 680 dp | Settings shows the categories alone; one opens over them and Back returns |
-| under 600 dp (compact) | panels fill the window and have a Close button; an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
+| under 600 dp (compact) | an item page's artwork stands above its text; Stats' figures stand two in a row; Search's microphone gives its place to the clear button once something is typed |
 | under 600 dp high, with the bar at the top (a TV too) | Home's hero keeps its title to one line, at the left |
 | Library | as many columns as fit cards of a TV's size, at least two |
 | an item's page | the artwork gives way to the buttons: smaller in a compact window under 720 dp high, so Play is in view, and beside the text as large as leaves Play, Shuffle, the heart and the menu one row |
@@ -90,7 +90,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | a row | plays it; its three dots, or holding the row: its actions with their names |
 | a row in the editor of Home's rows | dragged by its handle, or by its name once held, goes to another place; its three dots have rename, hide and the moves. A row that is not on Home comes to it with a touch |
 | a speaker's row | chooses it; Play in it plays and pauses there; the arrow at its end, or holding the row: its volume |
-| the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
+| the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |
 | the turntable's arm | moved across the record it seeks, once, when it is let go; pulled along, held or tapped it is as the rest of the artwork |
 | the volume beside the speaker's name | drags the level as in the speakers' panel, at most 15 up in one drag; its glyph mutes |
@@ -99,7 +99,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | the lyrics' card | opens the lyrics; pulled up, it follows the finger |
 | the open lyrics | a line of synced lyrics goes to that line in the song; the clock between the times opens the steps of their timing for 5 seconds, and a touch elsewhere closes them. Pulled down, or with a press on the handle, they close |
 | now playing | brings back the controls once they rest. Held where there is no control, it offers its looks. It is a sheet over the page it was opened from: pulled down, it shows that page, darker, behind its rounded edge, and closes, into the compact player where the page shows one at the bottom, else down the window; a tap on the handle at its top closes it too. With its actions, the lyrics or the looks open over it, Back, a pull and a handle close those first, one at a time (`PlayerLayers`) |
-| a panel | closes it by a touch beside it, a swipe to the right, Back or Close |
+| a panel | closes it when pulled down, by a touch beside it, or by Back |
 | Remove account, Sign out, Clear | asks first, and a double tap only asks; the question goes by itself after a few seconds |
 
 Back goes back a page, from Search, Library or Stats to Home, and from Home out of the app.
@@ -136,11 +136,11 @@ Start with the volume low. Write down what differs from "Expected".
 3. Open now playing in Cover and in Vinyl (Settings, Appearance, Now playing). Expected: every button in reach of a thumb. Drag the progress bar; the music goes there once, when you let go.
 4. Speakers: open a speaker's volume. **First touch the bar at its far end without moving.** Expected: nothing changes. Then drag a little: the level moves by as much. Drag far and fast: it goes up by 15 at most.
 5. **Open the phone on an album's page, on an open queue and on a Settings page.** Expected: the same page, now wide, in place. Close it again: the phone may lock, by its own setting; the page is still there after unlocking.
-6. **Open, held wide.** The steps of 2 and 3. Expected: the bar at the top on one line, two panes in Settings, the panels at the right with the screen still visible beside them. Swipe one away; close one by touching beside it.
+6. **Open, held wide.** The steps of 2 and 3. Expected: the bar at the top on one line, two panes in Settings, the panels at the bottom in the middle with the screen still visible around them. Pull one down; close one by touching beside it.
 7. **Open, held upright.** Expected: the destinations at the bottom; in now playing the artwork at the left, and beside it the text, the controls and the flowing lyrics.
 8. **Split screen**, CasaAmp in half and then a third of the open screen, and in a floating window. Expected: it fits each time, and goes on playing.
 9. Half open on now playing, on Home and on a panel. Expected: nothing changes as you bend it.
-10. **Back** by the gesture from every kind of page. From the right edge it must not also swipe a panel. Double tap Sign out: it only asks.
+10. **Back** by the gesture from every kind of page. Double tap Sign out: it only asks.
 11. Turn on this phone's speaker in Speakers and play to it. Expected: the question about notifications the first time; allow it. Then:
     - lock the screen and leave it for ten minutes: the music goes on; the lock screen shows the track and its buttons work;
     - go to another app, then swipe CasaAmp away from the recent apps while music plays: it goes on;

@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
@@ -181,17 +180,6 @@ class AppPanelTest {
         rule.onNodeWithTag("first 1").assertIsFocused()
         back()
         assertEquals(false, first)
-    }
-
-    @Test fun atTheSideAPanelHasNoHandleAndClosesTheSame() {
-        showPanels(byTouch.copy(width = maxOf(window.width, 600.dp), widePanelsRise = false))
-        open()
-        rule.onNodeWithContentDescription(HANDLE).assertDoesNotExist()
-        rule.onNodeWithTag("first 0").assertIsFocused()
-        rule.onNodeWithTag("opener").assertIsNotFocused()
-        back()
-        assertEquals(false, first)
-        rule.onNodeWithTag("opener").assertIsFocused()
     }
 
     private fun aFieldStandsOver(keyboard: Dp) {

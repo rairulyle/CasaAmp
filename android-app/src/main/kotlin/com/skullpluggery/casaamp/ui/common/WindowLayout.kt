@@ -42,7 +42,6 @@ private val itemArtLarge = 256.dp
 
 /* Play, Shuffle, the like and the menu beside each other. */
 private val itemButtonsWidth = 320.dp
-private val touchedPanelMinWidth = 400.dp
 private val settingsPanesFrom = 680.dp
 private val entryBrandAboveFrom = 640.dp
 private val entryBrandBesideFrom = 640.dp
@@ -75,13 +74,9 @@ private const val HOME_HERO_HEIGHT = 0.6f
 /* A shelf with its title and its cards' names, clear of the window's edge. */
 private val shelfRoom = 258.dp
 private val homeHeroLowBelow = 600.dp
-private const val PANEL_WIDTH = 0.4f
 
 /* What the platform caps a bottom sheet at. */
 private val sheetMostWidth = 640.dp
-
-/* Whether a panel rises as a bottom sheet in a wide window too, or stands at its side there. */
-internal const val WIDE_PANELS_RISE = true
 private const val ART_HEIGHT_ABOVE = 0.6f
 private val artLeastHeight = 120.dp
 
@@ -153,7 +148,6 @@ data class WindowLayout(
     val textScale: Density? = null,
     val deck: Boolean = true,
     val pillsTake: Dp = 0.dp,
-    val widePanelsRise: Boolean = WIDE_PANELS_RISE,
 ) {
     /* A phone, or a foldable's cover screen: one column. */
     val compact = width < compactBelow
@@ -196,16 +190,10 @@ data class WindowLayout(
     /* The bar of letters stands in the margin beside Library's list; this much of it does not fit there. */
     val indexBarInList = (IndexBarWidth - (edges.end - insets.end)).coerceAtLeast(0.dp)
 
-    val panelRises = compact || widePanelsRise
-
     /* Half of a low window holds little more than a panel's title. */
     val panelRisesWhole = short
 
-    val panelWidth = when {
-        panelRises -> minOf(width, sheetMostWidth)
-        television -> width * PANEL_WIDTH
-        else -> (width * PANEL_WIDTH).coerceAtLeast(touchedPanelMinWidth)
-    }
+    val panelWidth = minOf(width, sheetMostWidth)
 
     /* What is in a sheet keeps clear of a cutout that the sheet reaches. */
     val sheetSides = (if (compact) edges else Edges(start = CasaSpace.large, end = CasaSpace.large)).run {

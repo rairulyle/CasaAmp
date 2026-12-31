@@ -40,7 +40,6 @@ class WindowLayoutTest {
         assertEquals(Edges(CasaSpace.edgeHorizontal, CasaSpace.edgeVertical, CasaSpace.edgeHorizontal, CasaSpace.edgeVertical), tv.edges)
         assertEquals(tv.edges, tv.textEdges)
         assertEquals(LIBRARY_COLUMNS, tv.libraryColumns)
-        assertEquals(384.dp, tv.copy(widePanelsRise = false).panelWidth)
         assertEquals(256.dp, tv.itemArtSize)
         assertEquals(MenuRowHeight, tv.menuRowHeight)
         assertEquals(0.dp, tv.indexBarInList)
@@ -91,20 +90,17 @@ class WindowLayoutTest {
         }
     }
 
-    @Test fun aPanelRisesInEveryWindowAndNoWiderThanThePlatformsSheet() {
-        (phones + tv).forEach {
-            assertTrue(it.panelRises, "$it")
-            assertEquals(minOf(it.width, 640.dp), it.panelWidth, "$it")
-        }
+    @Test fun aPanelIsNoWiderThanThePlatformsSheet() {
+        (phones + tv).forEach { assertEquals(minOf(it.width, 640.dp), it.panelWidth, "$it") }
         assertTrue(touched(891.dp, 411.dp).panelRisesWhole)
         assertFalse(touched(411.dp, 891.dp).panelRisesWhole || touched(1280.dp, 800.dp).panelRisesWhole)
     }
 
-    @Test fun atTheSideAPanelLeavesSomethingBesideItAndANarrowWindowHasASheetAllTheSame() {
-        (phones + tv).map { it.copy(widePanelsRise = false) }.forEach {
-            assertEquals(it.compact, it.panelRises, "$it")
-            if (!it.compact) assertTrue(it.panelWidth < it.width * 0.6f, "$it")
-        }
+    @Test fun aPanelsTitleGivesWayToTheKeyboardOnlyInALowWindow() {
+        val sideways = WindowLayout(914.dp, 411.dp, television = false)
+        val upright = WindowLayout(411.dp, 914.dp, television = false)
+        assertEquals(listOf(false, true, true), listOf(sideways, upright, tv).map { it.panelTitleShown(keyboard = true) })
+        assertEquals(true, sideways.panelTitleShown(keyboard = false))
     }
 
     @Test fun whatIsInASheetKeepsClearOfACutoutThatTheSheetReaches() {

@@ -16,7 +16,6 @@ import com.skullpluggery.casaamp.ui.common.Folds
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.SystemText
 import com.skullpluggery.casaamp.ui.common.TelevisionInsets
-import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.tv.library.tabsHeight
 import com.skullpluggery.casaamp.ui.tv.nowplaying.PrimaryPlace
@@ -61,8 +60,8 @@ class ConnectionIndicatorTest {
     private fun tabsBottom(layout: WindowLayout): Dp = barBottom(layout) + BarGap + ScrollRoom + tabsHeight + if (layout.chipsBelowTabs) tabsHeight + CasaSpace.small else 0.dp
 
     /* What a pill of any width lies in. */
-    private fun pill(layout: WindowLayout, over: PillOver, panelBeside: Boolean = false): DpRect {
-        val place = pillPlace(layout, over, bottomBar(layout), panelBeside)
+    private fun pill(layout: WindowLayout, over: PillOver): DpRect {
+        val place = pillPlace(layout, over, bottomBar(layout))
         val top = if (place.atTop) place.away else layout.height - place.away - pillHeight(layout)
         return DpRect(place.start, top, layout.width - place.end, top + pillHeight(layout))
     }
@@ -129,7 +128,7 @@ class ConnectionIndicatorTest {
 
     /* Without music there is no compact player, and no place kept for one. */
     @Test fun withoutMusicThePillComesDownToTheDestinations() = layouts.filter { it.sectionsBelow }.forEach { layout ->
-        val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false), panelBeside = false)
+        val place = pillPlace(layout, PillOver.PAGE, barsRoom(layout, hasPlayer = false))
         assertEquals(BarHeight + BarGap + layout.edges.bottom, place.away, "$layout")
     }
 
@@ -142,7 +141,7 @@ class ConnectionIndicatorTest {
 
     @Test fun onATelevisionNoPillStandsWhereTheScreenMayCutItOff() {
         listOf(1f, 1.3f, 1.5f).map { television.copy(fontScale = it, textScale = SystemText(it)) }.forEach { layout ->
-            PillOver.entries.flatMap { over -> listOf(true, false).map { pill(layout, over, panelBeside = it) } }.forEach { pill ->
+            PillOver.entries.map { pill(layout, it) }.forEach { pill ->
                 assertTrue(pill.top >= CasaSpace.edgeVertical && pill.bottom <= layout.height - CasaSpace.edgeVertical, "$pill in $layout")
                 assertTrue(pill.left >= CasaSpace.edgeHorizontal && pill.right <= layout.width - CasaSpace.edgeHorizontal, "$pill in $layout")
             }
@@ -164,14 +163,6 @@ class ConnectionIndicatorTest {
         val pill = pill(layout, PillOver.LYRICS)
         assertTrue(pill.top >= layout.handleTop + handleBottom, "$pill in $layout")
         if (layout.lyricsBeside) assertTrue(pill.right <= layout.lyricsControlsWidth, "$pill in $layout") else assertTrue(pill.top >= lyricsHeaderBottom(layout), "$pill in $layout")
-    }
-
-    @Test fun thePillKeepsBesideAPanelThatStandsAtTheSide() = shown.map { it.copy(widePanelsRise = false) }.filterNot { it.panelRises }.forEach { layout ->
-        PillOver.entries.forEach { over ->
-            val pill = pill(layout, over, panelBeside = true)
-            assertTrue(pill.right <= layout.width - layout.panelWidth, "$over $pill in $layout")
-            assertTrue(pill.right - pill.left >= TouchTarget * 3, "$over $pill in $layout")
-        }
     }
 
     /* The words beside the cover begin further right, and the title and the names under it. */

@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -53,7 +51,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -73,11 +70,8 @@ import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.lastOf
-import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
-import com.skullpluggery.casaamp.ui.tv.frame.MessageSays
-import com.skullpluggery.casaamp.ui.tv.frame.PillWords
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -88,14 +82,8 @@ internal val fadeLength = 32.dp
 /* Lines up a panel's own text with what its rows hold: the list's room for their focus and their own padding. */
 val PanelIndent = CasaSpace.small * 2
 
-/* Where a panel's content ends: above the keyboard, so that what it would cover scrolls into view. A television moves the
-   whole window for its keyboard. */
-internal fun panelFloor(edge: Dp, keyboard: WindowInsets, television: Boolean): WindowInsets =
-    WindowInsets(bottom = edge).let { if (television) it else it.union(keyboard.only(WindowInsetsSides.Bottom)) }
-
-/* Everything the app opens over a screen, in the one design. The window decides whether it rises from its bottom edge or stands
-   at its side. `words` is for a panel whose title changes with its pages, `typed` for one that opens with the
-   keyboard, which leaves no room to be halfway up. */
+/* Everything the app opens over a screen, in the one design. `words` is for a panel whose title changes with its
+   pages, `typed` for one that opens with the keyboard, which leaves no room to be halfway up. */
 @Composable
 fun AppPanel(
     visible: Boolean,
@@ -108,16 +96,7 @@ fun AppPanel(
     action: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (LocalWindowLayout.current.panelRises) {
-        SheetPanel(visible, whole = typed, message, onClose) { comes, room -> PanelBody(visible, comes, title, words, action, room, content) }
-    } else {
-        SidePanel(visible, onClose) { comes, room ->
-            PanelBody(visible, comes, title, words, action, room) {
-                Column(modifier = Modifier.weight(1f), content = content)
-                MessageLine(message.takeIf { visible })
-            }
-        }
-    }
+    SheetPanel(visible, whole = typed, message, onClose) { comes, room -> PanelBody(visible, comes, title, words, action, room, content) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -253,14 +232,6 @@ internal fun Modifier.staysShown(): Modifier {
             size = it.size
             top = it.positionInParent().y
         }
-}
-
-@Composable
-private fun MessageLine(message: PlaybackMessage?) {
-    val said = lastOf(message)
-    ComingRow(visible = message != null, gap = CasaSpace.medium) {
-        MessageSays(Modifier.padding(horizontal = PanelIndent)) { said?.let { PillWords(textOf(it), it.tone.color) } }
-    }
 }
 
 /* The only focusable thing in a panel with nothing listed, so focus stays inside the panel. */

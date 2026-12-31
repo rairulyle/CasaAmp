@@ -73,16 +73,16 @@ internal data class PillPlace(val atTop: Boolean, val away: Dp, val start: Dp, v
 /*
  * Where the pills lie, so that they cover no text and no control: over a page at its bottom, on what scrolls there, above
  * the bar whose height is `bottomBar` or clear of what a television may cut off; in now playing, whose controls fill the bottom, on the artwork under the handle; and on the lyrics' page on the first of the words, which
- * have faded out there. They keep to one side of a panel that stands beside them.
+ * have faded out there.
  */
-internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp, panelBeside: Boolean): PillPlace {
+internal fun pillPlace(layout: WindowLayout, over: PillOver, bottomBar: Dp): PillPlace {
     val edges = layout.edges
     val room = when {
         over == PillOver.LYRICS && layout.lyricsBeside -> layout.lyricsControlsWidth
         over == PillOver.PLAYER && !layout.artAbove && layout.artShown -> layout.artMaxWidth
         else -> layout.width - edges.end
     }
-    val end = maxOf(layout.width - room, if (panelBeside) layout.panelWidth else 0.dp)
+    val end = layout.width - room
     return when {
         over == PillOver.PAGE -> PillPlace(atTop = false, away = maxOf(bottomBar, edges.bottom), start = edges.start, end = end)
         over == PillOver.LYRICS && !layout.lyricsBeside -> PillPlace(atTop = true, away = lyricsHeaderBottom(layout), start = edges.start, end = end)
@@ -120,9 +120,8 @@ internal fun <T : Any> MessagePill(shown: T?, modifier: Modifier = Modifier, sur
     }
 }
 
-/* The pill itself, for a message that has its place in a layout, as in a panel. */
 @Composable
-internal fun MessageSays(modifier: Modifier = Modifier, surface: @Composable () -> Unit = { PillSurface() }, content: @Composable RowScope.() -> Unit) = Box(modifier = modifier) {
+private fun MessageSays(modifier: Modifier, surface: @Composable () -> Unit, content: @Composable RowScope.() -> Unit) = Box(modifier = modifier) {
     Box(modifier = Modifier.matchParentSize(), propagateMinConstraints = true) { surface() }
     Row(
         modifier = Modifier

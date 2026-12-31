@@ -40,7 +40,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
-import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuRow
 import com.skullpluggery.casaamp.ui.common.focusedByKeysOnly
 import com.skullpluggery.casaamp.ui.common.scrolledByKeys
@@ -65,11 +64,10 @@ internal fun NewReleasePanel(visible: Boolean, release: AppRelease, onOpenPage: 
         val openFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { openFocus.tryRequestFocus() }
         val answers = @Composable { Answers(onOpenPage, onDecline, openFocus) }
-        val rises = LocalWindowLayout.current.panelRises
         BoxWithConstraints(modifier = Modifier.weight(1f, fill = false)) {
             val apart = maxHeight >= notesApartFrom
             Column(verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
-                Notes(release.notes, Modifier.weight(1f, fill = !rises)) { if (!apart) answers() }
+                Notes(release.notes, Modifier.weight(1f, fill = false)) { if (!apart) answers() }
                 if (apart) answers()
             }
         }

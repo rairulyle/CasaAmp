@@ -55,7 +55,6 @@ class SpeakersPanelTest {
         val sideways = WindowLayout(914.dp, 411.dp, television = false)
         assertFalse(rowsShowLevel(phone))
         listOf(unfolded, sideways, tv, tablet).forEach { assertTrue(rowsShowLevel(it), "$it") }
-        listOf(unfolded, sideways, tv).forEach { assertFalse(rowsShowLevel(it.copy(widePanelsRise = false)), "$it") }
     }
 
     @Test fun everyChannelChoiceHasItsOwnWords() =

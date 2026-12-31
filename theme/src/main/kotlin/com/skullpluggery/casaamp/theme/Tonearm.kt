@@ -225,25 +225,38 @@ private suspend fun Animatable<Float, AnimationVector1D>.moveTo(target: Float, m
     if (motion) animateTo(target, CasaMotion.armSwings) else snapTo(target)
 }
 
-private val aluminium = arrayOf(
-    0.00f to Color(0xFF55585C), 0.10f to Color(0xFF6F7277), 0.30f to Color(0xFF8B8E93),
-    0.52f to Color(0xFFA3A6AA), 0.66f to Color(0xFFBDC0C3), 0.76f to Color(0xFFD6D8DB),
-    0.84f to Color(0xFFC3C5C8), 0.93f to Color(0xFF919498), 1.00f to Color(0xFF606368),
-)
-private val anodised = arrayOf(
-    0.00f to Color(0xFF09090A), 0.40f to Color(0xFF161618), 0.68f to Color(0xFF26272A),
-    0.80f to Color(0xFF3A3B3F), 0.90f to Color(0xFF242528), 1.00f to Color(0xFF0F0F11),
-)
-private val fingerLiftMetal = arrayOf(
-    0.00f to Color(0xFF3C3E42), 0.55f to Color(0xFF7A7D82), 0.75f to Color(0xFFA9ACB0), 1.00f to Color(0xFF55585C),
-)
+private typealias Shine = Array<Pair<Float, Color>>
 
-private class Finish(val faceLit: Color, val faceShade: Color, val side: Color)
+internal class Finish(val faceLit: Color, val faceShade: Color, val side: Color)
 
-private val matte = Finish(Color(0xFF2B2C2F), Color(0xFF18191B), Color(0xFF0C0C0E))
-private val capFinish = Finish(Color(0xFF303135), Color(0xFF1B1C1E), Color(0xFF0D0D0F))
-private val shellFinish = Finish(Color(0xFFD6D8DB), Color(0xFF8B8E93), Color(0xFF55585C))
-private val cartridgeFinish = Finish(Color(0xFF2E2F33), Color(0xFF141416), Color(0xFF070708))
+/* What the turntable is made of, whatever the palette's hue. */
+internal class Metals(private val colors: CasaColors) {
+    val lit = paint(0xFFD6D8DB)
+    val mid = paint(0xFF8B8E93)
+    val shade = paint(0xFF55585C)
+    val vinyl = paint(0xFF09090A)
+    val guard = paint(0xFF3A3B3F)
+    val aluminium = shine(
+        0.00f to 0xFF55585C, 0.10f to 0xFF6F7277, 0.30f to 0xFF8B8E93,
+        0.52f to 0xFFA3A6AA, 0.66f to 0xFFBDC0C3, 0.76f to 0xFFD6D8DB,
+        0.84f to 0xFFC3C5C8, 0.93f to 0xFF919498, 1.00f to 0xFF606368,
+    )
+    val anodised = shine(
+        0.00f to 0xFF09090A, 0.40f to 0xFF161618, 0.68f to 0xFF26272A,
+        0.80f to 0xFF3A3B3F, 0.90f to 0xFF242528, 1.00f to 0xFF0F0F11,
+    )
+    val fingerLift = shine(0.00f to 0xFF3C3E42, 0.55f to 0xFF7A7D82, 0.75f to 0xFFA9ACB0, 1.00f to 0xFF55585C)
+    val matte = finish(0xFF2B2C2F, 0xFF18191B, 0xFF0C0C0E)
+    val cap = finish(0xFF303135, 0xFF1B1C1E, 0xFF0D0D0F)
+    val shell = finish(0xFFD6D8DB, 0xFF8B8E93, 0xFF55585C)
+    val cartridge = finish(0xFF2E2F33, 0xFF141416, 0xFF070708)
+
+    private fun paint(argb: Long): Color = colors.own(Color(argb))
+
+    private fun shine(vararg stops: Pair<Float, Long>): Shine = stops.map { (at, argb) -> at to paint(argb) }.toTypedArray()
+
+    private fun finish(faceLit: Long, faceShade: Long, side: Long) = Finish(paint(faceLit), paint(faceShade), paint(side))
+}
 
 /* What the arm needs around it, drawn with the turntable, under the record. */
 internal fun DrawScope.drawArmMount(look: TurntableLook) {
@@ -283,13 +296,13 @@ private fun DrawScope.drawCueLever(look: TurntableLook) {
     val shadow = Offset(h * 0.004f, h * 0.007f)
     drawLine(look.shadow.copy(alpha = 0.4f), from + shadow, to + shadow, strokeWidth = thick * 1.6f, cap = StrokeCap.Round)
     drawCircle(look.shadow.copy(alpha = 0.4f), r, from + shadow)
-    drawLine(Brush.horizontalGradient(listOf(metalLit, metalShade), startX = from.x - thick / 2, endX = to.x + thick / 2), from, grip, strokeWidth = thick)
-    drawLine(matte.side, grip, to, strokeWidth = thick * 1.6f, cap = StrokeCap.Round)
-    drawMatteDisc(from, r)
+    drawLine(Brush.horizontalGradient(listOf(look.metals.lit, look.metals.shade), startX = from.x - thick / 2, endX = to.x + thick / 2), from, grip, strokeWidth = thick)
+    drawLine(look.metals.matte.side, grip, to, strokeWidth = thick * 1.6f, cap = StrokeCap.Round)
+    drawMatteDisc(look, from, r)
 }
 
-private fun DrawScope.drawMatteDisc(centre: Offset, radius: Float) {
-    drawCircle(Brush.linearGradient(listOf(matte.faceLit, matte.faceShade), start = centre - Offset(radius, radius), end = centre + Offset(radius, radius)), radius, centre)
+private fun DrawScope.drawMatteDisc(look: TurntableLook, centre: Offset, radius: Float) {
+    drawCircle(Brush.linearGradient(listOf(look.metals.matte.faceLit, look.metals.matte.faceShade), start = centre - Offset(radius, radius), end = centre + Offset(radius, radius)), radius, centre)
     drawCircle(Color.White.copy(alpha = 0.16f), radius, centre, style = Stroke(max(1f, size.height * 0.0014f)))
 }
 
@@ -303,21 +316,21 @@ private fun DrawScope.drawArmRest(look: TurntableLook) {
     val long = r * 1.1f
     val shadow = Offset(h * 0.004f, h * 0.007f)
     drawCircle(look.shadow.copy(alpha = 0.5f), r * 1.08f, centre + shadow)
-    drawMatteDisc(centre, r)
+    drawMatteDisc(look, centre, r)
     withTransform({
         translate(centre.x, centre.y)
         rotate(ARM_REST_DEGREES, Offset.Zero)
     }) {
-        drawRect(Brush.verticalGradient(listOf(metalShade, matte.faceLit), startY = -inside, endY = inside), Offset(-long / 2, -inside), Size(long, inside * 2))
+        drawRect(Brush.verticalGradient(listOf(look.metals.shade, look.metals.matte.faceLit), startY = -inside, endY = inside), Offset(-long / 2, -inside), Size(long, inside * 2))
         listOf(-inside - wall, inside).forEach { across ->
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(metalLit, metalMid, metalShade), startY = across, endY = across + wall),
+                brush = Brush.verticalGradient(listOf(look.metals.lit, look.metals.mid, look.metals.shade), startY = across, endY = across + wall),
                 topLeft = Offset(-long / 2, across),
                 size = Size(long, wall),
                 cornerRadius = CornerRadius(wall / 2),
             )
         }
-        drawLine(metalMid, Offset(0f, -inside - wall / 2), Offset(long * 0.35f, -inside - wall - r * 0.7f), strokeWidth = wall * 0.7f, cap = StrokeCap.Round)
+        drawLine(look.metals.mid, Offset(0f, -inside - wall / 2), Offset(long * 0.35f, -inside - wall - r * 0.7f), strokeWidth = wall * 0.7f, cap = StrokeCap.Round)
     }
 }
 
@@ -330,7 +343,7 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
         translate(pivot.x, pivot.y)
         rotate(ARM_REST_DEGREES, Offset.Zero)
     }) {
-        cylinder(tube, u, aluminium, silhouette)
+        cylinder(tube, u, look.metals.aluminium, silhouette)
         if (!silhouette) {
             val ao = 0.022f * u
             drawRect(
@@ -344,19 +357,19 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
                 size = Size(ao, (tube.bottom - tube.top) * u),
             )
         }
-        cylinder(collar, u, anodised, silhouette, round = 0.003f * u)
-        cylinder(sleeve, u, anodised, silhouette, round = 0.003f * u)
+        cylinder(collar, u, look.metals.anodised, silhouette, round = 0.003f * u)
+        cylinder(sleeve, u, look.metals.anodised, silhouette, round = 0.003f * u)
         if (!silhouette) {
             listOf(collar.left, sleeve.right).forEach { x ->
                 drawLine(Color.White.copy(alpha = 0.16f), Offset(x * u, -0.016f * u), Offset(x * u, 0.017f * u), strokeWidth = hair)
             }
         }
-        box(pivotBlock, u, corner = 0.012f, depth = 0.011f * u, matte, silhouette, hair)
+        box(pivotBlock, u, corner = 0.012f, depth = 0.011f * u, look.metals.matte, silhouette, hair)
         if (!silhouette) {
             drawLine(Color.Black.copy(alpha = 0.55f), Offset(-0.006f * u, -0.046f * u), Offset(-0.006f * u, 0.086f * u), strokeWidth = hair * 1.4f)
             drawLine(Color.White.copy(alpha = 0.07f), Offset(-0.009f * u, -0.046f * u), Offset(-0.009f * u, 0.086f * u), strokeWidth = hair)
         }
-        box(counterweight, u, corner = 0.01f, depth = 0.008f * u, capFinish, silhouette, hair)
+        box(counterweight, u, corner = 0.01f, depth = 0.008f * u, look.metals.cap, silhouette, hair)
         if (!silhouette) {
             (1..3).forEach { k ->
                 val x = (-0.092f + k * 0.012f) * u
@@ -369,16 +382,16 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
         }) {
             drawCartridge(look, u, silhouette, hair)
             drawLine(
-                brush = if (silhouette) SolidColor(Color.Black) else Brush.linearGradient(*fingerLiftMetal, start = Offset(fingerLift.left * u, 0f), end = Offset(fingerLift.right * u, 0f)),
+                brush = if (silhouette) SolidColor(Color.Black) else Brush.linearGradient(*look.metals.fingerLift, start = Offset(fingerLift.left * u, 0f), end = Offset(fingerLift.right * u, 0f)),
                 start = Offset(0.06f * u, -0.03f * u),
                 end = Offset(0.074f * u, -0.066f * u),
                 strokeWidth = 0.0105f * u,
                 cap = StrokeCap.Round,
             )
-            box(headshell, u, corner = 0.009f, depth = 0.008f * u, shellFinish, silhouette, hair)
+            box(headshell, u, corner = 0.009f, depth = 0.008f * u, look.metals.shell, silhouette, hair)
             if (!silhouette) {
                 drawLine(Color.Black.copy(alpha = 0.5f), Offset(0.014f * u, -0.026f * u), Offset(0.014f * u, 0.03f * u), strokeWidth = hair)
-                listOf(-0.015f, 0.015f).forEach { across -> drawScrew(Offset(0.078f * u, across * u), 0.0075f * u) }
+                listOf(-0.015f, 0.015f).forEach { across -> drawScrew(look, Offset(0.078f * u, across * u), 0.0075f * u) }
             }
         }
     }
@@ -386,7 +399,7 @@ private fun DrawScope.drawTonearm(look: TurntableLook, silhouette: Boolean) {
 
 /* It stands out past the headshell's front so it reads as a cartridge at TV distance. */
 private fun DrawScope.drawCartridge(look: TurntableLook, u: Float, silhouette: Boolean, hair: Float) {
-    box(cartridge, u, corner = 0.006f, depth = if (silhouette) 0f else 0.007f * u, cartridgeFinish, silhouette, hair)
+    box(cartridge, u, corner = 0.006f, depth = if (silhouette) 0f else 0.007f * u, look.metals.cartridge, silhouette, hair)
     if (silhouette) return
     drawRect(look.stripe, topLeft = Offset((headshell.right + 0.008f) * u, (cartridge.top + 0.007f) * u), size = Size(0.01f * u, (cartridge.bottom - cartridge.top - 0.014f) * u))
     val guard = Rect(
@@ -395,16 +408,16 @@ private fun DrawScope.drawCartridge(look: TurntableLook, u: Float, silhouette: B
         right = (cartridge.right - 0.004f) * u,
         bottom = 0.014f * u,
     )
-    drawRoundRect(Color(0xFF3A3B3F), guard.topLeft, guard.size, CornerRadius(0.004f * u))
+    drawRoundRect(look.metals.guard, guard.topLeft, guard.size, CornerRadius(0.004f * u))
     drawLine(Color.White.copy(alpha = 0.25f), guard.topLeft, Offset(guard.left, guard.bottom), strokeWidth = hair)
 }
 
-private fun DrawScope.drawScrew(centre: Offset, radius: Float) {
-    drawCircle(Brush.linearGradient(listOf(metalLit, metalShade), start = centre - Offset(radius, radius), end = centre + Offset(radius, radius)), radius, centre)
+private fun DrawScope.drawScrew(look: TurntableLook, centre: Offset, radius: Float) {
+    drawCircle(Brush.linearGradient(listOf(look.metals.lit, look.metals.shade), start = centre - Offset(radius, radius), end = centre + Offset(radius, radius)), radius, centre)
     drawLine(Color.Black.copy(alpha = 0.6f), centre - Offset(radius * 0.7f, 0f), centre + Offset(radius * 0.7f, 0f), strokeWidth = max(1f, radius * 0.3f))
 }
 
-private fun DrawScope.cylinder(part: Part, u: Float, stops: Array<Pair<Float, Color>>, silhouette: Boolean, round: Float = 0f) {
+private fun DrawScope.cylinder(part: Part, u: Float, stops: Shine, silhouette: Boolean, round: Float = 0f) {
     drawRoundRect(
         brush = if (silhouette) SolidColor(Color.Black) else Brush.verticalGradient(*stops, startY = part.top * u, endY = part.bottom * u),
         topLeft = Offset(part.left * u, part.top * u),

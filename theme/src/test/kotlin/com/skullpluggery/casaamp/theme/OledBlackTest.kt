@@ -48,6 +48,19 @@ class OledBlackTest {
     fun theArtworkChangesNothing() = assertEquals(1, palettes.distinct().size)
 
     @Test
+    fun whatHasAColorOfItsOwnLosesItsHueAndKeepsItsLightness() {
+        val blue = Color(0xFF1E88E5)
+        palettes.forEach { colors ->
+            assertNeutral("blue", colors.own(blue))
+            assertEquals(blue.luminance(), colors.own(blue).luminance(), 0.02f)
+            assertEquals(0.5f, colors.own(blue.copy(alpha = 0.5f)).alpha, 0.01f)
+        }
+        artwork.map { themeColors(Themes.dynamic, it) }.forEach { colors ->
+            assertEquals(blue, colors.own(blue))
+        }
+    }
+
+    @Test
     fun textReadsOnEverySurface() {
         palettes.forEach { colors ->
             listOf(colors.background, colors.surface, colors.fill, colors.fillFocused).forEach { under ->

@@ -88,11 +88,12 @@ class CoverLook(
    just what is drawn there at rest, so that nobody sees one take over from the other. */
 @Composable
 fun TravelingCover(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: () -> Float, modifier: Modifier = Modifier) {
-    val plain = CasaTheme.colors.fill
-    Spacer(modifier.fillMaxSize().drawBehind { drawTraveling(pictures, from, to, far().coerceIn(0f, 1f), plain) })
+    val colors = CasaTheme.colors
+    val metals = remember(colors) { Metals(colors) }
+    Spacer(modifier.fillMaxSize().drawBehind { drawTraveling(pictures, from, to, far().coerceIn(0f, 1f), colors.fill, metals) })
 }
 
-private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, plain: Color) {
+private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to: CoverLook, far: Float, plain: Color, metals: Metals) {
     if (size.minDimension <= 0f) return
     val corner = lerp(from.corner(this, size), to.corner(this, size), far)
     val melted = pictures.melted?.takeIf { it.first == pictures.url }?.second
@@ -117,7 +118,7 @@ private fun DrawScope.drawTraveling(pictures: CoverPictures, from: CoverLook, to
     val through = (if (from.spindle) partThere(1f - far) else 0f) + if (to.spindle) partThere(far) else 0f
     if (through > 0f) {
         val side = size.minDimension * (1f - SPINDLE_RADIUS / (LABEL_RADIUS * RECORD_RADIUS))
-        asOne(through) { inset(side / 2) { drawSpindle() } }
+        asOne(through) { inset(side / 2) { drawSpindle(metals) } }
     }
 }
 

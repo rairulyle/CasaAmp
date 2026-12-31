@@ -81,10 +81,6 @@ private const val FADE_STOPS = 16
 
 private const val GRAIN_ROW_HEIGHT = 0.003f
 
-internal val metalLit = Color(0xFFD6D8DB)
-internal val metalMid = Color(0xFF8B8E93)
-internal val metalShade = Color(0xFF55585C)
-
 @Immutable
 internal class TurntableLook(colors: CasaColors) {
     private val light = colors.text.copy(alpha = 1f)
@@ -96,6 +92,7 @@ internal class TurntableLook(colors: CasaColors) {
     val platter = mix(colors.surfaceFocused, colors.shade, 0.35f)
     val platterLit = mix(colors.surfaceFocused, light, 0.3f)
     val stripe = colors.accent
+    val metals = Metals(colors)
 }
 
 /* How the turntable fills a section, one with the text under it or at its end. What the arm stays clear of at the section's
@@ -177,7 +174,7 @@ fun Turntable(
     Box(modifier = Modifier.at(place).then(moved)) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look to fade, region = region) { drawTurntable(look, surface, fade, fit.textBelow) })
         VinylRecord(artUrl = artUrl, missing = missing, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
-        Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle() })
+        Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle(look.metals) })
         Tonearm(arm = arm, progress = progress, look = look, drag = drag)
     }
 }
@@ -219,7 +216,7 @@ private fun DrawScope.drawTurntable(look: TurntableLook, surface: Rect, fade: Cl
     drawRect(Brush.linearGradient(listOf(look.plinthLit, look.plinth, look.plinthShade), start = surface.topLeft, end = surface.bottomRight), surface.topLeft, surface.size)
     drawGrain(surface)
     drawPlatter(look)
-    drawVinyl(spindle * h, RECORD_RADIUS * h)
+    drawVinyl(look.metals.vinyl, spindle * h, RECORD_RADIUS * h)
     val stops = Array(FADE_STOPS + 1) { i ->
         val t = i / FADE_STOPS.toFloat()
         t to Color.Black.copy(alpha = 1f - t * t * (3 - 2 * t))
@@ -270,10 +267,10 @@ private fun DrawScope.drawPlatter(look: TurntableLook) {
     drawCircle(look.shadow.copy(alpha = 0.7f), r, c, style = Stroke(hair))
 }
 
-internal fun DrawScope.drawSpindle() {
+internal fun DrawScope.drawSpindle(metals: Metals) {
     val r = size.minDimension / 2
     drawCircle(Color.Black.copy(alpha = 0.45f), r * 1.25f, center + Offset(r * 0.15f, r * 0.3f))
-    drawCircle(Brush.radialGradient(listOf(metalLit, metalMid, metalShade), center = center - Offset(r * 0.35f, r * 0.35f), radius = r * 1.3f), r, center)
+    drawCircle(Brush.radialGradient(listOf(metals.lit, metals.mid, metals.shade), center = center - Offset(r * 0.35f, r * 0.35f), radius = r * 1.3f), r, center)
 }
 
 private val previewNames = listOf("Paper Moons", "Hollin Vey")

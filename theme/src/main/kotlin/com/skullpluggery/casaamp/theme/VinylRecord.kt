@@ -45,8 +45,6 @@ private val trackGaps = floatArrayOf(0.7f, 0.77f, 0.845f, 0.91f)
 private const val SHEEN_STOPS = 180
 private const val SHEEN_TURN = 0.11f
 
-private val vinyl = Color(0xFF09090A)
-
 /* The label under the same light as the record: at full strength a white cover glares out of it. */
 internal const val LABEL_ALPHA = 0.9f
 
@@ -125,7 +123,7 @@ private fun fineGrooves(centre: Offset, period: Float): Brush = Brush.radialGrad
     tileMode = TileMode.Repeated,
 )
 
-internal fun DrawScope.drawVinyl(centre: Offset, radius: Float) {
+internal fun DrawScope.drawVinyl(vinyl: Color, centre: Offset, radius: Float) {
     drawCircle(vinyl, radius, centre)
 
     val grooves = (RUN_OUT + LIP) / 2 * radius

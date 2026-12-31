@@ -86,6 +86,10 @@ private fun casaColors(colors: ThemeColors, tonalTop: Color, overArt: Color, mos
 /* Every surface is off on an OLED screen, so nothing may tint it. */
 internal val CasaColors.pureBlack: Boolean get() = tonalTop == Color.Black && background == Color.Black
 
+/* What has a color whatever the palette, such as metal; a gray of the same lightness where only artwork may have one. */
+internal fun CasaColors.own(color: Color): Color =
+    if (pureBlack) Color(Hct.from(0.0, 0.0, Hct.fromInt(color.toArgb()).tone).toInt()).copy(alpha = color.alpha) else color
+
 /* Derived, so a palette whose dark is not black still works. */
 internal val CasaColors.shade: Color get() = scrim.copy(alpha = 1f)
 

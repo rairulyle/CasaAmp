@@ -67,7 +67,7 @@ class SignInFlowsTest {
 
     private fun FakeMaServer.asked(command: String) = received.filter { it.string("command") == command }.map { it["args"] as? JsonObject }
 
-    private fun TestScope.calls(server: FakeMaServer) = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test", offersApproval = true)
+    private fun TestScope.calls(server: FakeMaServer) = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test", offersApproval = true, offersHomeAssistant = true)
 
     private fun TestScope.settle() {
         advanceTimeBy(1)

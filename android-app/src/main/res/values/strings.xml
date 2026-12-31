@@ -57,6 +57,7 @@
     <string name="sign_in_refused">The sign-in was refused.</string>
     <string name="sign_in_expired">The sign-in took too long. Try again.</string>
     <string name="sign_in_no_way">This server has no way to sign in that works on this device. Ask its administrator.</string>
+    <string name="sign_in_not_yet">This server needs a way to sign in that CasaAmp doesn\'t support yet. An access token still works.</string>
     <string name="approve_elsewhere">Approve from another device</string>
     <string name="approve_elsewhere_help">Scan this with a device that is signed in to Music Assistant, or enter the code there, and approve it.</string>
     <string name="approve_elsewhere_left">Expires in %1$s</string>

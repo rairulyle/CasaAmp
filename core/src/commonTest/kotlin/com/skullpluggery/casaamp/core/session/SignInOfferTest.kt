@@ -7,7 +7,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SignInOfferTest {
-    private fun offer(schema: Int, json: String, offersApproval: Boolean = true) = signInOfferOf(schema, maJson.parseToJsonElement(json), offersApproval)
+    private fun offer(schema: Int, json: String, offersApproval: Boolean = true, offersHomeAssistant: Boolean = true) =
+        signInOfferOf(schema, maJson.parseToJsonElement(json), offersApproval, offersHomeAssistant)
 
     private val passwordForm = """{"provider_id":"builtin","provider_type":"builtin","requires_redirect":false}"""
     private val homeAssistant = """{"provider_id":"homeassistant","provider_type":"homeassistant","requires_redirect":true}"""
@@ -36,6 +37,15 @@ class SignInOfferTest {
 
     @Test fun approvalIsOfferedByNoServerWhileItIsSwitchedOff() =
         assertFalse(offer(147, """{"methods":[],"password_enabled":true}""", offersApproval = APPROVAL_FROM_ANOTHER_DEVICE).approval)
+
+    @Test fun homeAssistantIsLeftOutOfWhatEveryServerOffersWhileItIsSwitchedOff() {
+        fun switchedOff(schema: Int, json: String) = offer(schema, json, offersApproval = false, offersHomeAssistant = HOME_ASSISTANT_SIGN_IN)
+        assertEquals(SignInOffer(homeAssistantLeftOut = true), switchedOff(133, "[$passwordForm,$homeAssistant]"))
+        assertEquals(SignInOffer(), switchedOff(133, "[$passwordForm]"))
+        val other = """{"provider_id":"oidc--1","provider_type":"oidc","name":"Family","requires_redirect":true}"""
+        assertEquals(listOf(BrowserMethod("oidc--1", "Family")), switchedOff(145, """{"methods":[$homeAssistant,$other]}""").inBrowser)
+        assertTrue(switchedOff(145, """{"methods":[$homeAssistant],"password_enabled":false}""").isEmpty)
+    }
 
     @Test fun aMethodThatIsNotAvailableOrNeedsNoBrowserIsLeftOut() = assertEquals(
         emptyList(),

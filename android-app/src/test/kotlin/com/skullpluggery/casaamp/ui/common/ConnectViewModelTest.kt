@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.MapSettings
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.MaClient
@@ -25,6 +26,7 @@ import com.skullpluggery.casaamp.core.session.StoredAccounts
 import com.skullpluggery.casaamp.core.session.StoredSession
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
+import com.skullpluggery.casaamp.core.session.HOME_ASSISTANT_SIGN_IN
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.core.session.SignInResult
 import com.skullpluggery.casaamp.core.session.SignInStep
@@ -33,6 +35,8 @@ import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.FakePortal
 import com.skullpluggery.casaamp.signin.SignInPortal
 import com.skullpluggery.casaamp.signin.testTexts
+import com.skullpluggery.casaamp.ui.tv.connect.hasButton
+import com.skullpluggery.casaamp.ui.tv.connect.nothingWorks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,6 +143,7 @@ class ConnectViewModelTest {
     private var television = true
     private var lan: String? = "192.0.2.20"
     private var offersApproval = true
+    private var offersHomeAssistant = true
     private var browserCanKeepNothing = true
     private val door = object : ReturnDoor {
         var onReturn: ((String, String) -> (() -> Unit)?)? = null
@@ -205,7 +210,7 @@ class ConnectViewModelTest {
         val server = FakeServer(backgroundScope)
         val session = MaSession(MaClient(server, backgroundScope), store, "CasaAmp test", backgroundScope)
         session.start()
-        val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test", offersApproval)
+        val calls = SignInCalls(MaClient(server, backgroundScope), "CasaAmp on Test", offersApproval, offersHomeAssistant)
         val end = { unused: Handover -> session.discardToken(unused.server.baseUrl, unused.server.serverId, unused.token) }
         val viewModel = ConnectViewModel(
             session = session,
@@ -380,6 +385,30 @@ class ConnectViewModelTest {
             assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
             assertEquals(true, "Sign in with Home Assistant" in portal.page!!.html)
         }
+    }
+
+    @Test fun withHomeAssistantSwitchedOffNoScreenAndNoPageOffersIt() = runTest(dispatcher) {
+        offersApproval = APPROVAL_FROM_ANOTHER_DEVICE
+        offersHomeAssistant = HOME_ASSISTANT_SIGN_IN
+        listOf(133, 145).forEach { schema ->
+            val viewModel = offering(schema, homeAssistant).viewModel
+            assertEquals(ConnectViewModel.WaysUi(SignInOffer(homeAssistantLeftOut = true)), viewModel.ways.value)
+            assertEquals(false, viewModel.ways.value.hasButton)
+            assertIs<DeviceSignIn.State.Waiting>(viewModel.otherDevice.value)
+            assertEquals(false, "Home Assistant" in portal.page!!.html)
+        }
+    }
+
+    @Test fun aServerWithNothingButHomeAssistantLeavesTheTokenAndSaysWhy() = runTest(dispatcher) {
+        offersApproval = APPROVAL_FROM_ANOTHER_DEVICE
+        offersHomeAssistant = HOME_ASSISTANT_SIGN_IN
+        listOf(true, false).forEach {
+            television = it
+            val viewModel = offering(145, homeAssistant, passwords = false).viewModel
+            assertEquals(listOf(SignInStep.PASSWORD), viewModel.offeredWays.value)
+            assertEquals(R.string.sign_in_not_yet, viewModel.ways.value.nothingWorks())
+        }
+        assertEquals(R.string.sign_in_no_way, offering(145, "", passwords = false).viewModel.ways.value.nothingWorks())
     }
 
     @Test fun whereAnotherDeviceMayApproveThePageStaysClosed() = runTest(dispatcher) {

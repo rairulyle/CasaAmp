@@ -253,6 +253,7 @@ class DiagnosticsReport(
     private fun textOf(offer: SignInOffer): String = listOfNotNull(
         "password".takeIf { offer.password },
         "Home Assistant".takeIf { offer.inBrowser.any { it.isHomeAssistant } },
+        "Home Assistant, which CasaAmp does not offer yet".takeIf { offer.homeAssistantLeftOut },
         offer.inBrowser.count { !it.isHomeAssistant }.takeIf { it > 0 }?.let { "$it other in the browser" },
         "approval on another device".takeIf { offer.approval },
     ).joinToString(", ").ifEmpty { "nothing" }

@@ -67,6 +67,13 @@ internal fun SignInStop.message(): Int = when (this) {
     SignInStop.FAILED -> R.string.error_sign_in_failed
 }
 
+@StringRes
+internal fun ConnectViewModel.WaysUi.nothingWorks(): Int? = when {
+    !noWay -> null
+    offer.homeAssistantLeftOut -> R.string.sign_in_not_yet
+    else -> R.string.sign_in_no_way
+}
+
 /* In two halves, as it is easier to read and to type; the server takes it with or without the dash. */
 internal fun readableCode(code: String): String = if (code.length == 8) code.chunked(4).joinToString("-") else code
 
@@ -102,7 +109,7 @@ fun OtherWays(ways: ConnectViewModel.WaysUi, signingIn: Boolean, actions: OtherW
                         wide = true,
                     )
                 }
-                val problem = ways.stopped?.message() ?: R.string.sign_in_no_way.takeIf { ways.noWay }
+                val problem = ways.stopped?.message() ?: ways.nothingWorks()
                 problem?.let { Said(stringResource(it), isError = true) }
             }
             WaysShown.BROWSER -> {

@@ -4,12 +4,11 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.PlayerQueue
 import kotlin.math.abs
 
-/* The server starts a track a second after it named it. For a speaker that tells no position it counts all the same after this. */
+/* The server starts a track a second after it named it. Without a word by then the position counts all the same. */
 internal const val NAMED_SECONDS = 3.0
 
-/* The server says that a speaker plays before it does: one played to over HEOS for up to 15 s while it changes to a new
-   stream, and even if it never starts on that. It tells a position once there is one. */
-internal const val UNTOLD_SECONDS = 20.0
+/* While the server says that it works on the start: it looks the stream up and fills the speaker's buffer. */
+internal const val STARTING_SECONDS = 10.0
 
 /* How long a start may take before words, icons and buttons tell of it. The server starts a skipped-to track a second after
    it named it, and the speaker needs a moment more: an ordinary skip ends before this. What moves with the music stops at
@@ -30,23 +29,20 @@ private const val SAME_PLACE_SECONDS = 2.0
    the next one by itself. So a position that is new waits when it is 0 or was given while something is being started, and
    goes on waiting until there is another one. `before` is what was known of the queue. */
 internal fun PlayerQueue.heldUntilStarted(before: PlayerQueue?): PlayerQueue {
-    if (before == null) return this
-    if (state != PlaybackState.PLAYING) return copy(tellsNoPosition = before.tellsNoPosition)
+    if (before == null || state != PlaybackState.PLAYING) return this
     val goesOn = before.state == PlaybackState.PLAYING && !before.isStarting && elapsedTime > 0.0 &&
         before.currentItem?.queueItemId == currentItem?.queueItemId &&
         abs(before.positionAt(elapsedTimeLastUpdated) - elapsedTime) < SAME_PLACE_SECONDS
     val samePosition = before.currentItem?.queueItemId == currentItem?.queueItemId &&
         before.elapsedTime == elapsedTime && before.elapsedTimeLastUpdated == elapsedTimeLastUpdated
-    val sameWait = before.isStarting && before.currentItem?.queueItemId == currentItem?.queueItemId && before.elapsedTime == elapsedTime
-    val wait = if (before.tellsNoPosition) NAMED_SECONDS else UNTOLD_SECONDS
     val waitsUntil = when {
         goesOn || samePosition && before.startsBy == null && before.state == PlaybackState.PLAYING -> null
-        extras.starting -> elapsedTimeLastUpdated + wait
-        samePosition || sameWait && before.startsBy != null -> before.startsBy
-        elapsedTime == 0.0 -> elapsedTimeLastUpdated + wait
+        extras.starting -> elapsedTimeLastUpdated + STARTING_SECONDS
+        samePosition -> before.startsBy
+        elapsedTime == 0.0 -> elapsedTimeLastUpdated + NAMED_SECONDS
         else -> null
     }
-    return copy(startsBy = waitsUntil, gaveUpWaiting = before.gaveUpWaiting && waitsUntil == before.startsBy, tellsNoPosition = before.tellsNoPosition)
+    return copy(startsBy = waitsUntil, gaveUpWaiting = before.gaveUpWaiting && waitsUntil == before.startsBy)
 }
 
 /* The queue while a command that starts the music is on its way. `toPlay` is for a press on Play, not a skip or a seek. */
@@ -75,7 +71,7 @@ internal fun PlayerQueue.askedAs(before: PlayerQueue?): PlayerQueue {
 /* At `now` the waits that are over end, though nothing was heard from the server. */
 internal fun PlayerQueue.waitedUntil(now: Double): PlayerQueue = when {
     !isStarting -> this
-    state == PlaybackState.PLAYING -> if (startsBy!! <= now) copy(gaveUpWaiting = true, tellsNoPosition = true) else this
+    state == PlaybackState.PLAYING -> if (startsBy!! <= now) copy(gaveUpWaiting = true) else this
     else -> copy(agreedUntil = agreedUntil?.takeIf { it > now })
 }
 

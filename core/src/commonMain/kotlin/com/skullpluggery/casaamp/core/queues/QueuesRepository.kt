@@ -272,7 +272,7 @@ class QueuesRepository(
                 begunAfter.remove(queueId)
                 change { queues ->
                     val queue = queues[queueId] ?: return@change queues
-                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null, gaveUpWaiting = false, tellsNoPosition = false))
+                    queues + (queueId to queue.copy(elapsedTime = elapsed, elapsedTimeLastUpdated = stamp, startsBy = null, gaveUpWaiting = false))
                 }
             }
         }

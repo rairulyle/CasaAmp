@@ -47,37 +47,9 @@ class TrackStartTest {
     @Test
     fun withoutAnyWordOfAStartThePositionCountsAllTheSameWithoutAJump() {
         val onlyNamed = after(playing, named)
-        assertEquals(listOf(0.0, 0.0, 1.0), listOf(0.0, UNTOLD_SECONDS, UNTOLD_SECONDS + 1).map { onlyNamed.positionAt(150.0 + it) })
+        assertEquals(listOf(0.0, 1.0), listOf(150.0, 151.0).map { onlyNamed.positionAt(it + NAMED_SECONDS) })
         val neverHeard = after(playing, named, *beingStarted)
-        assertEquals(listOf(0.0, 1.0), listOf(151.4, 152.4).map { neverHeard.positionAt(it + UNTOLD_SECONDS) })
-    }
-
-    /* The HEOS provider says for up to 15 s that a speaker plays while it stands still for the new stream, without a position. */
-    @Test
-    fun aSpeakerSaidToPlayWithoutAPositionStaysAtTheStartUntilTheServerSaysThatItStopped() {
-        val waiting = after(playing, named, *beingStarted, told("b", elapsed = 0.0, at = 152.6), told("b", elapsed = 0.0, at = 158.0))
-        listOf(153.0, 160.0, 167.0).forEach { assertEquals(0.0, waiting.waitedUntil(it).positionAt(it)) }
-        assertTrue(waiting.waitedUntil(167.0).isStarting)
-        val stopped = told("b", elapsed = 0.0, at = 167.9, state = PlaybackState.IDLE).heldUntilStarted(waiting)
-        assertFalse(stopped.isStarting)
-        assertEquals(0.0, stopped.positionAt(180.0))
-    }
-
-    @Test
-    fun aSeekThatIsToldAgainWithoutAPositionStillWaits() {
-        val sought = after(playing, told("a", elapsed = 120.0, at = 150.0, starting = true), told("a", elapsed = 120.0, at = 152.0))
-        assertTrue(sought.isStarting)
-        assertEquals(120.0, sought.positionAt(160.0))
-        assertFalse(told("a", elapsed = 120.4, at = 161.0).heldUntilStarted(sought).isStarting)
-    }
-
-    @Test
-    fun aSpeakerThatNeverTellsItsPositionIsWaitedForLongOnlyOnce() {
-        val gaveUp = after(playing, named).waitedUntil(150.0 + UNTOLD_SECONDS)
-        assertFalse(gaveUp.isStarting)
-        val next = told("c", elapsed = 0.0, at = 200.0).heldUntilStarted(gaveUp)
-        assertTrue(next.isStarting)
-        assertEquals(1.0, next.positionAt(200.0 + NAMED_SECONDS + 1))
+        assertEquals(listOf(0.0, 1.0), listOf(151.4, 152.4).map { neverHeard.positionAt(it + STARTING_SECONDS) })
     }
 
     @Test
@@ -218,7 +190,7 @@ class TrackStartTest {
     @Test
     fun givingUpAndARefusalEndWhatIsSaid() {
         val said = timed(100.0 to playing, 150.0 to named).later(152.5)
-        assertEquals(150.0 + UNTOLD_SECONDS, said.startChangesAt)
+        assertEquals(150.0 + NAMED_SECONDS, said.startChangesAt)
         assertFalse(said.copy(gaveUpWaiting = true).timedStart(said, 153.0).showsStarting)
         val asked = pressed(PlaybackState.IDLE).later(153.0)
         assertTrue(asked.showsStarting)

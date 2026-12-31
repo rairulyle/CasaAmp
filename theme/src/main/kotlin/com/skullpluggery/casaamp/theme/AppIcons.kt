@@ -750,6 +750,18 @@ object AppIcons {
         line("M6 19C4.34315 19 3 17.6569 3 16V10C3 6.22876 3 4.34315 4.17157 3.17157C5.34315 2 7.22876 2 11 2H15C16.6569 2 18 3.34315 18 5"),
     )
 
+    val Reorder = linear(
+        "Reorder",
+        line("M5 9L19 9", roundCap = true),
+        line("M5 15L19 15", roundCap = true),
+    )
+
+    val Rename = linear(
+        "Rename",
+        line("M4 20L5.2 15.6L15.8 5C16.8 4 18.3 4 19.2 4.9C20.1 5.8 20 7.2 19 8.2L8.4 18.8L4 20Z", roundCap = true, roundJoin = true),
+        line("M13.8 7L17 10.2", roundCap = true),
+    )
+
     internal val all get() = listOf(
         Home,
         HomeSelected,
@@ -860,5 +872,7 @@ object AppIcons {
         CrossfadeLength,
         ReportProblem,
         Copy,
+        Reorder,
+        Rename,
     )
 }

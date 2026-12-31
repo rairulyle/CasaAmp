@@ -123,3 +123,5 @@ Crossfade | extension | tools/Linear/exclude
 CrossfadeLength | solar | Linear/Time/Stopwatch
 ReportProblem | solar | Linear/Network, IT, Programming/Bug Minimalistic
 Copy | solar | Linear/Essentional, UI/Copy
+Reorder | drawn | Linear/Reorder
+Rename | drawn | Linear/Rename

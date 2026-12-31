@@ -90,7 +90,7 @@ fun BrowseFrame(
     LaunchedEffect(covered) {
         if (covered || !takenByPanel) return@LaunchedEffect
         takenByPanel = false
-        awaitingContent = true
+        awaitingContent = !contentFocused
     }
     val focusBar = {
         toBar = true

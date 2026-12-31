@@ -202,6 +202,21 @@ class VolumeKeysTest {
         assertEquals(listOf("group_volume_up living", "group_volume_down living", "group_volume_mute living true"), sent)
     }
 
+    private fun TestScope.fromSystem(keys: Keys, key: VolumeKey) = keys.keys.fromSystem(key, testScheduler.currentTime) { work -> backgroundScope.launch { work() } }.also { runCurrent() }
+
+    @Test fun theSystemsPressesSendWhatTheKeysSendAndShowNoPill() = runTest {
+        val keys = keys()
+        assertTrue(listOf(VolumeKey.UP, VolumeKey.DOWN, VolumeKey.MUTE, VolumeKey.UP).all { key -> advanceTimeBy(300); fromSystem(keys, key) })
+        assertEquals(listOf("$UP living", "volume_down living", "$MUTE living true", "$MUTE living false"), sent)
+        assertNull(keys.keys.shown.value)
+    }
+
+    @Test fun aKeyHeldForTheSystemStepsAtAnEvenPace() = runTest {
+        val keys = keys()
+        repeat(13) { fromSystem(keys, VolumeKey.UP); advanceTimeBy(50) }
+        assertEquals(5, sent.size)
+    }
+
     @Test fun aSliderSetsTheLevelOfASpeakerAndShowsNoPill() = runTest {
         val keys = keys()
         val target = keys.speaker.volumeTarget.value!!

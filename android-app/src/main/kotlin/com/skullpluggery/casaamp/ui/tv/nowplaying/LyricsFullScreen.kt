@@ -421,7 +421,7 @@ private fun SyncedWords(
             .focusProperties { left = playFocus }
             .linesByKeys(state, lines.size, use, canSeek = onSeek != null, seekTo),
     ) {
-        val type = remember(maxWidth, style) { pageLines(maxWidth - blurRoom, style.size) }
+        val type = remember(maxWidth, maxHeight, style) { pageLines(maxWidth - blurRoom, maxHeight, style.size) }
         SideEffect { stage.pageLineSize = type.size * style.current.scale }
         FlowingLines(
             lines = lines,

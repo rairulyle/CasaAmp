@@ -155,7 +155,7 @@ How the lines look and move is the Lyrics choice. Each is one `LyricsStyle` in `
 
 - **Classic**, the default: the lines glide up together.
 - **Cascade**: Classic, but each row under the current one sets out 50 ms after the one above it (`RowTrail`).
-- **Spotlight**: only the current line, 25% larger, and faintly the next. Where a line would hold fewer than 12 of the letters' sizes it grows less, down to the size of Classic's current line on a phone held upright. While someone scrolls or moves through the lines all of them show.
+- **Spotlight**: only the current line, 25% larger, and faintly the next. Where a line would hold fewer than 12 of the letters' sizes or a low page would not show two lines of two rows, it grows less: on a phone it is the size of Classic's current line. While someone scrolls or moves through the lines all of them show.
 - **Bounce**: Classic, and the line that becomes the current one hops 8 dp and settles.
 
 A style knows when a line starts and nothing about its words, as that is all the server sends. Cascade and Bounce move in their own way only from one line to the next and when that is over before the line after it; a seek just moves the lines. "Reduce effects" leaves of each style only how its lines look (`LyricsStyle.still`). Lyrics without times and the card of one line are the same in all of them. Another style is an entry of `LyricsLook`, its `LyricsStyle` and its words in `LookSetting.kt`.

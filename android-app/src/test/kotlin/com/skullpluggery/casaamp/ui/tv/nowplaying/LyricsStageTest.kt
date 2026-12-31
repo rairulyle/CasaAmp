@@ -131,11 +131,18 @@ class LyricsStageTest {
     }
 
     @Test
+    fun largerLinesLeaveALowPageRoomForTheNextLine() {
+        val larger = LyricsLook.SPOTLIGHT.style.size
+        assertEquals(usualCurrentLine, pageLines(640.dp, 290.dp, larger).size, 0.01f)
+        assertEquals(32f, pageLines(640.dp, 290.dp, larger = 1f).size)
+    }
+
+    @Test
     fun largerLinesGrowOnlyWhereTheWidthTakesThem() {
         val larger = LyricsLook.SPOTLIGHT.style.size
-        assertEquals(32f * larger, pageLines(640.dp, larger).size)
-        assertEquals(32f, pageLines(300.dp, larger = 1f).size)
-        assertEquals(usualCurrentLine, pageLines(300.dp, larger).size, 0.01f, "no smaller than the usual current line")
+        assertEquals(32f * larger, pageLines(640.dp, 480.dp, larger).size)
+        assertEquals(32f, pageLines(300.dp, 480.dp, larger = 1f).size)
+        assertEquals(usualCurrentLine, pageLines(300.dp, 480.dp, larger).size, 0.01f, "no smaller than the usual current line")
         assertTrue(linesTypeIn(394.dp, larger).size > linesTypeIn(394.dp).size * 1.2f)
     }
 

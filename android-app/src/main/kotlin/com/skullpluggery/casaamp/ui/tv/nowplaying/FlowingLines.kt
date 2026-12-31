@@ -81,6 +81,9 @@ private const val LEAST_LINE_SIZE = 22f
 /* About as many of the font's sizes as a line of a song is wide. */
 private const val LINE_EMS = 15f
 private const val LEAST_LINE_EMS = 12f
+
+/* A page that high has room, under what is kept over the current line, for it and the next with two rows each. */
+private const val PAGE_EMS_HIGH = 9f
 private val usualCurrentScale = LyricsLook.CLASSIC.style.current.scale
 
 /* The size of the lines and all that goes with it. */
@@ -93,14 +96,14 @@ internal class LinesType(val size: Float) {
 
 internal val usualPageLines = LinesType(PAGE_LINE_SIZE)
 
-internal fun pageLines(width: Dp, larger: Float): LinesType = usualPageLines.largerIn(width, larger)
+internal fun pageLines(width: Dp, high: Dp, larger: Float): LinesType = usualPageLines.largerIn(minOf(width / LEAST_LINE_EMS, high / PAGE_EMS_HIGH), larger)
 
 /* Smaller than the page's where a column has not its width. */
-internal fun linesTypeIn(width: Dp, larger: Float = 1f): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE)).largerIn(width, larger)
+internal fun linesTypeIn(width: Dp, larger: Float = 1f): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE)).largerIn(width / LEAST_LINE_EMS, larger)
 
-/* As much larger as the lines do not break into many rows for, but no less than the usual current line is. */
-private fun LinesType.largerIn(width: Dp, larger: Float): LinesType =
-    if (larger == 1f) this else LinesType(size * (width.value / (LEAST_LINE_EMS * size)).coerceIn(usualCurrentScale, larger))
+/* As much larger as there is room for the `most`, but no less than the usual current line is. */
+private fun LinesType.largerIn(most: Dp, larger: Float): LinesType =
+    if (larger == 1f) this else LinesType(size * (most.value / size).coerceIn(usualCurrentScale, larger))
 
 /* Over the current line in the player's column there is room for one passed line of two rows, or where few fit none: they are
    for what comes. */

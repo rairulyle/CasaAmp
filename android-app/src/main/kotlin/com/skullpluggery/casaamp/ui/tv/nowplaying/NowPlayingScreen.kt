@@ -41,10 +41,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -106,7 +103,6 @@ import com.skullpluggery.casaamp.ui.common.FormatLevel
 import com.skullpluggery.casaamp.ui.common.LinkRoom
 import com.skullpluggery.casaamp.ui.common.LinkSeparator
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
-import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PlayingFromLine
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TextFit
@@ -117,7 +113,6 @@ import com.skullpluggery.casaamp.ui.common.besideDeck
 import com.skullpluggery.casaamp.ui.common.previewItem
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
 import com.skullpluggery.casaamp.ui.common.sharedWidths
-import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.tv.frame.color
@@ -128,7 +123,6 @@ import kotlin.math.roundToInt
 
 private const val SECONDS_AN_HOUR = 3_600
 private const val TITLE_MAX_LINES = 2
-private val messageMaxWidth = 480.dp
 private val placeholderArtSize = 200.dp
 
 class NowPlayingActions(
@@ -164,7 +158,6 @@ fun NowPlayingScreen(
     state: NowPlaying?,
     quality: QualityLine?,
     @StringRes noSpeaker: Int?,
-    message: PlaybackMessage?,
     position: () -> Double,
     lyrics: LyricsShown,
     sleepTimer: SleepTimer,
@@ -234,7 +227,7 @@ fun NowPlayingScreen(
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
             val carded = lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)
             val taken = LocalPlayerControls.current.onceLeftAlone(carded)
-            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume, volumeFocus)
+            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume, volumeFocus)
                 .ColumnLayout(look, cardEase, withLyrics = taken) { places, linesHigh, comes ->
                     if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
                         LyricsCard(lyricsStage, look, lyrics.look.style, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
@@ -308,7 +301,6 @@ private class TrackView(
     val actions: NowPlayingActions,
     val playPauseFocus: FocusRequester,
     val speakerFocus: FocusRequester,
-    val message: PlaybackMessage?,
     val barFocus: FocusRequester,
     val scrub: Scrub,
     val buttons: PlayerButtonState,
@@ -377,7 +369,7 @@ private fun TrackView.ColumnLayout(look: NowPlayingLook, cardEase: CardEase, wit
     card({ stand.card(rest(), taken.value, wordsHigh()) }, if (stand.lyricsFill) ({ stand.card(1f, 1f, wordsHigh()).height }) else null, taken)
 }
 
-private enum class ColumnPart { Buttons, Playback, Message, Words }
+private enum class ColumnPart { Buttons, Playback, Words }
 
 /* The words come last: once the buttons are gone they have the touches where these stood. */
 @Composable
@@ -394,7 +386,6 @@ private fun TrackView.PlayerColumn(plan: ColumnPlan, words: WordsRoom, start: Dp
                 }
             }
             Column(modifier = Modifier.layoutId(ColumnPart.Playback).restsWhenUnused()) { ColumnPlayback(plan) }
-            Message(Modifier.layoutId(ColumnPart.Message).padding(vertical = CasaSpace.small))
             Column(modifier = Modifier.layoutId(ColumnPart.Words)) {
                 val beside = Modifier.widthIn(max = if (plan.place == PrimaryPlace.StackBeside) column.besidePillsWidth else Dp.Unspecified)
                 if (plan.source) Box(modifier = beside) { Source(plan) }
@@ -404,7 +395,7 @@ private fun TrackView.PlayerColumn(plan: ColumnPlan, words: WordsRoom, start: Dp
         },
     ) { measurables, constraints ->
         val wide = Constraints(maxWidth = column.columnWidth.roundToPx())
-        val (pills, playback, message, text) = ColumnPart.entries.map { part ->
+        val (pills, playback, text) = ColumnPart.entries.map { part ->
             measurables.first { it.layoutId == part }.measure(if (part == ColumnPart.Playback) wide.copy(minWidth = wide.maxWidth) else wide)
         }
         words.around = text.height - words.shown
@@ -417,8 +408,6 @@ private fun TrackView.PlayerColumn(plan: ColumnPlan, words: WordsRoom, start: Dp
             pills.place(if (plan.place == PrimaryPlace.PillRow) left else end - pills.width, at.buttons.roundToPx() + spare)
             playback.place(left, at.playback.roundToPx())
             text.place(left, at.words.roundToPx())
-            val over = minOf(at.words, if (plan.place == PrimaryPlace.Row) at.words else at.buttons).roundToPx() - message.height
-            message.place(left, if (over >= column.textEdges.top.roundToPx()) over else constraints.maxHeight - column.withoutLyricsCard.edges.bottom.roundToPx() - message.height)
         }
     }
 }
@@ -632,20 +621,6 @@ private fun TrackView.Quality(below: FocusRequester, alone: Boolean, gap: Dp, ba
 }
 
 @Composable
-private fun TrackView.Message(modifier: Modifier) {
-    Box(modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.CenterStart) {
-        message?.let {
-            Text(
-                text = textOf(it),
-                style = CasaType.body,
-                color = it.tone.color,
-                modifier = Modifier.widthIn(max = messageMaxWidth).labelBacking(),
-            )
-        }
-    }
-}
-
-@Composable
 private fun speakerLabel(state: NowPlaying): String =
     if (state.speakerAvailable) state.speakerName else stringResource(R.string.speaker_name_unavailable, state.speakerName)
 
@@ -712,7 +687,6 @@ private fun NowPlayingPreview(state: NowPlaying?, look: NowPlayingLook = NowPlay
                         state = state,
                         quality = previewQuality,
                         noSpeaker = R.string.mini_no_speaker_available,
-                        message = null,
                         position = { 55.0 },
                         lyrics = shown,
                         sleepTimer = SleepTimer.Minutes(27),

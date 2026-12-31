@@ -196,10 +196,8 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.LookPicker
 import com.skullpluggery.casaamp.ui.tv.nowplaying.LyricsShown
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingActions
 import com.skullpluggery.casaamp.ui.tv.nowplaying.NowPlayingScreen
-import com.skullpluggery.casaamp.ui.tv.nowplaying.PlayerFacts
 import com.skullpluggery.casaamp.ui.tv.nowplaying.RestingControls
 import com.skullpluggery.casaamp.ui.tv.nowplaying.WithLyrics
-import com.skullpluggery.casaamp.ui.tv.nowplaying.on
 import com.skullpluggery.casaamp.ui.tv.panels.AboutPanel
 import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
@@ -567,7 +565,6 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     playback = playback,
                     lyricsModel = lyrics,
                     audio = audio,
-                    noticeShown = notice != null,
                     panelOpen = panel != null,
                     atVolume = atVolume,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
@@ -635,8 +632,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
             val pillOver = if (top != Destination.NowPlaying) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
             val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere), panelOpen = panel != null)
-            /* Now playing shows it among its own parts. */
-            val pageMessage = shownMessage(message, noticeShown = notice != null, panelOpen = panel != null).takeUnless { page in fullScreens || top == Destination.NowPlaying }
+            val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
+            /* On every other page the compact player tells it. */
+            val silence = PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info).takeIf { silentHere && pillOver == PillOver.PLAYER }
+            val pageMessage = shownMessage(message ?: silence, noticeShown = notice != null, panelOpen = panel != null).takeUnless { top == Destination.Accounts }
             MessageArea(place) {
                 MessageChip(pageMessage)
                 openInstalledPage?.let { open -> UpdatedPill(onHome = atHome && panel == null, onOpenNotes = { open(listOf(frame.requesters.getValue(BarItem.Home))) }) }
@@ -1175,7 +1174,6 @@ private fun NowPlayingRoute(
     playback: PlaybackViewModel,
     lyricsModel: LyricsViewModel,
     audio: AudioPathViewModel,
-    noticeShown: Boolean,
     panelOpen: Boolean,
     atVolume: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
@@ -1188,10 +1186,7 @@ private fun NowPlayingRoute(
     val playing by audio.playing.collectAsStateWithLifecycle()
     val nowPlaying = playing?.track
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
-    val message by playback.message.collectAsStateWithLifecycle()
-    val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
     val frame = LocalFrame.current
-    val silence = if (silentHere) PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info) else null
     val sleepTimer by playback.sleepTimer.collectAsStateWithLifecycle()
     val canStopAtEnd by playback.canStopAtEnd.collectAsStateWithLifecycle()
     val preferences = koinInject<Preferences>()
@@ -1243,12 +1238,11 @@ private fun NowPlayingRoute(
         onChoose = preferences::setNowPlayingLook,
         onLeave = onBack,
     ) { shown ->
-        val facts = PlayerFacts(nowPlaying, position, shownMessage(message ?: silence, noticeShown, panelOpen)).on(shown)
         WithLyrics(
             look = shown.look,
-            state = facts.state,
+            state = nowPlaying,
             lyrics = lyricsShown,
-            position = facts.position,
+            position = position,
             actions = actions,
             panelOpen = panelOpen,
         ) { lyricsOpen ->
@@ -1258,11 +1252,10 @@ private fun NowPlayingRoute(
             }
             NowPlayingScreen(
                 look = shown.look,
-                state = facts.state,
+                state = nowPlaying,
                 quality = playing?.quality,
                 noSpeaker = noSpeaker,
-                message = facts.message,
-                position = facts.position,
+                position = position,
                 lyrics = lyricsShown,
                 sleepTimer = sleepTimer,
                 canStopAtEnd = canStopAtEnd,

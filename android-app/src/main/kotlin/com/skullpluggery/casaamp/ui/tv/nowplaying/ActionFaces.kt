@@ -1,6 +1,5 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,8 +23,6 @@ import com.skullpluggery.casaamp.core.playback.stepped
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
-import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.ChoiceRows
 import com.skullpluggery.casaamp.ui.common.LocalLikes
 import com.skullpluggery.casaamp.ui.common.MenuContent
@@ -153,9 +150,3 @@ internal fun addToPlaylist(playing: MediaItem, playlists: PlaylistChoice, return
         onDone()
     }
 }
-
-/* Keeps a line of text readable over the artwork. */
-@Composable
-internal fun Modifier.labelBacking(): Modifier = this
-    .background(CasaTheme.colors.overArtCurrent, CasaTheme.shapes.card)
-    .padding(horizontal = CasaSpace.control, vertical = CasaSpace.small / 2)

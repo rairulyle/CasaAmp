@@ -65,9 +65,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -104,6 +102,8 @@ import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.textOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.frame.MessageSays
+import com.skullpluggery.casaamp.ui.tv.frame.PillWords
 import com.skullpluggery.casaamp.ui.tv.frame.color
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
@@ -334,10 +334,8 @@ internal fun Modifier.staysShown(): Modifier {
 @Composable
 private fun MessageLine(message: PlaybackMessage?) {
     val said = lastOf(message)
-    Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        ComingRow(visible = message != null, gap = CasaSpace.medium) {
-            said?.let { Text(text = textOf(it), style = CasaType.body, color = it.tone.color, modifier = Modifier.padding(horizontal = PanelIndent)) }
-        }
+    ComingRow(visible = message != null, gap = CasaSpace.medium) {
+        MessageSays(Modifier.padding(horizontal = PanelIndent)) { said?.let { PillWords(textOf(it), it.tone.color) } }
     }
 }
 

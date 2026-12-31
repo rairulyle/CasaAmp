@@ -64,7 +64,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaMotion
@@ -74,7 +73,6 @@ import com.skullpluggery.casaamp.theme.Effects
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
-import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.PressWatch
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.clickOrHold
@@ -93,12 +91,6 @@ internal val lookCards = NowPlayingLook.entries.map { LookCard(it, it.words.name
 /* How the picker asks for the player: as itself, or `still` as the preview on a card. `picking` while cards can be chosen.
    `onHold` opens the picker; null where it cannot. */
 class PlayerShown(val look: NowPlayingLook, val still: Boolean, val picking: Boolean, val onHold: (() -> Unit)?)
-
-/* What a player shows of the music. A preview shows the same as the live player: only its motion stops, and a message is said
-   once. */
-class PlayerFacts(val state: NowPlaying?, val position: () -> Double, val message: PlaybackMessage?)
-
-internal fun PlayerFacts.on(shown: PlayerShown) = if (shown.still) PlayerFacts(state, position, message = null) else this
 
 /* On a preview a line of lyrics that is too long stands instead of sliding by. */
 internal val LocalStillPlayer = staticCompositionLocalOf { false }

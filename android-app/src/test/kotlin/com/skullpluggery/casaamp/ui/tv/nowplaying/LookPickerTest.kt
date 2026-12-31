@@ -4,15 +4,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import com.russhwolf.settings.MapSettings
-import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.EnglishStrings
 import com.skullpluggery.casaamp.ui.common.FRAME_MILLIS
-import com.skullpluggery.casaamp.ui.common.MessageTone
-import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.withFrames
-import com.skullpluggery.casaamp.ui.tv.frame.previewNowPlaying
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,18 +42,6 @@ class LookPickerTest {
     fun everyLookIsOfferedInOrderUnderItsNameInSettings() {
         assertEquals(listOf("Cover", "Vinyl"), lookCards.map { EnglishStrings.get(it.title) })
         assertEquals(NowPlayingLook.entries, lookCards.map { it.look })
-    }
-
-    @Test
-    fun aPreviewShowsTheSameMusicAsTheLivePlayerAndNoMessage() {
-        var seconds = 61.0
-        val live = PlayerFacts(previewNowPlaying.copy(isPlaying = true), { seconds }, PlaybackMessage(R.string.speaker_silent_here, MessageTone.Info))
-        val card = live.on(PlayerShown(NowPlayingLook.VINYL, still = true, picking = true, onHold = null))
-        assertEquals(live.state, card.state)
-        seconds = 65.0
-        assertEquals(65.0, card.position())
-        assertNull(card.message)
-        assertEquals(live, live.on(PlayerShown(NowPlayingLook.COVER, still = false, picking = true, onHold = null)))
     }
 
     @Test

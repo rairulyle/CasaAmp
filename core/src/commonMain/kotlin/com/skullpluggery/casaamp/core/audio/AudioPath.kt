@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.CrossfadeMode
 import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspState
+import com.skullpluggery.casaamp.core.model.MeasurementSource
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
@@ -30,7 +31,17 @@ data class LocalStage(
 )
 
 sealed interface PathStage {
-    data class Source(val format: FormatParts?, val channels: Int?, val provider: ProviderSource?, val quality: AudioQuality) : PathStage
+    /* `loudness` and `albumLoudness` are in LUFS, as the server measured them; `size` is in bytes, `duration` in seconds. */
+    data class Source(
+        val format: FormatParts?,
+        val channels: Int?,
+        val provider: ProviderSource?,
+        val quality: AudioQuality,
+        val loudness: Double? = null,
+        val albumLoudness: Double? = null,
+        val size: Double? = null,
+        val duration: Double? = null,
+    ) : PathStage
 
     data class Server(
         val pcm: FormatParts?,
@@ -269,7 +280,7 @@ fun audioPathOf(
     stream ?: return null
     val chain = stream.audioProcessing
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
-    val source = PathStage.Source(stream.audioFormat?.let(::partsOf), stream.audioFormat?.channels?.takeIf { it > 0 }, providers.sourceOf(stream.provider), sourceQuality)
+    val source = sourceStageOf(stream, sourceQuality, providers)
     val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
     val output = outputFor(chain, speakerId, leaderId, local)
         ?: return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line)
@@ -295,6 +306,21 @@ fun audioPathOf(
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
         line = line,
+    )
+}
+
+private fun sourceStageOf(stream: StreamDetails, quality: AudioQuality, providers: ProviderNames): PathStage.Source {
+    val normalization = stream.audioProcessing?.queueProcessing?.normalization
+    val measured = { by: MeasurementSource -> normalization?.measuredLufs?.takeIf { normalization.measurementSource == by } }
+    return PathStage.Source(
+        format = stream.audioFormat?.let(::partsOf),
+        channels = stream.audioFormat?.channels?.takeIf { it > 0 },
+        provider = providers.sourceOf(stream.provider),
+        quality = quality,
+        loudness = stream.loudness ?: measured(MeasurementSource.TRACK),
+        albumLoudness = stream.albumLoudness ?: measured(MeasurementSource.ALBUM),
+        size = stream.size?.takeIf { it > 0 },
+        duration = stream.duration?.takeIf { it > 0 },
     )
 }
 

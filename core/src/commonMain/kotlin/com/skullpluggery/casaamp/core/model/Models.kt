@@ -171,6 +171,10 @@ data class StreamDetails(
     @SerialName("audio_format") val audioFormat: AudioFormat? = null,
     @Serializable(with = LenientAudioProcessing::class)
     @SerialName("audio_processing") val audioProcessing: AudioProcessing? = null,
+    val duration: Double? = null,
+    val size: Double? = null,
+    val loudness: Double? = null,
+    @SerialName("loudness_album") val albumLoudness: Double? = null,
 )
 
 @Serializable

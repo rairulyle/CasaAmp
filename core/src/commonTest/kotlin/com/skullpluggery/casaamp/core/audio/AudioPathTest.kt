@@ -10,6 +10,7 @@ import com.skullpluggery.casaamp.core.model.DspDetails
 import com.skullpluggery.casaamp.core.model.DspFilter
 import com.skullpluggery.casaamp.core.model.DspFilterType
 import com.skullpluggery.casaamp.core.model.DspState
+import com.skullpluggery.casaamp.core.model.MeasurementSource
 import com.skullpluggery.casaamp.core.model.Normalization
 import com.skullpluggery.casaamp.core.model.NormalizationMode
 import com.skullpluggery.casaamp.core.model.OutputDetails
@@ -566,5 +567,16 @@ class AudioPathTest {
         val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
         assertEquals(listOf(PathPlace.SOURCE), path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, bitPerfect = false, queue = normalised)).limitedAt)
         assertEquals(listOf(PathPlace.DELIVERY), path(stream(FLAC_16_44, mp3, outputQuality = AudioQuality.STANDARD, bitPerfect = false)).limitedAt)
+    }
+
+    @Test fun theSourceHasWhatTheServerMeasuredOfIt() {
+        fun source(stream: StreamDetails) = path(stream).stages.filterIsInstance<PathStage.Source>().single()
+        val told = source(stream().copy(loudness = -10.8, albumLoudness = -9.5, size = 3_000_000.0, duration = 193.7))
+        assertEquals(listOf(-10.8, -9.5, 3_000_000.0, 193.7), listOf(told.loudness, told.albumLoudness, told.size, told.duration))
+        val measured = { by: MeasurementSource -> source(stream(queue = UNTOUCHED.copy(normalization = Normalization(NormalizationMode.MEASUREMENT_ONLY, by, measuredLufs = -12.0)))) }
+        assertEquals(-12.0 to null, measured(MeasurementSource.TRACK).run { loudness to albumLoudness })
+        assertEquals(null to -12.0, measured(MeasurementSource.ALBUM).run { loudness to albumLoudness })
+        assertEquals(null to null, measured(MeasurementSource.FALLBACK).run { loudness to albumLoudness })
+        assertNull(source(stream().copy(size = 0.0)).size)
     }
 }

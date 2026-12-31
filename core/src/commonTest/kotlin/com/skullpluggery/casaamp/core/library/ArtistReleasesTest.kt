@@ -145,6 +145,47 @@ class ArtistReleasesTest {
         assertEquals(listOf("Earlier", "A Year Only", "March", "October", "Undated"), sorted(SortOrder.OLDEST_FIRST))
     }
 
+    @Test fun popularityDecidesHoweverTheNamesReadAndTiesHaveOneOrder() {
+        val singles = listOf(
+            tidal("Tram One", 2019, 40, "single"),
+            tidal("Unrated New", 2024, null, "single"),
+            tidal("Tram Two", 2021, 12, "single"),
+            tidal("Tram Three", 2018, 55, "single"),
+            tidal("Tram Four", 2020, 12, "single"),
+            tidal("Tram Five", 2020, 12, "single"),
+            tidal("Unrated Old", 2001, null, "single"),
+        )
+        listOf(singles, singles.reversed(), singles.sortedBy { it.name }).forEach { listed ->
+            val section = releaseSections(ArtistReleases(emptyList(), mapOf("tidal--x" to listed))) { SortOrder.MOST_POPULAR }.single()
+            assertEquals(listOf("Tram Three", "Tram One", "Tram Two", "Tram Five", "Tram Four", "Unrated New", "Unrated Old"), names(section))
+        }
+    }
+
+    @Test fun releasesWithoutAnyDateFollowTheirYearsInOneOrder() {
+        val listed = listOf(release("Beta", "album", 2010), release("Undated", "album", null), release("Late", "album", 2021), release("Alpha", "album", 2010), release("Early", "album", 1987))
+        listOf(listed, listed.reversed()).forEach { albums ->
+            fun sorted(order: SortOrder) = names(sections(*albums.toTypedArray()) { order }.single())
+            assertEquals(listOf("Late", "Alpha", "Beta", "Early", "Undated"), sorted(SortOrder.NEWEST_FIRST))
+            assertEquals(listOf("Early", "Alpha", "Beta", "Late", "Undated"), sorted(SortOrder.OLDEST_FIRST))
+        }
+    }
+
+    @Test fun releasesThatTieInEverythingStayAsTheyAreListed() {
+        val twins = (1..4).map { release("Twin", "single", 2020, itemId = "twin $it") }
+        SortSection.ARTIST_SINGLES.options.forEach { order -> assertEquals(twins, sections(*twins.toTypedArray()) { order }.single().items) }
+    }
+
+    @Test fun mostPopularStaysWhileTheLibraryChanges() {
+        val library = listOf(release("Hit", "album", 2001, mappings = listOf(mapping("tidal--x", "td Hit"))))
+        val releases = ArtistReleases(library, mapOf("tidal--x" to listOf(tidal("Hit", 2001, 80), tidal("Miss", 2020, 5), tidal("Middle", 2010, 30))))
+        fun shown(after: ArtistReleases) = releaseSections(after) { SortOrder.MOST_POPULAR }.single().items
+        val liked = shown(releases.after(LibraryChange.Updated(library.single().copy(favorite = true))))
+        assertEquals(listOf("Hit", "Middle", "Miss"), liked.map { it.name })
+        assertEquals(true, liked.first().favorite)
+        val removed = shown(releases.after(LibraryChange.Removed(library.single())))
+        assertEquals(listOf("tidal--x" to "Hit", "tidal--x" to "Middle", "tidal--x" to "Miss"), removed.map { it.provider to it.name })
+    }
+
     @Test fun aProviderAlbumAlreadyInTheLibraryIsShownOnceAsTheLibraryItem() {
         val owned = release("Weather for Two", "album", mappings = listOf(mapping("filesystem--x", "7"), mapping("spotify--x", "sp7")))
         val providerCopy = release("Weather for Two", "album", provider = "spotify--x", itemId = "sp7")

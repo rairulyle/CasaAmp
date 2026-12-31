@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathVerdict
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.audio.ServerSetting
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.QualityTier
 import com.skullpluggery.casaamp.core.model.AudioFidelity
 import com.skullpluggery.casaamp.core.model.AudioFormat
@@ -68,10 +69,11 @@ class AudioPathViewModelTest {
     private val players = MutableStateFlow(listOf(Player("tv", name = "Den")))
     private val scopes = MutableStateFlow<Set<String>?>(null)
     private val matchOutput = MutableStateFlow(true)
+    private val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
 
     private val scope = CoroutineScope(UnconfinedTestDispatcher())
 
-    private fun viewModel() = AudioPathViewModel(PlayingAudio(playing, own, stage, names, players, scope).track, players, scopes, matchOutput)
+    private fun viewModel() = AudioPathViewModel(PlayingAudio(playing, own, stage, names, players, scope).track, players, scopes, matchOutput, streamFormat)
 
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()
@@ -115,6 +117,8 @@ class AudioPathViewModelTest {
         assertFalse(PathFix.MatchOutput in model.fixes.value.values)
         matchOutput.value = false
         assertTrue(PathFix.MatchOutput in model.fixes.value.values)
+        streamFormat.value = StreamFormat.FLAC
+        assertFalse(PathFix.MatchOutput in model.fixes.value.values)
     }
 
     @Test fun nothingPlayingGivesNothing() = runTest {

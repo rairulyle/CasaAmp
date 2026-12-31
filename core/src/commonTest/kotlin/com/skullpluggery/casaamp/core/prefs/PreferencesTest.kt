@@ -61,9 +61,31 @@ class PreferencesTest {
     @Test fun theStreamFormatIsLosslessUntilOneIsChosen() {
         val preferences = Preferences(settings)
         assertEquals(StreamFormat.LOSSLESS, preferences.streamFormat.value)
-        preferences.setStreamFormat(StreamFormat.SMALLER)
-        assertEquals("smaller", settings.getStringOrNull("stream_format"))
-        assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)
+        assertEquals(emptySet(), settings.keys)
+        preferences.setStreamFormat(StreamFormat.PCM)
+        assertEquals("pcm", settings.getStringOrNull("stream_format"))
+        assertEquals(StreamFormat.PCM, Preferences(settings).streamFormat.value)
+    }
+
+    @Test fun aStreamFormatStoredBeforeTheCodecsCouldBeChosenAsksForTheSame() {
+        val kept = mapOf("lossless" to StreamFormat.LOSSLESS, "automatic" to StreamFormat.AUTOMATIC, "smaller" to StreamFormat.OPUS)
+        assertEquals(
+            kept,
+            kept.mapValues { (stored, _) ->
+                settings.putString("stream_format", stored)
+                Preferences(settings).streamFormat.value
+            },
+        )
+        assertEquals("opus", settings.getStringOrNull("stream_format"))
+        assertEquals(StreamFormat.OPUS, Preferences(settings).streamFormat.value)
+    }
+
+    @Test fun aChosenLosslessCodecIs24BitUntilTurnedOff() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.prefer24Bit.value)
+        preferences.setPrefer24Bit(false)
+        assertEquals(false, preferences.prefer24Bit.value)
+        assertEquals(false, Preferences(settings).prefer24Bit.value)
     }
 
     @Test fun thePlayersControlsGoAfterThreeSecondsUntilAnotherTimeIsChosen() {

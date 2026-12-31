@@ -8,8 +8,10 @@ import io.music_assistant.sendspin.api.LocalPlayerConfig
 import io.music_assistant.sendspin.api.SampleRateRange
 import io.music_assistant.sendspin.api.VolumeControl
 
-internal const val HI_RES_MIN_SDK = 31
+private const val HI_RES_MIN_SDK = 31
 private const val BUFFER_SECONDS = 10
+
+internal fun canPlay24Bit(sdkInt: Int): Boolean = sdkInt >= HI_RES_MIN_SDK
 
 data class SpeakerInputs(
     val sendspinUrl: String,
@@ -30,7 +32,7 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
         SpeakerCodec.FLAC -> listOf(AudioCodec.FLAC)
         SpeakerCodec.OPUS -> listOf(AudioCodec.OPUS)
         // With no codec listed, the module advertises only PCM at 48 kHz and 16 bits.
-        SpeakerCodec.PCM -> emptyList()
+        SpeakerCodec.PCM -> if (inputs.request.keepsTrackRate) listOf(AudioCodec.PCM) else emptyList()
     },
     bitDepth = inputs.request.bitDepth,
     bufferSeconds = BUFFER_SECONDS,

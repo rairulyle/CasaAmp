@@ -111,6 +111,7 @@ class ReportSource(
                 lastStop = stop?.cause,
                 lastStopAt = stop?.let { now - (SystemClock.elapsedRealtime() - it.atElapsedMs) },
                 name = speaker.name.value,
+                streamFormat = preferences.streamFormat.value,
                 matchOutput = preferences.matchOutput.value,
                 output = output.output.value,
                 stage = speaker.stage.value,

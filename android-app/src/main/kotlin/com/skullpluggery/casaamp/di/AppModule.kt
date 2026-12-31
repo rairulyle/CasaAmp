@@ -19,6 +19,7 @@ import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.audio.NetworkCost
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
+import com.skullpluggery.casaamp.core.audio.matchesOutput
 import com.skullpluggery.casaamp.core.car.CarCatalog
 import com.skullpluggery.casaamp.core.car.CarLyrics
 import com.skullpluggery.casaamp.core.car.CarPlayback
@@ -259,7 +260,7 @@ val appModule = module {
         val volume = get<GainVolumeControl>()
         val probe = get<QualityProbe>()
         val output = get<OutputDetector>().output
-        val matchOutput = get<Preferences>().matchOutput
+        val preferences = get<Preferences>()
         val silent = MutableStateFlow(false)
         LocalSpeaker(
             session = session.state,
@@ -273,10 +274,11 @@ val appModule = module {
             volume = volume,
             probe = probe,
             output = output,
-            matchOutput = matchOutput,
-            streamFormat = get<Preferences>().streamFormat,
+            matchOutput = preferences.matchOutput,
+            streamFormat = preferences.streamFormat,
+            prefer24Bit = preferences.prefer24Bit,
             metered = get<NetworkCost>().metered,
-            delayMs = get<Preferences>().speakerDelayMs,
+            delayMs = preferences.speakerDelayMs,
             ownState = selected.ownNowPlaying
                 .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }
                 .stateIn(get(), SharingStarted.Eagerly, null),
@@ -287,7 +289,7 @@ val appModule = module {
             silent = silent,
             scope = get(),
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe, selected.ownGrouped, selected.playsAskedHere, silent) {
-                matchOutput.value && output.value?.bitDepth == 16
+                matchesOutput(output.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )
     }
@@ -371,7 +373,7 @@ val appModule = module {
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
     viewModelOf(::PartyViewModel)
-    viewModel { AudioPathViewModel(get<PlayingAudio>().track, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput) }
+    viewModel { AudioPathViewModel(get<PlayingAudio>().track, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput, get<Preferences>().streamFormat) }
     viewModel {
         LyricsViewModel(
             nowPlaying = get<SelectedSpeaker>().nowPlaying,

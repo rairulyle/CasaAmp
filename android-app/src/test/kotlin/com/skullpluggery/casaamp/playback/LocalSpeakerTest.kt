@@ -104,6 +104,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
     val output = MutableStateFlow<OutputFormat?>(null)
     val matchOutput = MutableStateFlow(true)
     val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
+    val prefer24Bit = MutableStateFlow(true)
     val metered = MutableStateFlow(false)
     val delayMs = MutableStateFlow(0)
     val own = MutableStateFlow<OwnPlayback?>(OwnPlayback("track-1", playing = true))
@@ -133,6 +134,7 @@ private class Harness(scope: TestScope, sdkInt: Int = 34) {
         output = output,
         matchOutput = matchOutput,
         streamFormat = streamFormat,
+        prefer24Bit = prefer24Bit,
         metered = metered,
         delayMs = delayMs,
         ownState = own,
@@ -830,8 +832,30 @@ class LocalSpeakerTest {
         h.metered.value = false
         h.metered.value = true
         assertEquals(before, h.player.history.size)
-        h.streamFormat.value = StreamFormat.SMALLER
+        h.streamFormat.value = StreamFormat.OPUS
         assertEquals(listOf(AudioCodec.OPUS), assertNotNull(h.config).codecPreference)
+    }
+
+    @Test
+    fun aChosenCodecIsAskedForAsItIsWhileConnected() = test { h ->
+        h.output.value = OutputFormat(48_000, 16, fromDevice = true)
+        h.metered.value = true
+        h.speaker.setWanted(true)
+        h.ready()
+        fun asked() = assertNotNull(h.config).run { codecPreference to bitDepth }
+        val endpoint = assertNotNull(h.config).endpoint
+        val before = h.player.history.size
+        h.streamFormat.value = StreamFormat.FLAC
+        assertEquals(listOf(AudioCodec.FLAC) to 24, asked())
+        h.prefer24Bit.value = false
+        assertEquals(listOf(AudioCodec.FLAC) to 16, asked())
+        h.streamFormat.value = StreamFormat.PCM
+        assertEquals(listOf(AudioCodec.PCM) to 16, asked())
+        h.prefer24Bit.value = true
+        assertEquals(listOf(AudioCodec.PCM) to 24, asked())
+        assertEquals(before + 4, h.player.history.size, "one new config for each choice, and never none")
+        assertSame(endpoint, h.config?.endpoint)
+        assertEquals(emptyList(), h.calls.filter { it == "pause" || it == "stop" })
     }
 
     @Test
@@ -842,6 +866,8 @@ class LocalSpeakerTest {
         h.output.value = OutputFormat(48_000, 24, fromDevice = true)
         assertEquals(16, assertNotNull(h.config).bitDepth)
         h.matchOutput.value = false
+        assertEquals(16, assertNotNull(h.config).bitDepth)
+        h.streamFormat.value = StreamFormat.PCM
         assertEquals(16, assertNotNull(h.config).bitDepth)
     }
 

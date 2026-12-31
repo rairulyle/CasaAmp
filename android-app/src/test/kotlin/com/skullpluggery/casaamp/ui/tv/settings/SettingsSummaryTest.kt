@@ -79,14 +79,14 @@ class SettingsSummaryTest {
 
     @Test
     fun matchingTheOutputIsNotOfferedForAStreamItDoesNotChange() {
-        assertEquals(true, Setting.MatchOutput.isShown(values.copy(streamFormat = StreamFormat.LOSSLESS)))
-        assertEquals(false, Setting.MatchOutput.isShown(values.copy(streamFormat = StreamFormat.SMALLER)))
+        val matched = StreamFormat.entries.filter { Setting.MatchOutput.isShown(values.copy(streamFormat = it)) }
+        assertEquals(listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC), matched)
     }
 
     @Test
     fun aRowThatGoesGivesFocusToOneThatIsStillShown() {
         val all = values.copy(clientCertificate = "listener")
-        val without = listOf(all.copy(useAsSpeaker = false), all.copy(streamFormat = StreamFormat.SMALLER), all.copy(clientCertificate = null))
+        val without = listOf(all.copy(useAsSpeaker = false), all.copy(streamFormat = StreamFormat.OPUS), all.copy(clientCertificate = null))
         without.forEach { now ->
             val gone = Setting.entries.filter { it.isShown(all) && !it.isShown(now) }
             assertEquals(emptyList(), gone.filterNot { it.givesFocusTo(now)?.isShown(now) == true })

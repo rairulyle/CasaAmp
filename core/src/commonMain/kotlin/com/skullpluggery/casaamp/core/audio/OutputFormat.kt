@@ -17,25 +17,35 @@ enum class OutputRoute { HDMI, HDMI_ARC, HDMI_EARC, USB, BLUETOOTH, DIGITAL, ANA
 /** What the system says of the device media goes to; what it can take at most is not what it is running at. */
 data class OutputDevice(val name: String?, val route: OutputRoute?, val maxSampleRate: Int?, val maxBitDepth: Int?)
 
-/** [PCM] is the uncompressed 16-bit 48 kHz stream every Sendspin server must produce; FLAC is offered at 48 and 44.1 kHz; OPUS is lossy, at 48 kHz. */
+/** FLAC and PCM are lossless, at 48 and 44.1 kHz; OPUS is lossy, at 48 kHz. */
 enum class SpeakerCodec { FLAC, PCM, OPUS }
 
-/** What this TV advertises to the server, best first. */
-data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int)
+/**
+ * What this device advertises to the server. Without [keepsTrackRate] it is only the 16-bit 48 kHz PCM that every
+ * Sendspin server must produce, which is also what a server falls back to when it cannot make what is asked for.
+ */
+data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int, val keepsTrackRate: Boolean = true)
+
+internal fun deepestOf(canPlay24Bit: Boolean): Int = if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH
+
+/* Whether the music is brought to the output's 16 bits before it gets there. */
+fun matchesOutput(output: OutputFormat?, matchOutput: Boolean, format: StreamFormat): Boolean =
+    matchOutput && format.followsOutput && output?.bitDepth == BASE_DEPTH
 
 /*
  * Music Assistant keeps a track's own rate whenever the player advertises it, so the only way to have
  * its resampler and dither do the one conversion to a 48 kHz 16-bit output is to advertise nothing else.
  */
 internal fun losslessRequestFor(output: OutputFormat?, canPlay24Bit: Boolean, matchOutput: Boolean): SpeakerRequest {
-    val flac = SpeakerRequest(SpeakerCodec.FLAC, if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH)
+    val flac = SpeakerRequest(SpeakerCodec.FLAC, deepestOf(canPlay24Bit))
     if (!matchOutput || output?.bitDepth != BASE_DEPTH) return flac
-    return SpeakerRequest(matchedCodecAt(output.sampleRate), BASE_DEPTH)
+    val codec = matchedCodecAt(output.sampleRate)
+    return SpeakerRequest(codec, BASE_DEPTH, keepsTrackRate = codec != SpeakerCodec.PCM)
 }
 
-/* Only the PCM request comes at one rate; FLAC keeps a track's own, so the output still resamples. */
+/* Only the matched PCM comes at one rate; FLAC keeps a track's own, so the output still resamples. */
 internal fun matchedCodecAt(sampleRate: Int): SpeakerCodec = if (sampleRate == MIXER_RATE) SpeakerCodec.PCM else SpeakerCodec.FLAC
 
 /* Whether the matching is off and would change what this device asks for. */
-fun matchingHelps(output: OutputFormat?, matchOutput: Boolean): Boolean =
-    !matchOutput && losslessRequestFor(output, canPlay24Bit = true, matchOutput = true) != losslessRequestFor(output, canPlay24Bit = true, matchOutput = false)
+fun matchingHelps(output: OutputFormat?, matchOutput: Boolean, format: StreamFormat): Boolean =
+    !matchOutput && matchesOutput(output, matchOutput = true, format)

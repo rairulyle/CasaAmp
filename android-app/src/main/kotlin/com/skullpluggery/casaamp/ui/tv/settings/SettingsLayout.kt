@@ -2,7 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
-import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.audio.followsOutput
 import com.skullpluggery.casaamp.theme.AppIcon
 import com.skullpluggery.casaamp.theme.AppIcons
 
@@ -98,7 +98,7 @@ enum class SettingsCategory(
 
 fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> values.useAsSpeaker
-    Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat != StreamFormat.SMALLER
+    Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat.followsOutput
     Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
     Setting.CheckForReleases, Setting.CheckNow -> values.releases != null

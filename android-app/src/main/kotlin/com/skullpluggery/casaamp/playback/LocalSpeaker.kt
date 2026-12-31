@@ -149,6 +149,7 @@ class LocalSpeaker(
     output: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
     streamFormat: StateFlow<StreamFormat>,
+    prefer24Bit: StateFlow<Boolean>,
     metered: StateFlow<Boolean>,
     private val delayMs: StateFlow<Int>,
     private val ownState: StateFlow<OwnPlayback?>,
@@ -194,8 +195,8 @@ class LocalSpeaker(
         LocalStage(decoded, out, level.volume, level.muted)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val request: Flow<SpeakerRequest> = combine(output, matchOutput, streamFormat, metered) { out, match, format, isMetered ->
-        requestFor(out, canPlay24Bit = sdkInt >= HI_RES_MIN_SDK, matchOutput = match, format, isMetered)
+    private val request: Flow<SpeakerRequest> = combine(output, matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
+        requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
 
     val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)

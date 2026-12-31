@@ -112,9 +112,11 @@ internal val LibraryLook.words: LookWords
 
 internal val StreamFormat.words: LookWords
     get() = when (this) {
-        StreamFormat.AUTOMATIC -> LookWords(R.string.stream_format_automatic, R.string.stream_format_automatic_description)
         StreamFormat.LOSSLESS -> LookWords(R.string.stream_format_lossless, R.string.stream_format_lossless_description)
-        StreamFormat.SMALLER -> LookWords(R.string.stream_format_smaller, R.string.stream_format_smaller_description)
+        StreamFormat.AUTOMATIC -> LookWords(R.string.stream_format_automatic, R.string.stream_format_automatic_description)
+        StreamFormat.OPUS -> LookWords(R.string.stream_format_opus, R.string.stream_format_opus_description)
+        StreamFormat.FLAC -> LookWords(R.string.stream_format_flac, R.string.stream_format_flac_description)
+        StreamFormat.PCM -> LookWords(R.string.stream_format_pcm, R.string.stream_format_pcm_description)
     }
 
 internal val ControlsStay.words: LookWords

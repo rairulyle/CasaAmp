@@ -28,7 +28,13 @@ class LookWordsTest {
     @Test
     fun aStreamFormatSaysWhatItSends() {
         assertEquals(
-            listOf("Automatic" to "Lossless, or smaller where data is metered", "Lossless" to "FLAC or PCM", "Smaller" to "Opus, uses less data"),
+            listOf(
+                "Lossless" to "FLAC or PCM, to suit the audio output",
+                "Automatic" to "Lossless, or Opus where data is metered",
+                "Opus" to "Lossy, always 16-bit, least data",
+                "FLAC" to "Lossless, compressed",
+                "PCM" to "Lossless, uncompressed, most data",
+            ),
             StreamFormat.entries.map { it.words.english() },
         )
     }

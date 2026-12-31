@@ -134,9 +134,9 @@ class SettingsViewModelTest {
     @Test
     fun choosingAStreamFormatStoresIt() = runTest(dispatcher) {
         val viewModel = viewModel()
-        viewModel.setStreamFormat(StreamFormat.SMALLER)
-        assertEquals(StreamFormat.SMALLER, viewModel.streamFormat.value)
-        assertEquals(StreamFormat.SMALLER, Preferences(settings).streamFormat.value)
+        viewModel.setStreamFormat(StreamFormat.PCM)
+        assertEquals(StreamFormat.PCM, viewModel.streamFormat.value)
+        assertEquals(StreamFormat.PCM, Preferences(settings).streamFormat.value)
     }
 
     @Test

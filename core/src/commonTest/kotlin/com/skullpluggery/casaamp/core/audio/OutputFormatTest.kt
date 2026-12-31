@@ -9,7 +9,7 @@ class OutputFormatTest {
 
     @Test
     fun anOutputOf48kHz16BitAsksForPcmAtThatFormatOnly() {
-        val pcm = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16)
+        val pcm = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16, keepsTrackRate = false)
         assertEquals(pcm, losslessRequestFor(hdmi48, canPlay24Bit = true, matchOutput = true))
         assertEquals(pcm, losslessRequestFor(hdmi48, canPlay24Bit = false, matchOutput = true))
     }
@@ -49,25 +49,50 @@ class OutputFormatTest {
         assertEquals(setOf(SpeakerCodec.PCM, SpeakerCodec.FLAC), asked)
     }
 
-    private fun asked(format: StreamFormat, metered: Boolean) = requestFor(hdmi48, canPlay24Bit = true, matchOutput = false, format, metered)
+    private val opus = SpeakerRequest(SpeakerCodec.OPUS, bitDepth = 16)
+    private val bools = listOf(true, false)
+    private val outputs = listOf(null, hdmi48, hdmi48.copy(sampleRate = 44_100), hdmi48.copy(bitDepth = 24), hdmi48.copy(bitDepth = null))
 
-    @Test
-    fun automaticIsSmallerOnlyOnAMeteredNetwork() {
-        assertEquals(today, asked(StreamFormat.AUTOMATIC, metered = false))
-        assertEquals(SpeakerRequest(SpeakerCodec.OPUS, bitDepth = 16), asked(StreamFormat.AUTOMATIC, metered = true))
+    private data class Situation(val output: OutputFormat?, val canPlay24Bit: Boolean, val matchOutput: Boolean, val prefer24Bit: Boolean, val metered: Boolean)
+
+    private val situations = outputs.flatMap { output ->
+        bools.flatMap { can -> bools.flatMap { match -> bools.flatMap { deep -> bools.map { metered -> Situation(output, can, match, deep, metered) } } } }
     }
 
+    private fun Situation.asks(format: StreamFormat) = requestFor(output, canPlay24Bit, matchOutput, format, prefer24Bit, metered)
+
+    private fun Situation.lossless() = losslessRequestFor(output, canPlay24Bit, matchOutput)
+
     @Test
-    fun aChosenFormatIgnoresTheNetwork() {
-        listOf(true, false).forEach { metered ->
-            assertEquals(today, asked(StreamFormat.LOSSLESS, metered))
-            assertEquals(SpeakerRequest(SpeakerCodec.OPUS, bitDepth = 16), asked(StreamFormat.SMALLER, metered))
+    fun losslessFollowsTheOutputOnEveryNetwork() =
+        situations.forEach { assertEquals(it.lossless(), it.asks(StreamFormat.LOSSLESS), "$it") }
+
+    @Test
+    fun automaticIsLosslessUntilTheNetworkIsMetered() =
+        situations.forEach { assertEquals(if (it.metered) opus else it.lossless(), it.asks(StreamFormat.AUTOMATIC), "$it") }
+
+    @Test
+    fun opusIsAlwaysTheSame16BitRequest() =
+        situations.forEach { assertEquals(opus, it.asks(StreamFormat.OPUS), "$it") }
+
+    @Test
+    fun aChosenLosslessCodecIsAskedForWhateverTheOutputAndTheNetwork() =
+        listOf(StreamFormat.FLAC to SpeakerCodec.FLAC, StreamFormat.PCM to SpeakerCodec.PCM).forEach { (format, codec) ->
+            situations.forEach {
+                assertEquals(SpeakerRequest(codec, if (it.prefer24Bit && it.canPlay24Bit) 24 else 16), it.asks(format), "$it")
+            }
         }
+
+    @Test
+    fun onlyAFormatThatFollowsTheOutputIsReducedForIt() {
+        val following = setOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC)
+        assertEquals(following, StreamFormat.entries.filter { matchesOutput(hdmi48, matchOutput = true, it) }.toSet())
+        assertEquals(emptyList(), StreamFormat.entries.filter { matchesOutput(hdmi48, matchOutput = false, it) })
+        assertEquals(emptyList(), StreamFormat.entries.filter { matchesOutput(hdmi48.copy(bitDepth = 24), matchOutput = true, it) })
+        assertEquals(emptyList(), StreamFormat.entries.filter { matchesOutput(null, matchOutput = true, it) })
     }
 
     @Test
-    fun losslessStillMatchesTheOutput() {
-        val matched = requestFor(hdmi48, canPlay24Bit = true, matchOutput = true, StreamFormat.LOSSLESS, metered = true)
-        assertEquals(SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16), matched)
-    }
+    fun aDepthIsChosenOnlyForAChosenLosslessCodec() =
+        assertEquals(listOf(StreamFormat.FLAC, StreamFormat.PCM), StreamFormat.entries.filter { it.hasDepthChoice })
 }

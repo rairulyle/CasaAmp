@@ -64,7 +64,7 @@ class PathFixTest {
     @Test fun matchingIsNoFixForAResampleItWouldLeave() {
         val resampled = Reason.OutputResampled(48000, 44100)
         val reduced = Reason.OutputReducedDepth(24, 16)
-        assertTrue(matchingHelps(OutputFormat(44100, 16, fromDevice = true), matchOutput = false))
+        assertTrue(matchingHelps(OutputFormat(44100, 16, fromDevice = true), matchOutput = false, StreamFormat.LOSSLESS))
         assertEquals(mapOf<Reason, PathFix>(reduced to PathFix.MatchOutput), fixes(listOf(resampled, reduced), matchingHelps = true))
     }
 
@@ -73,9 +73,14 @@ class PathFixTest {
         assertEquals(mapOf<Reason, PathFix>(output to PathFix.MatchOutput), fixes(listOf(output), matchingHelps = true))
         assertEquals(emptyMap(), fixes(listOf(output)))
         val sixteenBit = OutputFormat(48000, 16, fromDevice = true)
-        assertTrue(matchingHelps(sixteenBit, matchOutput = false))
-        assertFalse(matchingHelps(sixteenBit, matchOutput = true))
-        assertFalse(matchingHelps(sixteenBit.copy(bitDepth = 24), matchOutput = false))
-        assertFalse(matchingHelps(null, matchOutput = false))
+        assertTrue(matchingHelps(sixteenBit, matchOutput = false, StreamFormat.LOSSLESS))
+        assertFalse(matchingHelps(sixteenBit, matchOutput = true, StreamFormat.LOSSLESS))
+        assertFalse(matchingHelps(sixteenBit.copy(bitDepth = 24), matchOutput = false, StreamFormat.LOSSLESS))
+        assertFalse(matchingHelps(null, matchOutput = false, StreamFormat.LOSSLESS))
+        assertEquals(
+            listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC),
+            StreamFormat.entries.filter { matchingHelps(sixteenBit, matchOutput = false, it) },
+            "a chosen codec is not matched to the output",
+        )
     }
 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 private const val OLD_THEME_KEY = "theme"
 private const val NOW_PLAYING_LOOK_KEY = "now_playing_look"
+private const val STREAM_FORMAT_KEY = "stream_format"
 private const val SPEAKER_DELAY_KEY = "speaker_delay_ms"
 private const val LAST_VERSION_KEY = "last_version"
 
@@ -34,9 +35,15 @@ private fun Settings.splitOldTheme() {
     remove(OLD_THEME_KEY)
 }
 
+/* Opus used to be stored by what it was for. */
+private fun Settings.nameSmallerFormat() {
+    if (getStringOrNull(STREAM_FORMAT_KEY) == "smaller") putString(STREAM_FORMAT_KEY, StreamFormat.OPUS.stored)
+}
+
 class Preferences(private val settings: Settings) {
     init {
         settings.splitOldTheme()
+        settings.nameSmallerFormat()
     }
 
     private inner class Flag(private val key: String, default: Boolean) {
@@ -64,6 +71,7 @@ class Preferences(private val settings: Settings) {
     private val volumeInPlayer = Flag("volume_in_player", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val matchOutputFlag = Flag("match_output", default = true)
+    private val deepStream = Flag("stream_24_bit", default = true)
     private val openOnPlay = Flag("open_now_playing_on_play", default = true)
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
     private val deviceAsSpeaker = Flag("use_as_speaker", default = true)
@@ -79,7 +87,7 @@ class Preferences(private val settings: Settings) {
     private val nowPlaying = Choice(NOW_PLAYING_LOOK_KEY, NowPlayingLook.entries, NowPlayingLook.COVER)
     private val library = Choice("library_look", LibraryLook.entries, LibraryLook.STANDARD)
     private val controls = Choice("player_controls_stay", ControlsStay.entries, ControlsStay.SECONDS_3)
-    private val format = Choice("stream_format", StreamFormat.entries, StreamFormat.LOSSLESS)
+    private val format = Choice(STREAM_FORMAT_KEY, StreamFormat.entries, StreamFormat.LOSSLESS)
 
     val colorSource: StateFlow<ColorSource> = colors.value
     val homeLook: StateFlow<HomeLook> = home.value
@@ -90,6 +98,9 @@ class Preferences(private val settings: Settings) {
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
     val streamFormat: StateFlow<StreamFormat> = format.value
+
+    /* Of a lossless codec chosen by name; a format that follows the audio output takes its depth from there. */
+    val prefer24Bit: StateFlow<Boolean> = deepStream.value
     val controlsStay: StateFlow<ControlsStay> = controls.value
     val openNowPlayingOnPlay: StateFlow<Boolean> = openOnPlay.value
     val showNowPlayingWhenIdle: StateFlow<Boolean> = nowPlayingWhenIdle.value
@@ -122,6 +133,7 @@ class Preferences(private val settings: Settings) {
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
     fun setStreamFormat(choice: StreamFormat) = format.set(choice)
+    fun setPrefer24Bit(on: Boolean) = deepStream.set(on)
     fun setControlsStay(choice: ControlsStay) = controls.set(choice)
     fun setOpenNowPlayingOnPlay(on: Boolean) = openOnPlay.set(on)
     fun setShowNowPlayingWhenIdle(on: Boolean) = nowPlayingWhenIdle.set(on)

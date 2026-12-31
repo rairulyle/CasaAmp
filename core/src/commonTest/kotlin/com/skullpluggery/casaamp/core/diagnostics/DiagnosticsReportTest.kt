@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.PlayingPath
 import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.model.AudioFidelity
@@ -121,7 +122,7 @@ class DiagnosticsReportTest {
             lastStart = MusicStart("player_queues/play_media", NOW - 90_000, "playlist from spotify, replace", CallOutcome.Answered, 812.milliseconds, 1_900.milliseconds, 2_310.milliseconds, items = 312, source = "spotify"),
             lastCheck = check,
             lastSignIn = attempt,
-            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", matchOutput = true, output, LocalStage(null, output, 80, muted = false)),
+            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", StreamFormat.LOSSLESS, matchOutput = true, output, LocalStage(null, output, 80, muted = false)),
             providers = providers,
             aliases = aliases,
             crash = CrashRecord(NOW - 2 * DAY, "0.1.0", listOf("java.lang.IllegalStateException", "  at com.skullpluggery.casaamp.core.X.y:12"), listOf("-0:01.0 Playing: Zoë's Den plays $TITLE")),
@@ -208,6 +209,7 @@ class DiagnosticsReportTest {
         Asks for: FLAC 24 bit
         Decodes: nothing now
         Output: BLUETOOTH, 48000 Hz, 16 bit
+        Stream format: lossless
         Match output: yes
         Volume in the app: 80
         Last stop: Starved, 3 min ago

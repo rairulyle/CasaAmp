@@ -22,7 +22,7 @@ class SpeakerConfigTest {
         request = SpeakerRequest(SpeakerCodec.FLAC, bitDepth = 24),
         delayMs = 0,
     )
-    private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16)
+    private val pcmOnly = SpeakerRequest(SpeakerCodec.PCM, bitDepth = 16, keepsTrackRate = false)
 
     private fun configOf(inputs: SpeakerInputs) = buildConfig(inputs, endpointFor(inputs, null), volume)
 
@@ -60,6 +60,15 @@ class SpeakerConfigTest {
         assertEquals(16, config.bitDepth)
         assertEquals(SampleRateRange.STANDARD, config.sampleRates)
     }
+
+    @Test
+    fun aChosenPcmIsAdvertisedAtItsDepthAndTheStandardRates() =
+        listOf(16, 24).forEach { depth ->
+            val config = configOf(inputs.copy(request = SpeakerRequest(SpeakerCodec.PCM, depth)))
+            assertEquals(listOf(AudioCodec.PCM), config.codecPreference)
+            assertEquals(depth, config.bitDepth)
+            assertEquals(SampleRateRange.STANDARD, config.sampleRates)
+        }
 
     @Test
     fun theSmallerFormatAdvertisesOpusWithoutFlac() {

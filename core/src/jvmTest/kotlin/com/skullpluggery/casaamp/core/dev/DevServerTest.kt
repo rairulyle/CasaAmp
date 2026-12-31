@@ -1257,6 +1257,7 @@ class DevServerTest {
         speaker.playingNow.map { it?.stream }.awaitFirst { reasonsAt(it) == crossfade }
         fixAll(ServerSetting.CROSSFADE)
         assertEquals(crossfade, reasonsAt(speaker.playingNow.value?.stream))
+        speaker.nowPlaying.awaitFirst { it?.isHeard == true }
         speaker.play(queueItems(DevWorld.LIVING_ROOM)[6].queueItemId)
         speaker.playingNow.map { it?.stream }.awaitFirst { reasonsAt(it) == emptyList<NotBitPerfectReason>() }
     }

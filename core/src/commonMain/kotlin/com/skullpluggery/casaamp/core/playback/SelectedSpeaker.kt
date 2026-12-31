@@ -14,6 +14,7 @@ import com.skullpluggery.casaamp.core.model.Progress
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.queues.QueuesRepository
+import com.skullpluggery.casaamp.core.queues.isStarting
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.baseUrl
@@ -143,7 +144,7 @@ class SelectedSpeaker(
     private val transport = Transport(players, queues, clock)
     private val grouping = Grouping(players, session)
     private val mutes = InFlight<Boolean>()
-    private val asks = Asks()
+    private val asks = Asks(clock::now)
     private val moves = MutableStateFlow(0)
     @Volatile private var lastPosition: ShownPosition? = null
     @Volatile private var lastOwnPosition: ShownPosition? = null
@@ -533,7 +534,7 @@ class SelectedSpeaker(
         if (!player.available) return false
         val queueId = groupLeaderOf(player, all).playerId
         val play = suspend { queues.playMedia(queueId, uris, option, startItem, shuffled) }
-        if (option == PlayOption.NEXT || option == PlayOption.ADD) play() else asks.send(queueId, AskedMusic.Media(uris, option, startItem, shuffled)) {
+        if (option == PlayOption.NEXT || option == PlayOption.ADD) play() else asks.send(queueId, AskedMusic.Media(uris, option, startItem, shuffled), isStarting(queueId)) {
             asked(player)
             play()
         }
@@ -558,7 +559,7 @@ class SelectedSpeaker(
 
     suspend fun play(queueItemId: String) {
         val queueId = activeQueueId() ?: return
-        asks.send(queueId, AskedMusic.QueueItem(queueItemId)) {
+        asks.send(queueId, AskedMusic.QueueItem(queueItemId), isStarting(queueId)) {
             asked(selected.value)
             queues.playIndex(queueId, queueItemId)
         }
@@ -674,6 +675,8 @@ class SelectedSpeaker(
     private suspend inline fun onOwn(action: (PlaybackSource) -> Unit) {
         ownSource()?.let(action)
     }
+
+    private fun isStarting(queueId: String) = queues.queues.value[queueId]?.isStarting == true
 
     private fun activeQueueId() = selectedSource()?.activeQueue?.queueId
 }

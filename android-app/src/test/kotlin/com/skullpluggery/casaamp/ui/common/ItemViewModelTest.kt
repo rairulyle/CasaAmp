@@ -28,6 +28,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -169,6 +170,8 @@ class ItemViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private val changes = MutableSharedFlow<LibraryChange>()
+
     private fun TestScope.viewModel(destination: Destination.Item) = ItemViewModel(
         destination = destination,
         loadItem = library::item,
@@ -187,6 +190,7 @@ class ItemViewModelTest {
         storeOrder = { section, order -> choices.value = choices.value.withSort(section, order) },
         storeSource = { choices.value = choices.value.copy(artistSource = it) },
         sessionState = session,
+        changes = changes,
     ).also { runCurrent() }
 
     @Test
@@ -592,17 +596,64 @@ class ItemViewModelTest {
         assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value)
         assertEquals("Full al1", viewModel.header.value.name)
 
+        library.albumTracksReply = { throw NotConnectedException() }
         session.value = ready(3)
         advanceUntilIdle()
-        assertEquals(2, library.calls.count { it.startsWith("albumTracks") })
-        assertEquals(2, library.calls.count { it.startsWith("item") })
+        assertEquals(Loadable.Ready(sampleAlbumTracks), viewModel.tracks.value, "what shows stays")
+    }
+
+    @Test fun anOpenPageFollowsTheLibrary() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.ARTIST, "ar1"))
+        advanceUntilIdle()
+        fun albums() = (viewModel.releases.value as Loadable.Ready).value.flatMap { it.items }.map { it.itemId }.toSet()
+        val gone = sampleArtistAlbums.first().copy(artists = listOf(mediaItem(MediaType.ARTIST, "ar1")))
+        library.releasesReply = { sampleArtistAlbums.drop(1) + mediaItem(MediaType.ALBUM, "new") }
+        changes.emit(LibraryChange.Removed(gone))
+        runCurrent()
+        assertEquals(setOf("a2", "e1"), albums())
+        advanceUntilIdle()
+        assertEquals(setOf("a2", "e1", "new"), albums())
+        changes.emit(LibraryChange.Updated(mediaItem(MediaType.ARTIST, "ar1", "Renamed")))
+        runCurrent()
+        assertEquals("Renamed", viewModel.header.value.name)
+        assertFalse(viewModel.gone.value)
+    }
+
+    @Test fun aPlaylistThatIsEditedElsewhereShowsItsNewTracks() = runTest(dispatcher) {
+        val viewModel = viewModel(destinationOf(MediaType.PLAYLIST, "p1"))
+        advanceUntilIdle()
+        val asked = library.calls.size
+        changes.emit(LibraryChange.Updated(mediaItem(MediaType.PLAYLIST, "p2")))
+        advanceUntilIdle()
+        assertEquals(asked, library.calls.size)
+        changes.emit(LibraryChange.Updated(mediaItem(MediaType.PLAYLIST, "p1")))
+        advanceUntilIdle()
+        assertTrue(library.calls.drop(asked).any { it.startsWith("playlistTracks") })
+        assertEquals(Loadable.Ready(samplePlaylistTracks), viewModel.tracks.value)
+    }
+
+    @Test fun thePageOfWhatIsRemovedIsGoneAlsoWhenThatWasMissed() = runTest(dispatcher) {
+        val told = viewModel(destinationOf(MediaType.PODCAST, "7"))
+        val missed = viewModel(destinationOf(MediaType.PODCAST, "8"))
+        advanceUntilIdle()
+        changes.emit(LibraryChange.Removed(mediaItem(MediaType.PODCAST, "7")))
+        runCurrent()
+        assertEquals(true to false, told.gone.value to missed.gone.value)
+        library.itemReply = { _, _ -> throw NotConnectedException() }
+        session.value = ready(2)
+        advanceUntilIdle()
+        assertFalse(missed.gone.value, "no answer is not a removal")
+        library.itemReply = { _, _ -> throw MaException(2, "not found") }
+        session.value = ready(3)
+        advanceUntilIdle()
+        assertTrue(missed.gone.value)
     }
 
     @Test fun onlyTheLibrarysOwnPageEndsWhenItsItemLeaves() {
-        val gone = LibraryChange(MediaItem("7", "library", mediaType = MediaType.ALBUM), added = false)
+        val gone = LibraryChange.Removed(MediaItem("7", "library", mediaType = MediaType.ALBUM))
         fun page(provider: String, id: String = "7", type: MediaType = MediaType.ALBUM) = Destination.Item(type, id, provider, "Seven", "$provider://album/$id", artProxyId = null)
         assertTrue(gone.endsPageOf(page("library")))
-        assertFalse(gone.copy(added = true).endsPageOf(page("library")))
+        assertFalse(LibraryChange.Added(gone.item).endsPageOf(page("library")))
         listOf(page("spotify--x"), page("library", id = "8"), page("library", type = MediaType.TRACK)).forEach { assertFalse(gone.endsPageOf(it)) }
     }
 }

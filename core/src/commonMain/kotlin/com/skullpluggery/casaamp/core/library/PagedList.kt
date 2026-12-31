@@ -3,7 +3,12 @@ package com.skullpluggery.casaamp.core.library
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 
@@ -85,10 +90,45 @@ class PagedList<T>(
         }
     }
 
-    /* Of an item that the server's list no longer has. */
-    fun remove(gone: (T) -> Boolean) = _state.update { state ->
-        val left = state.items.filterNot(gone)
-        state.copy(items = left, offset = state.offset - (state.items.size - left.size))
+    /* What `by` leaves out is no longer in the server's list either. */
+    fun change(by: (List<T>) -> List<T>) = _state.update { state ->
+        val items = by(state.items)
+        state.copy(items = items, offset = state.offset - (state.items.size - items.size))
+    }
+
+    /** Reads what is loaded again and puts it in place of what shows; false when that failed, and all stays as it is. */
+    suspend fun refresh(): Boolean {
+        while (true) {
+            val before = state.first { !it.loading }
+            val read = try {
+                readAgain(before.start, before.offset)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return false
+            }
+            val now = _state.value
+            val sameRange = !now.loading && now.start == before.start && now.offset == before.offset
+            if (sameRange && _state.compareAndSet(now, read)) return true
+        }
+    }
+
+    /* A list that no longer reaches as far as `start` is read from its beginning. */
+    private tailrec suspend fun readAgain(start: Int, end: Int): State<T> {
+        val pages = generateSequence(start) { it + pageSize }.takeWhile { it == start || it < end }
+            .asFlow().map { fetch(it, pageSize) }
+            .transformWhile { page ->
+                emit(page)
+                page.rawSize == pageSize
+            }.toList()
+        val size = pages.sumOf { it.rawSize }
+        if (size == 0 && start > 0) return readAgain(0, end - start)
+        return State(
+            items = pages.flatMap { it.items }.distinctBy(keyOf),
+            endReached = pages.last().rawSize < pageSize,
+            offset = start + size,
+            start = start,
+        )
     }
 
     private fun State<T>.newOf(page: Page<T>): List<T> {

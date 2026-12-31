@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.library.SourceOption
 import com.skullpluggery.casaamp.core.library.inWholeRows
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.providers.ProviderSource
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.CompletableDeferred
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -37,6 +39,7 @@ import kotlin.test.assertTrue
 private const val PAGE = 96
 private const val TAB_REST = 251L
 private const val LETTER_REST = 81L
+private const val CHANGES_REST = 1_001L
 private val R = LetterStart("R", 200)
 
 private val SERVER = ServerInfo("srv", "2.10.16", 65, "Home")
@@ -55,6 +58,7 @@ private class FakeLibraryPages {
     val orders = mutableListOf<SortOrder>()
     var letters = emptyList<LetterStart>()
     var letterCalls = 0
+    val gone = mutableSetOf<String>()
     var failNext = false
 
     suspend fun letterIndex(kind: LibraryKind, order: SortOrder, liked: Boolean, source: SourceOption?): List<LetterStart> {
@@ -80,7 +84,7 @@ private class FakeLibraryPages {
             throw MaException(1, null)
         }
         val size = sizes[kind] ?: 0
-        val items = itemsOf(kind, offset, (size - offset).coerceIn(0, limit))
+        val items = itemsOf(kind, 0, size).filter { it.uri !in gone }.drop(offset).take(limit)
         return Page(items, items.size)
     }
 }
@@ -134,11 +138,15 @@ class LibraryViewModelTest {
         runCurrent()
         val before = viewModel.tab.value
         val asked = library.calls.size
-        changes.emit(LibraryChange(before.page.items[3], added = false))
+        changes.emit(LibraryChange.Removed(before.page.items[3]))
         runCurrent()
         assertEquals(before.page.items - before.page.items[3], viewModel.tab.value.page.items)
         assertEquals(before.load, viewModel.tab.value.load)
         assertEquals(asked, library.calls.size)
+        library.gone += before.page.items[3].uri
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(before.page.items - before.page.items[3], viewModel.tab.value.page.items)
+        assertEquals(before.load, viewModel.tab.value.load)
     }
 
     @Test
@@ -148,9 +156,58 @@ class LibraryViewModelTest {
         val viewModel = viewModel()
         runCurrent()
         library.sizes[LibraryKind.ALBUMS] = 11
-        changes.emit(LibraryChange(viewModel.tab.value.page.items.first().copy(itemId = "new"), added = true))
-        runCurrent()
+        val load = viewModel.tab.value.load
+        changes.emit(LibraryChange.Added(viewModel.tab.value.page.items.first().copy(itemId = "new")))
+        advanceTimeBy(CHANGES_REST)
         assertEquals(11, viewModel.tab.value.page.items.size)
+        assertEquals(load, viewModel.tab.value.load, "the list stays where it was scrolled to")
+    }
+
+    @Test
+    fun aTabThatIsNotOpenIsReadAgainWhenItIsOpenedNext() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        viewModel.open(LibraryKind.ARTISTS)
+        advanceUntilIdle()
+        library.sizes[LibraryKind.ALBUMS] = 61
+        library.calls.clear()
+        changes.emit(LibraryChange.Unheard)
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(setOf(LibraryKind.ARTISTS), library.calls.map { it.first }.toSet())
+        val gate = CompletableDeferred<Unit>().also { library.hold = it }
+        viewModel.open(LibraryKind.ALBUMS)
+        runCurrent()
+        assertEquals(60, viewModel.tab.value.page.items.size, "what is known shows at once")
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(61, viewModel.tab.value.page.items.size)
+    }
+
+    @Test
+    fun whatIsPutBackInTheLibraryShowsThoughTheServerOnlyCallsItUpdated() = runTest(dispatcher) {
+        lastTab = LibraryKind.ALBUMS
+        library.sizes[LibraryKind.ALBUMS] = 10
+        val viewModel = viewModel()
+        library.sizes[LibraryKind.ALBUMS] = 11
+        val back = itemsOf(LibraryKind.ALBUMS, 10, 1).single().copy(providerMappings = listOf(ProviderMapping("a", providerInstance = "spotify--x", inLibrary = true)))
+        changes.emit(LibraryChange.Updated(back))
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(11, viewModel.tab.value.page.items.size)
+        val asked = library.calls.size
+        changes.emit(LibraryChange.Updated(back.copy(name = "Renamed")))
+        advanceTimeBy(CHANGES_REST)
+        assertEquals("Renamed", viewModel.tab.value.page.items.last().name)
+        assertEquals(asked, library.calls.size)
+    }
+
+    @Test
+    fun aNewConnectionReadsTheOpenListAgain() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        library.sizes[LibraryKind.ARTISTS] = 23
+        session.value = ready(2)
+        advanceTimeBy(CHANGES_REST)
+        assertEquals(23, viewModel.tab.value.page.items.size)
     }
 
     @Test

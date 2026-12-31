@@ -31,7 +31,13 @@ val MediaItem.canBeInLibrary: Boolean get() = uri.isNotEmpty() && provider != EX
 
 /* The server also keeps a row for what only goes with something saved, such as the artist of a saved track, so an item of the
    library's own is not always in it. What is liked is. */
-private val MediaItem.saysInLibrary: Boolean get() = favorite == true || providerMappings.any { it.inLibrary == true }
+internal val MediaItem.saysInLibrary: Boolean get() = favorite == true || providerMappings.any { it.inLibrary == true }
+
+/* All that a list can know the item by: the library's id, and those of the services that have it. */
+private val MediaItem.uris: List<String>
+    get() = listOf(uri) + providerMappings.flatMap { mapping ->
+        setOf(mapping.providerInstance, mapping.providerDomain).map { "$it://${mediaType.name.lowercase()}/${mapping.itemId}" }
+    }
 
 /* The library's id of an item that left it names nothing any more, so it goes back in by the id of a service that has it. */
 private val MediaItem.uriToAdd: String
@@ -65,6 +71,9 @@ data class KnownMembers internal constructor(
     internal fun with(uris: Collection<String>, member: Boolean, access: PlaylistAccess?) =
         copy(byUri = byUri + uris.associateWith { member }, accessByUri = if (access == null) accessByUri else accessByUri + uris.associateWith { access })
 
+    /* The server tells of thousands of these, most of them about nothing that was asked. */
+    internal fun updatedBy(item: MediaItem) = if (item.uri in byUri) with(item.uris, item.saysInLibrary, item.access) else this
+
     internal fun with(rights: PlaylistRights?) = copy(rights = rights)
 }
 
@@ -82,25 +91,8 @@ val MediaItem.removal: Removal
         else -> Removal.ITEM
     }
 
-data class LibraryChange(val item: MediaItem, val added: Boolean) {
-    /* The lists that are no longer right, besides the one that `item` itself leaves. */
-    val outdated: Set<LibraryKind>
-        get() = when (item.mediaType) {
-            MediaType.ARTIST -> if (added) setOf(LibraryKind.ARTISTS) else setOf(LibraryKind.ALBUMS, LibraryKind.TRACKS)
-            MediaType.ALBUM -> if (added) setOf(LibraryKind.ALBUMS, LibraryKind.ARTISTS, LibraryKind.TRACKS) else setOf(LibraryKind.TRACKS)
-            MediaType.TRACK -> if (added) setOf(LibraryKind.TRACKS, LibraryKind.ALBUMS, LibraryKind.ARTISTS) else emptySet()
-            else -> if (added) setOfNotNull(ownKind) else emptySet()
-        }
-
-    private val ownKind: LibraryKind?
-        get() = when (item.mediaType) {
-            MediaType.PLAYLIST -> LibraryKind.PLAYLISTS
-            MediaType.RADIO -> LibraryKind.RADIO
-            MediaType.AUDIOBOOK -> LibraryKind.AUDIOBOOKS
-            MediaType.PODCAST -> LibraryKind.PODCASTS
-            else -> null
-        }
-}
+/* An artist that is removed takes each album and track along with an event of its own. */
+private const val CHANGES_AT_ONCE = 1_024
 
 class LibraryMembers(private val client: MaClient, session: MaSession, scope: CoroutineScope) {
     private val _known = MutableStateFlow(KnownMembers())
@@ -109,12 +101,12 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     /* Of what was removed here, by its library uri: a list may hold it without the services that have it. */
     private val waysBack = MutableStateFlow(emptyMap<String, String>())
 
-    private val _changes = MutableSharedFlow<LibraryChange>(extraBufferCapacity = 16)
+    private val _changes = MutableSharedFlow<LibraryChange>(extraBufferCapacity = CHANGES_AT_ONCE)
 
-    /** What this app added and removed. */
     val changes: SharedFlow<LibraryChange> = _changes.asSharedFlow()
 
     init {
+        scope.launch { client.events.mapNotNull(::libraryChangeOf).collect(::tell) }
         scope.launch {
             accountEnds(session.state, session.accounts).collect {
                 _known.value = KnownMembers()
@@ -159,7 +151,17 @@ class LibraryMembers(private val client: MaClient, session: MaSession, scope: Co
     /** For what came into the library in another way, such as a like or a playlist that was made. */
     fun changed(item: MediaItem, stored: MediaItem?, added: Boolean) {
         learn(item, stored, added)
-        _changes.tryEmit(LibraryChange(stored ?: item, added))
+        _changes.tryEmit((stored ?: item).let { if (added) LibraryChange.Added(it) else LibraryChange.Removed(it) })
+    }
+
+    private fun tell(change: LibraryChange) {
+        when (change) {
+            is LibraryChange.Added -> _known.update { it.with(change.item.uris, change.item.saysInLibrary, change.item.access) }
+            is LibraryChange.Removed -> _known.update { it.with(change.item.uris, member = false, access = null) }
+            is LibraryChange.Updated -> _known.update { it.updatedBy(change.item) }
+            LibraryChange.Unheard -> Unit
+        }
+        _changes.tryEmit(change)
     }
 
     private fun learn(item: MediaItem, stored: MediaItem?, member: Boolean) =

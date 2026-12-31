@@ -46,7 +46,10 @@ data class HomeRow(
     val provider: String,
     val name: String,
     val subtitle: String?,
-)
+) {
+    /* Another pick each time it is read. */
+    val isRandom: Boolean get() = provider == LIBRARY_ROWS && itemId.startsWith("random_")
+}
 
 /* `hasMore`: the server cut the row short, and `fullRow` lists the rest. */
 data class RowItems(val items: List<MediaItem>, val hasMore: Boolean)

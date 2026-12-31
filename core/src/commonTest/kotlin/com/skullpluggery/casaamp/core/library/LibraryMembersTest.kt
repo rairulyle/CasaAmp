@@ -87,7 +87,7 @@ class LibraryMembersTest {
         assertEquals(listOf(false, false), listOf(ofService, kept).map(members.known.value::isInLibrary))
         assertEquals("add" to JsonObject(mapOf("item" to JsonPrimitive("spotify--x://album/a1"))), sent.first())
         assertEquals("remove" to JsonObject(mapOf("media_type" to JsonPrimitive("album"), "library_item_id" to JsonPrimitive("7"))), sent.last())
-        assertEquals(listOf("7" to true, "7" to false), changes.map { it.item.itemId to it.added })
+        assertEquals(listOf(LibraryChange.Added::class, LibraryChange.Removed::class), changes.map { it::class })
     }
 
     @Test fun whatLeftTheLibraryGoesBackInByItsServicesId() = runTest {
@@ -154,11 +154,34 @@ class LibraryMembersTest {
         assertEquals(Removal.ITEM, of(MediaType.PLAYLIST, "builtin", editable = false))
     }
 
-    @Test fun aChangeOutdatesTheListsThatHoldWhatWentAlong() {
-        assertEquals(setOf(LibraryKind.ALBUMS, LibraryKind.TRACKS), LibraryChange(kept.copy(mediaType = MediaType.ARTIST), added = false).outdated)
-        assertEquals(setOf(LibraryKind.TRACKS), LibraryChange(kept, added = false).outdated)
-        assertEquals(setOf(LibraryKind.ALBUMS, LibraryKind.ARTISTS, LibraryKind.TRACKS), LibraryChange(kept, added = true).outdated)
-        assertEquals(setOf(LibraryKind.RADIO), LibraryChange(kept.copy(mediaType = MediaType.RADIO), added = true).outdated)
-        assertEquals(emptySet(), LibraryChange(kept.copy(mediaType = MediaType.RADIO), added = false).outdated)
+    private suspend fun told(event: String, item: String?) =
+        server.push("""{"event":"$event","object_id":null,"data":$item}""")
+
+    @Test fun whatTheServerTellsIsAChangeLikeOnesOwn() = runTest {
+        val members = members()
+        val changes = mutableListOf<LibraryChange>()
+        backgroundScope.launch { members.changes.collect { changes += it } }
+        runCurrent()
+        told("media_item_added", row(true)); runCurrent()
+        assertEquals(true, members.known.value.isInLibrary(ofService), "a list of the service's items that is older")
+        told("media_item_updated", row(false)); runCurrent()
+        assertEquals(false, members.known.value.isInLibrary(ofService))
+        told("media_item_updated", row(true)); runCurrent()
+        told("media_item_deleted", row(true)); runCurrent()
+        assertEquals(listOf(false, false), listOf(ofService, kept).map(members.known.value::isInLibrary))
+        val stored = kept.copy(providerMappings = listOf(ProviderMapping("a1", providerInstance = "spotify--x", inLibrary = true)))
+        val unstored = stored.copy(providerMappings = stored.providerMappings.map { it.copy(inLibrary = false) })
+        assertEquals(listOf(LibraryChange.Added(stored), LibraryChange.Updated(unstored), LibraryChange.Updated(stored), LibraryChange.Removed(stored)), changes)
+    }
+
+    @Test fun aWholeProviderComesAndGoesWithoutItsItems() = runTest {
+        val members = members()
+        val changes = mutableListOf<LibraryChange>()
+        backgroundScope.launch { members.changes.collect { changes += it } }
+        runCurrent()
+        listOf("music_sync_completed", "providers_updated", "queue_updated").forEach { told(it, null) }
+        told("media_item_deleted", "7")
+        runCurrent()
+        assertEquals(List<LibraryChange>(3) { LibraryChange.Unheard }, changes)
     }
 }

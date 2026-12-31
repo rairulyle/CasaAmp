@@ -22,7 +22,6 @@ import com.skullpluggery.casaamp.core.library.EmptyItems
 import com.skullpluggery.casaamp.core.library.KnownLikes
 import com.skullpluggery.casaamp.core.library.KnownListened
 import com.skullpluggery.casaamp.core.library.KnownMembers
-import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryMembers
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.LikeOutcome
@@ -447,7 +446,6 @@ class PlaybackViewModel(
     }
 
     val libraryMembers: StateFlow<KnownMembers> = members.known
-    val libraryChanges: SharedFlow<LibraryChange> = members.changes
 
     fun addToLibrary(item: MediaItem) = attempt(::libraryFailureMessage) {
         members.add(item)

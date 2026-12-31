@@ -46,8 +46,10 @@ import com.skullpluggery.casaamp.core.library.POPULAR_TRACK_LIMIT
 import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SortOrder
+import com.skullpluggery.casaamp.core.library.after
 import com.skullpluggery.casaamp.core.library.albumPage
 import com.skullpluggery.casaamp.core.library.artistPage
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.releaseSections
 import com.skullpluggery.casaamp.core.lyrics.LyricLine
 import com.skullpluggery.casaamp.core.lyrics.Lyrics
@@ -99,6 +101,7 @@ import com.skullpluggery.casaamp.core.session.BrowserReturn
 import com.skullpluggery.casaamp.core.session.ChangeAddressResult
 import com.skullpluggery.casaamp.core.session.MaSession
 import com.skullpluggery.casaamp.core.session.SessionState
+import com.skullpluggery.casaamp.core.session.newConnections
 import com.skullpluggery.casaamp.core.session.SettingsSessionStore
 import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInError
@@ -2513,6 +2516,66 @@ class DevServerTest {
         assertTrue(albums().none { it.uri == stored.uri })
         session.use(DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD)
         assertEquals(22, errorCodeOf { members.add(onlyOnSpotify) })
+    }
+
+    private suspend fun otherApp(block: suspend (LibraryMembers) -> Unit) {
+        val other = MaClient(KtorSocketFactory(http), scope)
+        val otherSession = MaSession(other, SettingsSessionStore(MapSettings()), "casaamp-dev-other", scope)
+        otherSession.start()
+        assertEquals(SignInResult.Success, otherSession.signIn("http://127.0.0.1:${server.boundPort}", DEV_USERNAME, DEV_PASSWORD))
+        block(LibraryMembers(other, otherSession, scope))
+        other.disconnect()
+    }
+
+    /* A list of the library as a screen holds one. */
+    private suspend fun followed(kind: LibraryKind): PagedList<MediaItem> {
+        val list = PagedList(100, MediaItem::uri) { offset, limit -> library.library(kind, offset, limit) }
+        val changes = LibraryMembers(client, session, scope).changes
+        list.loadMore()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            followLibrary(changes, session.state.newConnections(), follow = { change ->
+                list.change { it.after(change) }
+                kind in change.outdated
+            }, readAgain = { list.refresh() })
+        }
+        return list
+    }
+
+    @Test
+    fun aListFollowsWhatAnotherAppDoesToTheLibrary() = devTest {
+        signIn()
+        listOf(
+            LibraryKind.PODCASTS, LibraryKind.AUDIOBOOKS, LibraryKind.RADIO, LibraryKind.PLAYLISTS, LibraryKind.ALBUMS, LibraryKind.ARTISTS, LibraryKind.TRACKS,
+        ).forEach { kind ->
+            val list = followed(kind)
+            val gone = list.state.value.items.first()
+            otherApp { it.remove(gone) }
+            assertTrue(list.state.awaitFirst { page -> page.items.none { it.uri == gone.uri } }.items.isNotEmpty(), "$kind")
+        }
+    }
+
+    @Test
+    fun aListTakesInWhatAnotherAppAdds() = devTest {
+        signIn()
+        val new = library.artistReleases("2", "library", { library.item(MediaType.ARTIST, "2", "library") }).all.first { it.provider != "library" }
+        val list = followed(LibraryKind.ALBUMS)
+        val before = list.state.value.items.size
+        otherApp { it.add(new) }
+        assertEquals(before + 1, list.state.awaitFirst { page -> page.items.any { it.name == new.name && it.year == new.year } }.items.size)
+    }
+
+    @Test
+    fun aListFollowsASyncAndWhatHappenedWithoutAConnection() = devTest {
+        signIn()
+        val list = followed(LibraryKind.PODCASTS)
+        val (first, second) = list.state.value.items
+        server.syncWithout("podcast", first.itemId)
+        list.state.awaitFirst { page -> first.uri !in page.items.map { it.uri } }
+        list.change { it.filter { item -> item.uri == second.uri } }
+        server.update("podcast", second.itemId) { JsonObject(it + ("name" to JsonPrimitive("Renamed"))) }
+        list.state.awaitFirst { page -> page.items.any { it.name == "Renamed" } }
+        server.dropConnections()
+        list.state.awaitFirst { page -> page.items.any { it.uri == second.uri && it.name == second.name } }
     }
 
     @Test

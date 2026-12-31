@@ -418,6 +418,7 @@ val appModule = module {
             providers = get<ProvidersRepository>(),
             preferences = get<Preferences>().accounts,
             session = get<MaSession>(),
+            changes = get<LibraryMembers>().changes,
         )
     }
     viewModel {

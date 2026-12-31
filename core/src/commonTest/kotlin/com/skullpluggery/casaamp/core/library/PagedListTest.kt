@@ -238,7 +238,7 @@ class PagedListTest {
         val list = PagedList<Int>(2) { offset, limit -> server.drop(offset).take(limit).let { Page(it, it.size) } }
         list.loadMore()
         server -= 1
-        list.remove { it == 1 }
+        list.change { it - 1 }
         list.loadMore()
         assertEquals(listOf(2, 3, 4), list.state.value.items)
     }
@@ -250,5 +250,71 @@ class PagedListTest {
         paged.loadMore()
         paged.loadMore()
         assertEquals(PagedList.State(listOf(0, 1, 2, 3), endReached = true, offset = 5), paged.state.value)
+    }
+
+    private var server = (0..9).toMutableList()
+
+    private fun ofServer(start: Int = 0) = PagedList(3, start = start) { offset, limit ->
+        requests += offset to limit
+        pageOf(server.drop(offset).take(limit))
+    }
+
+    @Test fun readingAgainFollowsTheServerAsFarAsItWasLoaded() = runTest {
+        val list = ofServer()
+        repeat(2) { list.loadMore() }
+        server.remove(1)
+        server.add(3, 77)
+        requests.clear()
+        assertTrue(list.refresh())
+        assertEquals(PagedList.State(listOf(0, 2, 3, 77, 4, 5), offset = 6), list.state.value)
+        assertEquals(listOf(0 to 3, 3 to 3), requests)
+    }
+
+    @Test fun aListThatIsAllThereTakesInWhatIsNew() = runTest {
+        server = mutableListOf()
+        val list = ofServer()
+        list.loadMore()
+        server += 1
+        list.refresh()
+        assertEquals(PagedList.State(listOf(1), endReached = true, offset = 1), list.state.value)
+        server.clear()
+        list.refresh()
+        assertEquals(PagedList.State(endReached = true), list.state.value)
+    }
+
+    @Test fun aListFurtherOnThatNoLongerReachesItsStartIsReadFromTheBeginning() = runTest {
+        val list = ofServer(start = 6)
+        list.loadMore()
+        server = mutableListOf(0, 1)
+        list.refresh()
+        assertEquals(PagedList.State(listOf(0, 1), endReached = true, offset = 2), list.state.value)
+    }
+
+    @Test fun aListThatCannotBeReadAgainStaysAsItIs() = runTest {
+        var fails = false
+        val list = PagedList(3) { offset, limit -> if (fails) throw MaException(1, null) else pageOf((offset until offset + limit).toList()) }
+        list.loadMore()
+        val before = list.state.value
+        fails = true
+        assertFalse(list.refresh())
+        assertEquals(before, list.state.value)
+    }
+
+    @Test fun aPageThatComesWhileTheListIsReadAgainIsNotLost() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var held = false
+        val list = PagedList(3) { offset, limit ->
+            if (held && offset == 0) gate.await()
+            pageOf(server.drop(offset).take(limit))
+        }
+        list.loadMore()
+        held = true
+        server.remove(0)
+        backgroundScope.launch { list.refresh() }
+        runCurrent()
+        list.loadMore()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals((1..6).toList(), list.state.value.items)
     }
 }

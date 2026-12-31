@@ -127,7 +127,6 @@ import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.byTouch
-import com.skullpluggery.casaamp.ui.common.endsPageOf
 import com.skullpluggery.casaamp.ui.common.heroShelves
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
@@ -965,8 +964,8 @@ private fun StatsRoute(playback: PlaybackViewModel, onNavigate: (Destination) ->
 private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, openAbout: (AboutText) -> Unit, onGone: () -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
-    val gone by rememberUpdatedState(onGone)
-    LaunchedEffect(viewModel, playback) { playback.libraryChanges.collect { if (it.endsPageOf(destination)) gone() } }
+    val gone by viewModel.gone.collectAsStateWithLifecycle()
+    LaunchedEffect(gone, onTop) { if (gone && onTop) onGone() }
     LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(destination.uri, header) }
     DisposableEffect(heroes, destination, onTop) {
         onDispose { if (onTop) heroes.focused.closed(destination.uri) }

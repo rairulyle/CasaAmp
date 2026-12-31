@@ -14,11 +14,13 @@ import com.skullpluggery.casaamp.core.library.PagedList
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.SourceOption
+import com.skullpluggery.casaamp.core.library.after
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.hasLetterIndex
 import com.skullpluggery.casaamp.core.library.isReadAnewOnReturn
-import com.skullpluggery.casaamp.core.library.isSameItemAs
 import com.skullpluggery.casaamp.core.library.loadedAt
 import com.skullpluggery.casaamp.core.library.newSeed
+import com.skullpluggery.casaamp.core.library.outdates
 import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.prefs.AccountPreferences
@@ -153,6 +155,9 @@ class LibraryViewModel(
     /* The tab that was open last shows at once, before the library has said that it still has any of that kind. */
     private val kinds = MutableStateFlow(LibraryKind.entries.filter { it.isOfferedWhenEmpty || it == storedKind })
     private var pendingLoad: Job? = null
+
+    /* Of which the list that is loaded is no longer the server's. */
+    private val outdated = mutableSetOf<LibraryKind>()
     private val server = sessionState.map { (it as? SessionState.Ready)?.server }.distinctUntilChanged()
 
     val tab: StateFlow<LibraryTab> = combine(selectedKind, lists) { kind, lists -> kind to lists.getValue(kind) }
@@ -167,7 +172,7 @@ class LibraryViewModel(
     init {
         loadFirstPage()
         viewModelScope.launch { readKinds() }
-        viewModelScope.launch { changes.collect(::follow) }
+        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
         viewModelScope.launch {
             sessionState.newConnections().collect {
                 finding.clear()
@@ -181,15 +186,24 @@ class LibraryViewModel(
         }
     }
 
-    /* What left goes out of the lists where they stand; a list that is no longer right in another way loads again. */
-    private fun follow(change: LibraryChange) {
-        if (!change.added) lists.value.values.forEach { list -> list.pages.remove { it.isSameItemAs(change.item) } }
-        change.outdated.forEach { kind ->
-            val list = lists.value.getValue(kind)
-            if (list.pages.state.value != PagedList.State<MediaItem>()) startAgain(kind, list.order)
-        }
-        if (selectedKind.value in change.outdated) loadFirstPage()
-        viewModelScope.launch { readKinds() }
+    private fun follow(change: LibraryChange): Boolean {
+        val touched = lists.value.filter { (kind, list) -> change.outdates(kind, list.pages.state.value, filtered = list.likedOnly || list.sourceKey != null) }.keys
+        outdated += touched
+        lists.value.values.forEach { list -> list.pages.change { it.after(change) } }
+        return touched.isNotEmpty()
+    }
+
+    private suspend fun readAgain() {
+        readKinds()
+        readIfOutdated(selectedKind.value)
+    }
+
+    /* In its place, so that nobody who looks at it is taken elsewhere. The lists of the other tabs wait until they are opened. */
+    private suspend fun readIfOutdated(kind: LibraryKind) {
+        val list = lists.value.getValue(kind)
+        if (!outdated.remove(kind) || list.pages.state.value.run { items.isEmpty() && !endReached }) return
+        if (!list.pages.refresh()) outdated += kind
+        else if (!list.letters.value.isEmpty) lettersOf(kind, list)?.let { list.letters.value = it }
     }
 
     private suspend fun readKinds() {
@@ -294,6 +308,7 @@ class LibraryViewModel(
         sourcesOf(selectedKind.value)
         val page = selected().pages.state.value
         if (page.items.isEmpty() && !page.loading && !page.failed && !page.endReached) loadMore()
+        if (selectedKind.value in outdated) viewModelScope.launch { readIfOutdated(selectedKind.value) }
     }
 
     fun loadMore() {

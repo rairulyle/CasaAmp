@@ -2,7 +2,10 @@ package com.skullpluggery.casaamp.ui.common
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.skullpluggery.casaamp.core.api.MaException
+import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.attempt
+import com.skullpluggery.casaamp.core.api.isNotFound
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
@@ -18,6 +21,9 @@ import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
 import com.skullpluggery.casaamp.core.library.SourceChoice
 import com.skullpluggery.casaamp.core.library.TrackRows
+import com.skullpluggery.casaamp.core.library.after
+import com.skullpluggery.casaamp.core.library.changesPageOf
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.library.albumsNotAmong
 import com.skullpluggery.casaamp.core.library.artistTracksInOrder
 import com.skullpluggery.casaamp.core.library.releaseSections
@@ -46,10 +52,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 private typealias Children = suspend (itemId: String, provider: String) -> List<MediaItem>
@@ -68,7 +76,7 @@ private fun Destination.Item.toMediaItem() = MediaItem(
 
 /* The library's id of an item names nothing once the item has left the library; a service's still does. */
 internal fun LibraryChange.endsPageOf(page: Destination.Item): Boolean =
-    !added && item.provider == page.provider && item.itemId == page.itemId && item.mediaType == page.mediaType && item.provider == LIBRARY
+    this is LibraryChange.Removed && page.provider == LIBRARY && item.provider == LIBRARY && item.itemId == page.itemId && item.mediaType == page.mediaType
 
 private fun ArtistReleases.sourceChoice(names: ProviderNames, chosen: AccountChoices) = sourceChoiceOf(sources(names), chosen.artistSource)
 
@@ -92,6 +100,7 @@ class ItemViewModel(
     private val storeOrder: (SortSection, SortOrder) -> Unit,
     private val storeSource: (String?) -> Unit,
     sessionState: StateFlow<SessionState>,
+    changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
     constructor(
         destination: Destination.Item,
@@ -99,6 +108,7 @@ class ItemViewModel(
         providers: ProvidersRepository,
         preferences: AccountPreferences,
         session: MaSession,
+        changes: Flow<LibraryChange>,
         accountId: String = session.accountId,
     ) : this(
         destination = destination,
@@ -118,10 +128,16 @@ class ItemViewModel(
         storeOrder = { section, order -> preferences.update(accountId) { it.withSort(section, order) } },
         storeSource = { source -> preferences.update(accountId) { it.copy(artistSource = source) } },
         sessionState = session.state,
+        changes = changes,
     )
 
     private val isArtist = destination.mediaType == MediaType.ARTIST
     private val hasExtras = isArtist || destination.mediaType == MediaType.ALBUM || destination.mediaType == MediaType.TRACK
+
+    private val _gone = MutableStateFlow(false)
+
+    /** Whether the library's item that this page is of is there no more. */
+    val gone: StateFlow<Boolean> = _gone.asStateFlow()
 
     private val _header = MutableStateFlow(destination.toMediaItem())
     val header: StateFlow<MediaItem> = _header.asStateFlow()
@@ -214,13 +230,47 @@ class ItemViewModel(
         if (isArtist) loadAlbums()
         if (hasExtras) loadExtras()
         if (destination.mediaType == MediaType.GENRE) loadGenre()
-        viewModelScope.launch { 
-            /* What was listened to meanwhile was not heard of. */
-            sessionState.newConnections().collect {
-                retry()
-                readProgress()
+        viewModelScope.launch { sessionState.newConnections().collect { retry() } }
+        viewModelScope.launch { followLibrary(changes, sessionState.newConnections(), ::follow, ::readAgain) }
+    }
+
+    private fun follow(change: LibraryChange): Boolean {
+        val changesPage = change.changesPageOf(_header.value)
+        if (change.endsPageOf(destination)) _gone.value = true
+        _header.update { it.after(change) ?: it }
+        _tracks.update { tracks -> tracks.map { it.after(change) } }
+        _albums.update { albums -> albums.map { it.after(change) } }
+        _genre.update { genre -> genre?.map { shelves -> shelves.map { it.after(change) }.filter { it.items.isNotEmpty() } } }
+        listOf(_appearsOn, _similarArtists).forEach { shelf -> shelf.update { it?.after(change) } }
+        _albumRows.update { it.after(change) }
+        _trackRows.update { it.after(change) }
+        return changesPage && !_gone.value
+    }
+
+    /* In place of what still shows. */
+    private suspend fun readAgain() {
+        try {
+            _header.value = loadItem(destination.mediaType, destination.itemId, destination.provider)
+            headerLoaded = true
+        } catch (e: MaException) {
+            if (e.isNotFound && destination.provider == LIBRARY) {
+                _gone.value = true
+                return
+            }
+        } catch (_: NotConnectedException) {
+            return
+        }
+        coroutineScope {
+            loadTracks?.let { load -> launch { readAgain(_tracks, load) } }
+            if (isArtist) launch { readAgain(_albums, ::loadReleases) }
+            if (_genre.value is Loadable.Ready) launch {
+                attempt { genreShelves(destination.itemId, destination.provider) }?.let { _genre.value = Loadable.Ready(it) }
             }
         }
+    }
+
+    private suspend fun <T> readAgain(shown: MutableStateFlow<Loadable<T>>, load: suspend (itemId: String, provider: String) -> T) {
+        if (shown.value is Loadable.Ready) attempt { load(destination.itemId, destination.provider) }?.let { shown.value = Loadable.Ready(it) }
     }
 
     fun sort(section: SortSection, order: SortOrder) = storeOrder(section, order)
@@ -252,9 +302,7 @@ class ItemViewModel(
     private fun readProgress() {
         if (destination.mediaType.isSpoken) {
             if (headerJob?.isActive != true) loadHeader()
-            if (_tracks.value is Loadable.Ready) loadTracks?.let { load ->
-                viewModelScope.launch { attempt { load(destination.itemId, destination.provider) }?.let { _tracks.value = Loadable.Ready(it) } }
-            }
+            loadTracks?.let { load -> viewModelScope.launch { readAgain(_tracks, load) } }
         }
     }
 
@@ -307,18 +355,18 @@ class ItemViewModel(
 
     /* The provider listings need the full artist, which is the header; without it only the item's own listing,
        read again with the rest once the header arrives. */
-    private fun loadAlbums() = loadInto(_albums) { itemId, provider ->
-        artistReleases(
-            itemId,
-            provider,
-            {
-                headerJob?.join()
-                albumsWithoutHeader = !headerLoaded
-                _header.value.takeIf { headerLoaded }
-            },
-            providers.value::listsArtistAlbums,
-        )
-    }
+    private fun loadAlbums() = loadInto(_albums, ::loadReleases)
+
+    private suspend fun loadReleases(itemId: String, provider: String) = artistReleases(
+        itemId,
+        provider,
+        {
+            headerJob?.join()
+            albumsWithoutHeader = !headerLoaded
+            _header.value.takeIf { headerLoaded }
+        },
+        providers.value::listsArtistAlbums,
+    )
 
     private fun <T> loadInto(target: MutableStateFlow<Loadable<T>>, children: suspend (itemId: String, provider: String) -> T) {
         target.value = Loadable.Loading

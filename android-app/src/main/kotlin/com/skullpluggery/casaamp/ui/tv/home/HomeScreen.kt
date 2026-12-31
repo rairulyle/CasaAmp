@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,9 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.HomeRow
@@ -39,6 +43,7 @@ import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ShelfLink
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
 import com.skullpluggery.casaamp.ui.common.bottomCut
 import com.skullpluggery.casaamp.ui.common.entersFirstRow
@@ -62,6 +67,7 @@ private const val SKELETON_SHELVES = 3
 private const val TOP_ARTISTS_KEY = "top_artists"
 private const val HERO_KEY = "hero"
 private const val EMPTY_KEY = "empty"
+private const val CHOOSE_KEY = "choose"
 private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
@@ -91,6 +97,7 @@ fun HomeScreen(
     onItem: (MediaItem) -> Unit,
     onRow: (HomeRow) -> Unit,
     onStats: () -> Unit,
+    onChooseRows: (FocusRequester) -> Unit,
     onRetry: () -> Unit,
     hero: OwnHero,
 ) {
@@ -103,10 +110,21 @@ fun HomeScreen(
     val shown = if (rows is Loadable.Ready) shelvesOf(rows.value, topArtists, onRow, onStats) else awaitedShelves
     if (shown.isEmpty() && hero.shows == null) {
         NoHeroEffect()
-        ScreenMessage(stringResource(R.string.home_empty))
+        ScreenMessage(stringResource(R.string.home_empty)) { ChooseRows(onChooseRows) }
     } else {
-        Shelves(shown, baseUrl, onItem, hero)
+        Shelves(shown, baseUrl, onItem, onChooseRows.takeIf { rows is Loadable.Ready }, hero)
     }
+}
+
+@Composable
+private fun ChooseRows(onOpen: (FocusRequester) -> Unit, modifier: Modifier = Modifier) {
+    val focus = remember { FocusRequester() }
+    CasaPill(
+        text = stringResource(R.string.home_choose_rows),
+        onClick = { onOpen(focus) },
+        selected = false,
+        modifier = modifier.focusRequester(focus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
+    )
 }
 
 /* Focus comes back to the hero from what it opened. */
@@ -134,13 +152,14 @@ private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow:
 }
 
 @Composable
-private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, hero: OwnHero) {
+private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, onChooseRows: ((FocusRequester) -> Unit)?, hero: OwnHero) {
     val memory = rememberFocusMemory()
     val awaited = shelves.any { it.items !is Loadable.Ready }
-    memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) })
-    val restoreKey = memory.savedKey { key -> key == HERO_KEY || shelves.any { it.has(key) } }
+    memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) } + CHOOSE_KEY)
+    val restoreKey = memory.savedKey { key -> key == HERO_KEY || key == CHOOSE_KEY && onChooseRows != null || shelves.any { it.has(key) } }
     val state = rememberLazyListState()
-    val shelfHeight by remember(state) { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0 } }
+    /* The last shelf stays in view over the button at the end. */
+    val endHeight by remember(state) { derivedStateOf { state.layoutInfo.run { visibleItemsInfo.takeLast(if (visibleItemsInfo.lastOrNull()?.key == CHOOSE_KEY) 2 else 1).run { sumOf { it.size } + (size - 1).coerceAtLeast(0) * mainAxisItemSpacing } } } }
     val pages = hero.shows?.pages.orEmpty()
     val (place, page) = rememberHomeHeroPlace(state, pages)
     if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place, page)
@@ -156,7 +175,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                     .fillMaxSize()
                     .scrollEdges(shelfSpacing, underTopBar = true, bottomCut = state::bottomCut)
                     .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
-                contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { shelfHeight.toDp() })),
+                contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { endHeight.toDp() })),
                 verticalArrangement = Arrangement.spacedBy(shelfSpacing),
             ) {
                 hero.shows?.let { shows ->
@@ -195,6 +214,17 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                         SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })
                     }
                 }
+                if (onChooseRows != null) {
+                    item(key = CHOOSE_KEY, contentType = CHOOSE_KEY) {
+                        ChooseRows(
+                            onOpen = { focus ->
+                                memory.opened(CHOOSE_KEY)
+                                onChooseRows(focus)
+                            },
+                            modifier = Modifier.padding(horizontal = CasaSpace.focusRingGap + CasaSpace.focusRingWidth).then(memory.child(CHOOSE_KEY, restoreKey)),
+                        )
+                    }
+                }
             }
         }
     }
@@ -215,7 +245,7 @@ private fun previewHero(rows: Loadable<List<HomeShelf>>): OwnHero {
 private fun HomePreview(rows: Loadable<List<HomeShelf>>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            HomeScreen(rows = rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, onRetry = {}, hero = previewHero(rows))
+            HomeScreen(rows = rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, onChooseRows = {}, onRetry = {}, hero = previewHero(rows))
         }
     }
 }

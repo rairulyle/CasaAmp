@@ -78,7 +78,7 @@ The first sign-in can be done with a code or QR from another device, so you neve
 ## Features
 
 ### 🏠 Browse
-- Home follows the rows and order you chose in Music Assistant's Discover page
+- Choose which rows Home has, their order and their names; Music Assistant's Discover page and CasaAmp share the choice
 - Library by artist, album, playlist, track, radio and genre, each with its own sort order and a jump to any letter
 - Audiobooks with chapters and podcasts with episodes, each picking up where you stopped
 - Browse a music service's own folders, when it has them

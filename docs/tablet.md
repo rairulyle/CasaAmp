@@ -88,6 +88,7 @@ One rule covers focus: **by touch only text fields take focus** (`byTouch()` in 
 | a card, or the words under it | opens it or plays it; held: the menu a held OK opens |
 | the open section in the bar | goes to the top of its list; in Search, to the field |
 | a row | plays it; its three dots, or holding the row: its actions with their names |
+| a row in the editor of Home's rows | dragged by its handle, or by its name once held, goes to another place; its three dots have rename, hide and the moves. A row that is not on Home comes to it with a touch |
 | a speaker's row | chooses it; Play in it plays and pauses there; the arrow at its end, or holding the row: its volume |
 | the volume bar | drags the level up or down from where it is; touching the bar changes nothing. It goes up by at most 5 at a time, about 7 times a second, and by 15 in one drag; down it follows the finger. A quick swipe to the right closes the panel and leaves the level alone. The group's bar only shows: its level has the two buttons |
 | the progress bar | drags the place, or goes to the place touched |

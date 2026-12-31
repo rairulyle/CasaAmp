@@ -31,6 +31,7 @@ class SettingsLayoutTest {
                 ),
                 SettingsCategory.Appearance to listOf(
                     "Look" to listOf(Setting.Colors, Setting.HomeLook, Setting.NowPlayingLook, Setting.LibraryLook),
+                    "Home" to listOf(Setting.HomeRows),
                     "Motion" to listOf(Setting.ReduceEffects),
                 ),
                 SettingsCategory.ThisDevice to listOf(

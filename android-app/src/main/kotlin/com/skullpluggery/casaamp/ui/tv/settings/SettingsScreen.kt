@@ -190,6 +190,7 @@ class SettingsActions(
     val reportProblem: () -> Unit,
     val removeCertificate: () -> Unit,
     val chooseCertificate: (() -> Unit)?,
+    val openHomeRows: () -> Unit,
     val openReleaseNotes: (() -> Unit)?,
     val setCheckForReleases: (Boolean) -> Unit,
     val checkNow: () -> Unit,
@@ -494,6 +495,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
+        Setting.HomeRows -> SettingRow(icon = icon, label = label, detail = stringResource(R.string.home_rows_setting_help), onClick = actions.openHomeRows, modifier = modifier, end = { OpensScreen() })
         Setting.NowPlayingLook -> {
             val tip = stringResource(if (byTouch()) R.string.settings_look_tip else R.string.settings_look_tip_ok)
             LookSetting(icon, label, NowPlayingLook.entries, values.nowPlayingLook, { it.words }, actions.setNowPlayingLook, modifier, tip)
@@ -793,6 +795,7 @@ private val previewActions = SettingsActions(
     reportProblem = {},
     removeCertificate = {},
     chooseCertificate = {},
+    openHomeRows = {},
     openReleaseNotes = {},
     setCheckForReleases = {},
     checkNow = {},

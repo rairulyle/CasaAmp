@@ -102,6 +102,7 @@ import com.skullpluggery.casaamp.ui.common.BrowseViewModel
 import com.skullpluggery.casaamp.ui.common.ConnectViewModel
 import com.skullpluggery.casaamp.ui.common.DiagnosticsViewModel
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
+import com.skullpluggery.casaamp.ui.common.HomeRowsViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.ItemViewModel
 import com.skullpluggery.casaamp.ui.common.LibraryViewModel
@@ -410,6 +411,7 @@ val appModule = module {
         )
     }
     viewModel { HomeViewModel(homeRows = get<HomeRows>(), library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
+    viewModel { HomeRowsViewModel(get()) }
     viewModel { (listed: Destination.Listed) ->
         val library = get<LibraryRepository>()
         val session = get<MaSession>().state

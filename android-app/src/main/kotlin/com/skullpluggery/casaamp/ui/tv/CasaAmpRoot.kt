@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.BrowseViewModel
 import com.skullpluggery.casaamp.ui.common.CoverFlights
 import com.skullpluggery.casaamp.ui.common.HeroViewModel
 import com.skullpluggery.casaamp.ui.common.HomeShelf
+import com.skullpluggery.casaamp.ui.common.HomeRowsViewModel
 import com.skullpluggery.casaamp.ui.common.HomeViewModel
 import com.skullpluggery.casaamp.ui.common.IdleConditions
 import com.skullpluggery.casaamp.ui.common.IdleWatch
@@ -199,6 +200,8 @@ import com.skullpluggery.casaamp.ui.tv.nowplaying.on
 import com.skullpluggery.casaamp.ui.tv.panels.AboutPanel
 import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import com.skullpluggery.casaamp.ui.tv.panels.AudioPathPanel
+import com.skullpluggery.casaamp.ui.tv.panels.HomeRowsActions
+import com.skullpluggery.casaamp.ui.tv.panels.HomeRowsPanel
 import com.skullpluggery.casaamp.ui.tv.panels.NewPlaylistPanel
 import com.skullpluggery.casaamp.ui.tv.panels.NewReleasePanel
 import com.skullpluggery.casaamp.ui.tv.panels.QueueActions
@@ -304,7 +307,7 @@ private fun NavBackStack<NavKey>.navigate(destination: Destination, target: List
     return true
 }
 
-private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewPlaylist, NewRelease, ReleasePage }
+private enum class Panel { Queue, Speakers, AudioPath, Tag, Party, About, NewPlaylist, NewRelease, ReleasePage, HomeRows }
 
 /* Screens that fill the whole frame, without the top bar. */
 private val fullScreens = setOf<NavKey>(Destination.NowPlaying, Destination.Accounts)
@@ -449,6 +452,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         }
     }
     val openInstalledPage = { returnTo: List<FocusRequester> -> openReleasePage(installedPage, returnTo) }.takeUnless { BuildConfig.PLAY_STORE }
+    val openHomeRows = remember { { returnTo: FocusRequester? -> openPanel(Panel.HomeRows, listOfNotNull(returnTo)) } }
     val searches = koinInject<SearchRequests>()
     val resumed = activityResumed()
     val search = searches.pending.askedOf(resumed)
@@ -557,7 +561,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
-                    }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } }, openProblemPage = { openReleasePage(problemPage(it), emptyList()) })
+                    }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } }, openProblemPage = { openReleasePage(problemPage(it), emptyList()) }, openHomeRows = openHomeRows)
                 } }
                 if (page is Destination && page !in fullScreens) BarArea(backStack.sectionOf(page), subpage = page !in sections, playback, audio, frame, preferences.accounts.offersStatistics(state, accountId), notice, onPress)
             }
@@ -571,6 +575,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             )
             SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
+            HomeRowsPanelRoute(visible = panel == Panel.HomeRows, message = message, onClose = closePanel)
             AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
             NewPlaylistPanel(
                 visible = panel == Panel.NewPlaylist,
@@ -690,6 +695,7 @@ private fun SignedInNavigation(
     onNewRelease: () -> Unit,
     openInstalledPage: (() -> Unit)?,
     openProblemPage: (url: String) -> Unit,
+    openHomeRows: (FocusRequester?) -> Unit,
 ) {
     val navigate: (Destination) -> Unit = { backStack.navigate(it) }
     val cardActions = rememberTrackActions(playback, navigate, openTag = openTag)
@@ -725,7 +731,7 @@ private fun SignedInNavigation(
         predictivePopTransitionSpec = { change(initialState, targetState, true, true) },
         entryProvider = entryProvider<NavKey> {
             entry<Destination.Home> {
-                framed(Destination.Home) { HomeRoute(playback, heroes, navigate) }
+                framed(Destination.Home) { HomeRoute(playback, heroes, navigate, openHomeRows) }
             }
             entry<Destination.Row> { framed(it) { ListedRoute(it, playback, navigate) } }
             entry<Destination.Folder> { framed(it) { ListedRoute(it, playback, navigate) } }
@@ -741,7 +747,7 @@ private fun SignedInNavigation(
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
             entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
-            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage) } }
+            entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage, openHomeRows = { openHomeRows(null) }) } }
             entry<Destination.Licences> { framed(Destination.Licences) {
                 LicencesRoute(
                     onOpenGpl = { navigate(Destination.Gpl) },
@@ -777,7 +783,7 @@ private fun SignedInNavigation(
 private fun Map<Any, Destination>.of(scene: Scene<NavKey>): Destination = this[scene.entries.last().contentKey] ?: Destination.Home
 
 @Composable
-private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit) {
+private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, onChooseRows: (FocusRequester) -> Unit) {
     val viewModel = koinViewModel<HomeViewModel>()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val topArtists by viewModel.topArtists.collectAsStateWithLifecycle()
@@ -788,6 +794,7 @@ private fun HomeRoute(playback: PlaybackViewModel, heroes: HeroViewModel, onNavi
         onItem = { item -> openOrPlay(item, playback, onNavigate) },
         onStats = { onNavigate(Destination.Stats) },
         onRow = { onNavigate(Destination.Row(it.itemId, it.provider, it.name)) },
+        onChooseRows = onChooseRows,
         onRetry = viewModel::retry,
         hero = rememberOwnHero(rows, playback, heroes, onNavigate),
     )
@@ -1019,7 +1026,7 @@ private fun SearchRoute(playback: PlaybackViewModel, onNavigate: (Destination) -
 }
 
 @Composable
-private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit, newRelease: NewReleaseViewModel, onNewRelease: () -> Unit, openInstalledPage: (() -> Unit)?) {
+private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination) -> Unit, startAt: Setting?, onStarted: () -> Unit, newRelease: NewReleaseViewModel, onNewRelease: () -> Unit, openInstalledPage: (() -> Unit)?, openHomeRows: () -> Unit) {
     LaunchedEffect(Unit) {
         onStarted()
         newRelease.forgetCheck()
@@ -1087,6 +1094,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             openLicences = { onNavigate(Destination.Licences) },
             openDiagnostics = { onNavigate(Destination.Diagnostics) },
             reportProblem = { onNavigate(Destination.ReportProblem) },
+            openHomeRows = openHomeRows,
             openReleaseNotes = openInstalled?.let { { openInstalled?.invoke() } },
             setCheckForReleases = viewModel::setCheckForReleases,
             checkNow = { newRelease.checkNow { found() } },
@@ -1363,6 +1371,14 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
         onClose = onClose,
         onLevelShown = onLevelShown,
     )
+}
+
+@Composable
+private fun HomeRowsPanelRoute(visible: Boolean, message: PlaybackMessage?, onClose: () -> Unit) {
+    val viewModel = koinViewModel<HomeRowsViewModel>()
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val actions = remember(viewModel) { HomeRowsActions(viewModel::read, viewModel::show, viewModel::reorder, viewModel::rename, viewModel::reset) }
+    HomeRowsPanel(visible, ui, message, actions, onClose)
 }
 
 @Composable

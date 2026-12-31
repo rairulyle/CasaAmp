@@ -62,7 +62,7 @@ class RowAction(
 internal fun opensRowMenu(key: Key, type: KeyEventType, hasActions: Boolean): Boolean = hasActions && key == Key.DirectionRight && type == KeyEventType.KeyDown
 
 /* A list row whose actions open in a menu under it: on Right or a held OK, and by touch on its three dots (`RowMore`) or a
-   held finger. The row keeps its focus under the menu, a window of its own. */
+   held finger, unless holding does something else (`holdOpens` is false). The row keeps its focus under the menu, a window of its own. */
 @Composable
 fun MenuListRow(
     hasActions: Boolean,
@@ -70,6 +70,7 @@ fun MenuListRow(
     menu: MenuContent,
     modifier: Modifier = Modifier,
     container: Color = Color.Transparent,
+    holdOpens: Boolean = true,
     content: @Composable (rowFocused: Boolean) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun MenuListRow(
     val open = { menuOpen = true }.takeIf { hasActions }
     ListRow(
         onClick = onClick,
-        onHold = open,
+        onHold = open.takeIf { holdOpens },
         modifier = modifier.onPreviewKeyEvent { event ->
             opensRowMenu(event.key, event.type, hasActions).also { if (it) menuOpen = true }
         },

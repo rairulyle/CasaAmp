@@ -15,6 +15,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     ShowLyrics(R.string.settings_show_lyrics, AppIcons.Lyrics),
     Colors(R.string.settings_colours, AppIcons.Colors),
     HomeLook(R.string.nav_home, AppIcons.Home),
+    HomeRows(R.string.home_rows, AppIcons.Reorder),
     NowPlayingLook(R.string.settings_group_now_playing, AppIcons.Album),
     LibraryLook(R.string.nav_library, AppIcons.Library),
     ReduceEffects(R.string.settings_reduce_effects, AppIcons.Effects),
@@ -69,6 +70,7 @@ enum class SettingsCategory(
         R.string.settings_category_appearance,
         AppIcons.Appearance,
         SettingGroup(R.string.settings_group_look, Setting.Colors, Setting.HomeLook, Setting.NowPlayingLook, Setting.LibraryLook),
+        SettingGroup(R.string.nav_home, Setting.HomeRows),
         SettingGroup(R.string.settings_group_motion, Setting.ReduceEffects),
     ),
     ThisDevice(

@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.tv.connect
 
 import android.view.KeyEvent
+import android.view.ViewGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +15,10 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.skullpluggery.casaamp.core.server.DiscoveredServer
 import com.skullpluggery.casaamp.core.server.ServerPickerState
 import com.skullpluggery.casaamp.core.session.SignInPath
@@ -31,6 +36,7 @@ import com.skullpluggery.casaamp.ui.television
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val ADDRESS = "https://music.example.com"
 private const val TOKEN = "made-by-the-user"
@@ -127,6 +133,20 @@ class EntryScreensTest {
         rule.onNodeWithText("Use a password").performSemanticsAction(SemanticsActions.OnClick); rule.settle()
         rule.onNodeWithText("Access token").assertDoesNotExist()
         rule.onNode(isFocused()).assert(hasSetTextAction())
+    }
+
+    @Test fun aFieldShowsWholeOverATelevisionKeyboardThatTellsItsSize() {
+        startAt(SignInStep.PASSWORD)
+        rule.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        rule.settle()
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, with(rule.density) { 240.dp.roundToPx() }))
+            .setVisible(WindowInsetsCompat.Type.ime(), true)
+            .build()
+        rule.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), insets) }
+        rule.settle()
+        val field = rule.onNode(isFocused()).assert(hasSetTextAction()).fetchSemanticsNode()
+        assertTrue(field.boundsInRoot.height >= field.size.height - 1, "the field is cut: ${field.boundsInRoot} of ${field.size}")
     }
 
     @Test fun theAddressAndTheCodeAreToldApartAndGoWithTheCode() {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,7 +76,7 @@ private fun Brand(named: Boolean = true) = Row(
     if (named) Text(text = stringResource(R.string.app_name), style = CasaType.rowTitle, color = CasaTheme.colors.text)
 }
 
-/* A television's keyboard lies over the screen and tells nothing of its size. */
+/* A television's keyboard lies over the screen, and some tell nothing of their size. */
 private const val TELEVISION_KEYBOARD = 0.45f
 
 /** What every screen before Home stands in: the logo, a title, and what the screen is for in one centered column. */
@@ -83,7 +84,8 @@ private const val TELEVISION_KEYBOARD = 0.45f
 @Composable
 internal fun EntryFrame(title: String?, width: Dp = entryWidth, sideRoom: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val layout = LocalWindowLayout.current
-    val typing = !layout.television && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val typing = !layout.television && keyboard > 0.dp
     Box(modifier = Modifier.fillMaxSize().imePadding()) {
         if (!layout.entryBrandAbove && !typing) Box(modifier = Modifier.padding(start = layout.edges.start, top = layout.edges.top)) {
             Brand(named = layout.entryBrandNamed)
@@ -108,7 +110,7 @@ internal fun EntryFrame(title: String?, width: Dp = entryWidth, sideRoom: Boolea
                     Column(modifier = Modifier.widthIn(max = width).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, content = content)
                 }
             }
-            ComingRow(visible = layout.television && WindowInsets.isImeVisible) { Spacer(Modifier.height(layout.height * TELEVISION_KEYBOARD)) }
+            ComingRow(visible = layout.television && WindowInsets.isImeVisible) { Spacer(Modifier.height((layout.height * TELEVISION_KEYBOARD - keyboard).coerceAtLeast(0.dp))) }
         }
     }
 }

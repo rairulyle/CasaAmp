@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalOpens
@@ -171,7 +173,8 @@ internal fun <T : Any> LookSetting(
 private val choiceKeys = focusMoves.filterValues { it == FocusDirection.Down || it == FocusDirection.Up }
 
 /* A row that opens a list under it, on `firstFocus`. The list is given what closes it, back on the row. Until the list has
-   the focus, a frame or two after the press, the keys are already meant for it: `early` keeps them and is null once it has. */
+   the focus, a frame or two after the press, the keys are already meant for it: `early` keeps them and is null once it has.
+   `instead` is what a press does while there is nothing to choose from: the row stays the same one, so it keeps its focus. */
 @Composable
 internal fun SettingChoices(
     icon: AppIcon,
@@ -181,6 +184,7 @@ internal fun SettingChoices(
     detail: String? = null,
     note: RowNote? = null,
     initiallyOpen: Boolean = false,
+    instead: (() -> Unit)? = null,
     choices: @Composable (close: () -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf(initiallyOpen) }
@@ -226,12 +230,12 @@ internal fun SettingChoices(
             label = label,
             detail = detail,
             note = note,
-            onClick = {
+            onClick = instead ?: {
                 early = emptyList<FocusDirection>().takeUnless { open }
                 open = !open
             },
             modifier = Modifier.focusRequester(rowFocus),
-            end = { OpensInPlace(open) },
+            end = { Box { ComingBeside(visible = instead == null) { OpensInPlace(open) } } },
         )
         ComingRow(visible = open) {
             Column(modifier = Modifier.ignoresPressFromBefore().downWhileOpens().then(ShownWholeElement(belowList)).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {

@@ -518,7 +518,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.Server ->
             shown(values.session.server?.let { detailsLine(it.name, it.serverVersion) } ?: "–")
         Setting.ServerAddress -> ServerAddressRow(values, actions, modifier)
-        Setting.ClientCertificate -> ClientCertificateRow(values, actions, modifier)
+        Setting.ClientCertificate -> ClientCertificateRow(values.clientCertificate, values.certificateWanted, actions.chooseCertificate, actions.removeCertificate, modifier)
         Setting.RemoveAccount -> RemoveAccountRow(values.accounts, onRemove = actions.removeAccount, modifier = modifier)
         Setting.SignOut -> SignOutRow(signingOut = values.signingOut, onSignOut = actions.signOut, modifier = modifier)
         Setting.Version -> actions.openReleaseNotes?.let { open ->
@@ -625,18 +625,19 @@ private fun ServerAddressRow(values: SettingsValues, actions: SettingsActions, m
 
 /* With no certificate yet, and a chooser to get one from, the row itself asks for it. */
 @Composable
-private fun ClientCertificateRow(values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
-    val icon = Setting.ClientCertificate.icon
-    val label = stringResource(Setting.ClientCertificate.label)
-    val refusal = RowNote(stringResource(certificateMessage(canChoose = actions.chooseCertificate != null)), isError = true)
-        .takeIf { values.certificateWanted }
-    if (values.clientCertificate == null) {
-        SettingRow(icon = icon, label = label, note = refusal, onClick = actions.chooseCertificate ?: {}, modifier = modifier)
-        return
-    }
+internal fun ClientCertificateRow(certificate: String?, wanted: Boolean, onChoose: (() -> Unit)?, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    val refusal = RowNote(stringResource(certificateMessage(canChoose = onChoose != null)), isError = true).takeIf { wanted }
     val firstFocus = remember { FocusRequester() }
-    SettingChoices(icon, label, firstFocus, modifier, detail = values.clientCertificate, note = refusal) { close ->
-        actions.chooseCertificate?.let { choose ->
+    SettingChoices(
+        icon = Setting.ClientCertificate.icon,
+        label = stringResource(Setting.ClientCertificate.label),
+        firstFocus = firstFocus,
+        modifier = modifier,
+        detail = certificate,
+        note = refusal,
+        instead = (onChoose ?: {}).takeIf { certificate == null },
+    ) { close ->
+        onChoose?.let { choose ->
             SettingRow(
                 icon = AppIcons.Certificate,
                 label = stringResource(R.string.settings_client_certificate_change),
@@ -652,9 +653,9 @@ private fun ClientCertificateRow(values: SettingsValues, actions: SettingsAction
             label = stringResource(R.string.settings_client_certificate_remove),
             onClick = {
                 close()
-                actions.removeCertificate()
+                onRemove()
             },
-            modifier = if (actions.chooseCertificate == null) Modifier.focusRequester(firstFocus) else Modifier,
+            modifier = if (onChoose == null) Modifier.focusRequester(firstFocus) else Modifier,
         )
     }
 }

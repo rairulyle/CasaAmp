@@ -27,14 +27,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val AUTOMATIC = "Lossless, or smaller where data is metered"
-private const val LOSSLESS = "FLAC or PCM"
-private const val SMALLER = "Opus, uses less data"
+private const val FIRST = "FLAC or PCM, to suit the audio output"
+private const val SECOND = "Lossless, or Opus where data is metered"
+private const val LAST = "Lossy, always 16-bit, least data"
+
+private val formats = listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC, StreamFormat.OPUS)
 
 class SettingChoicesTest {
     @get:Rule val rule = screenRule()
 
-    private var chosen by mutableStateOf(StreamFormat.AUTOMATIC)
+    private var chosen by mutableStateOf(formats.first())
 
     private val row = FocusRequester()
     private val rowAbove = FocusRequester()
@@ -52,7 +54,7 @@ class SettingChoicesTest {
         rule.show(motion = motion) {
             SettingRowGroup {
                 SettingRow(AppIcons.Sound, "Above", onClick = {}, modifier = Modifier.focusRequester(rowAbove))
-                LookSetting(AppIcons.Sound, "Format", StreamFormat.entries, chosen, { it.words }, { chosen = it }, Modifier.focusRequester(row))
+                LookSetting(AppIcons.Sound, "Format", formats, chosen, { it.words }, { chosen = it }, Modifier.focusRequester(row))
                 SettingRow(AppIcons.Sound, "Below", onClick = {})
                 SettingRow(AppIcons.Sound, "Further below", onClick = {})
             }
@@ -76,39 +78,39 @@ class SettingChoicesTest {
 
     @Test fun downInAnyFrameOfTheOpeningGoesToTheNextChoice() {
         showList()
-        assertEquals(emptyMap(), missedByDown(LOSSLESS))
+        assertEquals(emptyMap(), missedByDown(SECOND))
     }
 
     @Test fun downInAnyFrameOfTheOpeningGoesFromTheLastChoiceToTheRowBelow() {
-        chosen = StreamFormat.SMALLER
+        chosen = formats.last()
         showList()
         assertEquals(emptyMap(), missedByDown("Below"))
-        rule.onNodeWithText(LOSSLESS).assertDoesNotExist()
+        rule.onNodeWithText(SECOND).assertDoesNotExist()
     }
 
     @Test fun severalQuickKeysAllCount() {
         showList()
         rule.press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         rule.settle()
-        assertFocusOn(SMALLER, "OK, Down, Down")
+        assertFocusOn(LAST, "OK, Down, Down")
         rule.press(KEYCODE_DPAD_UP)
         rule.settle()
-        assertFocusOn(LOSSLESS, "then Up")
+        assertFocusOn(SECOND, "then Up")
     }
 
     @Test fun aQuickUpGoesToTheChoiceAbove() {
-        chosen = StreamFormat.SMALLER
+        chosen = formats.last()
         showList()
         rule.press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_UP)
         rule.settle()
-        assertFocusOn(LOSSLESS, "OK, Up")
+        assertFocusOn(SECOND, "OK, Up")
     }
 
     @Test fun aQuickSecondOkLeavesTheListOpen() {
         showList()
         rule.press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_CENTER)
         rule.settle()
-        assertFocusOn(AUTOMATIC, "OK, OK")
+        assertFocusOn(FIRST, "OK, OK")
     }
 
     @Test fun aSecondOkLetGoOnceTheListIsThereChoosesNothing() {
@@ -119,14 +121,14 @@ class SettingChoicesTest {
         rule.settle()
         rule.runOnUiThread { rule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KEYCODE_DPAD_CENTER)) }
         rule.settle()
-        assertFocusOn(LOSSLESS, "OK, a held OK, Down")
-        assertEquals(StreamFormat.AUTOMATIC, chosen)
+        assertFocusOn(SECOND, "OK, a held OK, Down")
+        assertEquals(formats.first(), chosen)
     }
 
     @Test fun aQuickDownCountsWithoutMotionToo() {
         showList(motion = false)
         rule.press(KEYCODE_DPAD_CENTER, KEYCODE_DPAD_DOWN)
         rule.settle()
-        assertFocusOn(LOSSLESS, "OK, Down")
+        assertFocusOn(SECOND, "OK, Down")
     }
 }

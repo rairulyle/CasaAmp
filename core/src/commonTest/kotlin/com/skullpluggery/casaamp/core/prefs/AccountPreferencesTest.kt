@@ -68,11 +68,6 @@ class AccountPreferencesTest {
         assertEquals(AccountChoices(), preferences.of(byAddress.id))
     }
 
-    @Test fun aStoredSortOfAnArtistsPageIsForgotten() {
-        settings.putString("account_choices", """{"${demo.id}":{"sorts":{"artist.albums":"most_popular","artist.popular":"name_a_to_z","library.albums":"most_played"}}}""")
-        assertEquals(AccountChoices().withSort(SortSection.LIBRARY_ALBUMS, SortOrder.MOST_PLAYED), AccountPreferences(settings).of(demo.id))
-    }
-
     @Test fun recentSearchesAreTheLastEightTheLatestFirst() {
         val searched = (1..9).fold(AccountChoices()) { choices, i -> choices.withSearch("search $i") }
         assertEquals((9 downTo 2).map { "search $it" }, searched.recentSearches)

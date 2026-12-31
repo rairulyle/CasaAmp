@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.RowItems
+import com.skullpluggery.casaamp.core.library.after
+import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.HeroShelf
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -59,7 +62,7 @@ private fun HomeShelf.reloaded(loaded: RowItems?): HomeShelf = when {
     else -> copy(items = Loadable.Failed)
 }
 
-private enum class Reload { Connected, Retry, Layout }
+private enum class Reload { Connected, Retry, Layout, Library }
 
 class HomeViewModel(
     private val loadRows: suspend () -> List<HomeRow>,
@@ -67,12 +70,14 @@ class HomeViewModel(
     private val loadTopArtists: suspend () -> List<MediaItem>,
     sessionState: StateFlow<SessionState>,
     layoutChanges: Flow<Unit> = emptyFlow(),
+    changes: Flow<LibraryChange> = emptyFlow(),
 ) : ViewModel() {
-    constructor(library: LibraryRepository, statistics: StatisticsRepository, session: MaSession) :
-        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.homeLayoutChanges)
+    constructor(library: LibraryRepository, statistics: StatisticsRepository, session: MaSession, changes: Flow<LibraryChange>) :
+        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.homeLayoutChanges, changes)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val outdated = MutableSharedFlow<Reload>()
 
     val rows: StateFlow<Loadable<List<HomeShelf>>> =
         shelves.map(::visible).stateIn(viewModelScope, SharingStarted.Eagerly, Loadable.Loading)
@@ -89,26 +94,53 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }).collectLatest(::load)
+            merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }, outdated).collectLatest(::load)
         }
+        viewModelScope.launch { followLibrary(changes, connections = emptyFlow<Unit>(), ::follow, ::readAgain) }
     }
 
     fun retry() {
         retries.tryEmit(Unit)
     }
 
+    private var missedSome = false
+
+    private fun follow(change: LibraryChange): Boolean {
+        val held = (shelves.value as? Loadable.Ready)?.value.orEmpty()
+        shelves.update { rows -> rows.map { shelves -> shelves.map { shelf -> shelf.copy(items = shelf.items.map { it.after(change) }) } } }
+        _topArtists.update { it.after(change) }
+        if (change == LibraryChange.Unheard) missedSome = true
+        return when (change) {
+            is LibraryChange.Removed -> (shelves.value as? Loadable.Ready)?.value.orEmpty() != held
+            is LibraryChange.Updated -> false
+            is LibraryChange.Added, LibraryChange.Unheard -> true
+        }
+    }
+
+    private suspend fun readAgain() {
+        val reload = if (missedSome) Reload.Connected else Reload.Library
+        missedSome = false
+        outdated.emit(reload)
+    }
+
     /* False while a load runs, and after one that another cut short. */
     private var settled = false
 
-    /* A changed layout moves the shelves and loads only those that were not there, unless it cut a load short. */
+    /* A changed layout moves the shelves and loads only those that were not there, and a change of the library leaves the
+       random picks that show as they are, unless either cut a load short. */
     private suspend fun load(reload: Reload) {
-        val onlyNew = reload == Reload.Layout && settled
+        val keeps: (HomeRow) -> Boolean = when {
+            !settled -> { _ -> false }
+            reload == Reload.Layout -> { _ -> true }
+            reload == Reload.Library -> { row -> row.isRandom }
+            else -> { _ -> false }
+        }
         settled = false
-        load(reload, onlyNew)
+        load(reload, keeps)
         settled = true
     }
 
-    private suspend fun load(reload: Reload, onlyNew: Boolean) = coroutineScope {
+    private suspend fun load(reload: Reload, keeps: (HomeRow) -> Boolean) = coroutineScope {
         val keepShown = reload != Reload.Retry
         if (!keepShown) shelves.value = Loadable.Loading
         val rows = attempt { loadRows() }
@@ -118,7 +150,7 @@ class HomeViewModel(
         }
         val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associateBy { it.row }
         shelves.value = Loadable.Ready(rows.map { shown[it] ?: HomeShelf(it, Loadable.Loading) })
-        rows.filter { !onlyNew || shown[it]?.items !is Loadable.Ready }.forEach { row ->
+        rows.filter { !keeps(it) || shown[it]?.items !is Loadable.Ready }.forEach { row ->
             launch {
                 val loaded = attempt { loadItems(row) }
                 shelves.update { current ->

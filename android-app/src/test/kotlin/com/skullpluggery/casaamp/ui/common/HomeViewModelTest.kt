@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -73,9 +74,56 @@ class HomeViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private val layoutChanges = MutableSharedFlow<Unit>()
+    private val changes = MutableSharedFlow<LibraryChange>()
 
     private fun TestScope.viewModel() =
-        HomeViewModel(library::homeRows, library::rowItems, { library.topArtists() }, session, layoutChanges).also { runCurrent() }
+        HomeViewModel(library::homeRows, library::rowItems, { library.topArtists() }, session, layoutChanges, changes).also { runCurrent() }
+
+    private fun inLibrary(id: String) = album(id).copy(uri = "library://album/$id")
+
+    private fun shown(viewModel: HomeViewModel) =
+        (viewModel.rows.value as Loadable.Ready).value.associate { shelf -> shelf.row to (shelf.items as Loadable.Ready).value.map { it.itemId } }
+
+    @Test
+    fun whatLeavesTheLibraryLeavesTheShelvesAtOnceAndTheyFillUpAgain() = runTest(dispatcher) {
+        library.items[played] = { listOf(inLibrary("a1"), inLibrary("a2")) }
+        library.topArtists = { listOf(artist.copy(uri = "library://artist/5")) }
+        val viewModel = viewModel()
+        library.items[played] = { listOf(inLibrary("a2"), inLibrary("a3")) }
+        changes.emit(LibraryChange.Removed(inLibrary("a1")))
+        runCurrent()
+        assertEquals(listOf("a2"), shown(viewModel)[played])
+        advanceUntilIdle()
+        assertEquals(listOf("a2", "a3"), shown(viewModel)[played])
+        changes.emit(LibraryChange.Removed(artist.copy(uri = "library://artist/5")))
+        runCurrent()
+        assertEquals(emptyList(), viewModel.topArtists.value)
+    }
+
+    @Test
+    fun whatNoShelfShowsIsNoReasonToReadThemAgain() = runTest(dispatcher) {
+        viewModel()
+        changes.emit(LibraryChange.Removed(inLibrary("elsewhere")))
+        changes.emit(LibraryChange.Updated(inLibrary("elsewhere")))
+        advanceUntilIdle()
+        assertEquals(1, library.rowsCalls)
+    }
+
+    @Test
+    fun randomPicksStayWhenSomethingIsAddedAndAreReadAfterWhatWasNotHeard() = runTest(dispatcher) {
+        val random = row("random_artists")
+        library.rows = { listOf(random, added) }
+        library.items[random] = { listOf(album("r1")) }
+        val viewModel = viewModel()
+        library.items[random] = { listOf(album("r2")) }
+        library.items[added] = { listOf(album("new"), album("b1")) }
+        changes.emit(LibraryChange.Added(inLibrary("new")))
+        advanceUntilIdle()
+        assertEquals(mapOf(random to listOf("r1"), added to listOf("new", "b1")), shown(viewModel))
+        changes.emit(LibraryChange.Unheard)
+        advanceUntilIdle()
+        assertEquals(listOf("r2"), shown(viewModel)[random])
+    }
 
     @Test
     fun aLayoutChangeDuringAReloadStillReloadsEveryRow() = runTest(dispatcher) {

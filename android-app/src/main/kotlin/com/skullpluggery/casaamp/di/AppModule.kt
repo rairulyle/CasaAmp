@@ -403,9 +403,9 @@ val appModule = module {
             localNetwork = get(),
         )
     }
-    viewModel { HomeViewModel(library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>()) }
+    viewModel { HomeViewModel(library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
     viewModel { (destination: Destination.Row) ->
-        RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>())
+        RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>(), get<LibraryMembers>().changes)
     }
     viewModel { LibraryViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
     viewModel { BrowseViewModel(library = get<LibraryRepository>(), providers = get<ProvidersRepository>(), preferences = get<Preferences>().accounts, session = get<MaSession>()) }

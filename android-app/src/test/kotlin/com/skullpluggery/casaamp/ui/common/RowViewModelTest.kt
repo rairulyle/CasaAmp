@@ -2,13 +2,16 @@ package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.Page
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.session.SessionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,6 +27,7 @@ private fun ready(seq: Int) = SessionState.Ready(ServerInfo("srv", "2.11.1", 65,
 @OptIn(ExperimentalCoroutinesApi::class)
 class RowViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private val changes = MutableSharedFlow<LibraryChange>()
     private val session = MutableStateFlow<SessionState>(ready(1))
 
     @BeforeTest
@@ -35,7 +39,7 @@ class RowViewModelTest {
     @Test
     fun pagesThroughTheRow() = runTest(dispatcher) {
         val all = (1..LIBRARY_PAGE_SIZE + 5).map { MediaItem(itemId = "$it", name = "$it", uri = "library://album/$it") }
-        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session)
+        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
         runCurrent()
         assertEquals(LIBRARY_PAGE_SIZE, viewModel.page.value.items.size)
 
@@ -46,10 +50,23 @@ class RowViewModelTest {
     }
 
     @Test
+    fun theRowFollowsTheLibrary() = runTest(dispatcher) {
+        val all = (1..3).map { MediaItem(itemId = "$it", name = "$it", uri = "library://album/$it") }.toMutableList()
+        val viewModel = RowViewModel({ offset, limit -> all.drop(offset).take(limit).let { Page(it, it.size) } }, session, changes)
+        runCurrent()
+        changes.emit(LibraryChange.Removed(all[1]))
+        runCurrent()
+        assertEquals(listOf("1", "3"), viewModel.page.value.items.map { it.itemId })
+        all[1] = all[1].copy(itemId = "4", uri = "library://album/4")
+        advanceTimeBy(1_001)
+        assertEquals(all, viewModel.page.value.items)
+    }
+
+    @Test
     fun aFailedPageLoadsAgainAfterAReconnect() = runTest(dispatcher) {
         val item = MediaItem(itemId = "1", name = "1", uri = "library://album/1")
         var connected = false
-        val viewModel = RowViewModel({ _, _ -> if (connected) Page(listOf(item), 1) else throw NotConnectedException() }, session)
+        val viewModel = RowViewModel({ _, _ -> if (connected) Page(listOf(item), 1) else throw NotConnectedException() }, session, changes)
         runCurrent()
         assertTrue(viewModel.page.value.failed)
 

@@ -91,6 +91,9 @@ import kotlin.math.roundToInt
    focus while the screen under it changes. */
 @Stable
 class FrameState {
+    /* The screen in front. Its list goes on under the bar, where a search for what is below the bar does not find it. */
+    internal var underBar: FocusRequester? by mutableStateOf(null)
+
     /* What can be pressed in the message over the bar, while it shows. */
     var overBar: FocusRequester? by mutableStateOf(null)
 
@@ -201,6 +204,7 @@ internal fun TopBar(facts: BarFacts, speaker: SpeakerFace, account: Account?, fr
         frame.follows(item)
             .focusProperties {
                 up = frame.overBar ?: FocusRequester.Cancel
+                down = target(barMove(facts.items, item, BarKey.Down), frame)
                 left = target(barMove(facts.items, item, BarKey.Left), frame)
                 right = target(barMove(facts.items, item, BarKey.Right), frame)
             }
@@ -395,7 +399,7 @@ private fun RisingPlayer(shown: Boolean, frame: FrameState, player: @Composable 
 
 private fun target(move: BarMove, frame: FrameState): FocusRequester = when (move) {
     is BarMove.To -> frame.requesters.getValue(move.item)
-    BarMove.Content -> FocusRequester.Default
+    BarMove.Content -> frame.underBar ?: FocusRequester.Default
     BarMove.Stay -> FocusRequester.Cancel
 }
 

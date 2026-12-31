@@ -80,8 +80,14 @@ fun BrowseFrame(
     val touch = byTouch()
     val inFront = onTop()
     DisposableEffect(frame, scroll, inFront) {
-        if (inFront) frame.content = scroll
-        onDispose { if (frame.content === scroll) frame.content = null }
+        if (inFront) {
+            frame.content = scroll
+            frame.underBar = contentFocus
+        }
+        onDispose {
+            if (frame.content === scroll) frame.content = null
+            if (frame.underBar === contentFocus) frame.underBar = null
+        }
     }
     var contentFocused by remember { mutableStateOf(false) }
     var awaitingContent by remember { mutableStateOf(false) }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.HomeRow
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Outdated
@@ -64,7 +65,18 @@ private fun HomeShelf.reloaded(loaded: RowItems?): HomeShelf = when {
     else -> copy(items = Loadable.Failed)
 }
 
-private enum class Reload { Connected, Retry, Layout, Library }
+private sealed interface Reload {
+    data object Connected : Reload
+    data object Retry : Reload
+    data object Library : Reload
+    data object Layout : Reload
+
+    /* As a change made here leaves Home, before the server knows of it. */
+    class Edited(val rows: List<HomeRow>) : Reload
+
+    /* Any other loads only the shelves that were not there, and a change of the library also those it outdated. */
+    val ofEveryRow get() = this == Connected || this == Retry
+}
 
 class HomeViewModel(
     private val loadRows: suspend () -> List<HomeRow>,
@@ -73,9 +85,10 @@ class HomeViewModel(
     sessionState: StateFlow<SessionState>,
     layoutChanges: Flow<Unit> = emptyFlow(),
     changes: Flow<LibraryChange> = emptyFlow(),
+    edited: Flow<List<HomeRow>> = emptyFlow(),
 ) : ViewModel() {
-    constructor(library: LibraryRepository, statistics: StatisticsRepository, session: MaSession, changes: Flow<LibraryChange>) :
-        this(library.homeRowsReader(), library::rowItems, statistics::homeArtists, session.state, library.userChanges, changes)
+    constructor(homeRows: HomeRows, library: LibraryRepository, statistics: StatisticsRepository, session: MaSession, changes: Flow<LibraryChange>) :
+        this(homeRows::read, library::rowItems, statistics::homeArtists, session.state, library.userChanges, changes, homeRows.edited)
 
     private val shelves = MutableStateFlow<Loadable<List<HomeShelf>>>(Loadable.Loading)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -88,11 +101,12 @@ class HomeViewModel(
     val topArtists: StateFlow<List<MediaItem>> = _topArtists.asStateFlow()
 
     /* Whose items are no longer the server's. */
-    private val outdatedRows = mutableSetOf<HomeRow>()
+    private val outdatedRows = mutableSetOf<String>()
     private var listened = false
 
-    /* False while a load runs, and after one that another cut short. */
-    private var settled = false
+    /* What a load that another cut short has not come to: every row, before it knew which there are, and then those. */
+    private var owesEveryRow = false
+    private val unread = mutableSetOf<String>()
 
     init {
         val connections = sessionState.mapNotNull { (it as? SessionState.Ready)?.seq }.distinctUntilChanged()
@@ -103,7 +117,7 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
-            merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }, outdated).collectLatest(::load)
+            merge(connections.map { Reload.Connected }, retries.map { Reload.Retry }, layoutChanges.map { Reload.Layout }, edited.map { Reload.Edited(it) }, outdated).collectLatest(::load)
         }
         viewModelScope.launch { followLibrary(changes, connections = emptyFlow<Unit>(), ::follow, ::readAgain) }
     }
@@ -114,7 +128,7 @@ class HomeViewModel(
 
     private fun follow(change: LibraryChange): Outdated {
         val held = (shelves.value as? Loadable.Ready)?.value.orEmpty()
-        val byRow = held.associate { shelf -> shelf.row to ((shelf.items as? Loadable.Ready)?.let { change.outdates(shelf.row, it.value) } ?: Outdated.PERHAPS) }
+        val byRow = held.associate { shelf -> shelf.row.id to ((shelf.items as? Loadable.Ready)?.let { change.outdates(shelf.row, it.value) } ?: Outdated.PERHAPS) }
         outdatedRows += byRow.filterValues { it != Outdated.NO }.keys
         shelves.update { rows -> rows.map { shelves -> shelves.map { shelf -> shelf.copy(items = shelf.items.map { shelf.row.after(change, it) }) } } }
         _topArtists.update { it.after(change) }
@@ -128,35 +142,31 @@ class HomeViewModel(
         listened = false
     }
 
-    /* A changed layout moves the shelves and loads only those that were not there, and a change of the library also those it
-       outdated, unless either cut a load short. */
-    private suspend fun load(reload: Reload) {
-        val onlySome = settled && (reload == Reload.Layout || reload == Reload.Library)
-        val due = if (reload == Reload.Layout) emptySet() else outdatedRows.toSet()
-        outdatedRows -= due
-        val keeps = { row: HomeRow -> onlySome && row !in due }
-        settled = false
-        load(reload, keeps)
-        settled = true
-    }
-
-    private suspend fun load(reload: Reload, keeps: (HomeRow) -> Boolean) = coroutineScope {
+    private suspend fun load(reload: Reload) = coroutineScope {
         val keepShown = reload != Reload.Retry
         if (!keepShown) shelves.value = Loadable.Loading
-        val rows = attempt { loadRows() }
+        owesEveryRow = owesEveryRow || reload.ofEveryRow
+        if (reload.ofEveryRow || reload == Reload.Library) {
+            unread += outdatedRows
+            outdatedRows.clear()
+        }
+        val rows = if (reload is Reload.Edited) reload.rows else attempt { loadRows() }
         if (rows == null) {
             if (!keepShown || !hasShownRows()) shelves.value = Loadable.Failed
             return@coroutineScope
         }
-        val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associateBy { it.row }
-        shelves.value = Loadable.Ready(rows.map { shown[it] ?: HomeShelf(it, Loadable.Loading) })
-        rows.filter { !keeps(it) || shown[it]?.items !is Loadable.Ready }.forEach { row ->
+        val shown = (shelves.value as? Loadable.Ready)?.value.orEmpty().associateBy { it.row.id }
+        unread += rows.filter { row -> shown[row.id]?.items !is Loadable.Ready || owesEveryRow }.map { it.id }
+        owesEveryRow = false
+        shelves.value = Loadable.Ready(rows.map { shown[it.id]?.copy(row = it) ?: HomeShelf(it, Loadable.Loading) })
+        rows.filter { it.id in unread }.forEach { row ->
             launch {
                 val loaded = attempt { loadItems(row) }
                 shelves.update { current ->
                     if (current !is Loadable.Ready) return@update current
-                    Loadable.Ready(current.value.map { if (it.row == row) it.reloaded(loaded) else it })
+                    Loadable.Ready(current.value.map { if (it.row.id == row.id) it.reloaded(loaded) else it })
                 }
+                unread -= row.id
             }
         }
     }

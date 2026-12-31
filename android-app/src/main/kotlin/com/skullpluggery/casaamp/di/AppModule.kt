@@ -28,6 +28,7 @@ import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.library.ItemQualities
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryMembers
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
@@ -216,6 +217,7 @@ val appModule = module {
     single { LibraryRepository(get()) }
     single { Likes(get(), get(), get()) }
     single { ListenedLog(get(), get(), get()) }
+    single { HomeRows(get(), account = { get<MaSession>().accountId }) }
     single { LibraryMembers(get(), get(), get()) }
     single { PlayingLikes(get(), get(), get<SelectedSpeaker>().nowPlaying, get()) }
     single { SearchRequests() }
@@ -407,7 +409,7 @@ val appModule = module {
             localNetwork = get(),
         )
     }
-    viewModel { HomeViewModel(library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
+    viewModel { HomeViewModel(homeRows = get<HomeRows>(), library = get<LibraryRepository>(), statistics = get<StatisticsRepository>(), session = get<MaSession>(), changes = get<LibraryMembers>().changes) }
     viewModel { (destination: Destination.Row) ->
         RowViewModel(HomeRow(destination.itemId, destination.provider, destination.name, subtitle = null), get<LibraryRepository>(), get<MaSession>(), get<LibraryMembers>().changes)
     }
@@ -435,7 +437,7 @@ val appModule = module {
     single { CarConnected(androidContext(), get()) }
     single {
         val preferences = get<Preferences>().accounts
-        CarCatalog(get(), { get<ProvidersRepository>().names.value }) { preferences.of(get<MaSession>().accountId) }
+        CarCatalog(get(), get(), { get<ProvidersRepository>().names.value }) { preferences.of(get<MaSession>().accountId) }
     }
     single { CarPlayback(get(), get(), get(), get(), verify = { get<MaClient>().verify() }, soundsHere = get<LocalSpeaker>().isPlaying, scope = get()) }
     single { CarIds(SharedPreferencesSettings(androidContext().getSharedPreferences("car", Context.MODE_PRIVATE))) }

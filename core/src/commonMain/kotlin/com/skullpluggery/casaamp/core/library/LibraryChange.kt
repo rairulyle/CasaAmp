@@ -184,7 +184,7 @@ private fun MediaItem.withUsersOwnOf(shown: MediaItem) =
 /* The server's own rows are of what the library has, by any of its ids; what a service recommends it still has. The newest
    episodes go with their podcast. */
 private fun HomeRow.loses(item: MediaItem, removed: MediaItem): Boolean =
-    if (isOwn) removed.matches(item) || showsNewestEpisodes && item.podcast?.let(removed::matches) == true else item.uri == removed.uri
+    if (isOfLibrary) removed.matches(item) || showsNewestEpisodes && item.podcast?.let(removed::matches) == true else item.uri == removed.uri
 
 /** What the row shows after `change`. */
 fun HomeRow.after(change: LibraryChange, items: List<MediaItem>): List<MediaItem> =

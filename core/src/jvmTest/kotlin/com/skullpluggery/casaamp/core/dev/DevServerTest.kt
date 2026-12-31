@@ -32,6 +32,7 @@ import com.skullpluggery.casaamp.core.library.FolderBrowser
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.library.LibraryChange
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.TrackRows
 import com.skullpluggery.casaamp.core.library.trackVersionLine
@@ -451,7 +452,7 @@ class DevServerTest {
         val newer = DevServer(0, serverVersion = "2.11.1")
         withServer(newer) { client ->
             val library = LibraryRepository(client)
-            val rows = library.homeRowsReader()
+            val rows = HomeRows(client)::read
             assertTrue(rows().any { it.itemId == "random_artists" })
             coroutineScope {
                 val told = async(start = CoroutineStart.UNDISPATCHED) { client.events.first { it.event == "user_updated" } }
@@ -1020,7 +1021,7 @@ class DevServerTest {
         assertEquals(SignInResult.Success, session.signIn(newer.value.address, DEV_VISITOR_USERNAME, DEV_VISITOR_PASSWORD))
         speaker.nowPlaying.awaitFirst { it?.speakerId == DevWorld.LIVING_ROOM && it.hasQueue }
         assertEquals(14, queueItems(DevWorld.LIVING_ROOM).size)
-        assertTrue(library.homeRowsReader()().isNotEmpty())
+        assertTrue(HomeRows(client).read().isNotEmpty())
         listOf<suspend () -> Unit>({ speaker.playPause() }, { speaker.next() }, { speaker.changeVolume(DevWorld.LIVING_ROOM, 5) })
             .forEach { command -> assertEquals(22, errorCodeOf(command)) }
     }
@@ -1613,7 +1614,7 @@ class DevServerTest {
     @Test
     fun homeRowsAndItems() = devTest {
         signIn()
-        val rows = library.homeRowsReader()()
+        val rows = HomeRows(client).read()
         assertEquals(
             listOf(
                 "Recently played",
@@ -1664,7 +1665,7 @@ class DevServerTest {
                 "Recently added albums",
                 "Favorite playlists",
             ),
-            library.homeRowsReader()().map { it.name },
+            HomeRows(client).read().map { it.name },
         )
     }
 
@@ -1697,7 +1698,7 @@ class DevServerTest {
     @Test
     fun recentlyAddedAlbumsAreFullAlbumsLikeTheRealServer() = devTest {
         signIn()
-        val row = library.homeRowsReader()().first { it.itemId == "recently_added_albums" }
+        val row = HomeRows(client).read().first { it.itemId == "recently_added_albums" }
         val raw = client.call(
             "music/recommendations/items",
             buildJsonObject {
@@ -1723,7 +1724,7 @@ class DevServerTest {
     @Test
     fun aNewServerCutsItsRowsAndListsThemWhole() = devTest {
         signIn()
-        val row = library.homeRowsReader()().first { it.itemId == "recently_added_albums" }
+        val row = HomeRows(client).read().first { it.itemId == "recently_added_albums" }
         assertEquals(false, library.rowItems(row).hasMore, "the dev server says it is 2.10")
         withServer(DevServer(0, serverVersion = "2.11.1")) { client ->
             val newer = LibraryRepository(client)
@@ -1826,7 +1827,7 @@ class DevServerTest {
     fun flakyServerFailsTheSecondRow() = devTest {
         withServer(DevServer(0, flaky = true)) { client ->
             val flakyLibrary = LibraryRepository(client)
-            val rows = flakyLibrary.homeRowsReader()()
+            val rows = HomeRows(client).read()
             assertTrue(flakyLibrary.rowItems(rows[0]).items.isNotEmpty())
             assertEquals(1, errorCodeOf { flakyLibrary.rowItems(rows[1]) })
             assertTrue(flakyLibrary.rowItems(rows[2]).items.isNotEmpty())
@@ -1856,7 +1857,7 @@ class DevServerTest {
         val due = CompletableDeferred<Unit>()
         withServer(DevServer(0, musicDelayMillis = 300, wait = { waits.send(it); due.await() })) { client ->
             coroutineScope {
-                val rows = async { LibraryRepository(client).homeRowsReader()() }
+                val rows = async { HomeRows(client).read() }
                 assertEquals(300, waits.receive())
                 client.call("time")
                 assertFalse(rows.isCompleted)
@@ -2654,7 +2655,7 @@ class DevServerTest {
     fun theNewestEpisodesGoWithTheirPodcastThoughTheServerKeepsThem() = devTest {
         withSession(DevServer(0, serverVersion = "2.11.2")) { app, appSession ->
             val repository = LibraryRepository(app)
-            val row = repository.homeRowsReader()().single { it.itemId == "latest_episodes" }
+            val row = HomeRows(app).read().single { it.itemId == "latest_episodes" }
             val podcast = repository.library(LibraryKind.PODCASTS, 0, 10).items.first { it.itemId == "1" }
             suspend fun shows() = repository.rowItems(row).items.map { it.podcast?.name }
             assertTrue(podcast.name in shows())
@@ -2671,7 +2672,7 @@ class DevServerTest {
         plays(track.uri)
         client.call("player_queues/seek", buildJsonObject { put("queue_id", DevWorld.KITCHEN); put("position", track.duration - 1) })
         assertEquals(track.uri, played.await().item.uri)
-        val row = library.homeRowsReader()().single { it.itemId == "recently_played" }
+        val row = HomeRows(client).read().single { it.itemId == "recently_played" }
         assertEquals(track.uri, library.rowItems(row).items.first().uri)
     }
 

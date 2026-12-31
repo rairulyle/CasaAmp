@@ -76,9 +76,10 @@ class HomeViewModelTest {
 
     private val layoutChanges = MutableSharedFlow<Unit>()
     private val changes = MutableSharedFlow<LibraryChange>()
+    private val edited = MutableSharedFlow<List<HomeRow>>()
 
     private fun TestScope.viewModel() =
-        HomeViewModel(library::homeRows, library::rowItems, { library.topArtists() }, session, layoutChanges, changes).also { runCurrent() }
+        HomeViewModel(library::homeRows, library::rowItems, { library.topArtists() }, session, layoutChanges, changes, edited).also { runCurrent() }
 
     private fun inLibrary(id: String) = album(id).copy(uri = "library://album/$id")
 
@@ -146,6 +147,39 @@ class HomeViewModelTest {
         changes.emit(LibraryChange.Unheard)
         advanceUntilIdle()
         assertEquals(listOf("r2"), shown(viewModel)[random])
+    }
+
+    @Test
+    fun aChangeMadeHereShowsWithoutAskingForTheRowsAndLoadsOnlyWhatIsNew() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        val more = row("forgotten")
+        library.items[more] = { listOf(album("f1")) }
+        library.items[played] = { error("read again") }
+        library.items[added] = { error("read again") }
+        val renamed = played.copy(name = "Lately")
+        edited.emit(listOf(more, added, renamed))
+        runCurrent()
+        assertEquals(mapOf(more to listOf("f1"), added to listOf("b1"), renamed to listOf("a1")), shown(viewModel))
+        assertEquals(1, library.rowsCalls)
+    }
+
+    @Test
+    fun changesInARowDoNotLoadRandomPicksAnew() = runTest(dispatcher) {
+        val random = row("random_artists")
+        val slow = row("slow")
+        library.rows = { listOf(random) }
+        library.items[random] = { listOf(album("r1")) }
+        library.items[slow] = {
+            delay(1_000)
+            listOf(album("s1"))
+        }
+        val viewModel = viewModel()
+        library.items[random] = { listOf(album("r2")) }
+        edited.emit(listOf(random, slow))
+        runCurrent()
+        edited.emit(listOf(slow, random))
+        advanceUntilIdle()
+        assertEquals(mapOf(slow to listOf("s1"), random to listOf("r1")), shown(viewModel))
     }
 
     @Test

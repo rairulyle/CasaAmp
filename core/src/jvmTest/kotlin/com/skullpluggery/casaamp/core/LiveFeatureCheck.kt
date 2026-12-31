@@ -13,6 +13,7 @@ import com.skullpluggery.casaamp.core.audio.audioPathOf
 import com.skullpluggery.casaamp.core.audio.outputFor
 import com.skullpluggery.casaamp.core.library.HomeLayout
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.Likes
 import com.skullpluggery.casaamp.core.library.RecommendationFolder
@@ -406,7 +407,7 @@ class LiveFeatureCheck : LiveServerTest("casaamp-feature-check", ::readOnly) {
                 Label.ROWS_ADDED to it.shown.size,
             )
         }
-        val shown = read(listOf(Label.HOME, Label.SHOWN)) { library.homeRowsReader()() }
+        val shown = read(listOf(Label.HOME, Label.SHOWN)) { HomeRows(client).read() }
         rows.orEmpty().forEach { saw(it.name, it.subtitle) }
         shown.orEmpty().forEach { saw(it.name, it.subtitle) }
         report.line(

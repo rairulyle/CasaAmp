@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.dev.DevServer
 import com.skullpluggery.casaamp.core.library.HomeLayout
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.RowItems
 import com.skullpluggery.casaamp.core.library.homeLayoutOf
@@ -106,7 +107,7 @@ private class HomeRowsReport(private val client: MaClient) {
         val layout = homeLayoutOf(user)
         val rows = objects(client.call("music/recommendations", timeout = readTimeout))
         val byUri = rows.associateBy(::uriOf)
-        val kept = library.homeRowsReader()()
+        val kept = HomeRows(client).read()
         val counts = rows.map { row -> async { rowLine(row, layout, kept.indexOfFirst { it.itemId == row.text("item_id") && it.provider == row.text("provider") }) } }.awaitAll()
 
         val sources = listOf(
@@ -176,7 +177,7 @@ private class HomeRowsReport(private val client: MaClient) {
         if (uriOf(row) in layout.hidden) return "DROPPED: hidden in the saved layout"
         if (place < 0) return if (isOnByDefault(row)) "DROPPED: could not be read" else "DROPPED: off by default and not turned on"
         val shown: RowItems = try {
-            slots.withPermit { library.rowItems(library.homeRowsReader()()[place]) }
+            slots.withPermit { library.rowItems(HomeRows(client).read()[place]) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

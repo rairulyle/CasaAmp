@@ -41,22 +41,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-data class HomeRow(
-    val itemId: String,
-    val provider: String,
-    val name: String,
-    val subtitle: String?,
-) {
-    internal val isOwn: Boolean get() = provider == LIBRARY_ROWS
-
-    /* Another pick each time it is read. */
-    internal val isRandom: Boolean get() = isOwn && (itemId.startsWith("random_") || itemId == "favorite_playlists")
-
-    internal val isOfFavorites: Boolean get() = isOwn && "favorite" in itemId
-
-    internal val showsNewestEpisodes: Boolean get() = isOwn && itemId == "latest_episodes"
-}
-
 /* `hasMore`: the server cut the row short, and `fullRow` lists the rest. */
 data class RowItems(val items: List<MediaItem>, val hasMore: Boolean)
 
@@ -125,7 +109,7 @@ private val folderTimeout = 2.minutes
 private val wholeListTimeout = 2.minutes
 
 /* The provider of the server's own rows, the only ones it cuts, at this many items. Any other row comes whole. */
-private const val LIBRARY_ROWS = "recommendations"
+internal const val LIBRARY_ROWS = "recommendations"
 private const val LIBRARY_ROW_LIMIT = 10
 
 private val handledTypes = setOf(
@@ -194,19 +178,6 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     /* Ids are each server's own, so what was found on another one is left out. */
     val emptyItems: Flow<EmptyItems> = combine(client.state.filterIsInstance<ConnectionState.Connected>(), knownEmpty) { state, known -> known.of(state.server.serverId) }
-
-    /* Reads the rows for one user, whose last known layout stands in for one that cannot be read. */
-    fun homeRowsReader(): suspend () -> List<HomeRow> {
-        var layout = HomeLayout()
-        return {
-            coroutineScope {
-                val user = async { attempt { homeLayoutOf(client.call("auth/me")) } }
-                val reply = client.call("music/recommendations")
-                user.await()?.let { layout = it }
-                decoded { layout.arrange(decodeList(reply)).map { HomeRow(it.itemId, it.provider, it.name, it.subtitle) } }
-            }
-        }
-    }
 
     suspend fun rowItems(row: HomeRow): RowItems {
         val reply = client.call(

@@ -78,59 +78,6 @@ class LibraryRepositoryTest {
 
     private fun array(vararg json: String) = maJson.parseToJsonElement(json.joinToString(",", "[", "]")).jsonArray
 
-    @Test fun homeRowsLeaveOutRowsThatAreOffByDefault() = runTest {
-        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
-        val rows = repository().homeRowsReader()()
-        assertEquals(
-            listOf(
-                HomeRow("recently_played", "recommendations", "Recently played", null),
-                HomeRow("made_for_you", "spotify--abc", "Made for you", "Mixes picked for you"),
-            ),
-            rows,
-        )
-        assertEquals(listOf("music/recommendations" to null), sent.toList())
-    }
-
-    private suspend fun TestScope.homeIds(discoverRows: String): List<String> {
-        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
-        reply("auth/me", """{"user_id":"u","username":"dev","preferences":{"theme":"dark","discover.rows":$discoverRows}}""")
-        return repository().homeRowsReader()().map { it.itemId }
-    }
-
-    @Test fun homeRowsFollowTheUsersDiscoverLayout() = runTest {
-        val rows = homeIds(
-            """{"hidden":["recommendations://recently_played"],"shown":["recommendations://forgotten_albums"],""" +
-                """"order":["top_picks","spotify--abc://made_for_you","recommendations://forgotten_albums"]}""",
-        )
-        assertEquals(listOf("made_for_you", "forgotten_albums"), rows)
-        assertEquals(listOf("auth/me", "music/recommendations"), sent.map { it.first }.sorted())
-    }
-
-    @Test fun aLayoutThatCannotBeReadAgainStands() = runTest {
-        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
-        reply("auth/me", """{"preferences":{"discover.rows":{"hidden":["recommendations://recently_played"]}}}""")
-        val repository = repository()
-        val read = repository.homeRowsReader()
-        assertEquals(listOf("made_for_you"), read().map { it.itemId })
-        answer("auth/me") { Reply.Fail(999, "busy") }
-        assertEquals(listOf("made_for_you"), read().map { it.itemId })
-        assertEquals(2, repository.homeRowsReader()().size, "another user's layout is not this one's")
-    }
-
-    @Test fun theLayoutOfAnOlderWebAppCounts() = runTest {
-        reply("music/recommendations", Fixtures.RECOMMENDATIONS)
-        reply(
-            "auth/me",
-            """{"preferences":{"discoverRowSettings":{"recommendations://recently_played":{"position":4,"enabled":true},""" +
-                """"spotify--abc://made_for_you":{"position":1,"enabled":true},"recommendations://gone":{"position":0,"enabled":false},"bad":7}}}""",
-        )
-        assertEquals(listOf("made_for_you", "recently_played"), repository().homeRowsReader()().map { it.itemId })
-    }
-
-    @Test fun anUnreadableDiscoverLayoutLeavesHomeAsItIs() = runTest {
-        assertEquals(listOf("recently_played", "made_for_you"), homeIds("""{"hidden":"all","order":[{}]}"""))
-    }
-
     private fun artistJson(id: String, provider: String = "library") =
         """{"item_id":"$id","provider":"$provider","name":"$id","uri":"$provider://artist/$id","media_type":"artist"}"""
 
@@ -835,7 +782,6 @@ class LibraryRepositoryTest {
         val repository = repository()
         val counter = decoding!!
         val calls = listOf<suspend () -> Unit>(
-            { repository.homeRowsReader()() },
             { repository.library(LibraryKind.ALBUMS, 0, 100) },
             { repository.item(MediaType.ALBUM, "21", "library") },
             { repository.albumTracks("21", "library") },

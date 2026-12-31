@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.core.car
 
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.ReleaseKind
 import com.skullpluggery.casaamp.core.library.SearchResults
@@ -62,6 +63,7 @@ fun carResultsOf(results: SearchResults): List<CarItem> =
 /* What a car lists at each place, from the same lists and in the same order as the app's own screens. */
 class CarCatalog(
     private val library: LibraryRepository,
+    private val homeRows: HomeRows,
     private val providers: () -> ProviderNames,
     private val choices: () -> AccountChoices,
 ) {
@@ -80,7 +82,7 @@ class CarCatalog(
 
     /* The shelves come together, as a car counts each change of a list as another step of the driver. One that fails is left out. */
     private suspend fun home(): List<CarItem> = coroutineScope {
-        library.homeRowsReader()()
+        homeRows.read()
             .map { row -> async { attempt { library.rowItems(row) }?.items.orEmpty().take(SHELF_LENGTH).mapNotNull { carItemOf(it, CarSection.Named(row.name)) } } }
             .awaitAll()
             .flatten()

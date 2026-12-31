@@ -7,6 +7,7 @@ import com.skullpluggery.casaamp.core.api.Reply
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.api.maJson
 import com.skullpluggery.casaamp.core.library.LibraryKind
+import com.skullpluggery.casaamp.core.library.HomeRows
 import com.skullpluggery.casaamp.core.library.LibraryRepository
 import com.skullpluggery.casaamp.core.library.SortOrder
 import com.skullpluggery.casaamp.core.library.SortSection
@@ -86,7 +87,7 @@ class CarPlaybackTest {
         val preferences = Preferences(settings)
         val speaker = SelectedSpeaker(players, queues, clock, signedIn.session, settings, preferences, backgroundScope)
         val library = LibraryRepository(signedIn.client, StandardTestDispatcher(testScheduler))
-        val catalog = CarCatalog(library, { ProviderNames.NONE }) { preferences.accounts.of(signedIn.session.accountId) }
+        val catalog = CarCatalog(library, HomeRows(signedIn.client, decoding = StandardTestDispatcher(testScheduler)), { ProviderNames.NONE }) { preferences.accounts.of(signedIn.session.accountId) }
         val car = CarPlayback(signedIn.session, players, speaker, catalog, signedIn.client::verify, soundsHere, backgroundScope)
         car.troubles.onEach(troubles::add).launchIn(backgroundScope)
         runCurrent()

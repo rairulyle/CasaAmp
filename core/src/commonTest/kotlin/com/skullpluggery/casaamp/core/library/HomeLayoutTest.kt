@@ -27,7 +27,22 @@ class HomeLayoutTest {
 
     @Test fun rowsWithoutAUriAreAllKept() {
         val bare = listOf(RecommendationFolder("x", "p"), RecommendationFolder("y", "p"))
-        assertEquals(bare, HomeLayout().arrange(bare))
-        assertEquals(bare.take(1), HomeLayout(hidden = listOf("p://folder/y")).arrange(bare))
+        assertEquals(bare.map { it.named(null) }, HomeLayout().arrange(bare))
+        assertEquals(listOf("x"), HomeLayout(hidden = listOf("p://folder/y")).arrange(bare).map { it.itemId })
     }
+
+    @Test fun choicesListTheRowsThatAreOffInTheirPlace() = assertEquals(
+        listOf("a" to false, "b" to true, "c" to true, "off" to false),
+        HomeLayout(hidden = listOf("a")).choices(rows).map { it.row.itemId to it.shown },
+    )
+
+    @Test fun anOrderOfOtherRowsChangesNothing() {
+        val offered = rows.map { it.id }
+        val layout = HomeLayout(order = listOf("a", "b"))
+        assertEquals(layout, layout.inOrder(listOf("b", "gone"), offered))
+        assertEquals(layout, layout.inOrder(listOf("b", "b"), offered))
+        assertEquals(listOf("c", "b", "a", "off"), layout.inOrder(listOf("c", "a"), offered).order)
+    }
+
+    @Test fun aTimelineIsOne() = assertEquals(listOf(true, false), HomeLayout().arrange(listOf(RecommendationFolder("t", type = "timeline"), RecommendationFolder("d"))).map { it.isTimeline })
 }

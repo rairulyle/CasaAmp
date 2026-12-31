@@ -30,14 +30,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skullpluggery.casaamp.core.audio.QualityTier
 
-/* Fixed, whatever the palette: QualityBadgeTest checks them against every theme's fills. */
-internal object QualityBadgeColors {
-    val goldFill = Color(0xFFE2B444)
-    val goldEdge = Color(0xFF8C6A1C)
-    val goldText = Color(0xFF2B1E00)
-    val silverEdge = Color(0xFFC3C9D2)
-    val silverText = Color(0xFFE4E8EE)
-}
+internal class QualityBadgeColors(val goldFill: Color, val goldEdge: Color, val goldText: Color, val silverEdge: Color, val silverText: Color)
+
+private val goldAndSilver = QualityBadgeColors(
+    goldFill = Color(0xFFE2B444),
+    goldEdge = Color(0xFF8C6A1C),
+    goldText = Color(0xFF2B1E00),
+    silverEdge = Color(0xFFC3C9D2),
+    silverText = Color(0xFFE4E8EE),
+)
+
+/* Further apart in brightness than gold and silver are: in a list the two differ by nothing else. */
+private val whiteAndGray = QualityBadgeColors(
+    goldFill = Color(0xFFFFFFFF),
+    goldEdge = Color(0xFF757575),
+    goldText = Color(0xFF000000),
+    silverEdge = Color(0xFF9E9E9E),
+    silverText = Color(0xFFE8E8E8),
+)
+
+/* The same over any artwork: QualityBadgeTest checks them against every theme's fills. */
+internal val CasaColors.badges: QualityBadgeColors get() = if (pureBlack) whiteAndGray else goldAndSilver
 
 val QualityBadgeHeight = 24.dp
 private val badgeTextMargin = 2.dp
@@ -55,13 +68,14 @@ fun qualityBadgeHeight(): Dp = with(LocalDensity.current) { badgeText.lineHeight
    word on it, from the app's strings. */
 @Composable
 fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors.badges
     val gold = tier == QualityTier.HI_RES
-    val ink = if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText
+    val ink = if (gold) colors.goldText else colors.silverText
     Row(
         modifier = modifier
             .height(qualityBadgeHeight())
-            .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
-            .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
+            .then(if (gold) Modifier.background(colors.goldFill, badgeShape) else Modifier)
+            .border(edgeWidth, if (gold) colors.goldEdge else colors.silverEdge, badgeShape)
             .padding(horizontal = CasaSpace.small),
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.small / 2),
         verticalAlignment = Alignment.CenterVertically,
@@ -74,16 +88,17 @@ fun QualityBadge(tier: QualityTier, label: String, modifier: Modifier = Modifier
 /* The badge without its word, for where there is no room for one: `label` is what a screen reader says. */
 @Composable
 fun QualityIcon(tier: QualityTier, label: String, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors.badges
     val gold = tier == QualityTier.HI_RES
     Box(
         modifier = modifier
             .size(qualityBadgeHeight())
-            .then(if (gold) Modifier.background(QualityBadgeColors.goldFill, badgeShape) else Modifier)
-            .border(edgeWidth, if (gold) QualityBadgeColors.goldEdge else QualityBadgeColors.silverEdge, badgeShape)
+            .then(if (gold) Modifier.background(colors.goldFill, badgeShape) else Modifier)
+            .border(edgeWidth, if (gold) colors.goldEdge else colors.silverEdge, badgeShape)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Waveform(if (gold) QualityBadgeColors.goldText else QualityBadgeColors.silverText)
+        Waveform(if (gold) colors.goldText else colors.silverText)
     }
 }
 
@@ -97,15 +112,16 @@ internal fun inlineBadgeHeight(fontSize: Dp): Dp = fontSize * CAP_HEIGHT
    silver one is filled as well. */
 @Composable
 fun InlineQualityBadge(tier: QualityTier, label: String, text: TextStyle, modifier: Modifier = Modifier) {
+    val colors = CasaTheme.colors.badges
     val height = inlineBadgeHeight(with(LocalDensity.current) { text.fontSize.toDp() })
     Box(
         modifier = modifier
             .size(height * INLINE_ASPECT, height)
-            .background(if (tier == QualityTier.HI_RES) QualityBadgeColors.goldFill else QualityBadgeColors.silverEdge, RoundedCornerShape(height * INLINE_CORNER))
+            .background(if (tier == QualityTier.HI_RES) colors.goldFill else colors.silverEdge, RoundedCornerShape(height * INLINE_CORNER))
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Waveform(QualityBadgeColors.goldText, height * INLINE_GLYPH)
+        Waveform(colors.goldText, height * INLINE_GLYPH)
     }
 }
 

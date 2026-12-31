@@ -318,7 +318,6 @@ class PlaybackViewModel(
 
     init {
         viewModelScope.launch { asked.troubles.collect { show(troubleMessage(it)) } }
-        viewModelScope.launch { speaker.stoppedEarly.collect { show(PlaybackMessage(R.string.playback_stopped_early, MessageTone.Error, it)) } }
         viewModelScope.launch { localSpeaker.stopMessages.collect { show(PlaybackMessage(it, MessageTone.Error)) } }
         viewModelScope.launch {
             tags.tapped.collect { tag ->

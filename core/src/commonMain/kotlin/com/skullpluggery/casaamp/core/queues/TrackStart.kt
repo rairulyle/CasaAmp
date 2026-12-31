@@ -22,12 +22,6 @@ internal const val RESUME_GRACE_SECONDS = 0.3
 /* A time further than this from where a track waits to start is of the one that still sounds. */
 private const val START_NEAR_SECONDS = 5.0
 
-/* How near its end a track counts as over. */
-internal const val TRACK_END_SECONDS = 3.0
-
-/* The server hides that a HEOS speaker stands still for up to 15 s after a start. */
-private const val EARLY_SECONDS = 30.0
-
 /* A track that plays is told of again within this of where it was expected. */
 private const val SAME_PLACE_SECONDS = 2.0
 
@@ -63,11 +57,10 @@ internal fun PlayerQueue.askedFor(toPlay: Boolean): PlayerQueue = copy(asked = a
 internal fun PlayerQueue.answered(toPlay: Boolean, agreed: Boolean, now: Double): PlayerQueue = copy(
     asked = (asked - 1).coerceAtLeast(0),
     askedToPlay = if (toPlay) (askedToPlay - 1).coerceAtLeast(0) else askedToPlay,
-    startedAt = if (agreed) now else startedAt,
     agreedUntil = if (toPlay && agreed && askedToPlay > 0 && state != PlaybackState.PLAYING) now + NAMED_SECONDS else agreedUntil,
 )
 
-internal fun PlayerQueue.withNothingAsked(): PlayerQueue = copy(asked = 0, askedToPlay = 0, agreedUntil = null, startedAt = null)
+internal fun PlayerQueue.withNothingAsked(): PlayerQueue = copy(asked = 0, askedToPlay = 0, agreedUntil = null)
 
 /* What was asked for here, carried over to what the server says next. A start answers every press on Play before it. */
 internal fun PlayerQueue.askedAs(before: PlayerQueue?): PlayerQueue {
@@ -76,17 +69,7 @@ internal fun PlayerQueue.askedAs(before: PlayerQueue?): PlayerQueue {
         asked = before?.asked ?: 0,
         askedToPlay = if (started && before?.state != PlaybackState.PLAYING) 0 else before?.askedToPlay ?: 0,
         agreedUntil = before?.agreedUntil.takeUnless { started },
-        startedAt = before?.startedAt,
     )
-}
-
-/* Whether music that was started from here ended soon after, without a stop from here and not at the end of its track. */
-internal fun PlayerQueue.stoppedEarly(before: PlayerQueue?, now: Double): Boolean {
-    val startedAt = before?.startedAt ?: return false
-    val duration = currentItem?.duration?.takeIf { it > 0 }
-    return before.state == PlaybackState.PLAYING && state == PlaybackState.IDLE && !isStarting && now - startedAt < EARLY_SECONDS &&
-        currentItem != null && currentItem.queueItemId == before.currentItem?.queueItemId &&
-        (duration == null || before.positionAt(now) < duration - TRACK_END_SECONDS)
 }
 
 /* At `now` the waits that are over end, though nothing was heard from the server. */

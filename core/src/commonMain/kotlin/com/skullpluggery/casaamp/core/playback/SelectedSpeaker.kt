@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -215,9 +214,6 @@ class SelectedSpeaker(
 
     val nowPlaying: StateFlow<NowPlaying?> = playingNow.map { it?.track }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** The name of the selected speaker each time it stops soon after a start asked for here, though nothing here stopped it. */
-    val stoppedEarly: Flow<String> = queues.stoppedEarly.mapNotNull { queueId -> nowPlaying.value?.takeIf { it.queueId == queueId }?.speakerName }
-
     /* What the user asked for here that is not heard yet, for as long as the server has not answered. */
     val askedMusic: StateFlow<AskedMusic?> = combine(selected, players.players, asks.latest) { player, all, latest ->
         player?.let { latest[groupLeaderOf(it, all).playerId] }
@@ -392,18 +388,13 @@ class SelectedSpeaker(
     }
 
     suspend fun pauseSelected() {
-        selected.value?.let { pause(it.playerId) }
+        selected.value?.let { players.pause(it.playerId) }
     }
 
     /** For the button on a speaker's own row, which leaves the selection as it is. */
     suspend fun playPauseSpeaker(playerId: String) {
         val source = sourceOf(playerId)?.takeIf { it.player.available && !it.ignoresPlayPause } ?: return
-        if (source.isPlaying) pause(playerId) else playSpeaker(playerId)
-    }
-
-    private suspend fun pause(playerId: String) {
-        sourceOf(playerId)?.activeQueue?.let { queues.endsHere(it.queueId) }
-        players.pause(playerId)
+        if (source.isPlaying) players.pause(playerId) else playSpeaker(playerId)
     }
 
     /** Null when there was nothing to stop. */

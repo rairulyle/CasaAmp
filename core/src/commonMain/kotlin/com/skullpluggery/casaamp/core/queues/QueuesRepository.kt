@@ -44,8 +44,8 @@ import kotlin.time.Duration.Companion.seconds
 /* The server allows itself 60 s to look up what to play, then 5 s for the speaker to start. */
 internal val playbackStartTimeout = 75.seconds
 
-/* The server starts some lost streams again by itself. */
-private val restartWait = 2.seconds
+/* How near its end a track counts as over. */
+private const val TRACK_END_SECONDS = 3.0
 
 private const val QUEUES_DOMAIN = "player_queues"
 internal const val VOLUME_NORMALIZATION = "volume_normalization"
@@ -55,7 +55,7 @@ class QueuesRepository(
     private val client: MaClient,
     session: MaSession,
     private val clock: ServerClock,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
 ) {
     private val _queues = MutableStateFlow<Map<String, PlayerQueue>>(emptyMap())
     val queues: StateFlow<Map<String, PlayerQueue>> = _queues.asStateFlow()
@@ -70,11 +70,6 @@ class QueuesRepository(
 
     private val _itemsChanged = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val itemsChanged: SharedFlow<String> = _itemsChanged.asSharedFlow()
-
-    private val _stoppedEarly = MutableSharedFlow<String>(extraBufferCapacity = 1)
-
-    /** The queues whose speaker stopped soon after a start asked for here, though nothing here stopped it. */
-    val stoppedEarly: SharedFlow<String> = _stoppedEarly.asSharedFlow()
 
     init {
         scope.launch {
@@ -118,19 +113,9 @@ class QueuesRepository(
             ),
         )
 
-    suspend fun playPause(queueId: String) {
-        val pauses = _queues.value[queueId]?.state == PlaybackState.PLAYING
-        if (pauses) endsHere(queueId)
-        start("play_pause", queueId, if (pauses) Ask.NOTHING else Ask.PLAY)
-    }
+    suspend fun playPause(queueId: String) = start("play_pause", queueId, if (_queues.value[queueId]?.state == PlaybackState.PLAYING) Ask.NOTHING else Ask.PLAY)
 
-    suspend fun pause(queueId: String) {
-        endsHere(queueId)
-        command("pause", queueId)
-    }
-
-    /** Before a stop or a pause is sent from here. */
-    fun endsHere(queueId: String) = changeQueue(queueId) { it.copy(startedAt = null) }
+    suspend fun pause(queueId: String) = command("pause", queueId)
 
     suspend fun resume(queueId: String) = start("resume", queueId, Ask.PLAY)
 
@@ -173,10 +158,7 @@ class QueuesRepository(
         }
     }
 
-    suspend fun clear(queueId: String) {
-        endsHere(queueId)
-        command("clear", queueId)
-    }
+    suspend fun clear(queueId: String) = command("clear", queueId)
 
     suspend fun saveAsPlaylist(queueId: String, name: String) = command("save_as_playlist", queueId) { put("name", name) }
 
@@ -190,7 +172,6 @@ class QueuesRepository(
         }
 
     suspend fun transfer(sourceQueueId: String, targetQueueId: String) {
-        endsHere(sourceQueueId)
         client.call(
             "player_queues/transfer",
             buildJsonObject {
@@ -309,16 +290,9 @@ class QueuesRepository(
         return justBegan && begunAfter.put(queue.queueId, itemId) != itemId
     }
 
-    private fun put(queue: PlayerQueue) {
-        val before = _queues.value[queue.queueId]
-        change { all -> all + (queue.queueId to queue.heldUntilStarted(all[queue.queueId]).askedAs(all[queue.queueId])) }
-        if (_queues.value[queue.queueId]?.stoppedEarly(before, clock.now()) == true) scope.launch { tellUnlessItStartsAgain(queue.queueId) }
-    }
-
-    private suspend fun tellUnlessItStartsAgain(queueId: String) {
-        delay(restartWait)
-        val queue = _queues.value[queueId] ?: return
-        if (queue.state == PlaybackState.IDLE && !queue.isStarting && queue.startedAt != null) _stoppedEarly.tryEmit(queueId)
+    private fun put(queue: PlayerQueue) = change { all ->
+        val before = all[queue.queueId]
+        all + (queue.queueId to queue.heldUntilStarted(before).askedAs(before))
     }
 
     private fun decodeQueue(data: JsonElement?): PlayerQueue? =

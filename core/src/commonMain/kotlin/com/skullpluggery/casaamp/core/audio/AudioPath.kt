@@ -152,10 +152,6 @@ sealed interface NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
 
-    data object OutputDepthUnreported : NotBitPerfectReason {
-        override val cap get() = PathVerdict.EXCELLENT
-    }
-
     /* This device's own player interpolates samples whenever it drifts from the server's clock, alone or in a group. */
     data object TimingAdjusted : NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
@@ -179,7 +175,7 @@ val NotBitPerfectReason.place: PathPlace
         -> PathPlace.SERVER
         is NotBitPerfectReason.OutputResampled, is NotBitPerfectReason.OutputReducedDepth, is NotBitPerfectReason.InAppVolume,
         NotBitPerfectReason.Bluetooth, NotBitPerfectReason.Muted, NotBitPerfectReason.OutputNotDetected,
-        NotBitPerfectReason.OutputDepthUnreported, NotBitPerfectReason.TimingAdjusted,
+        NotBitPerfectReason.TimingAdjusted,
         -> PathPlace.DEVICE
     }
 
@@ -244,11 +240,12 @@ internal fun playedQualityOf(rated: AudioQuality, source: AudioFormat?, delivere
 
 private val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
 
+/* Hi-res goes only where the output is known to take it away: a depth it does not report counts as kept. */
 internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source: AudioFormat?, delivered: AudioFormat?): AudioQuality {
     if (local == null || quality != AudioQuality.HI_RES) return quality
     val output = local.output
     val keepsHiRes = output != null && delivered != null && (
-        ((carriedDepth(source, delivered) ?: 0) > CD_DEPTH && (output.bitDepth ?: 0) > CD_DEPTH) ||
+        ((carriedDepth(source, delivered) ?: 0) > CD_DEPTH && output.bitDepth.let { it == null || it > CD_DEPTH }) ||
             (delivered.sampleRate > CD_MAX_RATE && output.sampleRate > CD_MAX_RATE)
         )
     return if (keepsHiRes) quality else AudioQuality.LOSSLESS
@@ -383,7 +380,7 @@ private fun lossyCapOf(quality: AudioQuality): PathVerdict? = when (quality) {
 
 private fun <T> change(from: Int?, to: Int?, reason: (Int, Int) -> T): T? = if (from == null || to == null) null else reason(from, to)
 
-/* An output that is not seen, or whose depth is not reported under a deeper stream, is not known to keep the samples. */
+/* A depth the output does not report costs nothing: what is not known is not charged for. */
 private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectReason> = listOfNotNull(
     change(stage?.reachingRate, output?.sampleRate, NotBitPerfectReason::OutputResampled).takeIf { stage?.resampled == true },
     change(stage?.carriedDepth, output?.bitDepth, NotBitPerfectReason::OutputReducedDepth).takeIf { stage?.depthReduced == true },
@@ -391,7 +388,6 @@ private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectRe
     NotBitPerfectReason.InAppVolume(volumeLevel).takeIf { volumeLevel < FULL_VOLUME },
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
-    NotBitPerfectReason.OutputDepthUnreported.takeIf { output != null && output.bitDepth == null && (stage?.carriedDepth ?: 0) > CD_DEPTH },
     /* Last, so that every other change is charged before it. */
     NotBitPerfectReason.TimingAdjusted,
 )

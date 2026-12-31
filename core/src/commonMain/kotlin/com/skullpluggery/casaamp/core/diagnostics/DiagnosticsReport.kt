@@ -349,7 +349,6 @@ class DiagnosticsReport(
         NotBitPerfectReason.Muted -> "muted"
         NotBitPerfectReason.ServerUnconfirmed -> "not confirmed by the server"
         NotBitPerfectReason.OutputNotDetected -> "output not detected"
-        NotBitPerfectReason.OutputDepthUnreported -> "output depth not reported"
         NotBitPerfectReason.TimingAdjusted -> "timing adjusted"
     }
 

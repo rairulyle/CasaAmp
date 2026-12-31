@@ -270,13 +270,18 @@ class AudioPathTest {
 
     @Test fun aLastStepThatCannotBeConfirmedIsExcellent() {
         assertVerdict(PathVerdict.EXCELLENT, path(stream(), local(output = null)), Reason.OutputNotDetected, Reason.TimingAdjusted)
-        assertVerdict(
-            PathVerdict.EXCELLENT,
-            path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = OutputFormat(48000, null, fromDevice = false))),
-            Reason.OutputDepthUnreported,
-            Reason.TimingAdjusted,
-        )
         listOf(null, false).forEach { assertVerdict(PathVerdict.EXCELLENT, path(stream(bitPerfect = it)), Reason.ServerUnconfirmed) }
+    }
+
+    @Test fun aDepthTheOutputDoesNotReportCostsNothing() {
+        val speaker = OutputFormat(48000, null, fromDevice = true, OutputDevice(null, OutputRoute.BUILT_IN, 48000, null))
+        val deep = path(stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES), local(output = speaker))
+        assertVerdict(PathVerdict.EXCELLENT, deep, Reason.TimingAdjusted)
+        assertEquals(24, deep.outputStage().carriedDepth)
+        assertEquals(QualityTier.HI_RES, deep.line?.tier)
+        assertEquals(24, deep.line?.format?.bitDepth)
+        val resampled = path(stream(FLAC_24_96, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES, bitPerfect = false), local(output = speaker))
+        assertVerdict(PathVerdict.GOOD, resampled, Reason.Resampled(96000, 48000), Reason.TimingAdjusted)
     }
 
     @Test fun whatReshapesTheSamplesIsGood() {

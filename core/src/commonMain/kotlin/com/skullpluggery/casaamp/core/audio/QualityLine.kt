@@ -58,7 +58,7 @@ private fun reachingOutput(parts: FormatParts, local: LocalStage, source: AudioF
     if (!parts.lossless) return parts
     val output = local.output
     val carried = delivered?.let { carriedDepth(source, it) } ?: parts.bitDepth.takeIf { delivered == null }
-    val depth = output?.bitDepth?.let { kept -> carried?.let { minOf(it, kept) } }?.takeIf { it > 0 }
+    val depth = output?.let { listOfNotNull(carried, it.bitDepth?.takeIf { carried != null }).minOrNull() }?.takeIf { it > 0 }
     val rate = output?.sampleRate ?: delivered?.sampleRate?.takeIf { it > 0 } ?: parts.sampleRate
     return parts.copy(bitDepth = depth, sampleRate = rate)
 }

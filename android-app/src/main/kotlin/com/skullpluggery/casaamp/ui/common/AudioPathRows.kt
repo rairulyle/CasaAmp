@@ -134,7 +134,6 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
     NotBitPerfectReason.Muted -> s.get(R.string.audio_reason_muted)
     NotBitPerfectReason.ServerUnconfirmed -> s.get(R.string.audio_reason_server_unconfirmed)
     NotBitPerfectReason.OutputNotDetected -> s.get(R.string.audio_reason_output_not_detected)
-    NotBitPerfectReason.OutputDepthUnreported -> s.get(R.string.audio_reason_output_depth_unreported)
     NotBitPerfectReason.TimingAdjusted -> s.get(R.string.audio_reason_timing_adjusted)
 }
 
@@ -196,13 +195,15 @@ private fun stageRows(stage: PathStage, path: AudioPath, s: Strings): PathStageR
     }
 }
 
-/* Some systems name the device after its connection. */
+/* Some systems name the device after its connection. Where the output does not report its depth, what it is given is said instead. */
 private fun outputRows(output: OutputFormat, path: AudioPath, s: Strings): List<PathFactRow> {
     val device = output.device
     val route = device?.route?.let { s.get(routeText(it)) }
+    val given = path.stages.firstNotNullOfOrNull { (it as? PathStage.Decoder)?.decoded }?.takeIf { output.bitDepth == null && it.bitDepth != null }
     return listOfNotNull(
         device?.name?.takeUnless { it.equals(route, ignoreCase = true) }?.let { R.string.audio_fact_device to it },
         route?.takeUnless { NotBitPerfectReason.Bluetooth in path.reasons }?.let { R.string.audio_fact_connection to it },
+        given?.let { depthAndRate(it.bitDepth, it.sampleRate, s) }?.let { R.string.audio_fact_receives to it },
         depthAndRate(output.bitDepth, output.sampleRate, s)?.let { R.string.audio_fact_running_at to it },
         depthAndRate(device?.maxBitDepth, device?.maxSampleRate, s)?.let { R.string.audio_fact_supports to it },
     ).map { (label, value) -> PathFactRow.Words(s.get(label), value) }

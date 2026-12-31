@@ -98,16 +98,16 @@ class QualityLineTest {
         assertNull(qualityLineOf(stream(AudioFormat("mulaw", 8000, 16), delivered = FLAC_16_44), "living", "living", null, PROVIDERS)!!.tier)
     }
 
-    @Test fun onThisDeviceTheTierIsNeverHiResWithoutAHiResOutput() {
+    @Test fun onThisDeviceTheTierIsNotHiResOnAnOutputThatTakesItAway() {
         val hiRes = stream(FLAC_24_96, inputQuality = AudioQuality.HI_RES)
         fun tier(output: OutputFormat?) = qualityLineOf(hiRes, "living", "living", thisDevice(output), PROVIDERS)!!.tier
         assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(48000, 16, fromDevice = true)))
-        assertEquals(QualityTier.LOSSLESS, tier(OutputFormat(44100, null, fromDevice = false)))
+        assertEquals(QualityTier.HI_RES, tier(OutputFormat(44100, null, fromDevice = false)), "a depth that is not reported is not taken for 16 bits")
         assertEquals(QualityTier.LOSSLESS, tier(null))
         assertEquals(QualityTier.HI_RES, tier(OutputFormat(48000, 24, fromDevice = true)))
         assertEquals(QualityTier.HI_RES, tier(OutputFormat(96000, 16, fromDevice = true)))
         val hiResAt48k = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
-        assertEquals(QualityTier.LOSSLESS, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(96000, null, false)), PROVIDERS)!!.tier)
+        assertEquals(QualityTier.LOSSLESS, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(96000, 16, true)), PROVIDERS)!!.tier)
         assertEquals(QualityTier.HI_RES, qualityLineOf(hiResAt48k, "living", "living", thisDevice(OutputFormat(48000, 24, true)), PROVIDERS)!!.tier)
     }
 
@@ -140,7 +140,7 @@ class QualityLineTest {
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 48000), format(OutputFormat(48000, 16, fromDevice = true)))
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), format(OutputFormat(48000, 24, fromDevice = true)))
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 44100), format(OutputFormat(44100, 32, fromDevice = true)))
-        assertEquals(FormatParts("FLAC", lossless = true, sampleRate = 48000), format(OutputFormat(48000, null, fromDevice = false)))
+        assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 48000), format(OutputFormat(48000, null, fromDevice = false)))
         assertEquals(FormatParts("FLAC", lossless = true, sampleRate = 44100), format(null))
         assertEquals(FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 44100), qualityLineOf(hiRes, "living", "living", null, PROVIDERS)!!.format)
     }

@@ -135,8 +135,8 @@ class AudioPathRowsTest {
         assertEquals(listOf("Output 44.1 \u2192 48\u00A0kHz", "Timing adjusted for sync"), sheet.changes.map { it.text })
         val deep = sheet(stream(FLAC_24_96, quality = AudioQuality.HI_RES), thisDevice(OutputFormat(96000, null, fromDevice = false)))
         assertEquals(mapOf<String, Any>("Format" to "FLAC · 44.1\u00A0kHz · 16-bit"), deep.facts("Decoder"))
-        assertEquals(mapOf<String, Any>("Running at" to "96\u00A0kHz"), deep.facts("Output"))
-        assertEquals(listOf("Output depth unknown", "Timing adjusted for sync"), deep.changes.map { it.text })
+        assertEquals(mapOf<String, Any>("Receives" to "44.1\u00A0kHz · 16-bit", "Running at" to "96\u00A0kHz"), deep.facts("Output"))
+        assertEquals(listOf("Timing adjusted for sync"), deep.changes.map { it.text })
     }
 
     @Test fun theOutputSaysItsDeviceAndWhatThatSupports() {
@@ -250,7 +250,6 @@ class AudioPathRowsTest {
             NotBitPerfectReason.Muted to "Muted",
             NotBitPerfectReason.ServerUnconfirmed to "Not confirmed bit-perfect",
             NotBitPerfectReason.OutputNotDetected to "Output unknown",
-            NotBitPerfectReason.OutputDepthUnreported to "Output depth unknown",
         )
         words.forEach { (reason, text) -> assertEquals(text, reasonText(reason, EnglishStrings)) }
     }

@@ -36,7 +36,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceColors
@@ -216,10 +215,6 @@ class Confirming(private val now: () -> Long = SystemClock::uptimeMillis) {
 }
 
 private const val DOUBLE_PRESS_MILLIS = 500L
-
-/* How far, as a part of its size, or how fast in a second a finger swipes something away. */
-internal const val DISMISS_FRACTION = 0.3f
-internal val dismissSpeed = 800.dp
 
 /* The question goes by itself after `window`. By default only a pointer needs that: with keys, moving on takes it back. */
 @Composable

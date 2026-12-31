@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.ThemedSurface
 import com.skullpluggery.casaamp.theme.fadingIntoBackground
+import com.skullpluggery.casaamp.theme.panelCorner
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.DISMISS_FRACTION
@@ -123,8 +124,8 @@ val PanelIndent = CasaSpace.small * 2
 internal fun panelFloor(edge: Dp, keyboard: WindowInsets, television: Boolean): WindowInsets =
     WindowInsets(bottom = edge).let { if (television) it else it.union(keyboard.only(WindowInsetsSides.Bottom)) }
 
-/* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a compact window there is
-   nothing beside it, so it has a button there. `words` is for a panel whose title changes with its pages. */
+/* A finger closes it by touching beside it or swiping it back to its side. Over the whole of a window it is a page, square to
+   the edges, and has a button instead. `words` is for a panel whose title changes with its pages. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SidePanel(
@@ -143,6 +144,7 @@ fun SidePanel(
     val layout = LocalWindowLayout.current
     val fastEnough = with(LocalDensity.current) { dismissSpeed.toPx() }
     val width = with(LocalDensity.current) { layout.panelWidth.toPx() }
+    val besideOpen = with(LocalDensity.current) { layout.width.toPx() } - width
     val swiped = remember(width) { AnchoredDraggableState(false, DraggableAnchors { false at 0f; true at width }) }
     val settling = remember(swiped, fastEnough) {
         Settling(swiped, CasaMotion.panelSettles) { offset, speed -> swipedAway(offset, speed, width, fastEnough).also { away -> if (away) close() } }
@@ -159,6 +161,8 @@ fun SidePanel(
             if (it == EnterExitState.Visible) 0f else 1f
         }
         Box(modifier = Modifier.fillMaxSize()) {
+            val away = { width * slide + swiped.requireOffset() }
+            val gap = { besideOpen + away() }
             /* Only beside the panel, reaching under its rounded corners and following it while it slides: under the
                opaque panel it would be drawn for nothing. */
             val scrim = CasaTheme.colors.scrim
@@ -169,11 +173,12 @@ fun SidePanel(
                     .fillMaxWidth()
                     .padding(end = layout.panelWidth)
                     .drawBehind {
-                        drawRect(scrim, size = size.copy(width = size.width + corner.toPx() + layout.panelWidth.toPx() * slide + swiped.requireOffset()))
+                        drawRect(scrim, size = size.copy(width = size.width + away() + panelCorner(corner.toPx(), gap())))
                     }
                     .pointerInput(Unit) { detectTapGestures { if (open) close() } },
             )
             ThemedSurface(
+                gap = gap,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
@@ -193,8 +198,8 @@ fun SidePanel(
                         .focusProperties { onExit = { if (open) cancelFocusChange() } }
                         .focusGroup()
                         .padding(
-                            start = if (layout.compact) layout.edges.start else CasaSpace.large,
-                            end = if (layout.compact) layout.edges.end else layout.textEdges.end,
+                            start = if (layout.panelFills) layout.edges.start else CasaSpace.large,
+                            end = if (layout.panelFills) layout.edges.end else layout.textEdges.end,
                             top = layout.edges.top,
                         )
                         .windowInsetsPadding(panelFloor(layout.edges.bottom, WindowInsets.ime, layout.television)),
@@ -202,7 +207,7 @@ fun SidePanel(
                     CompositionLocalProvider(LocalPanelComes provides (transition.currentState == EnterExitState.PreEnter)) {
                         if (layout.panelTitleShown(WindowInsets.isImeVisible)) {
                             PanelHeader(title = title, words = words, action = action) {
-                                if (layout.compact) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
+                                if (layout.panelFills) CasaIconButton(AppIcons.Close, stringResource(R.string.panel_close), onClose, TouchTarget, closeIconSize)
                             }
                             Spacer(modifier = Modifier.height(CasaSpace.medium))
                         }

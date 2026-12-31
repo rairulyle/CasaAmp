@@ -99,7 +99,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 These are the same for every theme:
 
-- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge.
+- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Over the whole of a window a panel is a page: square, without the edge and with nothing dimmed beside it. While it slides, its corners and its edge come and go with the gap beside it.
 - **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
@@ -109,7 +109,7 @@ These are the same for every theme:
 |---|---|
 | `cardDp` | media cards (and, at half its size, the small artwork inside a row or the compact player, so the two curves run parallel), track and queue rows, the compact player, the text field, settings rows, skeleton placeholders |
 | `artDp` | the artwork on an album or playlist page, and the placeholder on now playing when nothing plays |
-| `panelDp` | the two outer corners of a side panel |
+| `panelDp` | the two corners of a side panel that face what is beside it; none where it reaches the window's edge |
 
 Buttons, chips and the speaker pill are always fully round.
 

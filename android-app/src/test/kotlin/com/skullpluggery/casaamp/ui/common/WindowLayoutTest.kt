@@ -95,6 +95,12 @@ class WindowLayoutTest {
         phones.forEach { if (it.compact) assertEquals(it.width, it.panelWidth) else assertTrue(it.panelWidth < it.width * 0.6f, "$it") }
     }
 
+    @Test fun aPanelIsAPageOnlyWhereItReachesBothSidesOfTheWindow() {
+        listOf(320.dp, 411.dp, 599.dp).forEach { assertTrue(touched(it, 800.dp).panelFills, "$it") }
+        listOf(600.dp, 616.dp, 823.dp, 914.dp, 1280.dp).forEach { assertFalse(touched(it, 411.dp).panelFills, "$it") }
+        assertFalse(tv.panelFills)
+    }
+
     @Test fun nowPlayingStacksOnlyInANarrowWindowOrOneMuchHigherThanWide() {
         val columns = listOf(600 to 800, 616 to 816, 752 to 835, 768 to 1024, 859 to 954, 900 to 900)
         val stacks = listOf(411 to 450, 416 to 657, 599 to 780, 600 to 810, 744 to 1133, 800 to 1280)

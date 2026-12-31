@@ -194,6 +194,9 @@ data class WindowLayout(
         else -> (width * PANEL_WIDTH).coerceAtLeast(touchedPanelMinWidth)
     }
 
+    /* Nothing of the window shows beside a panel: it is a page. */
+    val panelFills = panelWidth >= width
+
     /* Else the categories stand alone and open their rows over them. */
     val settingsPanes = width >= settingsPanesFrom
 

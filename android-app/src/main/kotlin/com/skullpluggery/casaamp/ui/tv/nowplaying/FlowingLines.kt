@@ -56,6 +56,8 @@ import com.skullpluggery.casaamp.core.lyrics.LyricsBrief
 import com.skullpluggery.casaamp.core.lyrics.LyricsStyle
 import com.skullpluggery.casaamp.core.lyrics.lineStand
 import com.skullpluggery.casaamp.core.lyrics.lyricsBriefAt
+import com.skullpluggery.casaamp.core.lyrics.style
+import com.skullpluggery.casaamp.core.theme.LyricsLook
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaColors
 import com.skullpluggery.casaamp.theme.CasaMotion
@@ -78,23 +80,27 @@ private const val LEAST_LINE_SIZE = 22f
 
 /* About as many of the font's sizes as a line of a song is wide. */
 private const val LINE_EMS = 15f
+private const val LEAST_LINE_EMS = 12f
+private val usualCurrentScale = LyricsLook.CLASSIC.style.current.scale
 
-/* The size of the lines and all that goes with it: `base` as the width has it, and `larger` as their style does. */
+/* The size of the lines and all that goes with it. */
 @Immutable
-internal class LinesType(private val base: Float, larger: Float) {
-    val size = base * larger
+internal class LinesType(val size: Float) {
     val style = CasaType.lyric.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp, lineBreak = LineBreak.Heading)
     val space = (size * 0.44f).dp
     val dot = (size * 0.375f).dp
-
-    /* How much smaller a line of this size, the current one, is than on the page. */
-    val toPage: Float get() = base / PAGE_LINE_SIZE
 }
 
-internal fun pageLines(larger: Float = 1f) = LinesType(PAGE_LINE_SIZE, larger)
+internal val usualPageLines = LinesType(PAGE_LINE_SIZE)
+
+internal fun pageLines(width: Dp, larger: Float): LinesType = usualPageLines.largerIn(width, larger)
 
 /* Smaller than the page's where a column has not its width. */
-internal fun linesTypeIn(width: Dp, larger: Float = 1f): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE), larger)
+internal fun linesTypeIn(width: Dp, larger: Float = 1f): LinesType = LinesType((width.value / LINE_EMS).coerceIn(LEAST_LINE_SIZE, PAGE_LINE_SIZE)).largerIn(width, larger)
+
+/* As much larger as the lines do not break into many rows for, but no less than the usual current line is. */
+private fun LinesType.largerIn(width: Dp, larger: Float): LinesType =
+    if (larger == 1f) this else LinesType(size * (width.value / (LEAST_LINE_EMS * size)).coerceIn(usualCurrentScale, larger))
 
 /* Over the current line in the player's column there is room for one passed line of two rows, or where few fit none: they are
    for what comes. */
@@ -102,8 +108,9 @@ internal fun restIn(high: Dp, row: Dp, space: Dp): Dp = if (high >= (row + space
 
 private const val ROWS_WITH_PASSED = 8
 
-/* How much smaller the card of one line draws it than the page does. */
-internal fun cardToPage(style: LyricsStyle): Float = 17f / (PAGE_LINE_SIZE * style.size * style.current.scale)
+/* How large the card of one line draws it, and the page its current line. */
+internal const val CARD_LINE_SIZE = 17f
+internal val usualCurrentLine = PAGE_LINE_SIZE * usualCurrentScale
 
 private val plainStyle = CasaType.rowTitle.copy(fontSize = 22.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
 private val lineCorner = 16.dp

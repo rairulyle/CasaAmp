@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -96,7 +95,7 @@ internal val cardMaxWidth = 600.dp
 private val lineStart = 18.dp
 private val lineFade = 18.dp
 private const val QUIET_ALPHA = 0.55f
-internal val cardLineStyle = CasaType.rowTitle.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+internal val cardLineStyle = CasaType.rowTitle.copy(fontSize = CARD_LINE_SIZE.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
 
 /* The card of one line. */
 internal val lyricsCardRoom = TouchTarget
@@ -147,7 +146,6 @@ internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, style: LyricsS
         ) {}
         /* Over the surface, which would cut the line as it flies out of it, and which rises when it has focus. */
         if (linesHigh == null) {
-            SideEffect { stage.lineToPage = cardToPage(style) }
             CardLine(stage, lyrics, shiftMs, position, Modifier.zIndex(1f).fillMaxWidth().height(lyricsCardRoom).padding(horizontal = lineStart))
         } else {
             val asHigh = Modifier.layout { measurable, constraints ->
@@ -165,12 +163,12 @@ internal fun LyricsCard(stage: LyricsStage, look: NowPlayingLook, style: LyricsS
 private fun ColumnLines(stage: LyricsStage, look: NowPlayingLook, style: LyricsStyle, lyrics: Lyrics, shiftMs: Int, position: () -> Double, room: () -> Dp, modifier: Modifier) = BoxWithConstraints(modifier) {
     val type = remember(maxWidth, style.size) { linesTypeIn(maxWidth - blurRoom, style.size) }
     val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
-    DisposableEffect(stage, type) {
+    DisposableEffect(stage, type, style) {
         stage.bare = true
-        stage.lineToPage = type.toPage
+        stage.cardLineSize = type.size * style.current.scale
         onDispose {
             stage.bare = false
-            stage.lineToPage = cardToPage(style)
+            stage.cardLineSize = CARD_LINE_SIZE
         }
     }
     val goes = Modifier.graphicsLayer {

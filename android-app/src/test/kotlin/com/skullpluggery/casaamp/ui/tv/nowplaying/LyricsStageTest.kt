@@ -120,7 +120,6 @@ class LyricsStageTest {
     @Test
     fun inTheColumnTheLinesAreAsLargeAsItsWidthTakes() {
         assertEquals(32f, linesTypeIn(554.dp).size)
-        assertEquals(1f, linesTypeIn(554.dp).toPage)
         assertTrue(linesTypeIn(394.dp).size in 25f..27f)
         assertEquals(22f, linesTypeIn(200.dp).size)
     }
@@ -132,14 +131,12 @@ class LyricsStageTest {
     }
 
     @Test
-    fun largerLinesAreAsMuchLargerOnTheirPageAndInTheColumn() {
-        assertEquals(linesTypeIn(394.dp).toPage, linesTypeIn(394.dp, larger = 1.2f).toPage)
-        assertEquals(linesTypeIn(394.dp).size * 1.2f, linesTypeIn(394.dp, larger = 1.2f).size, 0.01f)
-    }
-
-    @Test
-    fun theLineFromTheCardArrivesAsLargeAsItsStyleDrawsIt() = LyricsLook.entries.map { it.style }.forEach {
-        assertEquals(17f, 32f * it.size * it.current.scale * cardToPage(it), 0.01f)
+    fun largerLinesGrowOnlyWhereTheWidthTakesThem() {
+        val larger = LyricsLook.SPOTLIGHT.style.size
+        assertEquals(32f * larger, pageLines(640.dp, larger).size)
+        assertEquals(32f, pageLines(300.dp, larger = 1f).size)
+        assertEquals(usualCurrentLine, pageLines(300.dp, larger).size, 0.01f, "no smaller than the usual current line")
+        assertTrue(linesTypeIn(394.dp, larger).size > linesTypeIn(394.dp).size * 1.2f)
     }
 
     @Test

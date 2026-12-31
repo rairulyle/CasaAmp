@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -326,7 +327,7 @@ private fun PageWords(
     Column(modifier = modifier.onFocusChanged { use.focused = it.hasFocus }) {
         val room = Modifier.weight(1f).fillMaxWidth()
         when (val lyrics = shown.lyrics) {
-            Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(pageLines().dot) { 0f } }
+            Lyrics.None -> Box(modifier = room.padding(start = blurRoom), contentAlignment = Alignment.CenterStart) { BreakDots(usualPageLines.dot) { 0f } }
             is Lyrics.Plain -> {
                 val list = rememberLazyListState()
                 val touch = byTouch()
@@ -414,31 +415,38 @@ private fun SyncedWords(
     }
     val onCard by rememberLineOnCard(lyrics, shiftMs, now)
     val wordsAt = with(LocalDensity.current) { blurRoom.toPx() }
-    FlowingLines(
-        lines = lines,
-        state = state,
-        list = list,
-        type = remember(lyricsLook) { pageLines(lyricsLook.style.size) },
-        look = look,
-        style = lyricsLook.style,
-        now = now,
-        shiftMs = shiftMs,
-        reading = reading,
-        /* A finger on the lines ends their own motion, also when the page takes the drag, so they follow anew after it. */
-        follows = !reading && !dragged,
-        ring = use.linesFocused,
-        onTap = onSeek?.let { seekTo },
+    val style = lyricsLook.style
+    BoxWithConstraints(
         modifier = modifier
             .focusProperties { left = playFocus }
             .linesByKeys(state, lines.size, use, canSeek = onSeek != null, seekTo),
-    ) { index ->
-        Modifier
-            .then(if (index == onCard) Modifier.lyricsPart(stage) { stage.pageLine = it.centerLeft + Offset(wordsAt, 0f) } else Modifier)
-            .graphicsLayer {
-                if (stage.progress == 1f) return@graphicsLayer
-                val flies = index == onCard && flyFromCard(stage, Offset(wordsAt, size.height / 2))
-                if (!flies) followFromCard(stage, index - onCard)
-            }
+    ) {
+        val type = remember(maxWidth, style) { pageLines(maxWidth - blurRoom, style.size) }
+        SideEffect { stage.pageLineSize = type.size * style.current.scale }
+        FlowingLines(
+            lines = lines,
+            state = state,
+            list = list,
+            type = type,
+            look = look,
+            style = style,
+            now = now,
+            shiftMs = shiftMs,
+            reading = reading,
+            /* A finger on the lines ends their own motion, also when the page takes the drag, so they follow anew after it. */
+            follows = !reading && !dragged,
+            ring = use.linesFocused,
+            onTap = onSeek?.let { seekTo },
+            modifier = Modifier.fillMaxSize(),
+        ) { index ->
+            Modifier
+                .then(if (index == onCard) Modifier.lyricsPart(stage) { stage.pageLine = it.centerLeft + Offset(wordsAt, 0f) } else Modifier)
+                .graphicsLayer {
+                    if (stage.progress == 1f) return@graphicsLayer
+                    val flies = index == onCard && flyFromCard(stage, Offset(wordsAt, size.height / 2))
+                    if (!flies) followFromCard(stage, index - onCard)
+                }
+        }
     }
 }
 

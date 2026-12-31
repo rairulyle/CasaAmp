@@ -82,6 +82,7 @@ class DevServer(
     private val musicDelayMillis: Long = 0,
     private val flaky: Boolean = false,
     partyPlugin: Boolean = false,
+    tidal: Boolean = false,
     tokenEpoch: String = "",
     private val serverId: String = DEV_SERVER_ID,
     private val serverVersion: String = DEV_SERVER_VERSION,
@@ -110,7 +111,7 @@ class DevServer(
        the reply to the command that changed it. */
     private val changedPlayers = ThreadLocal<MutableSet<String>?>()
 
-    val world = DevWorld(bigQueue, bigLibrary, noSpoken, is210 = is210, bufferSeconds = bufferSeconds, now = now) { event ->
+    val world = DevWorld(bigQueue, bigLibrary, noSpoken, tidal, is210 = is210, bufferSeconds = bufferSeconds, now = now) { event ->
         val changed = changedPlayers.get()?.takeIf { event.optionalText("event") == "player_updated" }
         changed?.add(event.text("object_id"))
             ?: heldEvents.get()?.add(event) ?: broadcast(event)
@@ -125,7 +126,10 @@ class DevServer(
     private val library get() = world.library
     private val listened = DevStatistics(library)
 
-    private val unloaded = ConcurrentHashMap.newKeySet<String>().apply { if (!partyPlugin) add(PARTY) }
+    private val unloaded = ConcurrentHashMap.newKeySet<String>().apply {
+        if (!partyPlugin) add(PARTY)
+        if (!tidal) add(TIDAL)
+    }
     private val homeLayouts = ConcurrentHashMap<String, JsonObject>()
 
     fun unloadProvider(instanceId: String) = providersChanged { unloaded += instanceId }
@@ -792,6 +796,7 @@ fun main() {
         musicDelayMillis = if (System.getenv("CASAAMP_DEV_SLOW") == "1") SLOW_MUSIC_MILLIS else 0,
         flaky = System.getenv("CASAAMP_DEV_FLAKY") == "1",
         partyPlugin = System.getenv("CASAAMP_DEV_PARTY") == "1",
+        tidal = System.getenv("CASAAMP_DEV_TIDAL") == "1",
         tokenEpoch = System.getenv("CASAAMP_DEV_TOKEN_EPOCH").orEmpty(),
         serverId = System.getenv("CASAAMP_DEV_SERVER_ID") ?: DEV_SERVER_ID,
         serverVersion = System.getenv("CASAAMP_DEV_SERVER_VERSION") ?: DEV_SERVER_VERSION,

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.putJsonObject
 internal const val FILES = "filesystem_local--dev"
 internal const val SPOTIFY = "spotify--dev"
 internal const val SOUNDCLOUD = "soundcloud--dev"
+internal const val TIDAL = "tidal--dev"
 internal const val PLAYLISTS = "builtin--dev"
 internal const val RADIO = "radiobrowser--dev"
 
@@ -32,6 +33,7 @@ private val providers = listOf(
     DevProvider(FILES, "filesystem_local", "Dev Files", features = listOf("browse", "search")),
     DevProvider(SPOTIFY, "spotify", "Spotify", features = listOf("browse", "search", "artist_albums", "artist_toptracks") + editsPlaylists),
     DevProvider(SOUNDCLOUD, "soundcloud", "SoundCloud", features = listOf("search", "artist_albums")),
+    DevProvider(TIDAL, "tidal", "TIDAL", features = listOf("artist_albums")),
     DevProvider(PLAYLISTS, "builtin", "Music Assistant", features = editsPlaylists),
     DevProvider(RADIO, "radiobrowser", "RadioBrowser", features = listOf("browse", "search")),
     DevProvider("dev_speakers", "dev_speakers", "Dev Speakers", type = "player"),

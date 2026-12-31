@@ -49,7 +49,7 @@ internal sealed class LibraryItem(
     val sortName: String get() = articles.fold(name.lowercase()) { key, article -> key.removePrefix(article) }
 }
 
-internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY, val soundcloudId: String? = null) :
+internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY, val soundcloudId: String? = null, val tidalId: String? = null) :
     LibraryItem(itemId, name, "artist", art, provider)
 
 internal class Album(
@@ -63,6 +63,8 @@ internal class Album(
     provider: String = LIBRARY,
     val spotifyId: String? = null,
     val version: String = "",
+    val popularity: Int? = null,
+    val released: String? = null,
 ) : LibraryItem(itemId, name, "album", art, provider) {
     val tracks = mutableListOf<Track>()
     val listsNoFormat: Boolean get() = itemId in setOf(ALBUM_AT_TWO_SOURCES, ALBUM_WITH_FORMATS_ON_TRACKS, ALBUM_WITHOUT_FORMATS)
@@ -218,6 +220,7 @@ private val soundcloudReleases = listOf(
     ExtraRelease("Harbour Lights, Rough Mix", "single", 2017),
     ExtraRelease("Borrowed Staircase", "ep", 2023),
 )
+private const val TIDAL_LACKS = 2
 private const val MANY_ALBUMS = 500
 private const val MANY_ALBUMS_ID = 1_000
 private const val MANY_SPOTIFY_RELEASES = 450
@@ -254,7 +257,7 @@ private const val ENDLESS_MIX_SIMILAR = 20
 private val sourceTypes = setOf("artist", "album", "playlist", "podcast", "audiobook")
 private val uriPattern = Regex("([a-z0-9_-]+)://([a-z_]+)/(.+)")
 
-class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean = false) {
+class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean = false, tidal: Boolean = false) {
     private val random = Random(SEED)
 
     /* The uris of what was taken out of the library since the start, and what services have that was put in, by its id there. */
@@ -264,7 +267,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
     internal val artists: List<Artist> = (artistNames + GUEST_ARTIST).mapIndexed { i, name ->
         val id = "${i + 1}"
         val art = if (id == ARTIST_WITHOUT_ART) null else Art("artists/$id.png")
-        if (id == RELEASES_ARTIST) Artist(id, name, art, RELEASES_ARTIST_SPOTIFY_ID, soundcloudId = RELEASES_ARTIST_SOUNDCLOUD_ID) else Artist(id, name, art)
+        if (id == RELEASES_ARTIST) Artist(id, name, art, RELEASES_ARTIST_SPOTIFY_ID, soundcloudId = RELEASES_ARTIST_SOUNDCLOUD_ID, tidalId = "td-artist-2".takeIf { tidal }) else Artist(id, name, art)
     }
 
     /* The generated library first, so the extra releases change none of its names, playlists or rows. */
@@ -292,6 +295,14 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
         extraAlbum(id, release, SPOTIFY, spotifyId = id)
     }
     internal val spotifyTracks: List<Track> = generateTracks(spotifyAlbums, Random(SEED + 200), idOf = { "sp-track-$it" })
+
+    /* As Tidal, the one service here that gives each album a popularity and its day: most of her releases, as no service
+       has them all. */
+    private val tidalAlbums: List<Album> = if (tidal) (extraAlbums + spotifyAlbums).drop(TIDAL_LACKS).mapIndexed { i, album ->
+        val day = "${album.year}-${(i * 5 % 12 + 1).toString().padStart(2, '0')}-${(i * 7 % 28 + 1).toString().padStart(2, '0')}T00:00:00"
+        Album("td-${album.itemId}", album.name, album.artist, album.year, album.albumType, album.format, album.art, TIDAL, version = album.version, popularity = i * 37 % 89, released = day.takeIf { album.year != null })
+            .also { copy -> copy.tracks += album.tracks }
+    } else emptyList()
 
     private val soundcloudAlbums: List<Album> = soundcloudReleases.mapIndexed { i, release -> extraAlbum("sc-album-${901 + i}", release, SOUNDCLOUD, spotifyId = null) }
     private val soundcloudTracks: List<Track> = generateTracks(soundcloudAlbums, Random(SEED + 300), idOf = { "sc-track-$it" })
@@ -595,6 +606,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
                     .sortedByDescending { it.year }
             }.orEmpty()
             SOUNDCLOUD -> soundcloudAlbums.filter { it.artist.soundcloudId == itemId }
+            TIDAL -> tidalAlbums.filter { it.artist.tidalId == itemId }
             else -> emptyList()
         }.map { fullJson(it) },
     )
@@ -763,6 +775,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
                 "tracks" -> spotifyTracks + spotifyCopies
                 else -> emptyList()
             }
+            TIDAL -> if (kind == "albums") tidalAlbums else emptyList()
             SOUNDCLOUD -> when (kind) {
                 "albums" -> soundcloudAlbums
                 "tracks" -> soundcloudTracks

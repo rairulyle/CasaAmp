@@ -479,6 +479,7 @@ internal fun mappingsOf(item: LibraryItem): List<Mapping> {
                 Mapping(FILES, UNKNOWN_FORMAT),
                 item.spotifyId?.let { Mapping(SPOTIFY, UNKNOWN_FORMAT, it) },
                 item.soundcloudId?.let { Mapping(SOUNDCLOUD, UNKNOWN_FORMAT, it) },
+                item.tidalId?.let { Mapping(TIDAL, UNKNOWN_FORMAT, it) },
             )
         } else {
             listOf(Mapping(SPOTIFY, UNKNOWN_FORMAT))
@@ -537,6 +538,10 @@ private fun metadataJson(item: LibraryItem) = buildJsonObject {
     emptyMetadataKeys.forEach { put(it, JsonNull) }
     ((item as? Spoken)?.description ?: (item as? Podcast)?.description ?: devNotes[item.uri])?.let { put("description", it) }
     if (item.isExplicit) put("explicit", true)
+    (item as? Album)?.run {
+        popularity?.let { put("popularity", it) }
+        released?.let { put("release_date", it) }
+    }
     (item as? Spoken)?.chapters?.takeIf { it.isNotEmpty() }?.let { chapters ->
         putJsonArray("chapters") {
             chapters.forEachIndexed { i, chapter ->

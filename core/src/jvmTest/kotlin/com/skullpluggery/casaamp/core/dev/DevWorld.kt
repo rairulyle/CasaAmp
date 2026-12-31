@@ -148,13 +148,14 @@ class DevWorld(
     bigQueue: Boolean = false,
     bigLibrary: Boolean = false,
     noSpoken: Boolean = false,
+    tidal: Boolean = false,
     private val is210: Boolean = true,
     private val bufferSeconds: Double = 0.0,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val emit: (JsonObject) -> Unit = {},
 ) {
     private val lock = Any()
-    val library = DevLibrary(bigLibrary, is210, noSpoken)
+    val library = DevLibrary(bigLibrary, is210, noSpoken, tidal)
 
     private val everySpeaker = listOf(
         Speaker(LIVING_ROOM, "Living Room", groupsWith = listOf(SPEAKERS_PROVIDER), protocol = "AirPlay", volume = 35),

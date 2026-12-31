@@ -342,16 +342,16 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
         return joinedJson(mediaType, id)
     }
 
-    /* As the real server, an artist goes with all albums and tracks, and an album with its tracks. */
-    internal fun leave(mediaType: String, itemId: String) {
-        if (joined.remove(itemId) != null) return
+    /* As the real server, an artist goes with all albums and tracks, and an album with its tracks. Gives what went along. */
+    internal fun leave(mediaType: String, itemId: String): List<JsonObject> {
+        if (joined.remove(itemId) != null) return emptyList()
         val item = find("${mediaType}s", itemId)
         val dependents = when (item) {
             is Artist -> albums.filter { it.artist === item } + tracks.filter { it.artist === item }
             is Album -> item.tracks
             else -> emptyList()
         }
-        removed += (dependents + item).map { it.uri }
+        return dependents.filter { it.uri !in removed }.map(::fullJson).also { removed += (dependents + item).map { it.uri } }
     }
 
     private fun LibraryItem.isAt(provider: String, itemId: String) = mappingsOf(this).any { it.instance == provider && (it.itemId ?: this.itemId) == itemId }
@@ -460,13 +460,13 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true) {
     fun recommendations(): JsonArray = JsonArray(rows.map(::rowJson))
 
     fun recommendationItems(provider: String, itemId: String): JsonArray =
-        JsonArray(row(provider, itemId)?.let { it.items.map(it.wire) }.orEmpty())
+        JsonArray(row(provider, itemId)?.let { row -> row.items.filter { it.uri !in removed }.map(row.wire) }.orEmpty())
 
     /* As 2.11 lists `discover://<provider>/<row>`: the way back up, then the whole row. */
     fun browseRow(path: String): JsonArray {
         val (provider, itemId) = path.removePrefix(DISCOVER).split("/", limit = 2).takeIf { path.startsWith(DISCOVER) && it.size == 2 }
             ?: throw DevError(3, "The dev server has no list of all rows")
-        return JsonArray(listOf(backJson("$DISCOVER$provider")) + row(provider, itemId)?.let { it.all.map(it.wire) }.orEmpty())
+        return JsonArray(listOf(backJson("$DISCOVER$provider")) + row(provider, itemId)?.let { row -> row.all.filter { it.uri !in removed }.map(row.wire) }.orEmpty())
     }
 
     private fun row(provider: String, itemId: String) = rows.firstOrNull { it.itemId == itemId }?.takeIf { provider == RECOMMENDATIONS }

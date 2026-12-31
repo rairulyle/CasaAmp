@@ -312,10 +312,22 @@ class DevServer(
         val item = likes.libraryItem(mediaType, itemId, LIBRARY) ?: throw DevError(2, "$mediaType $itemId not found in library")
         val uri = item.text("uri")
         if (uri in likes.of(user)) likes.set(user, uri, null)
-        library.leave(mediaType, itemId)
-        tellEvent("media_item_deleted", uri, item) { true }
+        (library.leave(mediaType, itemId) + item).forEach { gone -> tellEvent("media_item_deleted", gone.text("uri"), gone) { true } }
         return null
     }
+
+    /* As the real server reads a provider's library: whatever it finds gone, it tells of the end alone. */
+    fun syncWithout(mediaType: String, itemId: String) {
+        library.leave(mediaType, itemId)
+        tellEvent("music_sync_completed", objectId = null, JsonNull) { true }
+    }
+
+    fun update(mediaType: String, itemId: String, change: (JsonObject) -> JsonObject) {
+        val item = change(checkNotNull(likes.libraryItem(mediaType, itemId, LIBRARY)))
+        tellEvent("media_item_updated", item.text("uri"), item) { true }
+    }
+
+    fun dropConnections() = subscribers.forEach { it.outgoing.close() }
 
     /* Kept for everyone here, while the real server keeps it for the user who asks. */
     private fun mark(user: DevUser, item: JsonObject, played: Boolean): JsonElement? {

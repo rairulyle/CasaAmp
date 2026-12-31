@@ -180,6 +180,7 @@ fun NowPlayingScreen(
     partyOffered: Boolean,
     onOpenParty: (returnFocus: List<FocusRequester>) -> Unit,
     onHold: (() -> Unit)? = null,
+    atVolume: Boolean = false,
 ) {
     val track = state?.takeIf { it.hasTrack }
     val playFocus = remember { FocusRequester() }
@@ -187,6 +188,7 @@ fun NowPlayingScreen(
     val browseFocus = remember { FocusRequester() }
     val qualityFocus = remember { FocusRequester() }
     val barFocus = remember { FocusRequester() }
+    val volumeFocus = remember { FocusRequester() }
     val likeFocus = remember { FocusRequester() }
     val layout = LocalWindowLayout.current
     val more = remember { MoreMenu() }
@@ -203,7 +205,7 @@ fun NowPlayingScreen(
     /* The next track can have no page behind the name that had focus, another look has its own controls, and the end of the
        queue takes the transport away: all of them leave the focus nowhere. */
     var focused by remember { mutableStateOf(false) }
-    KeepsFocus(focused, elsewhere = covered || more.open, target = lyricsStage?.takeIf { it.focusToCard && it.cardStands }?.cardFocus ?: if (track == null) browseFocus else playFocus)
+    KeepsFocus(focused, elsewhere = covered || more.open, target = lyricsStage?.takeIf { it.focusToCard && it.cardStands }?.cardFocus ?: if (track == null) browseFocus else if (atVolume && volume != null) volumeFocus else playFocus)
 
     CompositionLocalProvider(LocalLookHold provides onHold.takeUnless { covered || more.open }) { Box(
         modifier = Modifier
@@ -233,7 +235,7 @@ fun NowPlayingScreen(
             val qualityLine = QualityLineShown(quality, qualityFocus) { onOpenAudioPath(listOf(qualityFocus)) }
             val carded = lyricsStage != null && layout.lyricsCard > 0.dp && lyrics.offeredFor(track)
             val taken = LocalPlayerControls.current.onceLeftAlone(carded)
-            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume)
+            TrackView(track, qualityLine, position, actions, playFocus, speakerFocus, message, barFocus, scrub, PlayerButtonState(track, like, actions, playFocus, likeFocus), more, speakerLine, volume, volumeFocus)
                 .ColumnLayout(look, cardEase, withLyrics = taken) { places, linesHigh, comes ->
                     if (lyricsStage != null && carded && taken) Box(modifier = Modifier.fillMaxSize().cardComesIn(comes)) {
                         LyricsCard(lyricsStage, look, lyrics.look.style, lyrics.lyrics, lyrics.shiftMs, position, linesHigh = linesHigh, place = places)
@@ -314,6 +316,7 @@ private class TrackView(
     val more: MoreMenu,
     val speakerLine: @Composable (Modifier, glyph: Boolean) -> Unit,
     val volume: VolumeTarget?,
+    val volumeFocus: FocusRequester,
 ) {
     val seekable: Boolean = track.seekable
 
@@ -468,7 +471,7 @@ private fun TrackView.ColumnPlayback(plan: ColumnPlan) {
                 bar = bar,
                 onMove = actions.moveVolume,
                 onMute = actions.toggleMuted,
-                modifier = placed,
+                modifier = placed.focusRequester(volumeFocus),
             ) { glyph -> speakerLine(placed, glyph) }
         },
     )

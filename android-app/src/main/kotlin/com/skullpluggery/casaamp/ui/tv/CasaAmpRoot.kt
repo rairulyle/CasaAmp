@@ -162,8 +162,11 @@ import com.skullpluggery.casaamp.ui.tv.frame.UpdatedPill
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeIndicator
 import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
+import com.skullpluggery.casaamp.ui.tv.frame.VolumeHintPill
+import com.skullpluggery.casaamp.ui.tv.frame.VolumePlace
 import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
 import com.skullpluggery.casaamp.ui.tv.frame.pillsStandOn
+import com.skullpluggery.casaamp.ui.tv.frame.volumePlace
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
@@ -328,7 +331,10 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val idle = remember { IdleWatch() }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var returnFocus by remember { mutableStateOf(emptyList<FocusRequester>()) }
+    /* Whether now playing or the speakers' panel was opened for the volume, and starts on it. */
+    var atVolume by remember { mutableStateOf(false) }
     val openPanel = { opened: Panel, targets: List<FocusRequester> ->
+        atVolume = false
         returnFocus = targets
         panel = opened
     }
@@ -398,9 +404,23 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val openNowPlaying = {
         val from = frame.focusedBarItem
         if (backStack.navigate(Destination.NowPlaying)) {
+            atVolume = false
             nowPlayingOpenedFrom = from
             openingBack?.take(playerThere = !sheet.gone)
         }
+    }
+    val showVolume by preferences.showVolumeInPlayer.collectAsStateWithLifecycle()
+    val placeOfVolume = volumePlace(showVolume, layout, hasTrack = nowPlaying?.hasTrack == true)
+    val openVolume = {
+        when (placeOfVolume) {
+            VolumePlace.PLAYER -> {
+                openNowPlaying()
+                /* Up from there led to the hint. */
+                nowPlayingOpenedFrom = BarItem.Home
+            }
+            VolumePlace.SPEAKERS -> openPanel(Panel.Speakers, listOf(frame.requesters.getValue(BarItem.Home)))
+        }
+        atVolume = true
     }
     LaunchedEffect(playback) {
         playback.played.collect { option ->
@@ -549,6 +569,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     audio = audio,
                     noticeShown = notice != null,
                     panelOpen = panel != null,
+                    atVolume = atVolume,
                     onOpenQueue = { openPanel(Panel.Queue, it) },
                     onOpenSpeakers = { openPanel(Panel.Speakers, it) },
                     onOpenAudioPath = { openPanel(Panel.AudioPath, it) },
@@ -573,7 +594,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 onNavigate = openFromNowPlaying,
                 onClose = closePanel,
             )
-            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
+            SpeakersPanelRoute(visible = panel == Panel.Speakers || panel == Panel.Party, atParty = panel == Panel.Party, playback = playback, message = message, openTag = openTag, atVolume = atVolume, onClose = closePanel, onLevelShown = { panelShowsLevel = it })
             TagPanelRoute(visible = panel == Panel.Tag, subject = tagSubject, playback = playback, message = message, onClose = closePanel)
             HomeRowsPanelRoute(visible = panel == Panel.HomeRows, message = message, onClose = closePanel)
             AboutPanel(visible = panel == Panel.About, about = aboutText, message = message, onClose = closePanel)
@@ -622,6 +643,11 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                 /* The account picker tells itself how signing in goes. */
                 ConnectionPill(notice.takeUnless { top == Destination.Accounts })
                 VolumeIndicator(hidden = panel != null && panelShowsLevel)
+                VolumeHintPill(
+                    listens = panel == null && top != Destination.Accounts,
+                    place = placeOfVolume,
+                    onAdjust = openVolume.takeUnless { top == Destination.NowPlaying },
+                )
             }
         }
     }
@@ -1151,6 +1177,7 @@ private fun NowPlayingRoute(
     audio: AudioPathViewModel,
     noticeShown: Boolean,
     panelOpen: Boolean,
+    atVolume: Boolean,
     onOpenQueue: (List<FocusRequester>) -> Unit,
     onOpenSpeakers: (List<FocusRequester>) -> Unit,
     onOpenAudioPath: (List<FocusRequester>) -> Unit,
@@ -1244,6 +1271,7 @@ private fun NowPlayingRoute(
                 canStopAtEnd = canStopAtEnd,
                 like = like,
                 volume = volumeTarget.takeIf { showVolume },
+                atVolume = atVolume,
                 actions = actions,
                 covered = panelOpen || shown.picking || lyricsOpen,
                 onOpenQueue = onOpenQueue,
@@ -1325,7 +1353,7 @@ private fun QueuePanelRoute(
 }
 
 @Composable
-private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, onClose: () -> Unit, onLevelShown: (Boolean) -> Unit) {
+private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: PlaybackViewModel, message: PlaybackMessage?, openTag: ((TagSubject) -> Unit)?, atVolume: Boolean, onClose: () -> Unit, onLevelShown: (Boolean) -> Unit) {
     val speakers by playback.speakers.collectAsStateWithLifecycle()
     val loaded by playback.speakersLoaded.collectAsStateWithLifecycle()
     val group by playback.speakerGroup.collectAsStateWithLifecycle()
@@ -1372,6 +1400,7 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
         party = if (partyOpen && partyOffered) party.code.collectAsStateWithLifecycle().value else null,
         message = message,
         actions = actions,
+        atVolume = atVolume,
         onClose = onClose,
         onLevelShown = onLevelShown,
     )

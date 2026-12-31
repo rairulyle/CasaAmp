@@ -42,6 +42,7 @@ import com.skullpluggery.casaamp.core.party.PartyRepository
 import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.Glances
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.VolumeHint
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
@@ -445,6 +446,7 @@ val appModule = module {
         DiagnosticsViewModel(source::ask, source::take, source::reported)
     }
     single { VolumeKeys(get(), get()) }
+    single { VolumeHint(get<SelectedSpeaker>().volumeTarget, get()) }
     single { CarConnected(androidContext(), get()) }
     single {
         val preferences = get<Preferences>().accounts

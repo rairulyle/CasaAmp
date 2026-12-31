@@ -199,6 +199,7 @@ fun SpeakersPanel(
     actions: SpeakerActions,
     onClose: () -> Unit,
     onLevelShown: (Boolean) -> Unit = {},
+    atVolume: Boolean = false,
 ) {
     val configured = settingsShownFor(speakers, settingsOffer, openSettings)
     val partyFocus = remember { FocusRequester() }
@@ -273,6 +274,7 @@ fun SpeakersPanel(
                         group = group,
                         settingsOffer = settingsOffer,
                         startAt = lastConfigured,
+                        atVolume = atVolume,
                         takeFocus = { fromParty && partyFocus.tryRequestFocus() },
                         actions = actions,
                         onLevelShown = onLevelShown,
@@ -313,6 +315,7 @@ private fun ColumnScope.SpeakersContent(
     group: SpeakerGroup?,
     settingsOffer: SettingsOffer,
     startAt: String?,
+    atVolume: Boolean,
     takeFocus: () -> Boolean,
     actions: SpeakerActions,
     onLevelShown: (Boolean) -> Unit,
@@ -320,6 +323,7 @@ private fun ColumnScope.SpeakersContent(
     val latest by rememberUpdatedState(speakers)
     val messageFocus = remember { FocusRequester() }
     val thisTvFocus = remember { FocusRequester() }
+    val groupVolumeFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<String, FocusRequester>() }
     val focusOf = { id: String -> rowFocus.getOrPut(id) { FocusRequester() } }
     var expandedId by remember { mutableStateOf<String?>(null) }
@@ -346,7 +350,14 @@ private fun ColumnScope.SpeakersContent(
 
     LaunchedEffect(phase, inFront) {
         if (!inFront || takeFocus()) return@LaunchedEffect
-        if (startAt != null && latest.any { it.player.playerId == startAt }) focusOf(startAt).requestFocus() else focusSelected()
+        when {
+            startAt != null && latest.any { it.player.playerId == startAt } -> focusOf(startAt).requestFocus()
+            atVolume && group?.volume != null -> groupVolumeFocus.requestFocus()
+            else -> {
+                focusSelected()
+                if (atVolume) expandedId = latest.firstOrNull { it.selected && it.player.available }?.player?.playerId
+            }
+        }
     }
 
     /* A row goes while it has focus when the selected speaker takes itself out of the group, another app regroups, or the speaker
@@ -392,7 +403,7 @@ private fun ColumnScope.SpeakersContent(
                     }
                     ComingRows(listOfNotNull(group), key = { GROUP }, gap = rowGap) { GroupTitle(leaderName = it.leader.name) }
                     ComingRows(listOfNotNull(group?.volume), key = { GROUP_VOLUME }, gap = rowGap, rowModifier = { Modifier.staysShown() }) { level ->
-                        GroupVolume(level = level, onStep = actions.stepGroupVolume, modifier = watched(GROUP_VOLUME))
+                        GroupVolume(level = level, onStep = actions.stepGroupVolume, firstFocus = groupVolumeFocus, modifier = watched(GROUP_VOLUME))
                     }
                     val leader = lastOf(group?.leader)
                     ComingRows(group?.choices.orEmpty(), key = { it.player.playerId }, gap = rowGap, rowModifier = { Modifier.staysShown() }) { choice ->
@@ -550,10 +561,10 @@ private fun GroupTitle(leaderName: String) {
 }
 
 @Composable
-private fun GroupVolume(level: Int, onStep: (up: Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun GroupVolume(level: Int, onStep: (up: Boolean) -> Unit, firstFocus: FocusRequester, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Text(text = stringResource(R.string.speaker_group_volume), style = CasaType.body, color = CasaTheme.colors.text)
-        VolumeControls(level = level, muted = false, onStep = onStep)
+        VolumeControls(level = level, muted = false, onStep = onStep, firstModifier = Modifier.focusRequester(firstFocus))
     }
 }
 

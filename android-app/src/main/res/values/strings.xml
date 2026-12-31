@@ -482,7 +482,13 @@
     <string name="settings_hide_buttons_never">Never</string>
     <string name="settings_volume_in_player">Volume in the player</string>
     <string name="settings_volume_in_player_help">Adjust the volume of the selected speaker or group with this device\'s physical volume buttons.</string>
-    <string name="settings_volume_in_player_help_no_keys">Adjust the volume of the selected speaker or group in the player.</string>
+    <string name="settings_volume_in_player_help_player">This device\'s volume buttons don\'t change other speakers, so adjust them in the player.</string>
+    <string name="settings_volume_in_player_help_speakers">This device\'s volume buttons don\'t change other speakers, so adjust them in Speakers.</string>
+    <string name="volume_hint_player">This device\'s volume buttons don\'t change %1$s. Adjust it in the player.</string>
+    <string name="volume_hint_speakers">This device\'s volume buttons don\'t change %1$s. Adjust it in Speakers.</string>
+    <string name="volume_hint_group">the %1$s group</string>
+    <string name="volume_hint_open_player">Open player</string>
+    <string name="volume_hint_open_speakers">Open speakers</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

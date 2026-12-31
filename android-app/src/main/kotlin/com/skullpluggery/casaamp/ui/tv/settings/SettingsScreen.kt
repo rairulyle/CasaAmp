@@ -110,7 +110,9 @@ import com.skullpluggery.casaamp.ui.common.volumeKeysReachApps
 import com.skullpluggery.casaamp.ui.tv.accounts.host
 import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.VolumePlace
 import com.skullpluggery.casaamp.ui.tv.frame.barEntry
+import com.skullpluggery.casaamp.ui.tv.frame.volumePlace
 import com.skullpluggery.casaamp.ui.tv.library.requestOnceLaidOut
 import com.skullpluggery.casaamp.ui.tv.nav.Destination
 import com.skullpluggery.casaamp.ui.tv.nav.PageWay
@@ -477,7 +479,7 @@ private fun ComingSetting(setting: Setting, above: List<Setting>, values: Settin
 }
 
 @StringRes
-internal fun volumeHelp(byKeys: Boolean): Int = if (byKeys) R.string.settings_volume_in_player_help else R.string.settings_volume_in_player_help_no_keys
+internal fun volumeHelp(byKeys: Boolean, place: VolumePlace): Int = if (byKeys) R.string.settings_volume_in_player_help else place.help
 
 @Composable
 private fun SettingItem(setting: Setting, values: SettingsValues, actions: SettingsActions, modifier: Modifier) {
@@ -499,7 +501,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             val tip = stringResource(if (byTouch()) R.string.settings_hide_buttons_help else R.string.settings_hide_buttons_help_keys)
             LookSetting(icon, label, ControlsStay.entries, values.controlsStay, { it.words }, actions.setControlsStay, modifier, tip)
         }
-        Setting.VolumeInPlayer -> toggle(volumeHelp(volumeKeysReachApps(LocalContext.current)), values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
+        Setting.VolumeInPlayer -> toggle(volumeHelp(volumeKeysReachApps(LocalContext.current), volumePlace(values.showVolumeInPlayer, LocalWindowLayout.current)), values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)

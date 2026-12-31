@@ -52,6 +52,7 @@ private val readTimeout = 45.seconds
 private val longNumber = Regex("\\d{4,}")
 private val address = Regex("\\S*(://|@)\\S*")
 private val seededTitle = Regex("(?i)\\b(because you[^:]*? (?:to|played|like|liked|love|loved|follow)|similar to|more like|more from|inspired by|based on|fans of|if you like)\\b.+")
+private val seededId = Regex("(?i)(because_you_[a-z]+(?:_to)?|similar_to|more_like|inspired_by|based_on|fans_of)_.+")
 private val accountName = Regex("\\s*\\([^)]*\\)\\s*$")
 
 private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
@@ -84,7 +85,7 @@ private class HomeRowsReport(private val client: MaClient) {
 
     private fun domainOf(provider: String) = domains[provider] ?: provider.substringBefore("--")
 
-    private fun idOf(row: JsonObject) = row.text("item_id").orEmpty().replace(longNumber, "#").replace(address, "[id]")
+    private fun idOf(row: JsonObject) = row.text("item_id").orEmpty().replace(longNumber, "#").replace(address, "[id]").replace(seededId, "$1_[…]")
 
     /* Some services put their account, or an artist they start from, in a row's title. */
     private fun titleOf(row: JsonObject): String {
@@ -133,7 +134,7 @@ private class HomeRowsReport(private val client: MaClient) {
             "order: " + named(layout.order, byUri),
             "",
             "ROWS, in the server's order: id | title | subtitle | provider | default | kind | items (types) | all | CasaAmp",
-        ) + counts + listOf("", "OTHER READS") + sources + "CasaAmp's own top artists shelf (statistics/top_items, 30 days): $topArtists"
+        ) + counts + listOf("", "OTHER READS") + sources + "Home's top artists shelf (statistics/listening_time, 30 days): $topArtists"
     }
 
     private fun isOnByDefault(row: JsonObject) = (row["enabled_by_default"] as? JsonPrimitive)?.booleanOrNull != false

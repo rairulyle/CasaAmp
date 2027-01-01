@@ -488,6 +488,11 @@ class LibraryRepositoryTest {
         assertEquals(args { put("item_id", "4"); put("provider_instance_id_or_domain", "library"); put("limit", 25) }, sent.single().second)
     }
 
+    @Test fun aGenreHasOneShelfOfAKind() = runTest {
+        reply("music/genres/overview", """[{"items":[${Fixtures.ALBUM_SUMMARY}]},{"items":[${Fixtures.TRACK_WITHOUT_ALBUM}]},{"items":[${Fixtures.ALBUM_SUMMARY}]}]""")
+        assertEquals(listOf(MediaType.ALBUM, MediaType.TRACK), repository().genreShelves("4", "library").map { it.type })
+    }
+
     @Test fun anotherUsersPlaylistIsOfferedOnlyWhenItMayBeChanged() = runTest {
         fun playlist(id: String, access: String) =
             """{"item_id":"$id","provider":"library","name":"$id","uri":"library://playlist/$id","media_type":"playlist","is_editable":true,"access":$access}"""

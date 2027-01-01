@@ -512,6 +512,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             (reply as? JsonArray).orEmpty()
                 .map { row -> decodeList<MediaItem>((row as? JsonObject)?.get("items")).filter { it.mediaType in handledTypes }.distinctUris() }
                 .mapNotNull { items -> items.firstOrNull()?.let { GenreShelf(it.mediaType, items) } }
+                .distinctBy { it.type }
         }
     }
 

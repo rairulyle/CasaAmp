@@ -67,6 +67,7 @@ class ReportSource(
     private val aliases: Aliases,
     private val ring: LogRing,
     private val crashes: CrashFile,
+    private val touches: TouchRecord,
 ) {
     suspend fun ask(): AskedFacts = coroutineScope {
         val state = session.state.value
@@ -80,6 +81,7 @@ class ReportSource(
     fun take(window: WindowFacts, asked: AskedFacts): DiagnosticsReport {
         val now = System.currentTimeMillis()
         val stop = speaker.lastStop
+        touches.set(false)
         return DiagnosticsReport(
             takenAt = now,
             build = BuildFacts(thisBuild, context.installedBy(), listOfNotNull("car screens".takeIf { BuildConfig.CAR_TEMPLATES }, "Google Play's rules".takeIf { BuildConfig.PLAY_STORE })),

@@ -41,6 +41,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     Licences(R.string.settings_licences, AppIcons.Licenses),
     Diagnostics(R.string.settings_diagnostics, AppIcons.Diagnostics),
     ReportProblem(R.string.settings_report_problem, AppIcons.ReportProblem),
+    RecordTouches(R.string.settings_record_touches, AppIcons.Diagnostics),
 }
 
 class SettingGroup(@StringRes val heading: Int?, vararg settings: Setting) {
@@ -94,7 +95,7 @@ enum class SettingsCategory(
         SettingsSection.App,
         R.string.settings_category_about,
         AppIcons.About,
-        SettingGroup(null, Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics, Setting.ReportProblem),
+        SettingGroup(null, Setting.Version, Setting.CheckForReleases, Setting.CheckNow, Setting.Licences, Setting.Diagnostics, Setting.ReportProblem, Setting.RecordTouches),
     ),
     ;
 
@@ -107,6 +108,7 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.Stream24Bit -> values.useAsSpeaker && values.streamFormat.hasDepthChoice
     Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat.followsOutput
     Setting.ControlsForOtherSpeakers -> values.controlsForOtherSpeakers != null
+    Setting.RecordTouches -> values.recordTouches != null
     Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
     Setting.CheckForReleases, Setting.CheckNow -> values.releases != null

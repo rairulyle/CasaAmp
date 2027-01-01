@@ -72,6 +72,7 @@ import com.skullpluggery.casaamp.core.update.ReleaseSite
 import com.skullpluggery.casaamp.core.update.releases
 import com.skullpluggery.casaamp.diagnostics.CrashFile
 import com.skullpluggery.casaamp.diagnostics.ReportSource
+import com.skullpluggery.casaamp.diagnostics.TouchRecord
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
 import com.skullpluggery.casaamp.network.DefaultNetwork
 import com.skullpluggery.casaamp.network.isOnSameNetwork
@@ -462,10 +463,11 @@ val appModule = module {
     }
     viewModel {
         val source = ReportSource(
-            androidContext(), get(), SignInCalls(get(), SESSION_DEVICE_NAME), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            androidContext(), get(), SignInCalls(get(), SESSION_DEVICE_NAME), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
         )
         DiagnosticsViewModel(source::ask, source::take, source::reported)
     }
+    single { TouchRecord(get()) { playbackLog("Touch").i { it } } }
     single { VolumeKeys(get(), get()) }
     single { VolumeHint(get<SelectedSpeaker>().volumeTarget, get()) }
     single { CarConnected(androidContext(), get()) }

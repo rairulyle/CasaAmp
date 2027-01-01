@@ -69,6 +69,7 @@ import com.skullpluggery.casaamp.core.session.SignInError
 import com.skullpluggery.casaamp.core.session.baseUrl
 import com.skullpluggery.casaamp.core.statistics.offersStatistics
 import com.skullpluggery.casaamp.core.theme.Themes
+import com.skullpluggery.casaamp.diagnostics.TouchRecord
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.canPlay24Bit
@@ -151,6 +152,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.FrameState
 import com.skullpluggery.casaamp.ui.tv.frame.FrontPage
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.LocalTouchRecord
 import com.skullpluggery.casaamp.ui.tv.frame.MessageArea
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.ui.tv.frame.OpeningBack
@@ -167,9 +169,11 @@ import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeHintPill
 import com.skullpluggery.casaamp.ui.tv.frame.VolumePlace
 import com.skullpluggery.casaamp.ui.tv.frame.kindOf
+import com.skullpluggery.casaamp.ui.tv.frame.partAt
 import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
 import com.skullpluggery.casaamp.ui.tv.frame.pillsStandOn
 import com.skullpluggery.casaamp.ui.tv.frame.volumePlace
+import com.skullpluggery.casaamp.ui.tv.frame.recordsTouches
 import com.skullpluggery.casaamp.ui.tv.frame.rememberPlayerSheet
 import com.skullpluggery.casaamp.ui.tv.frame.speakerFace
 import com.skullpluggery.casaamp.ui.tv.frame.underPlayer
@@ -542,12 +546,14 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalMessageShown provides playback.messageShown,
         LocalSays provides playback::show,
         LocalInputUsed provides idle::keyPressed,
+        LocalTouchRecord provides koinInject<TouchRecord>(),
     ) {
         // The one backdrop behind every signed-in screen: the bar, frames and screens draw none of their own.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .onTouched(idle::keyPressed)
+                .recordsTouches(frame::partAt)
                 .onPreviewKeyEvent { event ->
                     when (event.type) {
                         KeyEventType.KeyDown -> {
@@ -1097,6 +1103,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val volumeInPlayer by viewModel.showVolumeInPlayer.collectAsStateWithLifecycle()
     val television = LocalWindowLayout.current.television
+    val touches = koinInject<TouchRecord>()
+    val recordTouches by touches.on.collectAsStateWithLifecycle()
     val controlsForOthers by viewModel.controlsForOtherSpeakers.collectAsStateWithLifecycle()
     val controlsStay by viewModel.controlsStay.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
@@ -1148,6 +1156,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             openReleaseNotes = openInstalled?.let { { openInstalled?.invoke() } },
             setCheckForReleases = viewModel::setCheckForReleases,
             checkNow = { newRelease.checkNow { found() } },
+            setRecordTouches = touches::set,
             removeCertificate = viewModel::removeCertificate,
             chooseCertificate = chooser?.let { { it.choose(viewModel.certificateFor, viewModel::certificateChosen) } },
         )
@@ -1187,6 +1196,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             certificateWanted = certificateWanted,
             releases = ReleaseChecks(daily = checkForReleases, note = checkNote).takeIf { newRelease.offered },
             controlsForOtherSpeakers = controlsForOthers.takeUnless { television },
+            recordTouches = recordTouches.takeUnless { television },
         ),
         actions = actions,
         startAt = startAt,

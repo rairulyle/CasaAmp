@@ -62,6 +62,7 @@ import com.skullpluggery.casaamp.ui.common.handleBend
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
+import com.skullpluggery.casaamp.ui.tv.frame.recordsTouches
 import com.skullpluggery.casaamp.volumeKeyOf
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
@@ -131,7 +132,7 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         val typing = WindowInsets.isImeVisible
         LaunchedEffect(typing) { if (typing) state.expand() }
         SheetPills(message.takeIf { visible })
-        Box(modifier = Modifier.weight(1f, fill = false).then(dragsEnd).sheetEdge(top = state::requireOffset)) {
+        Box(modifier = Modifier.weight(1f, fill = false).recordsTouches { "a sheet" }.then(dragsEnd).sheetEdge(top = state::requireOffset)) {
             body(visible && state.currentValue == SheetValue.Hidden, Modifier.fillMaxWidth().padding(start = layout.sheetSides.start, end = layout.sheetSides.end))
         }
         KeyboardRoom()

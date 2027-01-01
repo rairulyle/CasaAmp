@@ -776,6 +776,8 @@
     <string name="error_local_network">CasaAmp needs local network access to reach this address.</string>
     <string name="server_picker_local_network">Servers can\'t be found without local network access.</string>
     <string name="settings_report_problem">Report a problem</string>
+    <string name="settings_record_touches">Record touches for the report</string>
+    <string name="settings_record_touches_help">For 10 minutes, or until you open the report. It notes where you touch and whether anything answers, never what is there.</string>
     <string name="diagnostics_copy">Copy report</string>
     <string name="diagnostics_copied">Copied</string>
     <string name="report_continue">Continue to GitHub</string>

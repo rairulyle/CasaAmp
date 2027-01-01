@@ -168,6 +168,8 @@ data class SettingsValues(
     val releases: ReleaseChecks? = null,
     /* Null on a television, where the system shows no such controls. */
     val controlsForOtherSpeakers: Boolean? = null,
+    /* Null on a television, which is not touched. */
+    val recordTouches: Boolean? = null,
 )
 
 /* Null where this build does not look for releases. `note` is what the last check on request came to. */
@@ -209,6 +211,7 @@ class SettingsActions(
     val openReleaseNotes: (() -> Unit)?,
     val setCheckForReleases: (Boolean) -> Unit,
     val checkNow: () -> Unit,
+    val setRecordTouches: (Boolean) -> Unit,
 )
 
 internal val SessionState.server: ServerInfo?
@@ -574,6 +577,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.Licences -> opens(actions.openLicences)
         Setting.Diagnostics -> opens(actions.openDiagnostics)
         Setting.ReportProblem -> opens(actions.reportProblem)
+        Setting.RecordTouches -> toggle(R.string.settings_record_touches_help, values.recordTouches == true, actions.setRecordTouches)
     }
 }
 
@@ -795,6 +799,7 @@ private val previewValues = SettingsValues(
     appVersion = "0.1.0",
     releases = ReleaseChecks(daily = true, note = R.string.settings_check_up_to_date),
     controlsForOtherSpeakers = true,
+    recordTouches = false,
 )
 
 private val previewActions = SettingsActions(
@@ -832,6 +837,7 @@ private val previewActions = SettingsActions(
     openReleaseNotes = {},
     setCheckForReleases = {},
     checkNow = {},
+    setRecordTouches = {},
 )
 
 @Composable

@@ -13,6 +13,7 @@ data class ScreenPlace(val left: Int, val top: Int, val right: Int, val bottom: 
 /** Now playing as a layer over the pages: `down` is how far it is from where it fills the window, from 0 to 1. */
 data class PlayerLayerFacts(val open: Boolean, val down: Float, val held: Boolean, val moves: Boolean) {
     val closed: Boolean get() = !open && !held && down >= 1f
+    val atRestOpen: Boolean get() = open && !held && down <= 0f
 }
 
 data class SheetFacts(val place: String, val moves: Boolean)
@@ -54,7 +55,7 @@ internal fun screenSection(screen: ScreenFacts) = ReportSection(
 
 fun textOf(player: PlayerLayerFacts): String = when {
     player.closed -> "closed"
-    player.open && !player.held && player.down <= 0f -> "open"
+    player.atRestOpen -> "open"
     else -> listOf(
         "on its way, ${(player.down * 100).roundToInt()}% down",
         if (player.held) "a finger has it" else if (player.moves) "moves" else "stands still",

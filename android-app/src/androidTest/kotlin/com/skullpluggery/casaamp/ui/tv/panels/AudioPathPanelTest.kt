@@ -59,7 +59,7 @@ import org.junit.Assume.assumeFalse
 import org.junit.Rule
 
 private const val MOST_PRESSES = 40
-private val cards = listOf("Lossless, converted", "Changes", "Source", "Music Assistant", "Delivery", "Output", "Audio settings")
+private val cards = listOf("Output", "Changes", "Source", "Music Assistant", "Delivery", "Audio settings")
 
 private val source = AudioFormat("flac", 96_000, 24)
 private val sent = AudioFormat("flac", 48_000, 24)

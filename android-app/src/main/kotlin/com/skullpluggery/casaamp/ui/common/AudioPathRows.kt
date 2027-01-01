@@ -47,8 +47,8 @@ data class PathChange(val kind: KClass<out NotBitPerfectReason>, val text: Strin
 
 data class PathFixAction(val label: String, val fix: PathFix)
 
-/* The first card: `headline` is what is left of the music at the end of the path, `why` names the step that decides it, and
-   `facts` are what is heard. `rating` and `stars` are null where the path cannot be judged. */
+/* The first card, of the output: `headline` is what is left of the music at the end of the path, `why` names the step that decides it, and
+   `facts` are what is heard and where. `rating` and `stars` are null where the path cannot be judged. */
 data class PathSummary(
     val headline: String,
     val why: String,
@@ -69,7 +69,7 @@ fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, Pat
         quality = path.line?.tier?.let(QualityClass::Badge),
         rating = path.verdict?.let { s.get(verdictText(it)) },
         stars = path.stars,
-        facts = heardFacts(path, s),
+        facts = heardFacts(path, s) + outputFacts(path, s),
     ),
     changes = path.reasons.zip(path.starCosts) { reason, cost ->
         PathChange(reason::class, reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
@@ -269,24 +269,22 @@ private fun cardOf(stage: PathStage, path: AudioPath, s: Strings): PathCard? {
         )
         is PathStage.Decoder -> stage.decoded?.takeUnless { it == path.stage<PathStage.Delivery>()?.format }
             ?.let { PathCard(s.get(R.string.audio_stage_decoder), quality = null, formatFacts(it, s)) }
-        /* It is the output's. */
-        is PathStage.Volume -> null
-        is PathStage.Output -> PathCard(
-            s.get(R.string.audio_stage_output),
-            quality = null,
-            stage.output?.let { outputFacts(it, path, s) }.orEmpty() +
-                listOfNotNull(
-                    path.stage<PathStage.Volume>()?.let {
-                        fact(R.string.audio_stage_volume, s.get(R.string.tag_volume_value, it.level)).copy(note = s.get(R.string.audio_reason_muted).takeIf { _ -> it.muted })
-                    },
-                ),
-        )
-        is PathStage.Speaker -> PathCard(s.get(R.string.audio_stage_output), quality = null, listOf(fact(R.string.audio_fact_speaker, stage.name)))
+        /* The summary has them. */
+        is PathStage.Volume, is PathStage.Output, is PathStage.Speaker -> null
     }
 }
 
+private fun outputFacts(path: AudioPath, s: Strings): List<Fact> =
+    path.stage<PathStage.Output>()?.output?.let { deviceFacts(it, path, s) }.orEmpty() +
+        listOfNotNull(
+            path.stage<PathStage.Volume>()?.let {
+                Fact(s.get(R.string.audio_stage_volume), s.get(R.string.tag_volume_value, it.level), note = s.get(R.string.audio_reason_muted).takeIf { _ -> it.muted })
+            },
+            path.stage<PathStage.Speaker>()?.let { Fact(s.get(R.string.audio_fact_speaker), it.name) },
+        )
+
 /* Some systems name the device after its connection. Where the output does not report its depth, what it is given is said instead. */
-private fun outputFacts(output: OutputFormat, path: AudioPath, s: Strings): List<Fact> {
+private fun deviceFacts(output: OutputFormat, path: AudioPath, s: Strings): List<Fact> {
     val device = output.device
     val route = device?.route?.let { s.get(routeText(it)) }
     val given = path.stage<PathStage.Decoder>()?.decoded?.takeIf { output.bitDepth == null && it.bitDepth != null }

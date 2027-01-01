@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -198,7 +197,11 @@ private fun ColumnScope.PathContent(track: NowPlaying, sheet: PathSheet, first: 
                 .padding(CasaSpace.small),
         ) {
             TrackHeader(track, Modifier.onSizeChanged { headerHeight = it.height })
-            SettingRowGroup(Modifier.padding(top = cardGap).staysShown().focusRequester(first).readByKeys(scroll).fillMaxWidth()) { Summary(sheet.summary) }
+            TitledCard(
+                title = stringResource(R.string.audio_stage_output),
+                modifier = Modifier.padding(top = cardGap).staysShown().focusRequester(first).readByKeys(scroll),
+                end = { sheet.summary.quality?.let { Quality(it) } },
+            ) { Summary(sheet.summary) }
             val changes = lastOf(sheet.changes.ifEmpty { null }).orEmpty()
             ComingRow(visible = sheet.changes.isNotEmpty(), modifier = Modifier.staysShown(), gap = cardGap) {
                 val fixable = changes.any { it.fix != null }
@@ -267,20 +270,13 @@ private fun TrackHeader(track: NowPlaying, modifier: Modifier) {
 
 @Composable
 private fun Summary(summary: PathSummary) {
-    Column(modifier = Modifier.padding(CasaSpace.medium)) {
-        if (summary.stars != null || summary.quality != null) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(bottom = CasaSpace.small),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                summary.stars?.let { stars ->
-                    val description = stringResource(R.string.audio_verdict_stars, shortNumber(stars), MAX_STARS, summary.rating.orEmpty())
-                    Stars(filled = stars, modifier = Modifier.offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description })
-                }
-                summary.quality?.let { Quality(it) }
-            }
+    Column(modifier = Modifier.padding(start = CasaSpace.medium, end = CasaSpace.medium, top = CasaSpace.small)) {
+        summary.stars?.let { stars ->
+            val description = stringResource(R.string.audio_verdict_stars, shortNumber(stars), MAX_STARS, summary.rating.orEmpty())
+            Stars(
+                filled = stars,
+                modifier = Modifier.padding(bottom = CasaSpace.small).offset(x = -verdictStarSize / 12).clearAndSetSemantics { contentDescription = description },
+            )
         }
         ChangingText(text = summary.headline, style = CasaType.screenTitle, color = CasaTheme.colors.text)
         ChangingText(text = summary.why, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small / 2))

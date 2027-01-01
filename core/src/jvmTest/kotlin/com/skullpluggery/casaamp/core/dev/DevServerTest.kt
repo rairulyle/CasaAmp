@@ -508,10 +508,13 @@ class DevServerTest {
         assertEquals(paused, queueOf(world, DevWorld.LIVING_ROOM))
         now += 1
         world.tick()
-        assertEquals(PlaybackState.IDLE, queueOf(world, DevWorld.LIVING_ROOM).state)
+        val stopped = queueOf(world, DevWorld.LIVING_ROOM)
+        assertEquals(PlaybackState.IDLE, stopped.state)
+        assertEquals(paused.currentItem?.streamDetails?.copy(audioProcessing = null), stopped.currentItem?.streamDetails)
         world.queueResume(DevWorld.LIVING_ROOM)
         val resumed = queueOf(world, DevWorld.LIVING_ROOM)
         assertEquals(PlaybackState.PLAYING, resumed.state)
+        assertEquals(paused.currentItem?.streamDetails, resumed.currentItem?.streamDetails)
         assertEquals(paused.currentItem?.queueItemId, resumed.currentItem?.queueItemId)
         assertEquals(10.0, resumed.positionAt(now), 0.001)
     }

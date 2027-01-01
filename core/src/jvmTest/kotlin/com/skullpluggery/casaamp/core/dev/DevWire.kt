@@ -256,7 +256,7 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing, is2
         put("elapsed_time_last_updated", queue.lastUpdated)
         put("playback_speed", current?.speed ?: 1.0)
         put("state", queue.state.wire)
-        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner), processing, is210) } ?: JsonNull)
+        put("current_item", current?.let { itemJson(queue.queueId, it, queue.currentIndex!!, outputPlayerIds(owner).takeIf { queue.state != State.IDLE }, processing, is210) } ?: JsonNull)
         put("next_item", next?.let { itemJson(queue.queueId, it, nextIndex, is210 = is210) } ?: JsonNull)
         putJsonArray("sources") { queue.sources.forEach { add(mappingJson(it)) } }
         put("flow_mode", false)
@@ -267,7 +267,7 @@ internal fun queueJson(queue: Queue, owner: Speaker, processing: Processing, is2
     }
 }
 
-/* As on the real server, only the item that plays carries its processing chain, listed under [playerIds]. */
+/* As on the real server, only the item that plays carries its processing chain, until its speaker stops, listed under [playerIds]. */
 internal fun outputPlayerIds(owner: Speaker): List<String> = (listOf(owner.playerId) + owner.groupMembers).distinct()
 
 internal fun itemJson(

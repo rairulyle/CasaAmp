@@ -405,7 +405,7 @@ class DevWorld(
         val processing = processingOf(queue)
         JsonArray(
             queue.items.withIndex().drop(offset.coerceAtLeast(0)).take(limit.coerceAtLeast(0))
-                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex }, processing, is210) },
+                .map { (index, item) -> itemJson(queue.queueId, item, index, playing.takeIf { index == queue.currentIndex && queue.state != State.IDLE }, processing, is210) },
         )
     }
 

@@ -25,15 +25,15 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
 
-/* The hairline edge of a sheet, which takes no border of its own. It is drawn from what is in the sheet, whose `top` is how far
+/* The soft outline of a sheet, which takes no border of its own. It is drawn from what is in the sheet, whose `top` is how far
    down its window that begins, and the sheet's shape cuts it off below. */
 @Composable
 fun Modifier.sheetEdge(top: () -> Float): Modifier {
-    val color = CasaTheme.colors.outline
+    val color = SoftOutline.color(CasaTheme.colors.text)
     val shape = CasaTheme.shapes.sheet
     val inside = remember { arrayOfNulls<LayoutCoordinates>(1) }
     return onPlaced { inside[0] = it }.drawBehind {
-        val line = CasaSpace.hairline.toPx()
+        val line = SoftOutline.width.toPx()
         val above = (inside[0] ?: return@drawBehind).positionInRoot().y - top()
         val edge = shape.createOutline(Size(size.width - line, above + size.height + size.width), layoutDirection, this)
         translate(line / 2, line / 2 - above) { drawOutline(edge, color, style = Stroke(line)) }

@@ -54,7 +54,7 @@ flowchart LR
     theme --> colors["CasaTheme.colors<br/>roles + derived fills"]
     theme --> shapes["CasaTheme.shapes"]
     theme --> backdrop["ThemedBackdrop"]
-    theme --> surfaces["sheetEdge<br/>messageSurface"]
+    theme --> surfaces["sheetEdge, SoftOutline<br/>messageSurface"]
     look["NowPlayingLook<br/>(the viewer's choice)"] --> nowplaying["CoverStage<br/>or Turntable"]
     theme --> nowplaying
     colors --> screens["Screens"]
@@ -86,7 +86,7 @@ The colors follow the music. The app takes a seed color from the artwork in view
 
 Its colors are `oledBlackColors` in the theme module; screens draw with the same roles and know nothing of it. Nothing has a hue but the pictures themselves: covers, photos of artists and the pictures of accounts.
 
-- `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Panels and menus are told from what is behind them by their `outline` edge.
+- `background`, `surface` and the whole backdrop are exactly `#000000`, so the hero and the cover fade to black. Menus are told from what is behind them by their `outline` edge, and sheets by the soft outline (see below).
 - `focus` and `text` are exactly white; the other text roles, `outline` and `track` are Material's neutral grays.
 - `fill` is `#1A1A1A`, and the focused fill steps up from it in gray instead of in the accent's hue. The bars are black.
 - `accent` and `error` are white too, so the artwork changes no role. What is on, chosen or wrong is told by its icon, its fill or its words, and what is off right beside it takes `off`, which is quieter here and is `text` in Dynamic.
@@ -99,7 +99,7 @@ Its colors are `oledBlackColors` in the theme module; screens draw with the same
 
 These are the same for every theme:
 
-- **Panels** (queue, speakers, audio path) are a solid `surface` fill with a hairline `outline` edge. Every one of them is an `AppPanel`, which the platform's modal bottom sheet (`SheetPanel`) presents, at most 640 dp wide and with the screen behind it dimmed by `scrim`. Its handle bends into an arrow while it is pulled down (`drawHandle`). It opens halfway up where what is in it is taller than that, and whole in a low window or with a remote or keys.
+- **Panels** (queue, speakers, audio path) are a solid `surface` fill with the soft outline around them: `SoftOutline`, 8% of the text's color and 1.15 dp wide, which the sheet of now playing and the lyrics' card have too. Every one of them is an `AppPanel`, which the platform's modal bottom sheet (`SheetPanel`) presents, at most 640 dp wide and with the screen behind it dimmed by `scrim`. Its handle bends into an arrow while it is pulled down (`drawHandle`). It opens halfway up where what is in it is taller than that, and whole in a low window or with a remote or keys.
 - **Buttons, chips, the text field, skeleton placeholders** are filled with `fill` and `fillFocused` (see "Colors the app derives").
 - **The backdrop** (black in OLED black) is a vertical gradient from a dark tone in the accent's hue at the top (tone 16, chroma at most 24; tone 11 when the palette has no hue, so a black cover does not look like a hole in a gray screen) to `background` at the bottom, so the music's color reaches the whole screen. It never moves. It fades to the new gradient over 600 ms when the palette changes, or switches at once with "reduce effects".
 
@@ -140,7 +140,7 @@ Every role is an ARGB number. "Must contrast with" is the rule a palette has to 
 | `textTertiary` | the quietest text and icons | track numbers and durations in rows, hints and the empty text field, disabled items, placeholder icons, the dimmed speaker label | every fill text can sit on: 4.5:1 |
 | `accent` | "this is the one playing" and "on" | the playing dot on the speaker button, the current queue item, the selected speaker, shuffle and repeat when on | `background`, `surface`, `fill`, the top of the backdrop: 3:1 |
 | `focus` | the focus ring | the ring around the focused card, row, button and progress bar | `background`, `surface`, `fill`, the top of the backdrop: 3:1 |
-| `outline` | hairline edges | the edge of panels | decorative, no minimum |
+| `outline` | hairline edges | the edge of menus, the lines between settings | decorative, no minimum |
 | `track` | the unplayed part of a bar | the progress bar's track, the speakers' volume bar, the quality badge's border | decorative, no minimum |
 | `error` | errors | what went wrong with signing in, error messages, in a pill and in panels | `background`, `surface`: 4.5:1 |
 | `scrim` | dimming behind an overlay | behind a panel, the play glyph on a card; made opaque, the backings of the top bar's items and TV Material's scrim | — |
@@ -214,7 +214,7 @@ These are app code, not theme choices, so that every theme stays usable from a s
 - **Type sizes and spacing** (`CasaType`, `CasaSpace`). They are sized for reading at TV distance.
 - **D-pad behavior**: what is focusable, where focus goes, what each key does, how far a focused item grows (5%, 2% for wide rows) and the focus ring's width (3 dp).
 - **The quality badges.** The gold `HI-RES` and silver `LOSSLESS` badges (`theme/.../QualityBadge.kt`) keep fixed colors over any artwork (white and gray in OLED black), drawn in code in CasaAmp's own shape; `QualityBadgeTest` checks the gold lettering on its fill, the gold fill and edge against every theme's fills and the brightest art, and that the silver lettering reads wherever secondary text does.
-- **How surfaces and the backdrop are drawn.** That is code in the theme module (`sheetEdge`, `messageSurface`, `ThemedBackdrop`).
+- **How surfaces and the backdrop are drawn.** That is code in the theme module (`sheetEdge`, `SoftOutline`, `messageSurface`, `ThemedBackdrop`).
 - **"Reduce effects".** It belongs to the viewer, not the theme: a person on a slow box turns it on, and it applies on top of any theme. It means no motion: the lyrics and the title do not ease, the record stands still and the tonearm moves without a swing, and the backdrop and the hero switch without a crossfade. Nothing is blurred live in any case.
 
 ## Contrast

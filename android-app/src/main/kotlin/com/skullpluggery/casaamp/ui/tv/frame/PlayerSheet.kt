@@ -44,9 +44,9 @@ import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CarriedBackdrop
 import com.skullpluggery.casaamp.core.diagnostics.PlayerLayerFacts
 import com.skullpluggery.casaamp.theme.CasaMotion
-import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.SoftOutline
 import com.skullpluggery.casaamp.ui.common.HandleBentBy
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.handleBend
@@ -170,7 +170,7 @@ internal fun sheetPace(distance: Float, speed: Float): Float {
     return toward.coerceIn(CasaMotion.SHEET_PACE, CasaMotion.SHEET_FASTEST_PACE)
 }
 
-/* How much of its edge, the corner and the hairline, the sheet has: none where it fills the window. */
+/* How much of its edge, the corner and the line around it, the sheet has: none where it fills the window. */
 internal fun sheetEdge(offset: Float): Float = (offset / EDGE_BY).coerceIn(0f, 1f)
 
 /* The page under it, often on the same backdrop, is darker the more the sheet covers. */
@@ -227,7 +227,7 @@ fun Modifier.underPlayer(sheet: PlayerSheet): Modifier = this
 fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Composable () -> Unit) {
     if (sheet.gone) return
     val growth = LocalPlayerGrowth.current ?: return
-    val outline = CasaTheme.colors.outline
+    val text = CasaTheme.colors.text
     CompositionLocalProvider(LocalPlayerSheet provides sheet) {
         Box(
             modifier = Modifier
@@ -248,7 +248,7 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Compo
                 .drawWithContent {
                     drawContent()
                     val edge = sheetEdge(sheet.offset)
-                    if (edge > 0f && sheet.from == null) hairline(outline, edge)
+                    if (edge > 0f && sheet.from == null) outline(text, edge)
                 }
                 .focusProperties { onExit = { if (sheet.open && !panelOpen()) cancelFocusChange() } }
                 .focusGroup(),
@@ -261,12 +261,11 @@ fun PlayerSheetHost(sheet: PlayerSheet, panelOpen: () -> Boolean, player: @Compo
 }
 
 /* Half of it is cut off with the corners. The sheet's bottom is below the window. */
-private fun DrawScope.hairline(color: Color, edge: Float) = drawRoundRect(
-    color = color,
+private fun DrawScope.outline(text: Color, edge: Float) = drawRoundRect(
+    color = SoftOutline.color(text, strength = edge),
     size = size.copy(height = size.height + corner.toPx()),
     cornerRadius = CornerRadius(corner.toPx() * edge),
-    alpha = edge,
-    style = Stroke(CasaSpace.hairline.toPx() * 2),
+    style = Stroke(SoftOutline.width.toPx() * 2),
 )
 
 /* How much of an arrow the player's handle is: a pill until the sheet has come up, and an arrow on its way down. */

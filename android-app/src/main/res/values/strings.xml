@@ -77,7 +77,9 @@
     <string name="home_empty">Nothing to show. Add music in Music Assistant or customize Home.</string>
     <string name="home_failed">Couldn\'t load your music.</string>
     <string name="home_customize">Customize Home</string>
+    <string name="home_row_edit">Edit this row</string>
     <string name="home_rows">Home rows</string>
+    <string name="home_rows_edit">Edit Home rows</string>
     <string name="home_rows_setting_help">Show, hide, reorder and rename them</string>
     <string name="home_rows_on_home">On Home</string>
     <string name="home_rows_none">No rows on Home. Add some below.</string>

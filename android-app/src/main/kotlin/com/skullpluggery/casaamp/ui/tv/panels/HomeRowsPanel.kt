@@ -111,33 +111,36 @@ internal fun sourceNameOf(row: HomeRow, names: ProviderNames): String? =
 internal fun offeredBySource(rows: List<HomeRowChoice>): Map<String, List<HomeRow>> =
     rows.filterNot { it.shown }.map { it.row }.sortedBy { !it.isOfLibrary }.groupBy { it.provider }
 
-/* Which rows Home has, their order and their names. Whatever is done here shows on Home right away. */
+/* Which rows Home has, their order and their names. Whatever is done here shows on Home right away. With `rename`, the id of a
+   row, it is only that row's name. */
 @Composable
-fun HomeRowsPanel(visible: Boolean, ui: HomeRowsUi, message: PlaybackMessage?, actions: HomeRowsActions, onClose: () -> Unit) {
-    var page by remember { mutableStateOf<HomeRowsPage>(HomeRowsPage.List) }
-    val pages = rememberPanelPages(first = HomeRowsPage.List, front = page)
+fun HomeRowsPanel(visible: Boolean, ui: HomeRowsUi, message: PlaybackMessage?, actions: HomeRowsActions, onClose: () -> Unit, rename: String? = null) {
+    val first = if (rename == null) HomeRowsPage.List else HomeRowsPage.Rename(rename)
+    var page by remember(first) { mutableStateOf(first) }
+    val pages = rememberPanelPages(first = first, front = page)
     val rows = (ui.rows as? Loadable.Ready)?.value
     val renamed = lastOf((page as? HomeRowsPage.Rename)?.let { at -> rows?.firstOrNull { it.row.id == at.id }?.row })
     val title: @Composable (HomeRowsPage) -> String = { stringResource(if (it == HomeRowsPage.List) R.string.home_rows else R.string.home_rows_rename) }
-    val toList = { page = HomeRowsPage.List }
-    LaunchedEffect(visible) { if (visible) actions.read() else toList() }
+    val toFirst = { page = first }
+    LaunchedEffect(visible) { if (visible) actions.read() else toFirst() }
     AppPanel(
         visible = visible,
         title = title(page),
         words = { pages.Part { shown, _ -> PanelWords(title(shown), subtitle = renamed?.name?.takeIf { shown != HomeRowsPage.List }) } },
         message = message,
+        typed = first != HomeRowsPage.List,
         onClose = onClose,
         action = {
             pages.Buttons { shown ->
                 if (shown == HomeRowsPage.List) {
                     ComingBeside(visible = ui.arranged) { ResetButton(actions.reset) }
-                } else if (showsPointerControls()) {
-                    CasaIconButton(AppIcons.Back, stringResource(R.string.action_back), toList, TouchTarget, rowIconSize)
+                } else if (shown != first && showsPointerControls()) {
+                    CasaIconButton(AppIcons.Back, stringResource(R.string.action_back), toFirst, TouchTarget, rowIconSize)
                 }
             }
         },
     ) {
-        pages.Back(toList)
+        pages.Back(toFirst)
         var lastRenamed by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(page) { (page as? HomeRowsPage.Rename)?.let { lastRenamed = it.id } }
         pages.Part(Modifier.weight(1f, fill = false)) { shown, inFront ->
@@ -148,7 +151,7 @@ fun HomeRowsPanel(visible: Boolean, ui: HomeRowsUi, message: PlaybackMessage?, a
                     renamed?.let { row ->
                         RenameRow(row, inFront) { name ->
                             actions.rename(row.id, name)
-                            toList()
+                            if (shown == first) onClose() else toFirst()
                         }
                     }
                 }

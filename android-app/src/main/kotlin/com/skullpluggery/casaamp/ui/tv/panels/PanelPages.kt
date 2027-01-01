@@ -90,9 +90,9 @@ internal class PanelPages<P>(private val first: P, private val front: P, private
 
 @Composable
 internal fun <P> rememberPanelPages(first: P, front: P): PanelPages<P> {
-    val change = remember { SeekableTransitionState(front) }
+    val change = remember(first) { SeekableTransitionState(front) }
     val transition = rememberTransition(change, label = "panelPages")
-    LaunchedEffect(front) { change.animateTo(front) }
+    LaunchedEffect(change, front) { change.animateTo(front) }
     return PanelPages(first, front, change, transition)
 }
 

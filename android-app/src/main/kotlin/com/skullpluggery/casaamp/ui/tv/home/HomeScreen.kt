@@ -43,8 +43,10 @@ import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
+import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
 import com.skullpluggery.casaamp.ui.common.ShelfLink
+import com.skullpluggery.casaamp.ui.common.ShelfMenu
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.bleedToEnd
@@ -79,8 +81,11 @@ private val HomeRow.key get() = "$provider/$itemId"
 /* What focus memory knows the title of the shelf `key` by. */
 private fun titleKey(key: String) = "title:$key"
 
-/* `onTitle` opens what the shelf shows a part of. */
-private class Shelf(val key: String, val title: String, val items: Loadable<List<MediaItem>>, val onTitle: (() -> Unit)?, val secondLine: ((MediaItem) -> String)? = null) {
+/* Hides one of Home's rows, or opens their panel, for one whose id is `rename` right on its name. Both take the ids of rows. */
+class HomeRowsEditing(val hide: (id: String) -> Unit, val open: (returnTo: FocusRequester?, rename: String?) -> Unit)
+
+/* `onTitle` opens what the shelf shows a part of. `rowId` is null for what is not one of the server's rows. */
+private class Shelf(val key: String, val title: String, val items: Loadable<List<MediaItem>>, val onTitle: (() -> Unit)?, val secondLine: ((MediaItem) -> String)? = null, val rowId: String? = null) {
     val type get() = if (items is Loadable.Ready) "shelf" else "skeleton"
 
     fun has(focusKey: String) = items is Loadable.Ready && (focusKey == key || onTitle != null && focusKey == titleKey(key))
@@ -101,7 +106,7 @@ fun HomeScreen(
     onItem: (MediaItem) -> Unit,
     onRow: (HomeRow) -> Unit,
     onStats: () -> Unit,
-    onChooseRows: (FocusRequester) -> Unit,
+    editRows: HomeRowsEditing,
     onRetry: () -> Unit,
     hero: OwnHero,
 ) {
@@ -114,9 +119,9 @@ fun HomeScreen(
     val shown = if (rows is Loadable.Ready) shelvesOf(rows.value, topArtists, onRow, onStats) else awaitedShelves
     if (shown.isEmpty() && hero.shows == null) {
         NoHeroEffect()
-        ScreenMessage(stringResource(R.string.home_empty)) { CustomizeHome(onChooseRows) }
+        ScreenMessage(stringResource(R.string.home_empty)) { CustomizeHome({ editRows.open(it, null) }) }
     } else {
-        Shelves(shown, baseUrl, onItem, onChooseRows.takeIf { rows is Loadable.Ready }, hero)
+        Shelves(shown, baseUrl, onItem, editRows.takeIf { rows is Loadable.Ready }, hero)
     }
 }
 
@@ -130,6 +135,16 @@ private fun CustomizeHome(onOpen: (FocusRequester) -> Unit, modifier: Modifier =
         modifier = modifier.focusRequester(focus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
     )
 }
+
+/* The page keeps its focus under the panel. */
+private fun menuOf(rowId: String?, editRows: HomeRowsEditing) = ShelfMenu(
+    label = R.string.home_row_edit,
+    actions = listOfNotNull(
+        rowId?.let { RowAction(AppIcons.Remove, R.string.home_rows_hide, onClick = { editRows.hide(it) }) },
+        rowId?.let { RowAction(AppIcons.Rename, R.string.home_rows_rename, onClick = { editRows.open(null, it) }) },
+        RowAction(AppIcons.Reorder, R.string.home_rows_edit, onClick = { editRows.open(null, null) }),
+    ),
+)
 
 /* Focus comes back to the hero from what it opened. */
 private fun HomeHeroActions.leaving(left: () -> Unit) = HomeHeroActions(
@@ -149,18 +164,18 @@ private fun HomeHeroActions.leaving(left: () -> Unit) = HomeHeroActions(
 private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow: (HomeRow) -> Unit, onStats: () -> Unit): List<Shelf> {
     val dayLine = rememberArtistDayLine()
     val shelves = rows.map { shelf ->
-        Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null, secondLine = dayLine.takeIf { shelf.row.isTimeline })
+        Shelf(shelf.row.key, shelf.row.name, shelf.items, onTitle = if (shelf.hasMore) ({ onRow(shelf.row) }) else null, secondLine = dayLine.takeIf { shelf.row.isTimeline }, rowId = shelf.row.id)
     }
     val listened = Shelf(TOP_ARTISTS_KEY, stringResource(R.string.home_top_artists), Loadable.Ready(topArtists), onStats).takeIf { topArtists.isNotEmpty() }
     return shelves + listOfNotNull(listened)
 }
 
 @Composable
-private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, onChooseRows: ((FocusRequester) -> Unit)?, hero: OwnHero) {
+private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, editRows: HomeRowsEditing?, hero: OwnHero) {
     val memory = rememberFocusMemory()
     val awaited = shelves.any { it.items !is Loadable.Ready }
     memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) } + CUSTOMIZE_KEY)
-    val restoreKey = memory.savedKey { key -> key == HERO_KEY || key == CUSTOMIZE_KEY && onChooseRows != null || shelves.any { it.has(key) } }
+    val restoreKey = memory.savedKey { key -> key == HERO_KEY || key == CUSTOMIZE_KEY && editRows != null || shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     /* The last shelf stays in view over the button at the end. */
     val endHeight by remember(state) { derivedStateOf { state.layoutInfo.run { visibleItemsInfo.takeLast(if (visibleItemsInfo.lastOrNull()?.key == CUSTOMIZE_KEY) 2 else 1).run { sumOf { it.size } + (size - 1).coerceAtLeast(0) * mainAxisItemSpacing } } } }
@@ -211,6 +226,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                                     modifier = memory.child(titleKey, restoreKey, leftAs = shelf.key),
                                 )
                             },
+                            menu = editRows?.let { menuOf(shelf.rowId, it) },
                             rowModifier = memory.child(shelf.key, restoreKey),
                             secondLine = shelf.secondLine,
                         )
@@ -218,13 +234,13 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                         SkeletonShelf(title = shelf.title.takeIf { it.isNotEmpty() })
                     }
                 }
-                if (onChooseRows != null) {
+                if (editRows != null) {
                     item(key = CUSTOMIZE_KEY, contentType = CUSTOMIZE_KEY) {
                         Box(modifier = Modifier.fillMaxWidth().padding(top = CasaSpace.large, bottom = CasaSpace.small, end = LocalWindowLayout.current.edges.end), contentAlignment = Alignment.Center) {
                             CustomizeHome(
                                 onOpen = { focus ->
                                     memory.opened(CUSTOMIZE_KEY)
-                                    onChooseRows(focus)
+                                    editRows.open(focus, null)
                                 },
                                 modifier = memory.child(CUSTOMIZE_KEY, restoreKey),
                             )
@@ -251,7 +267,7 @@ private fun previewHero(rows: Loadable<List<HomeShelf>>): OwnHero {
 private fun HomePreview(rows: Loadable<List<HomeShelf>>) {
     CasaAmpTheme {
         Box(modifier = Modifier.fillMaxSize().background(CasaTheme.colors.background).padding(CasaSpace.edgeHorizontal)) {
-            HomeScreen(rows = rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, onChooseRows = {}, onRetry = {}, hero = previewHero(rows))
+            HomeScreen(rows = rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, editRows = HomeRowsEditing({}, { _, _ -> }), onRetry = {}, hero = previewHero(rows))
         }
     }
 }

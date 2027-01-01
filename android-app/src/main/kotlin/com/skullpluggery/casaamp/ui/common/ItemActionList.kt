@@ -195,11 +195,11 @@ internal fun actionsFor(
 
 private val menuIconSize = 18.dp
 
-/* Goes in an anchored menu. An action with a menu of its own shows it in place of this one. */
+/* Goes in an anchored menu. An action with a menu of its own shows it in place of this one. `last` is not about the item. */
 @Composable
-internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, close: () -> Unit) {
+internal fun ColumnScope.ItemMenu(item: MediaItem, actions: MediaActions, offersDislike: Boolean = false, last: RowAction? = null, close: () -> Unit) {
     RefreshLike(item, actions.refreshLike)
-    ActionMenu(actionsFor(item, LocalLikes.current, checkedOffer(item, actions), actions, offersDislike = offersDislike, standing = standingOf(item)), close)
+    ActionMenu(actionsFor(item, LocalLikes.current, checkedOffer(item, actions), actions, offersDislike = offersDislike, standing = standingOf(item)) + listOfNotNull(last), close)
 }
 
 @Composable

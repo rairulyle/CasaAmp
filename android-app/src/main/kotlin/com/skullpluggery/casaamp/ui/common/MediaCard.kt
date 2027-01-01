@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -56,6 +57,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +111,7 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     secondLine: String? = null,
     source: ProviderSource? = null,
+    lastAction: RowAction? = null,
 ) {
     val shape = shapeOf(item)
     val centred = item.mediaType == MediaType.ARTIST
@@ -143,7 +149,7 @@ fun MediaCard(
         if (cardActions == null) {
             picture(Modifier, null)
         } else {
-            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, offersDislike = true, close) }, staysVisible = true) { menu ->
+            MenuAnchor(menu = { close -> ItemMenu(item, cardActions, offersDislike = true, lastAction, close) }, staysVisible = true) { menu ->
                 SideEffect { openMenu.value = menu }
                 picture(Modifier.clickOrHold(onClick = open, onHold = menu), menu)
             }
@@ -229,6 +235,12 @@ internal fun slotScrollDistance(offset: Float, extent: Float, containerSize: Flo
    goes from cards to cards; `takesFocusBack` lets focus return to it from what it opened. */
 class ShelfLink(val open: () -> Unit, val takesFocusBack: () -> Boolean, val modifier: Modifier = Modifier)
 
+/* What can be done with a shelf itself: a menu under its title, for a held finger or, on a title that opens something, a held
+   OK. Keys pass any other title by, so with them the cards' own menus lead to it too, as `label`. */
+class ShelfMenu(@StringRes val label: Int, val actions: List<RowAction>) {
+    val onCards get() = actions.singleOrNull() ?: RowAction(AppIcons.Reorder, label, menu = { close -> ActionMenu(actions, close) })
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MediaShelf(
@@ -242,6 +254,7 @@ fun MediaShelf(
     source: ((MediaItem) -> ProviderSource?)? = null,
     titleAction: (@Composable () -> Unit)? = null,
     titleLink: ShelfLink? = null,
+    menu: ShelfMenu? = null,
     order: String? = null,
     rowModifier: Modifier = Modifier,
 ) {
@@ -268,12 +281,15 @@ fun MediaShelf(
     val group = if (titleLink == null) Modifier else Modifier.onFocusChanged { focusInside = it.hasFocus }.focusGroup()
     Column(modifier = modifier.then(group)) {
         if (titleLink != null) {
-            LinkedShelfTitle(title, titleLink, canFocus = { focusInside || titleLink.takesFocusBack() })
+            WithShelfMenu(menu) { onHold, offers -> LinkedShelfTitle(title, titleLink, canFocus = { focusInside || titleLink.takesFocusBack() }, onHold, offers) }
+        } else if (menu != null) {
+            WithShelfMenu(menu) { onHold, offers -> ShelfTitle(title, offers.tappable(remember { MutableInteractionSource() }, enabled = true, onTap = {}, onHold = onHold)) }
         } else if (titleAction == null) {
             ShelfTitle(title)
         } else {
             BesideOrUnder(gap = CasaSpace.medium, title = { ShelfTitle(title) }, action = titleAction)
         }
+        val cardsOffer = menu?.onCards.takeUnless { byTouch() }
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
             LazyRow(
                 state = state,
@@ -305,6 +321,7 @@ fun MediaShelf(
                             .then(memory.child(item.uri, restoreKey)),
                         secondLine = secondLine?.invoke(item),
                         source = source?.invoke(item),
+                        lastAction = cardsOffer,
                     )
                 }
             }
@@ -343,23 +360,40 @@ fun Modifier.bleedToEnd(bleed: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun ShelfTitle(title: String) {
+private fun WithShelfMenu(menu: ShelfMenu?, title: @Composable (onHold: (() -> Unit)?, offers: Modifier) -> Unit) {
+    if (menu == null) return title(null, Modifier)
+    val label = stringResource(menu.label)
+    val named = menu.actions.map { stringResource(it.label) to it.onClick }
+    MenuAnchor(menu = { close -> ActionMenu(menu.actions, close) }, staysVisible = true) { open ->
+        title(
+            open,
+            Modifier.semantics {
+                onLongClick(label) { open(); true }
+                customActions = named.map { (name, act) -> CustomAccessibilityAction(name) { act(); true } }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ShelfTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
         style = CasaType.rowTitle,
         color = CasaTheme.colors.text,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(horizontal = CasaSpace.control),
+        modifier = modifier.padding(horizontal = CasaSpace.control),
     )
 }
 
 /* Its text stands where a plain title's does and is as tall. */
 @Composable
-private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boolean) {
+private fun LinkedShelfTitle(title: String, link: ShelfLink, canFocus: () -> Boolean, onHold: (() -> Unit)?, modifier: Modifier) {
     CasaSurface(
         onClick = link.open,
-        modifier = Modifier
+        onHold = onHold,
+        modifier = (if (onHold == null) modifier else modifier.clickOrHold(link.open, onHold))
             .padding(start = CasaSpace.control - TextLinkRoom)
             .then(link.modifier)
             .focusProperties {

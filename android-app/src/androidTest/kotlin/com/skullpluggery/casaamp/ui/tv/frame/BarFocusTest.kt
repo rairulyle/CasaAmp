@@ -22,6 +22,7 @@ import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
 import com.skullpluggery.casaamp.ui.settle
 import com.skullpluggery.casaamp.ui.show
+import com.skullpluggery.casaamp.ui.tv.home.HomeRowsEditing
 import com.skullpluggery.casaamp.ui.tv.home.HomeScreen
 import com.skullpluggery.casaamp.ui.tv.home.OwnHero
 import com.skullpluggery.casaamp.ui.tv.item.Playing
@@ -44,7 +45,7 @@ class BarFocusTest {
                         val scope = rememberCoroutineScope()
                         val focused = remember { FocusedItem(scope, artUrl = { _, _ -> null }, firstTrackArt = { null }) }
                         val hero = OwnHero(homeHeroOf(previewNowPlaying, heroShelves(rows)), silentHere = false, Playing(), focused, HomeHeroActions({}, {}, {}, {}))
-                        HomeScreen(rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, onChooseRows = {}, onRetry = {}, hero = hero)
+                        HomeScreen(rows, topArtists = emptyList(), baseUrl = "", onItem = {}, onRow = {}, onStats = {}, editRows = HomeRowsEditing({}, { _, _ -> }), onRetry = {}, hero = hero)
                     }
                     TopBar(
                         BarFacts(Destination.Home, previewNowPlaying, position = { 0.0 }, playerShown = false, silentHere = false, offersStats = true, onPress = {}, onPrevious = {}),

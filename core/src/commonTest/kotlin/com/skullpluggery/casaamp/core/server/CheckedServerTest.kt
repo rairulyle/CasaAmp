@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.CertificateUntrustedException
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -91,6 +92,15 @@ class CheckedServerTest {
         }
         advanceTimeBy(1_000)
         assertEquals(ServerCheck(localNetworkWanted = true), seen.last())
+    }
+
+    @Test fun anAddressWhoseCertificateIsNotTrustedSaysSo() = runTest {
+        val seen = mutableListOf<ServerCheck>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            MutableStateFlow("music.example.com").checkedServers({ throw CertificateUntrustedException() }).collect { seen += it }
+        }
+        advanceTimeBy(1_000)
+        assertEquals(ServerCheck(certificateUntrusted = true), seen.last())
     }
 
     @Test fun aServerWithoutAUsableNameIsNamedByItsHost() = runTest {

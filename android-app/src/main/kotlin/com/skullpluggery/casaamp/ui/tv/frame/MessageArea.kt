@@ -157,6 +157,7 @@ internal fun wordsOf(notice: ConnectionNotice): Int = when (notice) {
     ConnectionNotice.RECONNECTING -> R.string.frame_reconnecting
     ConnectionNotice.CERTIFICATE_WANTED -> R.string.error_client_certificate
     ConnectionNotice.LOCAL_NETWORK_WANTED -> R.string.local_network_wanted
+    ConnectionNotice.CERTIFICATE_UNTRUSTED -> R.string.error_certificate_untrusted
 }
 
 /* What can be pressed in a pill. It takes no focus by itself: Up from the bar leads to it, to the last one that came where

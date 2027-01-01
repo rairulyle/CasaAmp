@@ -66,6 +66,10 @@ private fun CertificateWantedPreview() = ServerPreview(ServerPickerState.Ui(sear
 
 @Preview(device = "id:tv_1080p")
 @Composable
+private fun CertificateUntrustedPreview() = ServerPreview(ServerPickerState.Ui(searched = true), ADDRESS, ConnectViewModel.UiState(error = SignInError.CERTIFICATE_UNTRUSTED))
+
+@Preview(device = "id:tv_1080p")
+@Composable
 private fun CodeWaitingPreview() = CodePreview(DeviceSignIn.State.Waiting("http://192.0.2.20:41234/ABCDEFGH", "ABCDEFGH"))
 
 @Preview(device = "id:tv_1080p")

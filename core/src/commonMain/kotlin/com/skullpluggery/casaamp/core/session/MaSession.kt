@@ -91,13 +91,15 @@ private fun StoredAccounts.listed(): List<Account> = accounts.map {
 sealed interface SessionState {
     data class SignedOut(val prefill: Prefill? = null) : SessionState
     /** `certificateWanted` while the server refuses the connection for want of a client certificate it accepts,
-     *  `localNetworkWanted` while the system does because the app may not use the local network. */
+     *  `localNetworkWanted` while the system does because the app may not use the local network, `certificateUntrusted`
+     *  while the server's own certificate is not trusted. */
     data class Connecting(
         val baseUrl: String,
         val username: String,
         val server: ServerInfo? = null,
         val certificateWanted: Boolean = false,
         val localNetworkWanted: Boolean = false,
+        val certificateUntrusted: Boolean = false,
     ) : SessionState
     data class Ready(val server: ServerInfo, val username: String, val seq: Int, val baseUrl: String) : SessionState
 }
@@ -122,14 +124,14 @@ val SessionState.baseUrl: String
         is SessionState.SignedOut -> ""
     }
 
-enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, WRONG_CREDENTIALS, TOKEN_REJECTED, FAILED, BUSY }
+enum class SignInError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, CERTIFICATE_UNTRUSTED, SERVER_TOO_OLD, WRONG_CREDENTIALS, TOKEN_REJECTED, FAILED, BUSY }
 
 sealed interface SignInResult {
     data object Success : SignInResult
     data class Failed(val error: SignInError) : SignInResult
 }
 
-enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
+enum class ChangeAddressError { INVALID_ADDRESS, UNREACHABLE, CLIENT_CERTIFICATE, LOCAL_NETWORK, CERTIFICATE_UNTRUSTED, SERVER_TOO_OLD, NOT_ENCRYPTED, DIFFERENT_SERVER, NOT_ACCEPTED, NOT_SIGNED_IN, BUSY }
 
 sealed interface ChangeAddressResult {
     data object Success : ChangeAddressResult
@@ -176,12 +178,14 @@ private fun JsonElement?.user(): User? = ((this as? JsonObject)?.get("user") as?
 
 private class Accepted(val server: ServerInfo, val user: User?)
 
-/* Ends as soon as a certificate or the local network is wanted: trying again would only be refused again. */
+/* Ends as soon as a certificate or the local network is wanted, or the server's certificate is not trusted: trying again
+   would only fail again. */
 private suspend fun MaClient.settled(): ConnectionState =
-    state.first { it is ConnectionState.Connected || it.certificateWanted || it.localNetworkWanted }
+    state.first { it is ConnectionState.Connected || it.certificateWanted || it.localNetworkWanted || it.certificateUntrusted }
 
 private val ConnectionState.certificateWanted get() = this is ConnectionState.Connecting && certificateWanted
 private val ConnectionState.localNetworkWanted get() = this is ConnectionState.Connecting && localNetworkWanted
+private val ConnectionState.certificateUntrusted get() = this is ConnectionState.Connecting && certificateUntrusted
 
 private class ChangeAddressFailure(val error: ChangeAddressError) : Exception()
 
@@ -599,7 +603,13 @@ class MaSession(
         client.connect(address)
         val connected = withTimeoutOrNull(connectTimeout) {
             client.settled().let { state ->
-                state as? ConnectionState.Connected ?: throw SignInFailure(if (state.certificateWanted) SignInError.CLIENT_CERTIFICATE else SignInError.LOCAL_NETWORK)
+                state as? ConnectionState.Connected ?: throw SignInFailure(
+                    when {
+                        state.certificateWanted -> SignInError.CLIENT_CERTIFICATE
+                        state.certificateUntrusted -> SignInError.CERTIFICATE_UNTRUSTED
+                        else -> SignInError.LOCAL_NETWORK
+                    },
+                )
             }
         } ?: throw SignInFailure(SignInError.UNREACHABLE)
         if (!isServerSupported(connected.server)) throw SignInFailure(SignInError.SERVER_TOO_OLD)
@@ -707,7 +717,13 @@ class MaSession(
     private suspend fun tryAddress(client: MaClient, address: ServerAddress, token: String, serverId: String?): Accepted {
         client.connect(address)
         val connected = client.settled().let { state ->
-            state as? ConnectionState.Connected ?: throw ChangeAddressFailure(if (state.certificateWanted) ChangeAddressError.CLIENT_CERTIFICATE else ChangeAddressError.LOCAL_NETWORK)
+            state as? ConnectionState.Connected ?: throw ChangeAddressFailure(
+                when {
+                    state.certificateWanted -> ChangeAddressError.CLIENT_CERTIFICATE
+                    state.certificateUntrusted -> ChangeAddressError.CERTIFICATE_UNTRUSTED
+                    else -> ChangeAddressError.LOCAL_NETWORK
+                },
+            )
         }
         if (!isServerSupported(connected.server)) throw ChangeAddressFailure(ChangeAddressError.SERVER_TOO_OLD)
         if (!isServer(serverId, connected.server)) throw ChangeAddressFailure(ChangeAddressError.DIFFERENT_SERVER)
@@ -734,7 +750,7 @@ class MaSession(
     private suspend fun follow(connection: ConnectionState, session: StoredSession) {
         when {
             connection !is ConnectionState.Connected ->
-                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer(), connection.certificateWanted, connection.localNetworkWanted) }
+                publish(session) { SessionState.Connecting(session.baseUrl, session.username, lastServer(), connection.certificateWanted, connection.localNetworkWanted, connection.certificateUntrusted) }
             connection.baseUrl != session.baseUrl -> Unit
             lock.withLock { isReadyOn(_state.value, connection) } -> Unit
             else -> authenticate(connection, session)

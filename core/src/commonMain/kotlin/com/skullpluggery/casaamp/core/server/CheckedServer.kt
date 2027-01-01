@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.CertificateUntrustedException
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
@@ -20,12 +21,13 @@ data class CheckedServer(val baseUrl: String, val name: String, val serverId: St
 
 /** `checking` from a change of the address until it is known whether the new one is such a server; `certificateWanted`
  *  when the address refuses to say without a client certificate, `localNetworkWanted` when it is on the local network, which
- *  the app may not use, `tooOld` when it is a server CasaAmp no longer supports. */
+ *  the app may not use, `certificateUntrusted` when its own certificate is not trusted, `tooOld` when it is a server CasaAmp no longer supports. */
 data class ServerCheck(
     val server: CheckedServer? = null,
     val checking: Boolean = false,
     val certificateWanted: Boolean = false,
     val localNetworkWanted: Boolean = false,
+    val certificateUntrusted: Boolean = false,
     val tooOld: Boolean = false,
 )
 
@@ -51,6 +53,8 @@ fun Flow<String>.checkedServers(
                 return@transformLatest emit(ServerCheck(certificateWanted = true))
             } catch (_: LocalNetworkDeniedException) {
                 return@transformLatest emit(ServerCheck(localNetworkWanted = true))
+            } catch (_: CertificateUntrustedException) {
+                return@transformLatest emit(ServerCheck(certificateUntrusted = true))
             }
             if (answer != null && !isServerSupported(answer)) return@transformLatest emit(ServerCheck(tooOld = true))
             val server = answer?.takeIf { it.serverId.isNotBlank() }

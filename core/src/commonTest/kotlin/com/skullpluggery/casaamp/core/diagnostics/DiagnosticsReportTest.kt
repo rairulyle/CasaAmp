@@ -258,6 +258,14 @@ class DiagnosticsReportTest {
     }
 
     @Test
+    fun aCertificateThatIsNotTrustedIsToldWithoutTheServersName() {
+        val report = report(SessionState.Connecting("https://music.example.com", "wren.calloway", server, certificateUntrusted = true))
+        val text = textOf(report.sections(false))
+        assertEquals("not connected, the server's certificate is not trusted", report.sections(false).first { it.heading == "Server" }.rows.first { it.label == "Connection" }.value)
+        assertFalse("music.example.com" in text)
+    }
+
+    @Test
     fun signedOutItStillTellsWhatItCan() {
         val text = textOf(report(SessionState.SignedOut()).sections(includeTitles = false))
         assertTrue("Connection: signed out" in text && "Encrypted: no address" in text)

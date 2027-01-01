@@ -239,6 +239,7 @@ class ConnectViewModel(
             server != null -> null
             certificateWanted -> SignInError.CLIENT_CERTIFICATE
             localNetworkWanted -> SignInError.LOCAL_NETWORK
+            certificateUntrusted -> SignInError.CERTIFICATE_UNTRUSTED
             tooOld -> SignInError.SERVER_TOO_OLD
             else -> SignInError.UNREACHABLE
         }

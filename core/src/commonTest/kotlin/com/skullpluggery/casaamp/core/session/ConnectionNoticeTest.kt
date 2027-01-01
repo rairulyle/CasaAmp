@@ -72,6 +72,14 @@ class ConnectionNoticeTest {
         }
     }
 
+    @Test fun aCertificateThatIsNotTrustedIsSaidWhetherItEverWasConnectedOrNot() = runTest {
+        listOf(first, lost).forEach { waiting ->
+            val seen = noticesOf(MutableStateFlow(waiting.copy(certificateUntrusted = true)))
+            delay(noticeAfter + 1.milliseconds)
+            assertEquals(listOf(null, ConnectionNotice.CERTIFICATE_UNTRUSTED), seen)
+        }
+    }
+
     @Test fun signedOutAndConnectedSayNothing() = runTest {
         val state = MutableStateFlow<SessionState>(SessionState.SignedOut())
         val seen = noticesOf(state)

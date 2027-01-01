@@ -23,7 +23,7 @@ enum class SignInStep(internal val words: String) {
 
 private fun stepOf(trouble: ConnectionTrouble): SignInStep = when (trouble) {
     ConnectionTrouble.NAME_NOT_FOUND -> SignInStep.RESOLVE
-    ConnectionTrouble.TLS, ConnectionTrouble.CERTIFICATE_WANTED -> SignInStep.TLS
+    ConnectionTrouble.TLS, ConnectionTrouble.CERTIFICATE_WANTED, ConnectionTrouble.CERTIFICATE_UNTRUSTED -> SignInStep.TLS
     ConnectionTrouble.NOT_A_WEBSOCKET, ConnectionTrouble.NO_GREETING, ConnectionTrouble.NOT_THE_SERVER -> SignInStep.GREETING
     ConnectionTrouble.REFUSED, ConnectionTrouble.TIMED_OUT, ConnectionTrouble.NO_ROUTE, ConnectionTrouble.LOCAL_NETWORK_DENIED,
     ConnectionTrouble.DROPPED, ConnectionTrouble.CLOSED, ConnectionTrouble.OTHER,

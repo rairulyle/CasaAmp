@@ -220,6 +220,7 @@ class DiagnosticsReport(
             "not connected",
             "a client certificate is wanted".takeIf { session.certificateWanted },
             "the local network is not allowed".takeIf { session.localNetworkWanted },
+            "the server's certificate is not trusted".takeIf { session.certificateUntrusted },
         ).joinToString(", ")
         is SessionState.SignedOut -> "signed out"
     }

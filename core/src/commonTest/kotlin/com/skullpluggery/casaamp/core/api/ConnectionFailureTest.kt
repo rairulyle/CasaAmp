@@ -4,7 +4,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private class UnknownHostException(message: String) : Exception(message)
-private class SSLHandshakeException : Exception("music.example.com")
+private class SSLHandshakeException(cause: Throwable? = null) : Exception("music.example.com", cause)
+private class SSLPeerUnverifiedException : Exception("Hostname music.example.com not verified")
+private class CertificateException(cause: Throwable? = null) : Exception("music.example.com", cause)
+private class CertPathValidatorException(cause: Throwable? = null) : Exception("Trust anchor for certification path not found.", cause)
+private class SunCertPathBuilderException : Exception("unable to find valid certification path to requested target")
+private class CertificateExpiredException : Exception("NotAfter")
+private class CertificateNotYetValidException : Exception("NotBefore")
 private class SocketTimeoutException : Exception("192.0.2.7:8095")
 private class ConnectException : Exception()
 private class ProtocolException(message: String) : Exception(message)
@@ -16,6 +22,34 @@ class ConnectionFailureTest {
         listOf(UnknownHostException("music.example.com"), Exception(SSLHandshakeException()), SocketTimeoutException(), ConnectException(), IllegalStateException("x"))
             .map { connectionFailureOf(it).trouble },
     )
+
+    private fun assertUntrusted(error: String, failure: Throwable) =
+        assertEquals(ConnectionFailure(ConnectionTrouble.CERTIFICATE_UNTRUSTED, error = error), connectionFailureOf(failure))
+
+    @Test
+    fun anUnknownAuthorityOrASelfSignedCertificateIsNotTrusted() {
+        assertUntrusted("CertPathValidatorException", SSLHandshakeException(CertificateException(CertPathValidatorException())))
+        assertUntrusted("SunCertPathBuilderException", SSLHandshakeException(SunCertPathBuilderException()))
+    }
+
+    @Test
+    fun aCertificateOutsideItsTimeIsNotTrusted() {
+        assertUntrusted("CertificateExpiredException", SSLHandshakeException(CertificateException(CertPathValidatorException(CertificateExpiredException()))))
+        assertUntrusted("CertificateNotYetValidException", SSLHandshakeException(CertificateNotYetValidException()))
+    }
+
+    @Test
+    fun aCertificateForAnotherHostIsNotTrusted() = assertUntrusted("SSLPeerUnverifiedException", Exception(SSLPeerUnverifiedException()))
+
+    @Test
+    fun aCertificateRefusedAtALaterAddressOfTheHostCounts() = assertUntrusted(
+        "CertificateException",
+        Exception(ConnectException().apply { addSuppressed(SSLHandshakeException(CertificateException())) }),
+    )
+
+    @Test
+    fun anEncryptedConnectionThatFailsOtherwiseIsNotAboutTrust() =
+        assertEquals(ConnectionFailure(ConnectionTrouble.TLS, error = "SSLHandshakeException"), connectionFailureOf(SSLHandshakeException()))
 
     @Test
     fun whatAProxyAnsweredShowsByItsStatusAlone() = assertEquals(

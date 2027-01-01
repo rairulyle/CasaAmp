@@ -47,8 +47,14 @@ import kotlin.uuid.Uuid
 sealed interface ConnectionState {
     data object Disconnected : ConnectionState
     /** `certificateWanted` once the server refused the last attempt for want of a client certificate, `localNetworkWanted`
-     *  once the system did because the app may not use the local network. */
-    data class Connecting(val attempt: Int, val certificateWanted: Boolean = false, val localNetworkWanted: Boolean = false) : ConnectionState
+     *  once the system did because the app may not use the local network, `certificateUntrusted` once the server's own
+     *  certificate was not trusted. */
+    data class Connecting(
+        val attempt: Int,
+        val certificateWanted: Boolean = false,
+        val localNetworkWanted: Boolean = false,
+        val certificateUntrusted: Boolean = false,
+    ) : ConnectionState
     data class Connected(val server: ServerInfo, val seq: Int, val baseUrl: String) : ConnectionState
 }
 
@@ -111,7 +117,7 @@ class MaClient(
 
     private data class Target(val address: ServerAddress, val round: Int = 0)
 
-    private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, LOCAL_NETWORK_WANTED, DROPPED }
+    private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, LOCAL_NETWORK_WANTED, CERTIFICATE_UNTRUSTED, DROPPED }
 
     private val desired = MutableStateFlow<Target?>(null)
     private var seq = 0
@@ -267,7 +273,7 @@ class MaClient(
         var attempt = 0
         var last: Ending? = null
         while (true) {
-            _state.value = ConnectionState.Connecting(attempt, last == Ending.CERTIFICATE_WANTED, last == Ending.LOCAL_NETWORK_WANTED)
+            _state.value = ConnectionState.Connecting(attempt, last == Ending.CERTIFICATE_WANTED, last == Ending.LOCAL_NETWORK_WANTED, last == Ending.CERTIFICATE_UNTRUSTED)
             if (attempt > 0) delay(reconnectDelay(attempt - 1))
             val ending = runSession(address)
             attempt = if (ending == Ending.DROPPED) 1 else attempt + 1
@@ -286,8 +292,9 @@ class MaClient(
             return Ending.LOCAL_NETWORK_WANTED
         } catch (e: Exception) {
             rethrowIfOwnCancellation(e)
-            failed(connectionFailureOf(e))
-            return Ending.NEVER_CONNECTED
+            val failure = connectionFailureOf(e)
+            failed(failure)
+            return if (failure.trouble == ConnectionTrouble.CERTIFICATE_UNTRUSTED) Ending.CERTIFICATE_UNTRUSTED else Ending.NEVER_CONNECTED
         }
         var connected = false
         try {

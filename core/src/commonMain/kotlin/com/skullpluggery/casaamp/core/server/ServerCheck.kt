@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.server
 
+import com.skullpluggery.casaamp.core.api.CertificateUntrustedException
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.ConnectionFailure
 import com.skullpluggery.casaamp.core.api.ConnectionTrouble
@@ -39,8 +40,9 @@ suspend fun HttpClient.confirmServer(server: DiscoveredServer, timeout: Duration
     serverInfo(server.baseUrl, timeout)?.serverId == server.serverId
 
 /* What the server at this address says about itself, or null if nothing there answers like one. Throws
-   ClientCertificateRequiredException where the address demands a client certificate first, and LocalNetworkDeniedException
-   where the system keeps the app from it. `onFailure` hears of what else went wrong, by its kind. */
+   ClientCertificateRequiredException where the address demands a client certificate first, LocalNetworkDeniedException
+   where the system keeps the app from it, and CertificateUntrustedException where its own certificate is not trusted.
+   `onFailure` hears of that last one and of what else went wrong, by its kind. */
 suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTimeout, onFailure: (ConnectionFailure) -> Unit = {}): ServerInfo? = try {
     withTimeoutOrNull(timeout) {
         prepareGet("$baseUrl/info").execute { reply ->
@@ -60,7 +62,8 @@ suspend fun HttpClient.serverInfo(baseUrl: String, timeout: Duration = confirmTi
 } catch (e: LocalNetworkDeniedException) {
     throw e
 } catch (e: Exception) {
-    onFailure(connectionFailureOf(e))
+    val failure = connectionFailureOf(e).also(onFailure)
+    if (failure.trouble == ConnectionTrouble.CERTIFICATE_UNTRUSTED) throw CertificateUntrustedException(e)
     null
 }
 

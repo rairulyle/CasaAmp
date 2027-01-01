@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.russhwolf.settings.MapSettings
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.api.CertificateUntrustedException
 import com.skullpluggery.casaamp.core.api.ClientCertificateRequiredException
 import com.skullpluggery.casaamp.core.api.LocalNetworkDeniedException
 import com.skullpluggery.casaamp.core.api.MaClient
@@ -80,6 +81,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
     var reachable = true
     var wantsCertificate = false
     var localNetworkDenied = false
+    var untrusted = false
     val commands = mutableListOf<String>()
     var schema = 65
     val replies = mutableMapOf<String, String>()
@@ -89,6 +91,7 @@ private class FakeServer(private val scope: CoroutineScope) : MaSocketFactory {
         if (!reachable) throw IOException("unreachable")
         if (localNetworkDenied) throw LocalNetworkDeniedException()
         if (wantsCertificate) throw ClientCertificateRequiredException()
+        if (untrusted) throw CertificateUntrustedException()
         val frames = Channel<String>(Channel.UNLIMITED)
         frames.trySend(HELLO.replace("65", "$schema"))
         return object : MaSocket {
@@ -219,6 +222,7 @@ class ConnectViewModelTest {
             serverInfo = {
                 if (server.localNetworkDenied) throw LocalNetworkDeniedException()
                 if (server.wantsCertificate) throw ClientCertificateRequiredException()
+                if (server.untrusted) throw CertificateUntrustedException()
                 ServerInfo("srv", "2.10.16", 65, "Home").takeIf { answers }
             },
             newDeviceSignIn = { scope -> DeviceSignIn(portal, { lan }, { testTexts }, calls, end, scope, dispatcher) },
@@ -727,6 +731,20 @@ class ConnectViewModelTest {
         setup.viewModel.certificateChosen("home"); settle()
         assertEquals(SignInStep.SERVER, setup.viewModel.step())
         assertEquals(SignInError.UNREACHABLE, setup.viewModel.ui.value.error)
+    }
+
+    @Test fun aServerWhoseCertificateIsNotTrustedSaysSoUntilItIs() = runTest(dispatcher) {
+        val setup = newSetup()
+        setup.server.untrusted = true
+        Snapshot.withMutableSnapshot { setup.viewModel.address.setTextAndPlaceCursorAtEnd("https://music.example.com") }
+        setup.viewModel.setShown(true)
+        setup.viewModel.connect(); settle()
+        assertEquals(SignInStep.SERVER, setup.viewModel.step())
+        assertEquals(SignInError.CERTIFICATE_UNTRUSTED, setup.viewModel.ui.value.error)
+        setup.server.untrusted = false
+        setup.viewModel.connect(); settle()
+        assertEquals(null, setup.viewModel.ui.value.error)
+        assertEquals("https://music.example.com", setup.viewModel.server.value?.baseUrl)
     }
 
     @Test fun goingBackToTheServerForgetsThePasswordAndEndsASignIn() = runTest(dispatcher) {

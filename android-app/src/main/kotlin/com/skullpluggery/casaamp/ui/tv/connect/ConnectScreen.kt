@@ -16,6 +16,7 @@ internal fun SignInError.message(canChooseCertificate: Boolean): Int? = when (th
     SignInError.UNREACHABLE -> R.string.error_unreachable
     SignInError.CLIENT_CERTIFICATE -> certificateMessage(canChooseCertificate)
     SignInError.LOCAL_NETWORK -> R.string.error_local_network
+    SignInError.CERTIFICATE_UNTRUSTED -> R.string.error_certificate_untrusted
     SignInError.SERVER_TOO_OLD -> R.string.error_server_too_old
     SignInError.WRONG_CREDENTIALS -> R.string.error_wrong_credentials
     SignInError.TOKEN_REJECTED -> R.string.error_token_rejected
@@ -29,7 +30,7 @@ internal fun certificateMessage(canChoose: Boolean): Int =
     if (canChoose) R.string.error_client_certificate else R.string.error_client_certificate_install
 
 internal fun SignInError.isAboutAddress(): Boolean = when (this) {
-    SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.SERVER_TOO_OLD -> true
+    SignInError.INVALID_ADDRESS, SignInError.UNREACHABLE, SignInError.CERTIFICATE_UNTRUSTED, SignInError.SERVER_TOO_OLD -> true
     SignInError.CLIENT_CERTIFICATE, SignInError.LOCAL_NETWORK, SignInError.WRONG_CREDENTIALS, SignInError.TOKEN_REJECTED, SignInError.FAILED, SignInError.BUSY -> false
 }
 

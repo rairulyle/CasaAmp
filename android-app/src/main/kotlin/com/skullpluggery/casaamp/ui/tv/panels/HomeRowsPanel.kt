@@ -398,7 +398,7 @@ private fun RenameRow(row: HomeRow, inFront: Boolean, onSave: (String) -> Unit) 
     val save = { onSave(name.text.toString()) }
     Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CasaSpace.small), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-            CasaTextField(state = name, focusRequester = focus, placeholder = row.serverName, onImeAction = save, modifier = Modifier.weight(1f))
+            CasaTextField(state = name, focusRequester = focus, placeholder = row.serverName, onImeAction = save, textStyle = CasaType.caption, modifier = Modifier.weight(1f))
             CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), save, FieldButtonSize, FieldButtonIconSize)
         }
         Text(

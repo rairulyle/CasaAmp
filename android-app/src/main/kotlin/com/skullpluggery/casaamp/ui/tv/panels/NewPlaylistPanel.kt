@@ -76,7 +76,7 @@ private fun ColumnScope.NewPlaylist(track: MediaItem, onCreate: CreatePlaylist) 
     ) {
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.control), verticalAlignment = Alignment.CenterVertically) {
-                CasaTextField(state = name, focusRequester = nameFocus, placeholder = stringResource(R.string.playlist_name), onImeAction = create, modifier = Modifier.weight(1f))
+                CasaTextField(state = name, focusRequester = nameFocus, placeholder = stringResource(R.string.playlist_name), onImeAction = create, textStyle = CasaType.caption, modifier = Modifier.weight(1f))
                 CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), create, FieldButtonSize, FieldButtonIconSize)
             }
             ComingRow(visible = refused, gap = CasaSpace.small) {

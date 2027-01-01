@@ -43,7 +43,12 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 
 Browse Home, Playlists and Library in the car, search, or say "play" and what you want to hear. Music plays on your phone, through the car.
 
-**It needs testers.** So far it has been tested only on an emulator, not in a car. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
+<p align="center">
+  <img src="docs/readme/auto-albums.webp" alt="Albums in Android Auto" width="48.5%" />
+  <img src="docs/readme/auto-now-playing.webp" alt="Now playing in Android Auto" width="48.5%" />
+</p>
+
+**Testers with a car are welcome.** It has run from a phone on Android Auto's desktop head unit, but not in a real car yet. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
 
 ## Features
 

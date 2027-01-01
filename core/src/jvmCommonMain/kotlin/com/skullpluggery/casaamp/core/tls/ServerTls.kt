@@ -110,7 +110,7 @@ class ServerTls internal constructor(
     }
 }
 
-/* What OkHttp trusts on its own. */
+/* What OkHttp trusts on its own: on Android, the authorities the app's network security configuration names. */
 private fun platformTrust(): X509TrustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
     .apply { init(null as KeyStore?) }
     .trustManagers.filterIsInstance<X509TrustManager>().single()

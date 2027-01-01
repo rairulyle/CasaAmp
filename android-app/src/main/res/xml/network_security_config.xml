@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- A server at home often has a certificate of its owner's own authority, which is trusted once installed on the device.
+         This file takes the place of usesCleartextTraffic in the manifest: plain http is for servers without encryption. -->
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates
+                src="user"
+                tools:ignore="AcceptsUserCertificates" />
+        </trust-anchors>
+    </base-config>
+    <!-- Where new releases are looked up is no server of the user's. -->
+    <domain-config>
+        <domain includeSubdomains="false">api.github.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

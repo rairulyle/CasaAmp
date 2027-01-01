@@ -52,7 +52,7 @@ Browse Home, Playlists and Library in the car, search, or say "play" and what yo
 
 ## Features
 
-- **Library:** artists, albums, playlists, tracks, radio, podcasts, audiobooks and genres, kept up to date with the server. Sort them, or jump to a letter.
+- **Library:** artists, albums, playlists, tracks, radio, podcasts, audiobooks and genres, kept up to date with the server. Sort them, or jump to a letter. An artist's page opens with a large picture, as Home does.
 - **Search:** by voice or keyboard, across everything.
 - **Now playing:** a large cover or a turntable, with buttons that hide while you listen. Sleep timer, playback speed and chapters too. It opens by itself after a minute of music with nothing pressed, and on a television that keeps the screensaver from taking over; "Show now playing when idle" in Settings, Playback, turns this off.
 - **Sound:** lossless or smaller streams, up to 24-bit. The audio path has a card for every step from the file to the speaker, and shows what each change costs.

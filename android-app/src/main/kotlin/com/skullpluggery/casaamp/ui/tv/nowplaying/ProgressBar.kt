@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -34,14 +35,24 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.rememberKeyThrottle
+import com.skullpluggery.casaamp.ui.common.spokenTime
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.LocalFocusShows
 import kotlin.math.abs
@@ -57,6 +68,7 @@ private const val TICK_MILLIS = 250L
 private const val SKIP_REPEAT_MILLIS = 300L
 private const val SEEK_ANSWER_MILLIS = 2_000L
 private const val SEEK_NEAR_SECONDS = 2.0
+private const val TOLD_EVERY_SECONDS = 10
 val ProgressBarHeight = 24.dp
 private val trackHeight = 4.dp
 private val trackHeightFocused = 8.dp
@@ -100,6 +112,14 @@ fun ProgressBar(
     val filled by remember(position, duration, scrub) {
         derivedStateOf { ((scrub.place ?: (position.value / duration)).coerceIn(0.0, 1.0) * width).roundToInt() }
     }
+    val second = { shownSeconds(position, duration, scrub).toInt().coerceIn(0, duration) }
+    /* A screen reader speaks every change of this while it rests on the bar, so it does not follow each second. */
+    var told by remember(position, duration) { mutableIntStateOf(Snapshot.withoutReadObservation(second)) }
+    LaunchedEffect(position, duration, scrub) {
+        snapshotFlow(second).collect { if (scrub.place != null || abs(it - told) >= TOLD_EVERY_SECONDS) told = it }
+    }
+    val resources = LocalResources.current
+    val name = stringResource(R.string.now_playing_position)
     /* Here and not with the gesture: the controls may hide, and the gesture with them, before the player has answered. */
     val current by rememberUpdatedState(position)
     LaunchedEffect(scrub, scrub.asked, duration) {
@@ -131,6 +151,17 @@ fun ProgressBar(
                 true
             }
             .focusable()
+            .semantics {
+                contentDescription = name
+                stateDescription = resources.getString(R.string.now_playing_position_of, resources.spokenTime(told.toDouble()), resources.spokenTime(duration.toDouble()))
+                progressBarRangeInfo = ProgressBarRangeInfo(told.toFloat(), 0f..duration.toFloat(), steps = (duration / skipSeconds - 1).coerceAtLeast(0))
+                if (seekable) setProgress { target ->
+                    val to = (second() + target.roundToInt() - told).coerceIn(0, duration - 1)
+                    scrub.goTo(to.toDouble() / duration)
+                    seek(to)
+                    true
+                }
+            }
             .onSizeChanged { width = it.width }
             .then(if (seekable) Modifier.scrubs(scrub, { current.value / duration }) { seek(secondsAt(it, duration)) } else Modifier)
             .drawBehind {
@@ -156,9 +187,11 @@ fun ProgressBar(
     )
 }
 
+private fun shownSeconds(position: State<Double>, duration: Int, scrub: Scrub): Double = scrub.place?.let { it * duration } ?: position.value
+
 @Composable
 fun ElapsedTime(position: State<Double>, duration: Int, scrub: Scrub, modifier: Modifier = Modifier) {
-    val text by remember(position, duration, scrub) { derivedStateOf { formatTime(scrub.place?.let { it * duration } ?: position.value) } }
+    val text by remember(position, duration, scrub) { derivedStateOf { formatTime(shownSeconds(position, duration, scrub)) } }
     Text(text = text, style = CasaType.timecode, color = CasaTheme.colors.textSecondary, modifier = modifier)
 }
 

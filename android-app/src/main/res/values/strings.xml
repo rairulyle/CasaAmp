@@ -304,6 +304,20 @@
     <string name="playing_from">Playing from %1$s</string>
     <string name="playing_from_mix">Endless mix of %1$s</string>
     <string name="now_playing_live_radio">Live radio</string>
+    <string name="now_playing_position">Playback position</string>
+    <string name="now_playing_position_of">%1$s of %2$s</string>
+    <plurals name="spoken_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="spoken_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="spoken_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
     <string name="repeat_off">Repeat off</string>
     <string name="repeat_all">Repeat all</string>
     <string name="repeat_one">Repeat one</string>

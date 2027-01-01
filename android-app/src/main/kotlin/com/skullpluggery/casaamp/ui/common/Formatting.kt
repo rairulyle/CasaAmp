@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.ui.common
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.library.AlbumKind
@@ -12,6 +13,14 @@ import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.detailsLine
 import com.skullpluggery.casaamp.core.model.formatTime
+import com.skullpluggery.casaamp.core.model.spokenTime
+
+fun Resources.spokenTime(seconds: Double): String = spokenTime(
+    seconds,
+    hours = { getQuantityString(R.plurals.spoken_hours, it, it) },
+    minutes = { getQuantityString(R.plurals.spoken_minutes, it, it) },
+    secs = { getQuantityString(R.plurals.spoken_seconds, it, it) },
+)
 
 private fun trackSummary(tracks: List<MediaItem>?, trackCount: (Int) -> String): List<String> {
     if (tracks.isNullOrEmpty()) return emptyList()

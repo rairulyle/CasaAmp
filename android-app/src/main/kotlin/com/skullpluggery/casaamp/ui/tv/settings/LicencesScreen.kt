@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -65,12 +66,14 @@ fun LicencesRoute(onOpenGpl: () -> Unit, onOpenApache: () -> Unit, onOpenOther: 
         title = stringResource(R.string.licences_title),
         paragraphs = if (notice.isEmpty() || libraries.isEmpty()) emptyList() else notice + heading + libraries,
         action = { modifier ->
-            SettingRowGroup(modifier = modifier) {
-                LicenceRow(R.string.licences_gpl_title, onOpenGpl)
-                SettingDivider()
-                LicenceRow(R.string.licences_apache_title, onOpenApache)
-                SettingDivider()
-                LicenceRow(R.string.licences_other_title, onOpenOther)
+            CompositionLocalProvider(LocalSettingRowSize provides SettingRowSize.InSettings) {
+                SettingRowGroup(modifier = modifier) {
+                    LicenceRow(R.string.licences_gpl_title, onOpenGpl)
+                    SettingDivider()
+                    LicenceRow(R.string.licences_apache_title, onOpenApache)
+                    SettingDivider()
+                    LicenceRow(R.string.licences_other_title, onOpenOther)
+                }
             }
         },
     )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,7 +65,6 @@ import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaThemePreview
-import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -73,6 +73,7 @@ import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
 import com.skullpluggery.casaamp.ui.common.LocalOpens
 import com.skullpluggery.casaamp.ui.common.LocalShownWhole
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.confirmKeys
 import com.skullpluggery.casaamp.ui.common.focusMoves
@@ -274,6 +275,7 @@ private fun Modifier.downWhileOpens(): Modifier {
 @Composable
 private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
+    val size = LocalSettingRowSize.current
     val lit by animateFloatAsState(if (current) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "look")
     CasaSurface(
         onClick = onClick,
@@ -284,16 +286,16 @@ private fun LookOption(words: LookWords, current: Boolean, onClick: () -> Unit, 
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.padding(start = optionIndent, top = CasaSpace.control, end = CasaSpace.small, bottom = CasaSpace.control),
+            modifier = Modifier.heightIn(min = TouchTarget).padding(start = optionIndent, top = CasaSpace.control, end = CasaSpace.small, bottom = CasaSpace.control),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = stringResource(words.name), style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = stringResource(words.name), style = size.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 words.description?.let {
                     Text(
                         text = stringResource(it),
-                        style = CasaType.caption,
+                        style = size.detail,
                         color = CasaTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

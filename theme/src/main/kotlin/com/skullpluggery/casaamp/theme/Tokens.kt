@@ -13,6 +13,7 @@ object CasaType {
     val rowTitle = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium)
     val body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp)
     val caption = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+    val small = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
     val message = TextStyle(fontSize = 14.sp, lineHeight = 16.sp)
     val timecode = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontFeatureSettings = "tnum")
     val badge = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)

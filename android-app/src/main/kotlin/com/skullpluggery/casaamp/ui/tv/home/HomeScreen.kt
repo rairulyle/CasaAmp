@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -28,6 +30,7 @@ import com.skullpluggery.casaamp.core.library.HomeRow
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.playback.HomeHero
 import com.skullpluggery.casaamp.core.playback.homeHeroOf
+import com.skullpluggery.casaamp.theme.AppIcons
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
@@ -68,7 +71,7 @@ private const val SKELETON_SHELVES = 3
 private const val TOP_ARTISTS_KEY = "top_artists"
 private const val HERO_KEY = "hero"
 private const val EMPTY_KEY = "empty"
-private const val CHOOSE_KEY = "choose"
+private const val CUSTOMIZE_KEY = "customize"
 private val shelfSpacing = CasaSpace.small
 
 private val HomeRow.key get() = "$provider/$itemId"
@@ -111,19 +114,19 @@ fun HomeScreen(
     val shown = if (rows is Loadable.Ready) shelvesOf(rows.value, topArtists, onRow, onStats) else awaitedShelves
     if (shown.isEmpty() && hero.shows == null) {
         NoHeroEffect()
-        ScreenMessage(stringResource(R.string.home_empty)) { ChooseRows(onChooseRows) }
+        ScreenMessage(stringResource(R.string.home_empty)) { CustomizeHome(onChooseRows) }
     } else {
         Shelves(shown, baseUrl, onItem, onChooseRows.takeIf { rows is Loadable.Ready }, hero)
     }
 }
 
 @Composable
-private fun ChooseRows(onOpen: (FocusRequester) -> Unit, modifier: Modifier = Modifier) {
+private fun CustomizeHome(onOpen: (FocusRequester) -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     CasaPill(
-        text = stringResource(R.string.home_choose_rows),
+        text = stringResource(R.string.home_customize),
         onClick = { onOpen(focus) },
-        selected = false,
+        icon = AppIcons.Reorder,
         modifier = modifier.focusRequester(focus).heightIn(min = if (LocalWindowLayout.current.television) Dp.Unspecified else TouchTarget),
     )
 }
@@ -156,11 +159,11 @@ private fun shelvesOf(rows: List<HomeShelf>, topArtists: List<MediaItem>, onRow:
 private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -> Unit, onChooseRows: ((FocusRequester) -> Unit)?, hero: OwnHero) {
     val memory = rememberFocusMemory()
     val awaited = shelves.any { it.items !is Loadable.Ready }
-    memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) } + CHOOSE_KEY)
-    val restoreKey = memory.savedKey { key -> key == HERO_KEY || key == CHOOSE_KEY && onChooseRows != null || shelves.any { it.has(key) } }
+    memory.Follows(if (awaited) emptyList() else listOf(HERO_KEY) + shelves.flatMap { shelf -> listOf(shelf.key, titleKey(shelf.key)).filter(shelf::has) } + CUSTOMIZE_KEY)
+    val restoreKey = memory.savedKey { key -> key == HERO_KEY || key == CUSTOMIZE_KEY && onChooseRows != null || shelves.any { it.has(key) } }
     val state = rememberLazyListState()
     /* The last shelf stays in view over the button at the end. */
-    val endHeight by remember(state) { derivedStateOf { state.layoutInfo.run { visibleItemsInfo.takeLast(if (visibleItemsInfo.lastOrNull()?.key == CHOOSE_KEY) 2 else 1).run { sumOf { it.size } + (size - 1).coerceAtLeast(0) * mainAxisItemSpacing } } } }
+    val endHeight by remember(state) { derivedStateOf { state.layoutInfo.run { visibleItemsInfo.takeLast(if (visibleItemsInfo.lastOrNull()?.key == CUSTOMIZE_KEY) 2 else 1).run { sumOf { it.size } + (size - 1).coerceAtLeast(0) * mainAxisItemSpacing } } } }
     val pages = hero.shows?.pages.orEmpty()
     val (place, page) = rememberHomeHeroPlace(state, pages)
     if (hero.shows == null) NoHeroEffect() else HeroInViewEffect(place, page)
@@ -216,14 +219,16 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                     }
                 }
                 if (onChooseRows != null) {
-                    item(key = CHOOSE_KEY, contentType = CHOOSE_KEY) {
-                        ChooseRows(
-                            onOpen = { focus ->
-                                memory.opened(CHOOSE_KEY)
-                                onChooseRows(focus)
-                            },
-                            modifier = Modifier.padding(horizontal = CasaSpace.control).then(memory.child(CHOOSE_KEY, restoreKey)),
-                        )
+                    item(key = CUSTOMIZE_KEY, contentType = CUSTOMIZE_KEY) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = CasaSpace.large, bottom = CasaSpace.small, end = LocalWindowLayout.current.edges.end), contentAlignment = Alignment.Center) {
+                            CustomizeHome(
+                                onOpen = { focus ->
+                                    memory.opened(CUSTOMIZE_KEY)
+                                    onChooseRows(focus)
+                                },
+                                modifier = memory.child(CUSTOMIZE_KEY, restoreKey),
+                            )
+                        }
                     }
                 }
             }

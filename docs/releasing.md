@@ -19,6 +19,8 @@ The version code is the number of commits, so a newer build always installs over
 
 The release build asks GitHub once a day whether there is a new release, sending nothing about you or your server; turn it off in Settings, About, Check for new releases. It takes the newest version in the list of releases; a pre-release is offered only to people who run one. Builds with `-Pcasaamp.playStore=true` leave all of this out.
 
+Each release also has `CasaAmp-<version>-mapping.txt`, which is not for installing: R8 writes it while it shrinks the app, and with it a crash of that version can be read in full, with `retrace CasaAmp-<version>-mapping.txt <file with the stack trace>` from the Android SDK's command-line tools. It belongs to the APK; the bundle for Google Play carries its own.
+
 Only the release build is published. "CasaAmp Dev" (debug and perf builds, app id ending in `.dev`, signed with the debug key) is for development on the owner's own devices and is never attached to a release.
 
 The release notes write themselves from the commit subjects since the previous tag (`.github/scripts/release-notes.sh`): `feat` commits under New, `fix` under Fixed, `perf` under Faster, each with its scope. Other types are left out, so a subject is worth writing for the person who reads the release.

@@ -92,13 +92,18 @@ jobs:
           ./gradlew --no-build-cache --no-daemon :android-app:assembleRelease -Pcasaamp.carTemplates=true \
             "-Pcasaamp.versionCode=$VERSION_CODE" \
             "-Pcasaamp.versionName=$VERSION_NAME"
+          # Before the bundle's run puts its own in the same place.
+          cp android-app/build/outputs/mapping/release/mapping.txt mapping.txt
           ./gradlew --no-build-cache --no-daemon :android-app:bundleRelease -Pcasaamp.carTemplates=false \
             "-Pcasaamp.versionCode=$VERSION_CODE" \
             "-Pcasaamp.versionName=$VERSION_NAME"
 
       - name: Collect
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
           mkdir unsigned
+          mv mapping.txt "unsigned/CasaAmp-$VERSION_NAME-mapping.txt"
           cp android-app/build/outputs/apk/release/android-app-release-unsigned.apk unsigned/unsigned.apk
           cp android-app/build/outputs/bundle/release/android-app-release.aab unsigned/unsigned.aab
           sh .github/scripts/release-notes.sh "$GITHUB_SHA" > unsigned/release-notes.md
@@ -126,6 +131,7 @@ jobs:
     env:
       APK: CasaAmp-${{ needs.build.outputs.version_name }}.apk
       BUNDLE: CasaAmp-${{ needs.build.outputs.version_name }}.aab
+      MAPPING: CasaAmp-${{ needs.build.outputs.version_name }}-mapping.txt
     steps:
       - name: Git Bash
         shell: powershell
@@ -202,6 +208,7 @@ jobs:
           files: |
             release/${{ env.APK }}
             release/${{ env.APK }}.sha256
+            release/${{ env.MAPPING }}
           body_path: release/release-notes.md
           prerelease: ${{ github.ref_type != 'tag' || contains(github.ref_name, '-') }}
           target_commitish: ${{ github.sha }}

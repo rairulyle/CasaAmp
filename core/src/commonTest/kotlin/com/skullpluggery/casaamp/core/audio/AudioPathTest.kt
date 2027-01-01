@@ -335,12 +335,30 @@ class AudioPathTest {
         )
     }
 
+    /* Of the source, of what is sent, and of what comes out. */
+    private fun tiers(path: AudioPath) = Triple(
+        tierOf(path.stages.filterIsInstance<PathStage.Source>().single().quality),
+        tierOf(path.stages.filterIsInstance<PathStage.Delivery>().single().quality),
+        path.line?.tier,
+    )
+
+    @Test fun theSourceKeepsItsTierAndTheOutputHasTheOneThatComesOut() {
+        val hiResTo = { delivered: AudioFormat, rated: AudioQuality -> tiers(path(stream(FLAC_24_96, delivered, AudioQuality.HI_RES, rated, bitPerfect = false))) }
+        assertEquals(Triple(QualityTier.HI_RES, QualityTier.HI_RES, QualityTier.HI_RES), hiResTo(FLAC_24_48, AudioQuality.HI_RES))
+        assertEquals(Triple(QualityTier.HI_RES, QualityTier.LOSSLESS, QualityTier.LOSSLESS), hiResTo(FLAC_16_44, AudioQuality.LOSSLESS))
+        val opus = AudioFormat("opus", 48000, 16, bitRate = 256)
+        val lossyRatings = listOf(AudioQuality.STANDARD, AudioQuality.UNKNOWN, AudioQuality.LOSSLESS)
+        lossyRatings.forEach { assertEquals(Triple(QualityTier.HI_RES, null, null), hiResTo(opus, it)) }
+        val mp3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
+        lossyRatings.forEach { assertEquals(Triple(null, null, null), tiers(path(stream(mp3, FLAC_16_44, AudioQuality.STANDARD, it, bitPerfect = false)))) }
+    }
+
+    @Test fun whatIsSentUnratedHasTheTierOfItsFormatAsTheOutputHas() {
+        val unrated = stream(FLAC_24_96, FLAC_16_44, AudioQuality.HI_RES, AudioQuality.UNKNOWN, bitPerfect = false)
+        assertEquals(Triple(QualityTier.HI_RES, QualityTier.LOSSLESS, QualityTier.LOSSLESS), tiers(path(unrated)))
+    }
+
     @Test fun afterTheSourceNothingIsCalledLosslessOnceTheOutputIsLossy() {
-        fun tiers(path: AudioPath) = Triple(
-            tierOf(path.stages.filterIsInstance<PathStage.Source>().single().quality),
-            tierOf(path.stages.filterIsInstance<PathStage.Delivery>().single().quality),
-            path.line?.tier,
-        )
         val hiRes = stream(FLAC_24_48, inputQuality = AudioQuality.HI_RES)
         val output = OutputFormat(48000, 24, true, OutputDevice("Headphones", OutputRoute.USB, null, null))
         val overBluetooth = output.copy(device = output.device?.copy(route = OutputRoute.BLUETOOTH))

@@ -251,6 +251,10 @@ internal fun outputFor(chain: AudioProcessing?, speakerId: String, leaderId: Str
 internal fun playedQualityOf(rated: AudioQuality, lossyAt: LossyStep?): AudioQuality =
     if (lossyAt != null && tierOf(rated) != null) AudioQuality.UNKNOWN else rated
 
+/* The server's rating of what is sent, or its format's while the server has not rated it. */
+internal fun sentQualityOf(output: OutputDetails?, source: AudioFormat?): AudioQuality =
+    output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: (output?.outputFormat ?: source)?.let(::ratingOf) ?: AudioQuality.UNKNOWN
+
 internal val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
 
 /* Hi-res goes only where the output is known to take it away: a depth it does not report counts as kept. */
@@ -346,7 +350,7 @@ private fun deliveryStageOf(
     val reduced = sourceDepth != null && deliveredDepth != null && deliveredDepth < sourceDepth
     return PathStage.Delivery(
         format = delivered?.let(::partsOf),
-        quality = playedQualityOf(output.fidelity.quality, lossyAt),
+        quality = playedQualityOf(sentQualityOf(output, source), lossyAt),
         bitPerfect = output.fidelity.bitPerfect,
         resampledFrom = source?.sampleRate?.takeIf { resampled && it > 0 },
         depthReducedFrom = sourceDepth?.takeIf { reduced && it > 0 },

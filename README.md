@@ -89,7 +89,7 @@ Bugs and wishes go in [Issues](../../issues), questions and ideas in [Discussion
 
 CasaAmp asks GitHub once a day for a new release and sends nothing about you or your server. You can turn that off in Settings, About.
 
-Diagnostics (Settings, About) is a report about the app, the device, the connection, what is on the screen and what was playing, with a recent log. If something does not react to touch, turn on "Record touches for the report" in About first: it notes where you touch and whether anything answers. It has no address, account or speaker name, and no titles unless you include them. Nothing is sent automatically: "Report a problem" copies it and opens a form on GitHub that you fill in and submit yourself.
+Diagnostics (Settings, About) is a report about the app, the device, the connection, what is on the screen and what was playing, with a recent log. Its "Screen" section tells which page, panels and windows are open, never what they say. When the server refused a command, the log gives the reason if it is one of the server's standard messages. If something does not react to touch, turn on "Record touches for the report" in About first: it notes where you touch and whether anything answers, never what is there, and stops after 10 minutes or when you open the report. The report has no address, account or speaker name, and no titles unless you include them. Nothing is sent automatically: "Report a problem" copies it and opens a form on GitHub that you fill in and submit yourself.
 
 ## Building from source
 

@@ -63,7 +63,7 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 - **Queue:** play next, shuffle, endless mix, or save it as a playlist.
 - **Stats:** your plays over time and your top tracks, artists and albums.
 - **Accounts:** sign in with a password or an access token, or by scanning a code with another device. Several people can share one device.
-- **Looks:** colors from the artwork, or pure black for OLED screens.
+- **Looks:** colors from the artwork, or pure black for OLED screens. Sound bars move on what is playing, and while voice search listens; "Reduce effects" keeps them still.
 - **Extras:** a home screen widget, and NFC tags that start an album or a playlist.
 
 ## Install

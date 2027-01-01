@@ -50,7 +50,9 @@ internal sealed class LibraryItem(
 }
 
 internal class Artist(itemId: String, name: String, art: Art?, val spotifyId: String? = null, provider: String = LIBRARY, val soundcloudId: String? = null, val tidalId: String? = null) :
-    LibraryItem(itemId, name, "artist", art, provider)
+    LibraryItem(itemId, name, "artist", art, provider) {
+    val wideArt = if (uri == ARTIST_WITH_WIDE_ART) Art("artists/$itemId-wide.png") else null
+}
 
 internal class Album(
     itemId: String,
@@ -252,6 +254,7 @@ private const val ALBUM_AT_TWO_SOURCES_ON_SPOTIFY = "sp-album-$ALBUM_AT_TWO_SOUR
 private const val ALBUM_WITH_FORMATS_ON_TRACKS = "59"
 private const val ALBUM_WITHOUT_FORMATS = "60"
 private const val ARTIST_WITHOUT_ART = "18"
+private const val ARTIST_WITH_WIDE_ART = "library://artist/6"
 private const val STATION_WITHOUT_ART = "5"
 private val trackCovers = mapOf("5" to Cover.WHITE, "6" to Cover.BLACK, "7" to Cover.RINGS, "8" to Cover.GRID, SHOWCASE_TRACK_ID to Cover.HARBOUR)
 private const val TWO_DISC_ALBUM = "33"
@@ -464,7 +467,8 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
     val flakyRowId: String = rows.filter { it.enabledByDefault }[1].itemId
 
     private val proxyIds: Set<String> =
-        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + soundcloudAlbums + soundcloudTracks + playlists + radios + audiobooks + podcasts).mapNotNull { it.art?.proxyId }.toSet()
+        (artists + spotifyArtist + albums + tracks + spotifyAlbums + spotifyTracks + soundcloudAlbums + soundcloudTracks + playlists + radios + audiobooks + podcasts).mapNotNull { it.art?.proxyId }.toSet() +
+            artists.mapNotNull { it.wideArt?.proxyId }
 
     fun hasImage(proxyId: String): Boolean = proxyId in proxyIds
 
@@ -472,6 +476,7 @@ class DevLibrary(big: Boolean = false, is210: Boolean = true, noSpoken: Boolean 
         tracks.mapNotNull { track -> trackCovers[track.itemId]?.let { cover -> track.art?.let { it.proxyId to cover } } }.toMap() +
             listOfNotNull(
                 album("3").art?.let { it.proxyId to Cover.POSTER },
+                artist("6").wideArt?.let { it.proxyId to Cover.GROUP },
                 artist("5").art?.let { it.proxyId to Cover.PORTRAIT },
                 artist("3").art?.let { it.proxyId to Cover.GROUP },
                 playlist("2").art?.let { it.proxyId to Cover.NIGHT },

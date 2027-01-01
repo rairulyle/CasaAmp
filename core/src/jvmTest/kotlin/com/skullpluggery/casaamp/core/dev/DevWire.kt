@@ -347,13 +347,15 @@ internal fun audioFormatJson(format: Format?) = buildJsonObject {
     put("bit_rate", format?.bitRate ?: 0)
 }
 
-internal fun artJson(art: Art) = buildJsonObject {
-    put("type", "thumb")
+internal fun artJson(art: Art, type: String = "thumb") = buildJsonObject {
+    put("type", type)
     put("path", art.path)
     put("provider", IMAGE_PROVIDER)
     put("remotely_accessible", false)
     put("proxy_id", art.proxyId)
 }
+
+private fun imagesJson(item: LibraryItem) = JsonArray(listOfNotNull(item.art?.let { artJson(it) }, (item as? Artist)?.wideArt?.let { artJson(it, "fanart") }))
 
 private fun JsonObjectBuilder.putIdentity(item: LibraryItem) {
     put("item_id", item.itemId)
@@ -385,7 +387,7 @@ internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
     put("favorite", false)
     putJsonArray("provider_mappings") { mappingsJson(item).forEach(::add) }
     putJsonObject("metadata") {
-        item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } }
+        imagesJson(item).takeIf { it.isNotEmpty() }?.let { put("images", it) }
         if (item is Track && item.isExplicit) put("explicit", true)
     }
     putDetails(item, ::relatedMappingJson)
@@ -558,7 +560,7 @@ private fun metadataJson(item: LibraryItem) = buildJsonObject {
             }
         }
     }
-    putJsonArray("images") { item.art?.let { add(artJson(it)) } }
+    put("images", imagesJson(item))
     storedLyrics[item.itemId]?.takeIf { item is Track }?.let { lyrics ->
         put("lyrics", lyrics.plain)
         put("lrc_lyrics", lyrics.lrc)

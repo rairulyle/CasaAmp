@@ -78,7 +78,7 @@ With the same key, Google Play can also update a copy that came from GitHub, onc
 | Searches, plays, likes, playlists, the name of this device as a speaker | the user's own Music Assistant server |
 | Requests for artwork, which show the device's IP address | that server, or the web address the server names for a picture |
 | The voice, while the microphone button is on | the device's own speech recognition, which may use the internet; CasaAmp gets only the words |
-| The diagnostics report: the build, the device, the kind of connection, what was playing and a recent log, without addresses, accounts or speaker names, and with titles only if the user includes them | only where the user copies, shares or pastes it; nothing is sent automatically |
+| The diagnostics report: the build, the device, the kind of connection, which parts of the app are on the screen, what was playing and a recent log (with the places the user touched, only while they turn that on), without addresses, accounts or speaker names, and with titles only if the user includes them | only where the user copies, shares or pastes it; nothing is sent automatically |
 
 There is no analytics, crash reporting, advertising or advertising ID, and the developer receives nothing. Backups to the cloud are off.
 

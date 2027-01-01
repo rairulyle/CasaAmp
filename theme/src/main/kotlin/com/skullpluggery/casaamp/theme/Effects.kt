@@ -7,7 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
    by itself. */
 @Immutable
 data class Effects(val motion: Boolean) {
-    internal fun turnsRecord(playing: Boolean): Boolean = playing && motion
+    internal fun movesWhile(on: Boolean): Boolean = on && motion
 }
 
 internal fun effectsFor(reduceEffects: Boolean) = Effects(motion = !reduceEffects)

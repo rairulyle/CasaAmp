@@ -173,7 +173,7 @@ fun Turntable(
     }
     Box(modifier = Modifier.at(place).then(moved)) {
         Box(modifier = Modifier.fillMaxSize().baked(key = look to fade, region = region) { drawTurntable(look, surface, fade, fit.textBelow) })
-        VinylRecord(artUrl = artUrl, missing = missing, names = names, spinning = LocalEffects.current.turnsRecord(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
+        VinylRecord(artUrl = artUrl, missing = missing, names = names, spinning = LocalEffects.current.movesWhile(playing), angle = turned, labelShows = labelShows, modifier = Modifier.atCircle(spindle, RECORD_RADIUS))
         Box(modifier = Modifier.atCircle(spindle, SPINDLE_RADIUS).drawBehind { if (labelShows()) drawSpindle(look.metals) })
         Tonearm(arm = arm, progress = progress, look = look, drag = drag)
     }

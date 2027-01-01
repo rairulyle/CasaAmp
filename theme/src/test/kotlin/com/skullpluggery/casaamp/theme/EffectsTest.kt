@@ -13,9 +13,9 @@ class EffectsTest {
     }
 
     @Test
-    fun theRecordTurnsOnlyWhilePlayingWithMotion() {
-        assertTrue(Effects(motion = true).turnsRecord(playing = true))
-        assertFalse(Effects(motion = true).turnsRecord(playing = false))
-        assertFalse(Effects(motion = false).turnsRecord(playing = true))
+    fun whatFollowsTheSoundMovesOnlyWithItAndWithMotion() {
+        assertTrue(Effects(motion = true).movesWhile(on = true))
+        assertFalse(Effects(motion = true).movesWhile(on = false))
+        assertFalse(Effects(motion = false).movesWhile(on = true))
     }
 }

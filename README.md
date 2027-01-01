@@ -59,7 +59,7 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 - **Search:** by voice or keyboard, across everything.
 - **Now playing:** a large cover or a turntable, with buttons that hide while you listen. Sleep timer, playback speed and chapters too. It opens by itself after a minute of music with nothing pressed, and on a television that keeps the screensaver from taking over; "Show now playing when idle" in Settings, Playback, turns this off.
 - **Sound:** lossless or smaller streams, up to 24-bit. The audio path has a card for every step from the file to the speaker, and shows what each change costs.
-- **Speakers:** play to any Music Assistant speaker, group them and move the music between them. Your device can be one too.
+- **Speakers:** play to any Music Assistant speaker, group them and move the music between them. Your device can be one too. While another speaker plays, its controls are in notifications and on the lock screen; "Controls for other speakers" in Settings, Playback, turns them off. A television does not have these.
 - **Queue:** play next, shuffle, endless mix, or save it as a playlist.
 - **Stats:** your plays over time and your top tracks, artists and albums.
 - **Accounts:** sign in with a password or an access token, or by scanning a code with another device. Several people can share one device.

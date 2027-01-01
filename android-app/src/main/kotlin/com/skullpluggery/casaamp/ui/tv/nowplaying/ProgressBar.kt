@@ -45,6 +45,9 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.model.formatTime
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -79,13 +82,20 @@ private val ringOutset = CasaSpace.control
 @Composable
 fun rememberPosition(position: () -> Double): State<Double> {
     val state = remember(position) { mutableDoubleStateOf(position()) }
-    LaunchedEffect(state) {
+    WhileShown(state) {
         while (true) {
-            delay(TICK_MILLIS)
             state.doubleValue = position()
+            delay(TICK_MILLIS)
         }
     }
     return state
+}
+
+/* An effect alone goes on behind other apps and with the screen off, for as long as the process is kept for the media controls. */
+@Composable
+internal fun WhileShown(vararg keys: Any?, block: suspend () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, *keys) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { block() } }
 }
 
 @Composable

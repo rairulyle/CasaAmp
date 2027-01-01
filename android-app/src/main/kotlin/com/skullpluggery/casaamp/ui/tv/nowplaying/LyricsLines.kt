@@ -2,7 +2,6 @@ package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -107,7 +106,7 @@ internal fun Modifier.linesByKeys(state: LinesState, count: Int, onFocus: (Boole
    invalidates nothing. */
 @Composable
 internal fun FollowPosition(state: LinesState, lines: List<LyricLine>, shiftMs: Int, position: () -> Double) {
-    LaunchedEffect(state, lines, shiftMs, position) {
+    WhileShown(state, lines, shiftMs, position) {
         while (true) {
             state.current = currentLineIndex(lines, (position() * 1000).toLong(), shiftMs)
             delay(TICK_MILLIS)

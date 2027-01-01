@@ -8,9 +8,13 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +50,7 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -79,8 +84,11 @@ import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
+import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ContentScroll
+import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
@@ -191,11 +199,24 @@ private fun HandFocusOn(facts: BarFacts, frame: FrameState) {
     }
 }
 
-/* What stands over a page, which starts under it. */
+/* Whether the bar at the top and a page's first `field` under it, with the room for its ring, both show whole over a keyboard. */
+internal fun topBarFits(layout: WindowLayout, keyboard: Dp, field: Dp): Boolean =
+    layout.television || keyboard == 0.dp || layout.height - keyboard >= layout.edges.top + barHeight(layout) + BarGap + ScrollRoom * 2 + field
+
+/* What stands over a page, which starts under it. Over a keyboard in a low window it gives its place to the field that is typed
+   in, and the page then starts clear of the system's own bar. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BarAtTop(frame: FrameState, bar: @Composable () -> Unit) {
     val density = LocalDensity.current
-    Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) { bar() }
+    val layout = LocalWindowLayout.current
+    /* Where the keyboard is going: the bar leaves and comes back together with it. */
+    val keyboard = with(density) { WindowInsets.imeAnimationTarget.getBottom(this).toDp() }
+    val field = with(density) { maxOf(FieldButtonSize, CasaType.rowTitle.lineHeight.toDp() + CasaSpace.control * 2) }
+    Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }.heightIn(min = layout.edges.top)) {
+        /* Typing in a panel, a window of its own, moves nothing behind it. */
+        ComingRow(visible = !LocalWindowInfo.current.isWindowFocused || topBarFits(layout, keyboard, field)) { bar() }
+    }
 }
 
 /* Across the top, inside the overscan margins: the one bar, and the speaker and the account at the end. Up from a screen

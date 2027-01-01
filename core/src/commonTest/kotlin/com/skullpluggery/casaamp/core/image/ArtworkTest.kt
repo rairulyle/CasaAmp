@@ -2,11 +2,16 @@ package com.skullpluggery.casaamp.core.image
 
 import com.skullpluggery.casaamp.core.Fixtures.PROXY_ID
 import com.skullpluggery.casaamp.core.model.MediaImage
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val BASE = "https://music.example.com"
+private const val WIDE = 1.6f
+private const val TALL = 0.8f
 
 private fun image(proxyId: String? = null, path: String = "/music/a.jpg", remote: Boolean = false) =
     MediaImage(type = "thumb", path = path, provider = "filesystem--x", remotelyAccessible = remote, proxyId = proxyId)
@@ -26,6 +31,31 @@ class ArtworkTest {
         val remote = image(path = "https://cdn.example.org/cover.jpg", remote = true)
         assertEquals("https://cdn.example.org/cover.jpg", artworkUrl(BASE, remote, ArtSize.S512))
     }
+
+    private val pictures = listOf("thumb", "landscape", "fanart", "logo").associateWith { image(proxyId = it).copy(type = it) }
+
+    private fun artist(vararg types: String) = MediaItem(itemId = "1", mediaType = MediaType.ARTIST, metadata = Metadata(images = types.map(pictures::getValue)))
+
+    private fun MediaItem.heroTypes() = listOf(heroArt(WIDE)?.type, heroArt(TALL)?.type)
+
+    @Test fun aWideHeroTakesAWidePictureAndATallOneTheArtistsOwn() {
+        assertEquals(listOf("fanart", "thumb"), artist("logo", "thumb", "landscape", "fanart").heroTypes())
+        assertEquals(listOf("landscape", "thumb"), artist("thumb", "landscape").heroTypes())
+        assertEquals("thumb", artist("thumb", "fanart").heroArt(aspect = 1f)?.type)
+        assertEquals(listOf("fanart", "thumb"), artist("fanart").copy(image = pictures["thumb"]).heroTypes())
+    }
+
+    @Test fun aHeroWithoutThePictureOfItsShapeTakesTheOther() {
+        assertEquals(listOf("thumb", "thumb"), artist("logo", "thumb").heroTypes())
+        assertEquals(listOf("fanart", "fanart"), artist("logo", "landscape", "fanart").heroTypes())
+        assertEquals(listOf("logo", "logo"), artist("logo").heroTypes())
+        assertEquals(listOf(null, null), artist().heroTypes())
+        val unreachable = Metadata(images = listOf(pictures.getValue("fanart").copy(proxyId = null), pictures.getValue("thumb")))
+        assertEquals(listOf("thumb", "thumb"), artist().copy(metadata = unreachable).heroTypes())
+    }
+
+    @Test fun onlyAnArtistHasAPictureByShape() =
+        assertEquals(listOf("thumb", "thumb"), artist("thumb", "fanart").copy(mediaType = MediaType.ALBUM).heroTypes())
 
     @Test fun rewritesServerImageproxyUrl() {
         assertEquals(

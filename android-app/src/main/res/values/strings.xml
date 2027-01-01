@@ -445,8 +445,8 @@
     <string name="settings_look_current">Current choice</string>
     <string name="settings_open_now_playing_on_play">Open now playing when music starts</string>
     <string name="settings_open_now_playing_on_play_help">When you start something to play in this app</string>
-    <string name="settings_now_playing_when_idle">Show now playing after a minute</string>
-    <string name="settings_now_playing_when_idle_help">While music plays and nothing is pressed</string>
+    <string name="settings_now_playing_when_idle">Show now playing when idle</string>
+    <string name="settings_now_playing_when_idle_help">From any screen, after a minute of music with nothing pressed</string>
     <string name="settings_use_as_speaker">Use this device as a speaker</string>
     <string name="settings_use_as_speaker_help">Off: it only controls other speakers</string>
     <string name="settings_summary_speaker_off">Not used as a speaker</string>

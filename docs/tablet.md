@@ -124,7 +124,6 @@ The same parts, each with the focus ring. Something always has the focus: play w
 
 - Moving a queue item is a menu entry per step; there is no dragging.
 - Text sizes are a TV's.
-- "Show now playing after a minute" still says "no button is pressed".
 - The code's package is still `ui/tv`, and logs say "this TV".
 
 ## First run on the foldable

@@ -94,6 +94,18 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- Names the speaker the media controls are for. Only the system binds it. -->
+        <service
+            android:name=".playback.SpeakerRouteService"
+            android:enabled="@bool/offers_speaker_route"
+            android:exported="false"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="android.media.MediaRoute2ProviderService" />
+                <!-- Or every app that looks for speakers would start this one. -->
+                <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
+            </intent-filter>
+        </service>
         <meta-data
             android:name="androidx.car.app.TintableAttributionIcon"
             android:resource="@drawable/ic_notification" />

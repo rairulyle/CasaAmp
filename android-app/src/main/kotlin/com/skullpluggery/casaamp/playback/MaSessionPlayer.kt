@@ -38,8 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 
 private const val MS_PER_SECOND = 1000L
@@ -106,10 +104,10 @@ internal fun metadataOf(track: SessionTrack, pictureOf: (String) -> Uri): MediaM
     .setArtworkUri(track.artworkUrl?.let(pictureOf))
     .build()
 
-private const val LOUDEST = 100
-private const val DRAG_SETTLED_MS = 150L
+internal const val LOUDEST = 100
 private val volumeCommands = setOf(Player.COMMAND_GET_DEVICE_VOLUME, Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
 private val elsewhere = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(LOUDEST).build()
+private val onSpeaker = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(LOUDEST).setRoutingControllerId(SPEAKER_ROUTE).build()
 
 /* Null where the volume is the device's own: beside a car, which has its own, and while this device plays something
    else than what is selected. */
@@ -119,10 +117,10 @@ internal fun remoteVolumeOf(target: VolumeTarget?, playsHere: Boolean, selectedP
 /* With no volume to tell of, another speaker is elsewhere all the same: the system would name this device as the output. */
 @OptIn(UnstableApi::class)
 internal fun SimpleBasePlayer.State.withVolumeOf(target: VolumeTarget?, isOther: Boolean = false): SimpleBasePlayer.State = if (target == null) {
-    if (isOther) buildUpon().setDeviceInfo(elsewhere).build() else this
+    if (isOther) buildUpon().setDeviceInfo(onSpeaker).build() else this
 } else buildUpon()
     .setAvailableCommands(availableCommands.buildUpon().addAll(*volumeCommands.toIntArray()).build())
-    .setDeviceInfo(elsewhere)
+    .setDeviceInfo(if (isOther) onSpeaker else elsewhere)
     .setDeviceVolume(target.level)
     .setIsDeviceMuted(target.muted)
     .build()
@@ -159,8 +157,7 @@ class MaSessionPlayer(
     private var chosen: MediaItem? = null
     private var blankSince: Long? = null
     private var blankExpiry: Job? = null
-    private val moving = Mutex()
-    private var volumesAsked = 0
+    private val volumeDrag = VolumeDrag(speaker, remoteVolume)
 
     init {
         mainScope.launch {
@@ -223,17 +220,8 @@ class MaSessionPlayer(
         return send(SettableFuture.create()) { speaker.setMuted(target, muted) }
     }
 
-    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
-        val asked = ++volumesAsked
-        return send(SettableFuture.create(), mainScope) {
-            /* The system's slider tells of every level on its way, and a group, which moves by whole steps, would sway along. */
-            delay(DRAG_SETTLED_MS)
-            moving.withLock {
-                val target = remoteVolume.value.takeIf { asked == volumesAsked } ?: return@withLock
-                speaker.moveVolume(target, deviceVolume - target.level)
-            }
-        }
-    }
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> =
+        send(SettableFuture.create(), mainScope) { volumeDrag.to(deviceVolume) }
 
     private fun press(key: VolumeKey): ListenableFuture<*> {
         val done = SettableFuture.create<Unit>()

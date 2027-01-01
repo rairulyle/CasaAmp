@@ -22,7 +22,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -123,7 +122,7 @@ private class Commands(val speaker: SelectedSpeaker, scope: CoroutineScope, upti
             set(it, "mainScope", scope)
             set(it, "remoteVolume", speaker.volumeTarget)
             set(it, "volumeKeys", VolumeKeys(speaker, scope))
-            set(it, "moving", Mutex())
+            set(it, "volumeDrag", VolumeDrag(speaker, speaker.volumeTarget))
             set(it, "uptime", uptime)
         }
 

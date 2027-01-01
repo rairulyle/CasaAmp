@@ -175,6 +175,7 @@ class PlaybackService : MediaLibraryService() {
         addSession(built)
         platformToken.value = built.platformToken
         mainScope.launch { localSpeaker.isStreaming.collect(::keepAwake) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) mainScope.launch { offerSpeakerRoute(applicationContext, presence.controlsOther) }
         mainScope.launch { car.troubles.collect { callback.tell(built, it) } }
         mainScope.launch {
             combine(carConnected.connected, controls.nowPlaying, like.current, likes.known, ::sessionButtonsOf).distinctUntilChanged().collect { buttons ->

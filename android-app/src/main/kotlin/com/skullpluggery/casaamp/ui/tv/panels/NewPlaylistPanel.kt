@@ -36,7 +36,6 @@ import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaTextField
-import com.skullpluggery.casaamp.ui.common.ChoiceRow
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.FieldButtonIconSize
 import com.skullpluggery.casaamp.ui.common.FieldButtonSize
@@ -44,6 +43,7 @@ import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.tv.settings.SettingChoiceRow
 import com.skullpluggery.casaamp.ui.tv.settings.SettingsHeading
 
 /* `onCreate` is told what to do with a name the server refuses. */
@@ -90,7 +90,7 @@ private fun ColumnScope.NewPlaylist(track: MediaItem, onCreate: CreatePlaylist) 
         }
         if (makers.size > 1) {
             SettingsHeading(stringResource(R.string.playlist_where), Modifier.padding(top = CasaSpace.control))
-            makers.forEach { maker -> ChoiceRow(text = maker.name, chosen = maker == chosen, onClick = { chosen = maker }) }
+            makers.forEach { maker -> SettingChoiceRow(text = maker.name, chosen = maker == chosen, onClick = { chosen = maker }) }
         }
     }
 }

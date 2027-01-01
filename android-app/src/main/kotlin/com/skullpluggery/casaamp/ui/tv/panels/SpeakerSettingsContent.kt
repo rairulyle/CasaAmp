@@ -28,11 +28,11 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.ui.common.CasaTextField
-import com.skullpluggery.casaamp.ui.common.ChoiceRow
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.lastOf
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.tv.settings.SaveButton
+import com.skullpluggery.casaamp.ui.tv.settings.SettingChoiceRow
 import com.skullpluggery.casaamp.ui.tv.settings.SettingEdit
 import com.skullpluggery.casaamp.ui.tv.settings.SettingEditRow
 import com.skullpluggery.casaamp.ui.tv.settings.SettingStepRow
@@ -156,7 +156,7 @@ private fun Channels(current: OutputChannels?, onChoose: (OutputChannels) -> Uni
     Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {
         SettingsHeading(stringResource(R.string.speaker_channels), Modifier.padding(top = CasaSpace.control))
         OutputChannels.entries.forEach { option ->
-            ChoiceRow(text = stringResource(option.label), chosen = option == current, onClick = { onChoose(option) })
+            SettingChoiceRow(text = stringResource(option.label), chosen = option == current, onClick = { onChoose(option) })
         }
         Caption(stringResource(R.string.speaker_channels_help))
     }

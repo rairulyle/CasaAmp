@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -330,9 +331,17 @@ fun <T> ChoiceRows(options: List<T>, current: T, label: @Composable (T) -> Strin
 }
 
 @Composable
-fun ChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, endIcon: @Composable () -> Unit = {}) {
+fun ChoiceRow(
+    text: String,
+    chosen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    textStyle: TextStyle = CasaType.body,
+    height: Dp = LocalWindowLayout.current.menuRowHeight,
+    endIcon: @Composable () -> Unit = {},
+) {
     val lit by animateFloatAsState(if (chosen) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "choice")
-    MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, lit = lit, endIcon = endIcon) {
+    MenuRow(text = text, onClick = onClick, modifier = modifier.semantics { selected = chosen }, lit = lit, textStyle = textStyle, height = height, endIcon = endIcon) {
         CasaIcon(
             icon = AppIcons.Check,
             contentDescription = null,
@@ -364,8 +373,17 @@ internal fun menuPosition(anchor: IntRect, window: IntSize, menu: IntSize, gap: 
 )
 
 @Composable
-fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, lit: Float = 0f, textColor: Color = Color.Unspecified, endIcon: @Composable () -> Unit = {}, icon: @Composable () -> Unit = {}) {
-    val height = LocalWindowLayout.current.menuRowHeight
+fun MenuRow(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    lit: Float = 0f,
+    textColor: Color = Color.Unspecified,
+    textStyle: TextStyle = CasaType.body,
+    height: Dp = LocalWindowLayout.current.menuRowHeight,
+    endIcon: @Composable () -> Unit = {},
+    icon: @Composable () -> Unit = {},
+) {
     CasaSurface(
         onClick = onClick,
         modifier = modifier.settles().fillMaxWidth().height(height),
@@ -380,7 +398,7 @@ fun MenuRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, li
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
-            Text(text = text, style = CasaType.body, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(text = text, style = textStyle, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             endIcon()
         }
     }

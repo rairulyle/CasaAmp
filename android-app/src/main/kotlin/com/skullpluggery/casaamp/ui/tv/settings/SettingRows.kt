@@ -58,6 +58,7 @@ import com.skullpluggery.casaamp.ui.common.CasaIconButton
 import com.skullpluggery.casaamp.ui.common.CasaSurface
 import com.skullpluggery.casaamp.ui.common.CasaTextField
 import com.skullpluggery.casaamp.ui.common.ChangingText
+import com.skullpluggery.casaamp.ui.common.ChoiceRow
 import com.skullpluggery.casaamp.ui.common.ComingBeside
 import com.skullpluggery.casaamp.ui.common.ComingRow
 import com.skullpluggery.casaamp.ui.common.ExpandableRowHeight
@@ -66,6 +67,7 @@ import com.skullpluggery.casaamp.ui.common.FieldButtonSize
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.Stepper
 import com.skullpluggery.casaamp.ui.common.StepperWidth
+import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.clearOfKeyboard
 import com.skullpluggery.casaamp.ui.common.closesOnFocusChange
 import com.skullpluggery.casaamp.ui.common.lastOf
@@ -176,6 +178,10 @@ fun SettingStepRow(
         }
     }
 }
+
+@Composable
+fun SettingChoiceRow(text: String, chosen: Boolean, onClick: () -> Unit) =
+    ChoiceRow(text = text, chosen = chosen, onClick = onClick, textStyle = CasaType.caption, height = TouchTarget)
 
 @Composable
 fun SettingIcon(icon: AppIcon, modifier: Modifier = Modifier) {

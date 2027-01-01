@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,9 +28,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -143,8 +140,8 @@ import com.skullpluggery.casaamp.ui.tv.connect.SignedOutReport
 import com.skullpluggery.casaamp.ui.tv.connect.WithProblemLink
 import com.skullpluggery.casaamp.ui.tv.frame.AsksForLocalNetwork
 import com.skullpluggery.casaamp.ui.tv.frame.BarAction
+import com.skullpluggery.casaamp.ui.tv.frame.BarAtTop
 import com.skullpluggery.casaamp.ui.tv.frame.BarFacts
-import com.skullpluggery.casaamp.ui.tv.frame.BarGap
 import com.skullpluggery.casaamp.ui.tv.frame.BarItem
 import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
@@ -689,7 +686,6 @@ private fun BarArea(
     val noSpeaker by playback.noSpeakerMessage.collectAsStateWithLifecycle()
     val speaker = speakerFace(notice, chosen, noSpeaker)
     val silentHere by playback.shownIsSilentHere.collectAsStateWithLifecycle()
-    val density = LocalDensity.current
     val layout = LocalWindowLayout.current
     val track = playing?.track?.takeIf { it.hasTrack }
     val playingNow by rememberUpdatedState(playing?.now)
@@ -700,7 +696,7 @@ private fun BarArea(
     val playerShown = compactPlayerShown(onHome = section == Destination.Home && !subpage, hero = homeHeroOf(track, shelves = null), page = frame.heroPage, heroInView = frame.heroInView)
     val facts = BarFacts(section, track, position, playerShown, silentHere = silentHere, offersStats = offersStats, onPress = onPress, onPrevious = previous)
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) {
+        BarAtTop(frame) {
             if (layout.sectionsBelow) {
                 val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 TopCorner(section, onBack = { back?.onBackPressed(); Unit }.takeIf { subpage || frame.innerPage != null }, playing = track?.showsPlaying == true, speaker = speaker, account = account, frame = frame, onPress = onPress, track = track)

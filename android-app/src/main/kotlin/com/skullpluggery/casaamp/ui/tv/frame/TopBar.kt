@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -187,6 +189,13 @@ private fun HandFocusOn(facts: BarFacts, frame: FrameState) {
         handOver?.let { if (!frame.focusBar(it)) frame.focusedBarItem = null }
         onDispose {}
     }
+}
+
+/* What stands over a page, which starts under it. */
+@Composable
+internal fun BarAtTop(frame: FrameState, bar: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    Column(modifier = Modifier.onSizeChanged { frame.barHeight = with(density) { it.height.toDp() } + BarGap }) { bar() }
 }
 
 /* Across the top, inside the overscan margins: the one bar, and the speaker and the account at the end. Up from a screen

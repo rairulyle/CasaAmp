@@ -139,7 +139,7 @@ class HomeRowMenuTest {
         press(KEYCODE_DPAD_DOWN, KEYCODE_DPAD_DOWN)
         rule.onNode(hasText("Customize Home") and isFocused()).assertExists()
         press(KEYCODE_DPAD_CENTER)
-        shows("On Home")
+        shows("On Home", "Hold OK in a row on Home to hide or rename it.")
     }
 
     @Test fun aHeldTitleOffersWhatCanBeDoneWithItsRow() {
@@ -222,7 +222,7 @@ class HomeRowMenuTest {
         rule.hold(KEYCODE_DPAD_CENTER)
         settle()
         tap(EDIT)
-        shows("On Home")
+        shows("Hold OK in a row on Home to hide or rename it.")
         rule.goBack()
         settle()
         assertEquals(false, panel)

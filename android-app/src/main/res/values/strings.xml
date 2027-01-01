@@ -81,6 +81,8 @@
     <string name="home_rows">Home rows</string>
     <string name="home_rows_edit">Edit Home rows</string>
     <string name="home_rows_setting_help">Show, hide, reorder and rename them</string>
+    <string name="home_rows_tip">Touch and hold a row\'s title on Home to hide or rename it.</string>
+    <string name="home_rows_tip_ok">Hold OK in a row on Home to hide or rename it.</string>
     <string name="home_rows_on_home">On Home</string>
     <string name="home_rows_none">No rows on Home. Add some below.</string>
     <string name="home_rows_more_library">More from your library</string>

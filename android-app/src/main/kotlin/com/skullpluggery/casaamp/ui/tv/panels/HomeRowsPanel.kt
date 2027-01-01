@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -246,7 +247,12 @@ private fun ColumnScope.Rows(rows: List<HomeRowChoice>, inFront: Boolean, startA
         contentPadding = PaddingValues(CasaSpace.small),
         verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
     ) {
-        item(key = ON_HOME_KEY) { SettingsHeading(stringResource(R.string.home_rows_on_home), Modifier.comesInto(this)) }
+        item(key = ON_HOME_KEY) {
+            Column(modifier = Modifier.comesInto(this), verticalArrangement = Arrangement.spacedBy(CasaSpace.medium)) {
+                PanelHint(stringResource(if (touch) R.string.home_rows_tip else R.string.home_rows_tip_ok))
+                SettingsHeading(stringResource(R.string.home_rows_on_home))
+            }
+        }
         if (arranged.isEmpty()) {
             item(key = NONE_KEY) {
                 Text(
@@ -403,13 +409,13 @@ private fun RenameRow(row: HomeRow, inFront: Boolean, onSave: (String) -> Unit) 
             CasaTextField(state = name, focusRequester = focus, placeholder = row.serverName, onImeAction = save, textStyle = CasaType.caption, modifier = Modifier.weight(1f))
             CasaIconButton(AppIcons.Check, stringResource(R.string.settings_save), save, FieldButtonSize, FieldButtonIconSize)
         }
-        Text(
-            text = stringResource(R.string.home_rows_rename_help, row.serverName),
-            style = CasaType.caption,
-            color = CasaTheme.colors.textSecondary,
-            modifier = Modifier.padding(horizontal = CasaSpace.medium),
-        )
+        PanelHint(stringResource(R.string.home_rows_rename_help, row.serverName))
     }
+}
+
+@Composable
+private fun PanelHint(text: String) {
+    Text(text = text, style = CasaType.caption.copy(lineBreak = LineBreak.Heading), color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.medium))
 }
 
 private val previewRows = listOf(

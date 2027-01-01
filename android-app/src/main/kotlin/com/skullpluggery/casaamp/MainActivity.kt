@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         localSpeaker.checkConnection()
+        client.retryNow()
         if (session.state.value is SessionState.Ready) lifecycleScope.launch { client.verify() }
     }
 }

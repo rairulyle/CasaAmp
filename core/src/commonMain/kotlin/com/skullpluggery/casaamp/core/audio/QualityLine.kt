@@ -4,6 +4,7 @@ import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.OutputDetails
 import com.skullpluggery.casaamp.core.model.ProviderMapping
 import com.skullpluggery.casaamp.core.model.StreamDetails
 import com.skullpluggery.casaamp.core.providers.ProviderNames
@@ -23,19 +24,20 @@ data class QualityLine(val tier: QualityTier?, val format: FormatParts, val sour
 /* The line says what reaches the speaker: a lossless source as it is sent (its rate and the depth the delivery
    carries), a lossy delivery as itself, and on this device what reaches its output: the output's rate (the delivered
    one while the output is not seen), and the depth both the delivery and the output keep; a depth nothing reports
-   is left out. While nothing describes what this device is sent, that is what it asks for. The tier is the server's
-   rating of this speaker's path; while the server has not rated it, the rating of the format the line shows; and none
-   once what comes out is lossy. */
+   is left out. While nothing describes what is sent, that is `lastSent`, what was sent last of the same track to the same
+   speaker, and before that what this device asks for. The tier is the server's rating of this speaker's path; while the
+   server has not rated it, the rating of the format the line shows; and none once what comes out is lossy. */
 fun qualityLineOf(
     stream: StreamDetails?,
     speakerId: String,
     leaderId: String,
     local: LocalStage?,
     providers: ProviderNames,
+    lastSent: OutputDetails? = null,
 ): QualityLine? {
     val format = stream?.audioFormat ?: return null
     val parts = linePartsOf(format) ?: return null
-    val output = outputFor(stream.audioProcessing, speakerId, leaderId, local)
+    val output = outputFor(stream.audioProcessing, speakerId, leaderId, local) ?: lastSent
     val delivered = deliveredOf(output, format, local)
     val sourceQuality = sourceQualityOf(format, stream.audioProcessing?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
     val played = { rated: AudioQuality -> playedQualityOf(rated, lossyStepOf(format, sourceQuality, delivered, local)) }

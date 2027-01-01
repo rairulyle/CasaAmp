@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.core.audio
 
+import com.skullpluggery.casaamp.core.model.AudioFormat
 import com.skullpluggery.casaamp.core.model.AudioQuality
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.StreamDetails
@@ -21,6 +22,8 @@ import kotlin.test.assertNull
 
 private val PHONE_OUTPUT = OutputFormat(48000, null, fromDevice = true)
 private val FLAC_24 = SpeakerRequest(SpeakerCodec.FLAC, 24)
+private val OPUS = AudioFormat("opus", 48000, 16, bitRate = 256)
+private val MP3 = AudioFormat("mp3", 44100, 16, bitRate = 320)
 
 /* The server drops its description of the path when a speaker stops, which is how one that cannot pause pauses. */
 private fun StreamDetails.paused() = copy(audioProcessing = null)
@@ -50,6 +53,8 @@ class PlayingAudioTest {
     }
 
     private val hiRes = stream(FLAC_24_44, inputQuality = AudioQuality.HI_RES)
+    private val sentAsMp3 = stream(FLAC_24_96, MP3, AudioQuality.HI_RES, AudioQuality.STANDARD)
+    private val sentAs16Bit = stream(FLAC_24_96, FLAC_16_44, AudioQuality.HI_RES, AudioQuality.LOSSLESS)
 
     private val PlayingAudio.line get() = track.value?.quality
 
@@ -75,6 +80,55 @@ class PlayingAudioTest {
         onThisDevice(asked = SpeakerRequest(SpeakerCodec.OPUS, 16))
         assertEquals(QualityLine(null, FormatParts("OPUS", lossless = false), null), audio.line)
         assertEquals(PathOutcome.LOSSY_DELIVERY, audio.now.value?.path?.outcome)
+    }
+
+    @Test fun anotherSpeakersLineIsTheSamePausedAsPlaying() = runTest {
+        val audio = audio()
+        listOf(sentAs16Bit, sentAsMp3, stream(FLAC_24_96, OPUS, AudioQuality.HI_RES, AudioQuality.STANDARD)).forEachIndexed { i, details ->
+            show(details, track = "$i")
+            val whilePlaying = audio.line
+            show(details.paused(), track = "$i")
+            assertEquals(whilePlaying, audio.line)
+        }
+    }
+
+    @Test fun whatIsSentLossyHasNoBadgePausedEither() = runTest {
+        val audio = audio()
+        show(sentAsMp3)
+        show(sentAsMp3.paused())
+        assertNull(audio.line?.tier)
+        assertEquals("MP3", audio.line?.format?.codec)
+        assertEquals(PathOutcome.LOSSY_DELIVERY, audio.now.value?.path?.outcome)
+    }
+
+    @Test fun whilePausedThePathItselfIsNotDescribed() = runTest {
+        val audio = audio()
+        show(sentAs16Bit)
+        show(sentAs16Bit.paused())
+        val path = audio.now.value!!.path
+        assertEquals(listOf(true, emptyList<Any>()), listOf(path.stages.single() is PathStage.Source, path.reasons))
+        assertNull(path.verdict)
+    }
+
+    @Test fun anotherTrackWhilePausedKeepsNothingOfTheLastOne() = runTest {
+        val audio = audio()
+        show(sentAsMp3)
+        show(stream(FLAC_24_96).paused(), track = "2")
+        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), null), audio.line)
+    }
+
+    @Test fun theSameTrackFromAnotherSourceKeepsNothingOfTheLastOne() = runTest {
+        val audio = audio()
+        show(sentAsMp3)
+        show(stream(FLAC_16_44).paused())
+        assertEquals(QualityLine(QualityTier.LOSSLESS, FormatParts("FLAC", lossless = true, bitDepth = 16, sampleRate = 44100), null), audio.line)
+    }
+
+    @Test fun anotherSpeakerWhilePausedKeepsNothingOfTheLastOne() = runTest {
+        val audio = audio()
+        show(sentAsMp3)
+        show(sentAsMp3.paused(), speaker = "kitchen")
+        assertEquals(QualityLine(QualityTier.HI_RES, FormatParts("FLAC", lossless = true, bitDepth = 24, sampleRate = 96000), null), audio.line)
     }
 
     @Test fun anotherOutputOrFormatOfThisDeviceCountsWhilePaused() = runTest {

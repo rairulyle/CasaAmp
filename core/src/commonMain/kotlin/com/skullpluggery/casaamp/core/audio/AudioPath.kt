@@ -274,6 +274,7 @@ internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source:
     return if (keepsHiRes) quality else AudioQuality.LOSSLESS
 }
 
+/* Of `lastSent` only the line and the outcome tell: the settings on the way may have changed since. */
 fun audioPathOf(
     stream: StreamDetails?,
     speakerId: String,
@@ -281,14 +282,15 @@ fun audioPathOf(
     local: LocalStage?,
     providers: ProviderNames,
     speaker: Player? = null,
+    lastSent: OutputDetails? = null,
 ): AudioPath? {
     stream ?: return null
     val chain = stream.audioProcessing
     val sourceQuality = sourceQualityOf(stream.audioFormat, chain?.inputFidelity?.quality ?: AudioQuality.UNKNOWN)
     val source = sourceStageOf(stream, sourceQuality, providers)
-    val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
+    val line = qualityLineOf(stream, speakerId, leaderId, local, providers, lastSent)
     val output = outputFor(chain, speakerId, leaderId, local)
-    val lossyAt = lossyStepOf(stream.audioFormat, sourceQuality, deliveredOf(output, stream.audioFormat, local), local)
+    val lossyAt = lossyStepOf(stream.audioFormat, sourceQuality, deliveredOf(output ?: lastSent, stream.audioFormat, local), local)
     if (output == null) {
         return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line, outcomeOf(lossyAt, null, sourceQuality))
     }

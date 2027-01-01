@@ -505,7 +505,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
         Setting.OpenNowPlayingOnPlay ->
             toggle(R.string.settings_open_now_playing_on_play_help, values.openNowPlayingOnPlay, actions.setOpenNowPlayingOnPlay)
         Setting.NowPlayingWhenIdle ->
-            toggle(R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
+            toggle(if (LocalWindowLayout.current.television) R.string.settings_now_playing_when_idle_help_screensaver else R.string.settings_now_playing_when_idle_help, values.showNowPlayingWhenIdle, actions.setShowNowPlayingWhenIdle)
         Setting.HideButtons -> {
             val tip = stringResource(if (byTouch()) R.string.settings_hide_buttons_help else R.string.settings_hide_buttons_help_keys)
             LookSetting(icon, label, ControlsStay.entries, values.controlsStay, { it.words }, actions.setControlsStay, modifier, tip)

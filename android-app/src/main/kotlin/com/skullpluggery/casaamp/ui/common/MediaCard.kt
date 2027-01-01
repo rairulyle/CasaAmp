@@ -119,7 +119,7 @@ fun MediaCard(
     val focused = remember { mutableStateOf(false) }
     val interactions = remember { MutableInteractionSource() }
     val cardActions = LocalCardActions.current
-    val cover = rememberCardCover(item.uri)
+    val cover = rememberCardCover(item, artUrl)
     val open = {
         if (!item.playsOnClick) cover.opens()
         onClick()

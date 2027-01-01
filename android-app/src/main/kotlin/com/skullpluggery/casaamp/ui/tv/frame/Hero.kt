@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -92,17 +93,39 @@ internal fun Modifier.fadingUnderTitle(place: HeroPlace): Modifier {
 /* The hero fades by itself. */
 internal fun LazyListState.topCutUnderHero(edge: Float, longest: Float): Float = if (firstVisibleItemIndex == 0) 0f else topCut(edge, longest)
 
+/* Where a hero's text stands, for its shades. In pixels from the window's corner, where the hero's picture begins. */
+@Stable
+internal class HeroText(private val place: HeroPlace, private val above: Float, private val aboveText: Float, private val start: Float, private val width: Float, compact: Boolean) {
+    val height: Float get() = above + place.height
+    val top: Float get() = height - place.controls - place.wordsSize.height - aboveText
+    val end: (() -> Float)? = if (compact) null else ({ (start + place.wordsSize.width) / width })
+}
+
+@Composable
+internal fun rememberHeroText(place: HeroPlace): HeroText {
+    val layout = LocalWindowLayout.current
+    val barHeight = LocalFrame.current.barHeight
+    val density = LocalDensity.current
+    return remember(place, layout, barHeight, density) {
+        with(density) { HeroText(place, (barHeight + ScrollRoom).toPx(), ScrollRoom.toPx(), (layout.edges.start + CasaSpace.control).toPx(), layout.width.toPx(), layout.compact) }
+    }
+}
+
 /* A hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
    is cut off under that bar, and moves with it. */
 @Composable
-internal fun HeroBackground(pictures: List<String?>, settled: Int, place: HeroPlace, target: String?, onLoaded: (url: String) -> Unit, onFailed: (url: String) -> Unit) {
+internal fun HeroBackground(
+    pictures: List<String?>,
+    settled: Int,
+    place: HeroPlace,
+    target: String?,
+    onLoaded: (url: String) -> Unit,
+    onFailed: (url: String) -> Unit,
+    covered: () -> Boolean = { false },
+    hidden: () -> Boolean = { false },
+) {
     val layout = LocalWindowLayout.current
-    val density = LocalDensity.current
-    val barHeight = LocalFrame.current.barHeight
-    val above = with(density) { (barHeight + ScrollRoom).toPx() }
-    val aboveText = with(density) { ScrollRoom.toPx() }
-    val start = with(density) { (layout.edges.start + CasaSpace.control).toPx() }
-    val width = with(density) { layout.width.toPx() }
+    val text = rememberHeroText(place)
     HomeHeroArt(
         pages = pictures,
         settled = settled,
@@ -110,17 +133,18 @@ internal fun HeroBackground(pictures: List<String?>, settled: Int, place: HeroPl
         target = target,
         onLoaded = onLoaded,
         onFailed = onFailed,
-        height = { above + place.height },
-        textTop = { above + place.height - place.controls - place.wordsSize.height - aboveText },
-        scrolled = { if (place.gone) above + place.height else place.scrolled.toFloat() },
-        modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = barHeight),
+        height = text::height,
+        textTop = text::top,
+        scrolled = { if (place.gone) text.height else place.scrolled.toFloat() },
+        modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = LocalFrame.current.barHeight),
         barHasBacking = !layout.sectionsBelow,
-        textEnd = if (layout.compact) null else ({ (start + place.wordsSize.width) / width }),
+        textEnd = text.end,
+        covered = covered,
+        hidden = hidden,
     )
 }
 
-/* Takes no room where it stands, `start` and `top` from the window's corner. */
-internal fun Modifier.fromTheWindowsCorner(width: Dp, height: Dp, start: Dp, top: Dp) = layout { measurable, _ ->
+private fun Modifier.fromTheWindowsCorner(width: Dp, height: Dp, start: Dp, top: Dp) = layout { measurable, _ ->
     val placeable = measurable.measure(Constraints.fixed(width.roundToPx(), height.roundToPx()))
     layout(0, 0) { placeable.place(-start.roundToPx(), -top.roundToPx()) }
 }

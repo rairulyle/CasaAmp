@@ -1,0 +1,167 @@
+package com.skullpluggery.casaamp.ui.tv.item
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.placeholder
+import com.skullpluggery.casaamp.core.model.MediaItem
+import com.skullpluggery.casaamp.theme.CasaMotion
+import com.skullpluggery.casaamp.theme.CasaSpace
+import com.skullpluggery.casaamp.theme.CasaTheme
+import com.skullpluggery.casaamp.theme.HeroLook
+import com.skullpluggery.casaamp.theme.heroLook
+import com.skullpluggery.casaamp.theme.icon
+import com.skullpluggery.casaamp.theme.pictureAtHand
+import com.skullpluggery.casaamp.theme.pictureFor
+import com.skullpluggery.casaamp.ui.common.CasaIcon
+import com.skullpluggery.casaamp.ui.common.FittedText
+import com.skullpluggery.casaamp.ui.common.HeroNameFits
+import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
+import com.skullpluggery.casaamp.ui.common.ScrollRoom
+import com.skullpluggery.casaamp.ui.common.TextFit
+import com.skullpluggery.casaamp.ui.common.overFlight
+import com.skullpluggery.casaamp.ui.common.rememberPageHero
+import com.skullpluggery.casaamp.ui.tv.frame.HeroBackground
+import com.skullpluggery.casaamp.ui.tv.frame.HeroColumn
+import com.skullpluggery.casaamp.ui.tv.frame.HeroLine
+import com.skullpluggery.casaamp.ui.tv.frame.HeroPlace
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.PlayedLineHeight
+import com.skullpluggery.casaamp.ui.tv.frame.controlsHeight
+import com.skullpluggery.casaamp.ui.tv.frame.fadingUnderTitle
+import com.skullpluggery.casaamp.ui.tv.frame.heroTitleStyle
+import com.skullpluggery.casaamp.ui.tv.frame.rememberHeroText
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
+
+private val missingIconSize = 96.dp
+
+/* Home has the played part of the track there. */
+private val underWords = CasaSpace.small / 2 + PlayedLineHeight
+
+/* The pictures of an artist's page: `card` is the one its card shows, `own` the same as large as the hero and `hero` what the hero is to show. */
+internal class ArtistPictures(val card: String?, val own: String?, val hero: String?)
+
+@Stable
+internal class ArtistHeroPlace(list: LazyListState) : HeroPlace(list) {
+    var words by mutableStateOf(IntSize.Zero)
+    var failed by mutableStateOf<String?>(null)
+    override val position get() = 0f
+    override val wordsSize get() = words
+}
+
+/* The card's picture flies here and back. It stays until the hero's own is ready behind it, and then fades off that. */
+@Composable
+internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPlace) {
+    val context = LocalContext.current
+    val layout = LocalWindowLayout.current
+    val barHeight = LocalFrame.current.barHeight
+    val text = rememberHeroText(place)
+    val card = remember(pictures.card) { pictureAtHand(context, pictures.card) }
+    var large by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
+    var loaded by remember { mutableStateOf<String?>(null) }
+    var flew by remember { mutableStateOf(false) }
+    var landed by remember { mutableStateOf(false) }
+    val shown by rememberUpdatedState(pictures)
+    val look = remember(text, layout) {
+        HeroLook(
+            barHasBacking = !layout.sectionsBelow,
+            textTop = { text.top / text.height },
+            textEnd = text.end,
+            picture = { large?.takeIf { (url) -> url == shown.hero && (landed || url == shown.own) }?.second },
+        )
+    }
+    val flight = rememberPageHero(look)
+    val box = with(LocalDensity.current) { IntSize(layout.width.roundToPx(), layout.homeHeroHeight.roundToPx()) }
+    LaunchedEffect(pictures.hero, box) { large = pictures.hero?.let { url -> pictureFor(context, url, box)?.let { url to it } } }
+    LaunchedEffect(flight) {
+        snapshotFlow { flight?.inFlight == true }.first { it }
+        flew = true
+        snapshotFlow { flight?.inFlight == false && (loaded == shown.hero || place.failed == shown.hero) }.first { it }
+        landed = true
+    }
+    val staying by animateFloatAsState(if (landed) 0f else 1f, CasaMotion.pictureOnlyFades, label = "artistPicture")
+    HeroBackground(
+        listOf(pictures.hero),
+        settled = 0,
+        place,
+        target = pictures.hero,
+        onLoaded = {
+            loaded = it
+            place.failed = null
+        },
+        onFailed = { place.failed = it },
+        covered = { flight?.inFlight == true || flew && !landed },
+        hidden = { flight?.inFlight == true },
+    )
+    if (flight != null && !place.gone) {
+        Spacer(
+            Modifier
+                .layout { measurable, _ ->
+                    val height = if (place.height == 0) box.height else text.height.roundToInt()
+                    val placeable = measurable.measure(Constraints.fixed(box.width, height))
+                    layout(0, 0) { placeable.place(-layout.edges.start.roundToPx(), -barHeight.roundToPx() - place.scrolled) }
+                }
+                .then(flight.modifier)
+                .graphicsLayer { alpha = if (flight.inFlight) 1f else staying }
+                .heroLook(card, look) { flight.strength ?: 1f.takeIf { flew && staying > 0f } },
+        )
+    }
+}
+
+/* The artist's words as Home's hero has them, at the same height, with the page's `buttons` under them. */
+@Composable
+internal fun ArtistHero(header: MediaItem, metaLine: String, artUrl: String?, place: ArtistHeroPlace, buttons: @Composable () -> Unit) {
+    val layout = LocalWindowLayout.current
+    val above = LocalFrame.current.barHeight + ScrollRoom
+    val title = layout.heroTitleStyle
+    Box(modifier = Modifier.fillMaxWidth().onSizeChanged { place.height = it.height }.fadingUnderTitle(place).focusGroup()) {
+        Column(modifier = Modifier.overFlight()) {
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = (layout.homeHeroItemHeight(above) - controlsHeight).coerceAtLeast(0.dp)), contentAlignment = Alignment.BottomStart) {
+                if (artUrl == null || place.failed == artUrl) {
+                    val words = with(LocalDensity.current) { place.words.height.toDp() }
+                    Box(modifier = Modifier.matchParentSize().padding(bottom = if (layout.compact) words else 0.dp, start = if (layout.compact) 0.dp else layout.width / 2), contentAlignment = Alignment.Center) {
+                        CasaIcon(icon = header.placeholder.icon, contentDescription = null, tint = CasaTheme.colors.textTertiary, modifier = Modifier.size(missingIconSize))
+                    }
+                }
+                HeroColumn(onSize = { place.words = it }) {
+                    HeroLine(stringResource(R.string.item_kind_artist))
+                    FittedText(text = header.name, fits = listOf(TextFit(title, lines = 2), HeroNameFits.last()), color = CasaTheme.colors.text, explicit = header.isExplicit)
+                    HeroLine(metaLine)
+                    Spacer(Modifier.height(underWords))
+                }
+            }
+            Column(modifier = Modifier.onSizeChanged { place.controls = it.height }.padding(top = CasaSpace.large - underWords, start = CasaSpace.control, end = CasaSpace.control + layout.edges.end)) { buttons() }
+        }
+    }
+}

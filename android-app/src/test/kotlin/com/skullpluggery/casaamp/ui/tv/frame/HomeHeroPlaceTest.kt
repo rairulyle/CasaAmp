@@ -32,6 +32,13 @@ class HomeHeroPlaceTest {
         assertTrue(words + controlsHeight <= tv.homeHeroItemHeight(above = underBar + ScrollRoom))
     }
 
+    @Test fun aTvsArtistHasTheWordsAndTheButtonsInTheSameHeight() {
+        val tv = WindowLayout(960.dp, 540.dp, television = true)
+        val words = tv.lineOf(CasaType.body) * 2 + tv.lineOf(tv.heroTitleStyle) + CasaSpace.small / 2 + PlayedLineHeight
+        val underBar = CasaSpace.edgeVertical + BarHeight + BarGap
+        assertTrue(words <= tv.homeHeroItemHeight(above = underBar + ScrollRoom) - controlsHeight)
+    }
+
     @Test fun leftAndRightTurnThePagesAndStopAtTheirEnds() {
         assertEquals(1, heroPageTo(page = 0, pages = 6, Key.DirectionRight))
         assertEquals(4, heroPageTo(page = 5, pages = 6, Key.DirectionLeft))

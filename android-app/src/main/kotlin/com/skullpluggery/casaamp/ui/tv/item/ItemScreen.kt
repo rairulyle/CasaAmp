@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -45,6 +44,7 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -65,6 +65,7 @@ import com.skullpluggery.casaamp.core.library.canBeLiked
 import com.skullpluggery.casaamp.core.library.releaseSourceOf
 import com.skullpluggery.casaamp.core.library.trackVersionLine
 import com.skullpluggery.casaamp.core.model.Chapter
+import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.Metadata
@@ -138,6 +139,7 @@ import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.topCut
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
 import com.skullpluggery.casaamp.ui.common.versionCardLine
+import com.skullpluggery.casaamp.ui.tv.frame.topCutUnderHero
 import com.skullpluggery.casaamp.ui.tv.panels.AboutText
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
@@ -316,14 +318,21 @@ fun ItemScreen(
     }
 
     val about = remember(header) { header.about }
+    val heroAspect = LocalWindowLayout.current.homeHeroAspect
+    val pictures = remember(baseUrl, header, heroAspect) {
+        val of = { image: MediaImage?, size: ArtSize -> artworkUrl(baseUrl, image, size) }
+        ArtistPictures(card = of(header.art, ArtSize.S256), own = of(header.art, ArtSize.S1024), hero = of(header.heroArt(heroAspect), ArtSize.S1024))
+    }
+    val heroPlace = remember(state) { ArtistHeroPlace(state) }
     ReportScroll(state)
+    if (isArtist) ArtistHeroBackground(pictures, heroPlace)
     AlignedScrolling(state, underTopBar = true) { room ->
         LazyColumn(
             state = state,
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, underTopBar = true, topCut = state::topCut, bottomCut = state::bottomCut)
+                .scrollEdges(CasaSpace.small, underTopBar = true, topCut = if (isArtist) state::topCutUnderHero else state::topCut, bottomCut = state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
             contentPadding = PaddingValues(top = room.top, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),
@@ -337,6 +346,8 @@ fun ItemScreen(
                     metaLine = metaLineOf(header, tracks, releases),
                     artUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S512) },
                     cardArtUrl = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S256) },
+                    heroUrl = pictures.hero,
+                    heroPlace = heroPlace,
                     actions = headerActions,
                     playFocus = playFocus,
                     artistModifier = remembered(ARTIST_KEY),
@@ -551,6 +562,8 @@ private fun Header(
     metaLine: String,
     artUrl: String?,
     cardArtUrl: String?,
+    heroUrl: String?,
+    heroPlace: ArtistHeroPlace,
     actions: ItemActions,
     playFocus: FocusRequester,
     artistModifier: Modifier,
@@ -574,11 +587,50 @@ private fun Header(
         if (leadHadFocus) playFocus.tryRequestFocus()
     }
     val toggleLike = { likeBlock.unlessBlocked(actions.toggleLike) }
+    val buttons = @Composable {
+        FlowRow(
+            modifier = buttonsModifier.onFocusChanged { buttonsFocused.set(it.hasFocus) },
+            horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            /* One pill, so the focus on it stays when Play takes over. */
+            if (hasLead) {
+                /* As tall as the row with the like in it, so nothing moves when that comes. */
+                Box(modifier = if (waiting) Modifier.heightIn(min = iconButtonSize) else Modifier, contentAlignment = Alignment.CenterStart) {
+                    CasaPill(
+                        text = stringResource(
+                            when {
+                                waiting -> R.string.library_loading
+                                starting -> R.string.playback_starting
+                                header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
+                                else -> R.string.action_play
+                            },
+                        ),
+                        onClick = { if (!waiting) actions.play() },
+                        icon = AppIcons.Play.takeUnless { waiting || starting },
+                        modifier = Modifier.focusRequester(playFocus),
+                    )
+                }
+            }
+            if (waiting) return@FlowRow
+            val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)
+            val offered = headerActions(header, playable, actions, standingOf(header))
+            offered.inRow.forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
+            LikeButton(header, toggleLike, likeFocus)
+            if (offered.inMenu.isNotEmpty()) {
+                MenuAnchor(menu = { close -> ActionMenu(offered.inMenu, close) }) { open ->
+                    CasaIconButton(AppIcons.More, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
+                }
+            }
+        }
+    }
+    if (header.mediaType == MediaType.ARTIST) return ArtistHero(header, metaLine, heroUrl, heroPlace, buttons)
     val artSize = LocalWindowLayout.current.itemArtSize
     ArtAndDetails(
         modifier = inFrame
             .padding(horizontal = CasaSpace.control)
-            .padding(bottom = if (header.mediaType == MediaType.ARTIST) 0.dp else CasaSpace.medium)
+            .padding(bottom = CasaSpace.medium)
             .focusGroup(),
     ) { detailsModifier ->
         /* Few genres have a picture. */
@@ -587,7 +639,7 @@ private fun Header(
                 url = artUrl,
                 missing = header.placeholder,
                 modifier = Modifier.size(artSize).pageCover(),
-                shape = if (header.mediaType == MediaType.ARTIST) CircleShape else CasaTheme.shapes.art,
+                shape = CasaTheme.shapes.art,
                 smaller = cardArtUrl,
             )
         }
@@ -637,42 +689,7 @@ private fun Header(
                 }
             }
             Spacer(modifier = Modifier.height(CasaSpace.large))
-            FlowRow(
-                modifier = buttonsModifier.onFocusChanged { buttonsFocused.set(it.hasFocus) },
-                horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
-                verticalArrangement = Arrangement.spacedBy(CasaSpace.control),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                /* One pill, so the focus on it stays when Play takes over. */
-                if (hasLead) {
-                    /* As tall as the row with the like in it, so nothing moves when that comes. */
-                    Box(modifier = if (waiting) Modifier.heightIn(min = iconButtonSize) else Modifier, contentAlignment = Alignment.CenterStart) {
-                        CasaPill(
-                            text = stringResource(
-                                when {
-                                    waiting -> R.string.library_loading
-                                    starting -> R.string.playback_starting
-                                    header.mediaType == MediaType.AUDIOBOOK && resumes -> R.string.action_resume
-                                    else -> R.string.action_play
-                                },
-                            ),
-                            onClick = { if (!waiting) actions.play() },
-                            icon = AppIcons.Play.takeUnless { waiting || starting },
-                            modifier = Modifier.focusRequester(playFocus),
-                        )
-                    }
-                }
-                if (waiting) return@FlowRow
-                val likeFocus = if (hasLead) Modifier else Modifier.focusRequester(playFocus)
-                val offered = headerActions(header, playable, actions, standingOf(header))
-                offered.inRow.forEach { CasaPill(text = stringResource(it.label), onClick = it.onClick, icon = it.icon) }
-                LikeButton(header, toggleLike, likeFocus)
-                if (offered.inMenu.isNotEmpty()) {
-                    MenuAnchor(menu = { close -> ActionMenu(offered.inMenu, close) }) { open ->
-                        CasaIconButton(AppIcons.More, stringResource(R.string.action_more), open, iconButtonSize, iconButtonIconSize)
-                    }
-                }
-            }
+            buttons()
         }
     }
 }

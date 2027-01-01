@@ -84,6 +84,11 @@ class WindowLayoutTest {
         assertEquals(282.dp, tv.homeHeroHeight, "the first shelf stands whole under it")
     }
 
+    @Test fun onlyAnUprightPhonesHeroIsTallerThanWide() {
+        assertEquals(listOf(true, false, false, false), listOf(411.dp to 914.dp, 914.dp to 411.dp, 851.dp to 882.dp, 1280.dp to 800.dp).map { (width, height) -> touched(width, height).homeHeroAspect < 1f })
+        assertTrue(tv.homeHeroAspect > 1f)
+    }
+
     @Test fun homesShelvesStartInOnePlaceBeforeAnythingOfTheHeroIsKnown() {
         (phones + tv).forEach { layout ->
             listOf(64.dp, 80.dp, 112.dp).forEach { above -> assertEquals(layout.homeHeroHeight, above + layout.homeHeroItemHeight(above), "$layout") }

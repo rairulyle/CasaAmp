@@ -49,6 +49,7 @@ import androidx.tv.material3.SurfaceDefaults
 import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -995,7 +996,8 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val header by viewModel.header.collectAsStateWithLifecycle()
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     LaunchedEffect(gone, onTop) { if (gone && onTop) onGone() }
-    LaunchedEffect(heroes, header, onTop) { if (onTop) heroes.focused.opened(destination.uri, header) }
+    val art = header.heroArt(LocalWindowLayout.current.homeHeroAspect)
+    LaunchedEffect(heroes, header, art, onTop) { if (onTop) heroes.focused.opened(destination.uri, header, art) }
     DisposableEffect(heroes, destination, onTop) {
         onDispose { if (onTop) heroes.focused.closed(destination.uri) }
     }

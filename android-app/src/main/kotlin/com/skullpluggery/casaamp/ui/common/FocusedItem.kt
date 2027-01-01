@@ -142,11 +142,11 @@ class FocusedItem(
         settle(after = if (settled) Duration.ZERO else HERO_SETTLE)
     }
 
-    /* An item's page is on top, and counts before any focus until it closes. Nothing is moving, so it does not wait
+    /* An item's page is on top, showing `art`, and counts before any focus until it closes. Nothing is moving, so it does not wait
        to settle. The full item replaces the one the page opened with, and is not looked up again for the same artwork. */
-    fun opened(uri: String, item: MediaItem) {
-        val same = page?.uri == uri && page?.item?.art == item.art
-        page = Page(uri, item)
+    fun opened(uri: String, item: MediaItem, art: MediaImage? = item.art) {
+        val same = page?.uri == uri && page?.art == art
+        page = Page(uri, item, art)
         if (!same) settle(after = Duration.ZERO)
     }
 
@@ -232,8 +232,9 @@ class FocusedItem(
         settling?.cancel()
         settling = scope.launch {
             delay(after)
-            val item = page?.item ?: focusedItem
-            val hero = item?.let { heroOf(it) }
+            val opened = page
+            val item = opened?.item ?: focusedItem
+            val hero = item?.let { heroOf(it, if (opened == null) it.art else opened.art) }
             followsPlaying = item == null
             show(hero ?: playingHero)
         }
@@ -256,8 +257,8 @@ class FocusedItem(
         }
     }
 
-    private suspend fun heroOf(item: MediaItem): Hero {
-        val art = item.art ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
+    private suspend fun heroOf(item: MediaItem, own: MediaImage?): Hero {
+        val art = own ?: if (item.mediaType == MediaType.PLAYLIST) playlistFallback(item) else null
         return Hero(
             name = item.name,
             details = heroDetails(item),
@@ -281,7 +282,7 @@ class FocusedItem(
 }
 
 /* `uri` is the one the page was opened with: the item read for it can come back under its library uri. */
-private class Page(val uri: String, val item: MediaItem)
+private class Page(val uri: String, val item: MediaItem, val art: MediaImage?)
 
 /* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {

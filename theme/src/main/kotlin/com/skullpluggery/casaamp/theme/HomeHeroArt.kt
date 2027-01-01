@@ -82,7 +82,7 @@ private const val SOFT_ROWS = 64
 private const val SOFT_RADIUS = 2
 private const val SOFT_PASSES = 2
 
-private const val CROP_FROM_TOP = 0.25f
+internal const val HERO_CROP_FROM_TOP = 0.25f
 
 private const val WIPE_STOPS = 8
 
@@ -137,13 +137,14 @@ internal data class Drift(val scale: Float, val shift: Float)
 
 internal fun driftAt(offset: Float) = Drift(scale = 1f + 2 * CasaMotion.PICTURE_TRAVEL * abs(offset), shift = offset * CasaMotion.PICTURE_TRAVEL)
 
-/* The dimmed artwork behind the top of Home, from edge to edge and under the system's bar, melting into the backdrop at
+/* The dimmed artwork behind the top of Home and of an artist's page, from edge to edge and under the system's bar, melting into the backdrop at
    its bottom. `pages` are the pictures' addresses, null where a page has none. The one at `settled` and those beside it are
    loaded; when `target` is there, or cannot be, `onLoaded` or `onFailed` tells so. At `position`, in pages, the next picture lies over
    the one before by as much as the page is turned; a page that gets another picture where it is wipes it in. The hero is
    `height` tall, its text begins at `textTop`, and the page is scrolled by `scrolled`, all in pixels and, as the position,
    read only when drawing. `textEnd` is where the text ends, as a part of the width, in a window wide enough to leave some of
-   it: its shade ends beside it, so the rest of the artwork stays bright. This element's own size is what a picture is baked
+   it: its shade ends beside it, so the rest of the artwork stays bright. While something else shows the picture (`covered`) a new one is there at
+   once, and while that is on its way to this place or from it (`hidden`) nothing is drawn. This element's own size is what a picture is baked
    for: turning a page draws two finished pictures and blurs nothing. */
 @Composable
 fun HomeHeroArt(
@@ -159,6 +160,8 @@ fun HomeHeroArt(
     modifier: Modifier = Modifier,
     barHasBacking: Boolean = false,
     textEnd: (() -> Float)? = null,
+    covered: () -> Boolean = { false },
+    hidden: () -> Boolean = { false },
 ) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
@@ -183,7 +186,7 @@ fun HomeHeroArt(
         if (target != null && targetLoaded) reportLoaded(target)
         if (target != null && targetFailed) reportFailed(target)
     }
-    LaunchedEffect(pages, settled, picture, failed) { pictures.settle(pages, settled, picture, waiting = url != null && picture == null && !failed, motion) }
+    LaunchedEffect(pages, settled, picture, failed) { pictures.settle(pages, settled, picture, waiting = url != null && picture == null && !failed, motion && !covered()) }
     Box(
         modifier = modifier
             .onSizeChanged { box = it }
@@ -191,30 +194,41 @@ fun HomeHeroArt(
             .drawBehind {
                 /* Whole pixels, or a row of the picture would show under the edge of the backdrop over it. */
                 val area = Rect(Offset(0f, -round(scrolled())), Size(size.width, ceil(height())))
-                if (area.isEmpty || area.bottom <= 0f) return@drawBehind
+                if (area.isEmpty || area.bottom <= 0f || hidden()) return@drawBehind
                 val turn = turnAt(position())
                 val wipe = pictures.resting.takeIf { turn.part == 0f && turn.page == pictures.restingPage }
                 val from = if (wipe == null) pictures.imageAt(pages, turn.page) else null
                 val to = if (turn.part == 0f) null else pictures.imageAt(pages, turn.page + 1)
                 val presence = wipe?.presence ?: presenceOf(from != null, to != null, turn.part)
                 if (presence == 0f) return@drawBehind
-                val text = (textTop() / area.height).coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
                 clipRect(top = area.top, bottom = area.bottom) {
                     translate(top = if (motion) -area.top * CasaMotion.SCROLL_LAG else 0f) {
                         if (wipe != null) drawWipe(wipe.leaving, wipe.shown, wipe.progress, area) else drawTurn(from, to, turn.part, area, motion)
                     }
-                    shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), presence)
-                    if (textEnd == null) {
-                        shade(easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }, area, presence)
-                    } else {
-                        shadeBeside(area, presence, text, textEnd())
-                    }
+                    shades(area, presence, textTop() / area.height, textEnd?.invoke(), barHasBacking)
                 }
-                val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text).reversed()
-                val mask = LinearGradientShader(area.topLeft, area.bottomLeft, cover.map { Color.Black.copy(alpha = it.second) }, cover.map { it.first })
-                paintBackdrop(backdrop, origin - backdrop.origin, area, mask)
+                melt(backdrop, origin - backdrop.origin, area, textTop() / area.height, barHasBacking)
             },
     )
+}
+
+private fun textIn(textTop: Float) = textTop.coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
+
+internal fun DrawScope.shades(area: Rect, strength: Float, textTop: Float, textEnd: Float?, barHasBacking: Boolean) {
+    val text = textIn(textTop)
+    shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), strength)
+    if (textEnd == null) {
+        shade(easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }, area, strength)
+    } else {
+        shadeBeside(area, strength, text, textEnd)
+    }
+}
+
+internal fun DrawScope.melt(backdrop: BackdropState, origin: Offset, area: Rect, textTop: Float, barHasBacking: Boolean, strength: Float = 1f) {
+    val text = textIn(textTop)
+    val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text).reversed()
+    val mask = LinearGradientShader(area.topLeft, area.bottomLeft, cover.map { Color.Black.copy(alpha = it.second * strength) }, cover.map { it.first })
+    paintBackdrop(backdrop, origin, area, mask)
 }
 
 internal fun presenceOf(from: Boolean, to: Boolean, part: Float): Float = when {
@@ -383,7 +397,7 @@ internal data class HomeHeroBake(val boxWidth: Int, val boxHeight: Int) : Transf
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val (width, height) = coverCrop(input.width, input.height, boxWidth.toFloat() / boxHeight)
         val argb = IntArray(width * height)
-        input.getPixels(argb, 0, width, (input.width - width) / 2, ((input.height - height) * CROP_FROM_TOP).roundToInt(), width, height)
+        input.getPixels(argb, 0, width, (input.width - width) / 2, ((input.height - height) * HERO_CROP_FROM_TOP).roundToInt(), width, height)
         val baked = bakeHomeHero(Pixels(argb, width, height))
         return Bitmap.createBitmap(baked.argb, width, height, Bitmap.Config.ARGB_8888)
     }

@@ -446,6 +446,20 @@ class FocusedItemTest {
         assertEquals("A", hero.target.value?.name)
     }
 
+    @Test fun anArtistsPageTakesItsColoursFromThePictureOfItsHero() = runTest {
+        val hero = holder()
+        val artist = item(MediaType.ARTIST, "Band")
+        hero.focused(artist)
+        settle()
+        assertEquals("Band@80", hero.target.value?.smallArt)
+        hero.opened(artist)
+        runCurrent()
+        assertEquals("Band@80", hero.target.value?.smallArt)
+        hero.opened(artist.uri, artist, art = image("wide"))
+        runCurrent()
+        assertEquals("wide@80", hero.target.value?.smallArt)
+    }
+
     @Test fun aPageWithoutArtworkTakesThePlayingTracksColours() = runTest {
         val hero = holder()
         hero.setHeroOnTop(false)

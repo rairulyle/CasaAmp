@@ -175,6 +175,7 @@ data class WindowLayout(
     /* Home's own hero runs from the window's top edge to here, and leaves a shelf in view where the window has the height for
        both. In a low one its title keeps to a line. */
     val homeHeroHeight = (height * HOME_HERO_HEIGHT).let { if (short) it else it.coerceAtMost(height - shelfRoom) }
+    val homeHeroAspect = width / homeHeroHeight
     val homeHeroLow = height < homeHeroLowBelow && bars != BarArrangement.TWO_AT_BOTTOM
 
     /* The hero's item in Home's list starts `above` below the window's top edge and ends where the shelves begin. That is

@@ -118,9 +118,15 @@ object CasaMotion {
     val carriedCorner = 25.dp
     val pageGoesHome: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.001f)
 
+    private val coverEasing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f)
+
     /* A card's cover growing into the page it opens, and going back to its card. */
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
-    val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = CubicBezierEasing(0.26f, 0.04f, 0f, 1f))
+    val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = coverEasing)
+
+    /* The same, from a card's look to a hero's and back. */
+    val coverBecomesHero: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 150f)
+    val heroBecomesCover: FiniteAnimationSpec<Float> = tween(600, easing = coverEasing)
 
     /* A sheet's handle on its way between a pill and an arrow, behind the finger. */
     val handleBends: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)

@@ -16,7 +16,6 @@ import com.skullpluggery.casaamp.car.CarIds
 import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocketFactory
 import com.skullpluggery.casaamp.core.api.ServerClock
-import com.skullpluggery.casaamp.core.audio.NetworkCost
 import com.skullpluggery.casaamp.core.audio.PathFixes
 import com.skullpluggery.casaamp.core.audio.PlayingAudio
 import com.skullpluggery.casaamp.core.audio.matchesOutput
@@ -72,9 +71,9 @@ import com.skullpluggery.casaamp.core.update.releases
 import com.skullpluggery.casaamp.diagnostics.CrashFile
 import com.skullpluggery.casaamp.diagnostics.ReportSource
 import com.skullpluggery.casaamp.discovery.ServerDiscovery
+import com.skullpluggery.casaamp.network.DefaultNetwork
 import com.skullpluggery.casaamp.network.isOnSameNetwork
 import com.skullpluggery.casaamp.network.localNetworkAccess
-import com.skullpluggery.casaamp.playback.DefaultNetworkCost
 import com.skullpluggery.casaamp.playback.GainVolumeControl
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
@@ -259,7 +258,7 @@ val appModule = module {
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
     single { outputDetector(androidContext(), get()) }
-    single<NetworkCost> { DefaultNetworkCost(androidContext()) }
+    single { DefaultNetwork(androidContext(), get()) }
     single {
         val context = androidContext()
         val session = get<MaSession>()
@@ -285,7 +284,7 @@ val appModule = module {
             matchOutput = preferences.matchOutput,
             streamFormat = preferences.streamFormat,
             prefer24Bit = preferences.prefer24Bit,
-            metered = get<NetworkCost>().metered,
+            metered = get<DefaultNetwork>().metered,
             delayMs = preferences.speakerDelayMs,
             ownState = selected.ownNowPlaying
                 .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }
@@ -296,7 +295,7 @@ val appModule = module {
             sdkInt = Build.VERSION.SDK_INT,
             silent = silent,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), volume, probe, selected.ownGrouped, selected.playsAskedHere, silent) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, selected.ownGrouped, selected.playsAskedHere, silent) {
                 matchesOutput(output.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )

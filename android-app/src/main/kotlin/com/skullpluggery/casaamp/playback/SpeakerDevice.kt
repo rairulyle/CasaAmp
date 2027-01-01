@@ -10,7 +10,6 @@ import io.music_assistant.sendspin.SendspinPlayer
 import io.music_assistant.sendspin.android.AudioTrackSink
 import io.music_assistant.sendspin.android.ElapsedRealtimeClock
 import io.music_assistant.sendspin.android.SharedPreferencesSendspinKeyStore
-import io.music_assistant.sendspin.android.connectivityOnline
 import io.music_assistant.sendspin.android.sendspinAudioDispatcher
 import io.music_assistant.sendspin.api.DeviceInfo
 import io.music_assistant.sendspin.api.LocalPlayerConfig
@@ -43,6 +42,7 @@ fun sendspinPlayerFactory(
     context: Context,
     client: MaClient,
     httpClient: HttpClient,
+    online: StateFlow<Boolean>,
     volume: GainVolumeControl,
     probe: QualityProbe,
     grouped: StateFlow<Boolean>,
@@ -66,7 +66,7 @@ fun sendspinPlayerFactory(
             decoders = probe,
             keyStore = SharedPreferencesSendspinKeyStore(context),
             httpClient = httpClient,
-            online = connectivityOnline(context, scope),
+            online = online,
             approvePairing = { token -> client.call(PAIR_COMMAND, buildJsonObject { put("pairing_token", token) }) },
             audioDispatcher = sendspinAudioDispatcher(),
             deviceInfo = DeviceInfo(productName = PRODUCT_NAME, manufacturer = MANUFACTURER, softwareVersion = version),

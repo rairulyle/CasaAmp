@@ -40,6 +40,9 @@ internal data class RecommendationFolder(
     fun named(name: String?) = HomeRow(itemId, provider, name ?: this.name, subtitle, id, serverName = this.name, isTimeline = type == TIMELINE)
 }
 
+/* Home keys its rows by what they come from and the layout by uri, and a lazy list with two equal keys crashes. */
+internal fun List<RecommendationFolder>.distinctRows() = distinctBy { it.provider to it.itemId }.distinctBy { it.id }
+
 /* A row the server offers, and whether it is on Home. */
 data class HomeRowChoice(val row: HomeRow, val shown: Boolean)
 

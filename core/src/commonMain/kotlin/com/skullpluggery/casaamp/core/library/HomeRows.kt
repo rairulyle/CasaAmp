@@ -92,7 +92,7 @@ class HomeRows(
         val user = async { attempt { client.call("auth/me") } }
         val reply = client.call("music/recommendations")
         val layout = user.await()?.let(::homeLayoutOf)
-        val rows = withContext(decoding) { decodeList<RecommendationFolder>(reply) }
+        val rows = withContext(decoding) { decodeList<RecommendationFolder>(reply).distinctRows() }
         val now = change(account) { it.with(rows = rows, layout = layout?.takeIf { _ -> it.writes == writes } ?: it.layout) }
         now.current.arrange(rows)
     }

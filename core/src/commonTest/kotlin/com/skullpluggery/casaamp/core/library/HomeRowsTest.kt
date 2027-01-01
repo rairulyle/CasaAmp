@@ -75,6 +75,17 @@ class HomeRowsTest {
         assertTrue(written.isEmpty())
     }
 
+    @Test fun aRowTheServerListsTwiceIsThereOnce() = runTest {
+        fun row(id: String, name: String, uri: String) = """{"item_id":"$id","provider":"recommendations","name":"$name","uri":"$uri"}"""
+        val rows = homeRows()
+        val listed = listOf(row("a", "First", "recommendations://a"), row("a", "Same place", ""), row("b", "Second", "recommendations://b"), row("c", "Same uri", "recommendations://b"))
+        server.on("music/recommendations") { Reply.Ok(maJson.parseToJsonElement(listed.joinToString(",", "[", "]"))) }
+        assertEquals(listOf("First", "Second"), rows.read().map { it.name })
+        assertEquals(listOf("First", "Second"), rows.names()())
+        rows.show("recommendations://a", false)
+        assertEquals(listOf("Second"), rows.names()())
+    }
+
     @Test fun theUsersDiscoverLayoutIsFollowed() = runTest {
         preferences = JsonObject(mapOf("discover.rows" to saved(quoted(PLAYED), quoted(FORGOTTEN), quoted("top_picks", MADE, FORGOTTEN))))
         assertEquals(listOf("made_for_you", "forgotten_albums"), homeRows().read().map { it.itemId })

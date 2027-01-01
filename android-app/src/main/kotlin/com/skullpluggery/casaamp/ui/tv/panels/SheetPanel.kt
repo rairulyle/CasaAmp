@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import android.view.KeyEvent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,9 +29,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -56,6 +60,7 @@ import com.skullpluggery.casaamp.ui.common.handleBend
 import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.volumeKeyOf
+import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
 
 /* The pills that lie over an open sheet: it is a window of its own and covers those of the page. */
@@ -63,6 +68,7 @@ internal val LocalSheetPills = compositionLocalOf<@Composable () -> Unit> { {} }
 
 private val handleLength = 32.dp
 private val handleThickness = 4.dp
+private const val FRAMES_AT_REST = 5
 private val activityKeys = volumeKeyOf.keys + mediaSessionKeys + KeyEvent.KEYCODE_SEARCH
 
 /* The platform's modal bottom sheet, there until it has gone down again. */
@@ -94,6 +100,7 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
     }
     var height by remember { mutableIntStateOf(0) }
     val bend = rememberBend(state) { height }
+    val dragsEnd = rememberDragsEnd(state) { height }
     ModalBottomSheet(
         onDismissRequest = onClose,
         modifier = Modifier.onSizeChanged { height = it.height },
@@ -106,7 +113,7 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         scrimColor = CasaTheme.colors.scrim,
         dragHandle = {
             val color = CasaTheme.colors.textSecondary
-            BottomSheetDefaults.DragHandle(Modifier.drawWithContent { drawHandle(color, handleLength, handleThickness, bend.value) }, handleLength, handleThickness)
+            BottomSheetDefaults.DragHandle(dragsEnd.drawWithContent { drawHandle(color, handleLength, handleThickness, bend.value) }, handleLength, handleThickness)
         },
         contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets(bottom = layout.edges.bottom)) },
     ) {
@@ -115,10 +122,41 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         val typing = WindowInsets.isImeVisible
         LaunchedEffect(typing) { if (typing) state.expand() }
         SheetPills(message.takeIf { visible })
-        Box(modifier = Modifier.weight(1f, fill = false).sheetEdge(top = state::requireOffset)) {
+        Box(modifier = Modifier.weight(1f, fill = false).then(dragsEnd).sheetEdge(top = state::requireOffset)) {
             body(visible && state.currentValue == SheetValue.Hidden, Modifier.fillMaxWidth().padding(start = layout.sheetSides.start, end = layout.sheetSides.end))
         }
         KeyboardRoom()
+    }
+}
+
+/* Works around the platform (foundation 1.13): a sheet whose height changes while a finger moves it or has just let go, as by its
+   own room for the status bar, counts as animated from then on, and an animated sheet takes every touch for itself. It can also
+   come to rest beside its place. Only an animation to a place ends that, so a sheet that rests so, with no finger on it, goes
+   to the nearest. What this returns goes on what a finger can move the sheet by. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberDragsEnd(state: SheetState, height: () -> Int): Modifier {
+    val window = with(LocalDensity.current) { LocalWindowLayout.current.height.toPx() }
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(state, window) {
+        snapshotFlow { if (!held && state.isAnimationRunning && state.currentValue != SheetValue.Hidden) state.requireOffset() else null }.collectLatest { offset ->
+            if (offset == null) return@collectLatest
+            repeat(FRAMES_AT_REST) { withFrameNanos {} }
+            val away = { place: SheetValue -> abs(offset - sheetRest(place, window, height())) }
+            if (state.hasPartiallyExpandedState && away(SheetValue.PartiallyExpanded) < away(SheetValue.Expanded)) state.partialExpand() else state.expand()
+        }
+    }
+    return Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    held = event.changes.any { it.pressed }
+                } while (held)
+            } finally {
+                held = false
+            }
+        }
     }
 }
 

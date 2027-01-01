@@ -2,11 +2,15 @@ package com.skullpluggery.casaamp.ui.tv.panels
 
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_UP
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -18,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +36,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.ui.common.WindowLayout
@@ -116,6 +123,97 @@ class AppPanelTest {
         rule.settle()
         assertEquals(false, first)
         rule.onNodeWithContentDescription(HANDLE).assertDoesNotExist()
+    }
+
+    private val bars get() = checkNotNull(ViewCompat.getRootWindowInsets(rule.activity.window.decorView)).getInsets(WindowInsetsCompat.Type.systemBars())
+
+    /* A sheet halfway up, with a row that leaves `free` pixels of the window above the sheet once `opens` is called. Less than
+       `near` pixels from there the sheet grows by what is missing. */
+    private fun showOpeningRow(free: Int, near: Int = 0) {
+        var more by mutableStateOf(0.dp)
+        rule.show(byTouch) {
+            AppPanel(first, "First", onClose = { first = false }) {
+                if (near > 0) Box(Modifier.heightIn(max = with(rule.density) { near.toDp() }).windowInsetsPadding(WindowInsets(top = free + near)))
+                Column(Modifier.testTag("list").verticalScroll(rememberScrollState())) {
+                    Box(Modifier.testTag("button").fillMaxWidth().height(64.dp).clickable { presses++ })
+                    Box(Modifier.fillMaxWidth().height(window.height / 2))
+                    Box(Modifier.fillMaxWidth().height(more))
+                }
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        open()
+        val list = rule.onNodeWithTag("list").fetchSemanticsNode()
+        val height = list.positionInWindow.y + list.size.height + bars.bottom - rule.activity.window.decorView.height / 2
+        opens = { more = with(rule.density) { (rule.activity.window.decorView.height - free - height).toDp() } }
+    }
+
+    private var presses = 0
+    private var opens = {}
+
+    private fun pullUp(steps: Int = 20, midway: () -> Unit = {}) {
+        val handle = rule.onNodeWithContentDescription(HANDLE)
+        val step = Offset(0f, -rule.activity.window.decorView.height / 40f)
+        handle.performTouchInput { down(center) }
+        repeat(steps) {
+            if (it == steps / 2) midway()
+            handle.performTouchInput { moveBy(step) }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+        handle.performTouchInput { up() }
+        settle()
+    }
+
+    private fun assertTakesATouch() {
+        val before = presses
+        rule.onNodeWithTag("button").performTouchInput { click() }
+        rule.settle()
+        assertEquals(before + 1, presses)
+    }
+
+    @Test fun aSheetThatReachesUnderTheStatusBarTakesATouchAfterAFingerPulledItUp() {
+        showOpeningRow(free = bars.top / 2)
+        opens()
+        settle()
+        assertTakesATouch()
+        val half = handleTop()
+        pullUp()
+        assertTrue(handleTop() < half / 2, "$half to ${handleTop()}")
+        assertTakesATouch()
+    }
+
+    /* The release then ends beside the place that the sheet has by now. */
+    @Test fun aSheetThatGrowsInTheLastFrameOfItsReleaseTakesATouch() {
+        showOpeningRow(free = bars.top * 2, near = 3)
+        opens()
+        settle()
+        pullUp(steps = 14)
+        assertTakesATouch()
+    }
+
+    @Test fun aFingerThatRestsKeepsTheSheetItHasPulled() {
+        showOpeningRow(free = bars.top * 2)
+        val handle = rule.onNodeWithContentDescription(HANDLE)
+        handle.performTouchInput { down(center) }
+        repeat(8) {
+            if (it == 4) opens()
+            handle.performTouchInput { moveBy(Offset(0f, -40.dp.toPx())) }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+        val held = handleTop()
+        settle()
+        assertEquals(held, handleTop())
+        handle.performTouchInput { up() }
+        settle()
+        assertTakesATouch()
+    }
+
+    @Test fun aSheetThatGrowsUnderAFingerTakesATouchAfterwards() {
+        showOpeningRow(free = bars.top * 2)
+        pullUp(midway = opens)
+        assertTakesATouch()
     }
 
     @Test fun aTouchBesideTheSheetClosesIt() {

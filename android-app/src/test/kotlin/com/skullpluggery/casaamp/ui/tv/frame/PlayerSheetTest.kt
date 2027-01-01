@@ -274,6 +274,21 @@ class PlayerSheetTest {
         assertTrue(sheet.gone)
     }
 
+    /* Left on its way down it lies over the bar, as large as that, and takes every touch on it. */
+    @Test fun aFingerThatLetsGoOfItOnItsWayLetsItGoOn() = runTest {
+        listOf(false, true).forEach { open ->
+            val sheet = PlayerSheet(!open, CoroutineScope(coroutineContext + frames))
+            launch(frames) { sheet.settle(open, motion = true) }
+            advanceTimeBy(200)
+            assertTrue(sheet.offset in 0.01f..0.99f, "${sheet.offset}")
+            sheet.taken(900f)
+            sheet.inTurn { if (open) letGoOut(0f, fast, far, motion = true) { error("asked again") } else letGo(0f, fast, far, motion = true) { error("asked again") } }
+            advanceUntilIdle()
+            assertEquals(if (open) 0f else 1f, sheet.offset)
+            assertEquals(!open, sheet.gone)
+        }
+    }
+
     @Test fun aHardFlingNeverCarriesItPastItsPlace() = runTest {
         val sheet = moving()
         sheet.taken(900f)

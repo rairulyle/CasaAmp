@@ -129,10 +129,11 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
         if (open) down.dispatchRawDelta(by)
     }
 
-    /* `speed` is in ways a second. `leave` says whether it may go; else it springs back. */
+    /* `speed` is in ways a second. `leave` says whether it may go; else it springs back. A finger that caught it on its way down
+       stopped it there, so it is sent on: left there it would lie over the bar and take every touch on that. */
     internal suspend fun letGo(speed: Float, fast: Float, far: Float, motion: Boolean, leave: () -> Boolean) {
         held = false
-        if (!open) return
+        if (!open) return glide(0f, motion)
         letGoAt = speed
         if (pulledAway(offset, speed, fast, far) && leave()) return
         letGoAt = 0f
@@ -146,7 +147,7 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
 
     internal suspend fun letGoOut(speed: Float, fast: Float, far: Float, motion: Boolean, enter: () -> Unit) {
         held = false
-        if (open) return
+        if (open) return glide(0f, motion)
         if (pulledAway(1f - offset, -speed, fast, far)) {
             letGoAt = speed
             return enter()

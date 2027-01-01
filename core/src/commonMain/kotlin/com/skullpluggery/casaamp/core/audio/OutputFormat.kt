@@ -1,5 +1,7 @@
 package com.skullpluggery.casaamp.core.audio
 
+import com.skullpluggery.casaamp.core.model.AudioFormat
+
 private const val MIXER_RATE = 48_000
 internal const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24
@@ -30,6 +32,12 @@ internal fun SpeakerRequest.asParts(): FormatParts {
     val lossless = codec != SpeakerCodec.OPUS
     return FormatParts(codec.name, lossless, bitDepth.takeIf { lossless }, MIXER_RATE.takeUnless { keepsTrackRate })
 }
+
+internal fun SpeakerRequest.asFormat(source: AudioFormat?): AudioFormat = AudioFormat(
+    contentType = if (codec == SpeakerCodec.PCM) "s${bitDepth}le" else codec.name.lowercase(),
+    sampleRate = source?.sampleRate?.takeIf { keepsTrackRate }?.coerceAtMost(MIXER_RATE) ?: MIXER_RATE,
+    bitDepth = bitDepth,
+)
 
 internal fun deepestOf(canPlay24Bit: Boolean): Int = if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH
 

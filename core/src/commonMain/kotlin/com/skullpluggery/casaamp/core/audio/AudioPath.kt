@@ -255,15 +255,21 @@ internal fun playedQualityOf(rated: AudioQuality, lossyAt: LossyStep?): AudioQua
 internal fun sentQualityOf(output: OutputDetails?, source: AudioFormat?): AudioQuality =
     output?.fidelity?.quality?.takeUnless { it == AudioQuality.UNKNOWN } ?: (output?.outputFormat ?: source)?.let(::ratingOf) ?: AudioQuality.UNKNOWN
 
+/* What is sent, or what this device asks for while nothing describes it. */
+internal fun deliveredOf(output: OutputDetails?, source: AudioFormat?, local: LocalStage?): AudioFormat? =
+    if (output != null) output.outputFormat else local?.asked?.asFormat(source)
+
 internal val LocalStage.isBluetooth: Boolean get() = output?.device?.route == OutputRoute.BLUETOOTH
 
-/* Hi-res goes only where the output is known to take it away: a depth it does not report counts as kept. */
+/* Hi-res goes only where the output is known to take it away: a depth it does not report counts as kept, and a
+   delivery nothing describes as the source, which is what the line shows then. */
 internal fun capForThisDevice(quality: AudioQuality, local: LocalStage?, source: AudioFormat?, delivered: AudioFormat?): AudioQuality {
     if (local == null || quality != AudioQuality.HI_RES) return quality
     val output = local.output
-    val keepsHiRes = output != null && delivered != null && (
-        ((carriedDepth(source, delivered) ?: 0) > CD_DEPTH && output.bitDepth.let { it == null || it > CD_DEPTH }) ||
-            (delivered.sampleRate > CD_MAX_RATE && output.sampleRate > CD_MAX_RATE)
+    val sent = delivered ?: source
+    val keepsHiRes = output != null && sent != null && (
+        ((carriedDepth(source, sent) ?: 0) > CD_DEPTH && output.bitDepth.let { it == null || it > CD_DEPTH }) ||
+            (sent.sampleRate > CD_MAX_RATE && output.sampleRate > CD_MAX_RATE)
         )
     return if (keepsHiRes) quality else AudioQuality.LOSSLESS
 }
@@ -282,7 +288,7 @@ fun audioPathOf(
     val source = sourceStageOf(stream, sourceQuality, providers)
     val line = qualityLineOf(stream, speakerId, leaderId, local, providers)
     val output = outputFor(chain, speakerId, leaderId, local)
-    val lossyAt = lossyStepOf(stream.audioFormat, sourceQuality, output?.outputFormat, local)
+    val lossyAt = lossyStepOf(stream.audioFormat, sourceQuality, deliveredOf(output, stream.audioFormat, local), local)
     if (output == null) {
         return AudioPath(judged = false, sourceQuality, listOf(source), reasons = emptyList(), onThisDevice = local != null, line, outcomeOf(lossyAt, null, sourceQuality))
     }

@@ -120,8 +120,9 @@ private fun whyText(path: AudioPath, s: Strings): String = when (path.outcome) {
         }
     }
     PathOutcome.LOSSY_DELIVERY -> path.stage<PathStage.Delivery>().let { delivery ->
-        val codec = delivery?.format?.codec.orEmpty()
-        s.get(if (delivery?.asked?.codec == codec) R.string.audio_why_lossy_asked else R.string.audio_why_lossy_delivery, codec)
+        val codec = (delivery?.format ?: path.line?.format)?.codec.orEmpty()
+        val asked = if (delivery == null) path.onThisDevice else delivery.asked?.codec == codec
+        s.get(if (asked) R.string.audio_why_lossy_asked else R.string.audio_why_lossy_delivery, codec)
     }
     PathOutcome.LOSSY_BLUETOOTH -> s.get(R.string.audio_why_lossy_bluetooth)
     PathOutcome.LOSSLESS_SOURCE -> s.get(R.string.audio_why_not_described)

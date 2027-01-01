@@ -279,6 +279,8 @@ class AudioPathRowsTest {
         assertEquals(listOf(null, hiRes, lossy), listOf(fromHiRes.summary.quality, fromHiRes.card("Source").quality, fromHiRes.card("Delivery").quality))
         val device = LocalStage(null, OutputFormat(48000, 16, fromDevice = true), 100, muted = false, SpeakerRequest(SpeakerCodec.OPUS, 16))
         assertEquals("This device asks for OPUS, which leaves out part of the sound.", sheet(opus, device).summary.why)
+        val undescribed = sheet(stream(chain = false), device).summary
+        assertEquals("Lossy stream" to "This device asks for OPUS, which leaves out part of the sound.", undescribed.headline to undescribed.why)
     }
 
     @Test fun everyReasonThatCanDecideHasASentenceOfItsOwn() {

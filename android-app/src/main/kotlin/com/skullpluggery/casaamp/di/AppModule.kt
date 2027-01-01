@@ -134,6 +134,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -208,7 +209,13 @@ val appModule = module {
     single { Aliases() }
     single { DiagnosticsWatch(get(), get(), System::currentTimeMillis) }
     single { CrashFile(androidContext().filesDir.resolve("last_crash.json")) }
-    single { MaClient(get(), get(), watcher = get<DiagnosticsWatch>()) }
+    single {
+        val scope = get<CoroutineScope>()
+        val network = get<DefaultNetwork>()
+        MaClient(get(), scope, watcher = get<DiagnosticsWatch>()).also { client ->
+            scope.launch { network.usable.filterNotNull().collect { client.retryNow() } }
+        }
+    }
     single<SessionStore> {
         SettingsSessionStore(SharedPreferencesSettings(androidContext().getSharedPreferences("session", Context.MODE_PRIVATE)))
     }

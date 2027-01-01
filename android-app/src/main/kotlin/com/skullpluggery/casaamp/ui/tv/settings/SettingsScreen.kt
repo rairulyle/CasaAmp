@@ -595,6 +595,7 @@ private fun SpeakerNameField(edit: SettingEdit) {
                 focusRequester = edit.focus,
                 placeholder = if (voice.listening) stringResource(R.string.voice_listening) else null,
                 onImeAction = edit.confirm,
+                textStyle = CasaType.caption,
                 modifier = Modifier.weight(1f).typedIn(),
             )
             SaveButton(edit, gap = CasaSpace.control)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicSecureTextField
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -96,6 +98,7 @@ fun CasaTextField(
     imeAction: ImeAction = if (onImeAction == null) ImeAction.Next else ImeAction.Done,
     doneWithAction: Boolean = false,
     revealed: Boolean = false,
+    textStyle: TextStyle = CasaType.rowTitle,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -146,7 +149,7 @@ fun CasaTextField(
         .background(if (focused) CasaTheme.colors.fillFocused else CasaTheme.colors.fill, CasaTheme.shapes.card)
     val decorator = TextFieldDecorator { innerTextField ->
         Row(
-            modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
+            modifier = Modifier.heightIn(min = FieldButtonSize).padding(horizontal = CasaSpace.large, vertical = CasaSpace.control),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.control),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -160,13 +163,13 @@ fun CasaTextField(
             }
             Box(modifier = Modifier.weight(1f)) {
                 if (placeholder != null && state.text.isEmpty()) {
-                    Placeholder(placeholder, shortPlaceholder)
+                    Placeholder(placeholder, shortPlaceholder, textStyle)
                 }
                 innerTextField()
             }
         }
     }
-    val textStyle = CasaType.rowTitle.copy(color = CasaTheme.colors.text)
+    val typedStyle = textStyle.copy(color = CasaTheme.colors.text)
     val cursor = SolidColor(CasaTheme.colors.text)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         if (label != null) Text(text = label, style = CasaType.caption, color = CasaTheme.colors.textSecondary)
@@ -174,7 +177,7 @@ fun CasaTextField(
             BasicSecureTextField(
                 state = state,
                 modifier = fieldModifier,
-                textStyle = textStyle,
+                textStyle = typedStyle,
                 keyboardOptions = keyboardOptions,
                 onKeyboardAction = onKeyboardAction,
                 textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
@@ -186,7 +189,7 @@ fun CasaTextField(
             BasicTextField(
                 state = state,
                 modifier = fieldModifier,
-                textStyle = textStyle,
+                textStyle = typedStyle,
                 keyboardOptions = keyboardOptions,
                 onKeyboardAction = onKeyboardAction,
                 lineLimits = TextFieldLineLimits.SingleLine,
@@ -200,9 +203,9 @@ fun CasaTextField(
 
 /* The hint whole, else the short one: cut in the middle of a list it would say something else. */
 @Composable
-private fun Placeholder(hint: String, short: String?) = BoxWithConstraints {
+private fun Placeholder(hint: String, short: String?, style: TextStyle) = BoxWithConstraints {
     val measurer = rememberTextMeasurer()
     val room = constraints.maxWidth
-    val shown = remember(hint, short, room, measurer) { if (short == null || measurer.measure(hint, CasaType.rowTitle, maxLines = 1, softWrap = false).size.width <= room) hint else short }
-    Text(text = shown, style = CasaType.rowTitle, color = CasaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val shown = remember(hint, short, room, measurer, style) { if (short == null || measurer.measure(hint, style, maxLines = 1, softWrap = false).size.width <= room) hint else short }
+    Text(text = shown, style = style, color = CasaTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

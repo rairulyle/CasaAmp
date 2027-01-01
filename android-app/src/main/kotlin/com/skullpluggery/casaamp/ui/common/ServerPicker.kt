@@ -61,7 +61,7 @@ import com.skullpluggery.casaamp.ui.tv.nav.PageWay
 import com.skullpluggery.casaamp.ui.tv.nav.transform
 
 /* One row and a glimpse of the next, however many servers answer. */
-private val foundListMaxHeight = 88.dp
+private val foundListMaxHeight = 80.dp
 
 /* A focused row grows about 6 dp on each side and draws its 3 dp ring outside that; the list clips at its edges. */
 private val rowFocusRoomX = CasaSpace.medium
@@ -109,6 +109,7 @@ fun ServerPicker(
                         focusRequester = focusRequester,
                         keyboardType = KeyboardType.Uri,
                         onImeAction = onImeAction,
+                        textStyle = CasaType.caption,
                         /* It stands at the end of its row, where going down from the field would pass it. */
                         modifier = fieldModifier.weight(1f).focusProperties { if (prompts) down = allowFocus },
                     )
@@ -136,7 +137,7 @@ fun ServerPicker(
                     }
                     ChangingText(
                         text = status.orEmpty(),
-                        style = CasaType.caption,
+                        style = CasaType.small,
                         color = CasaTheme.colors.textSecondary,
                         modifier = Modifier.padding(horizontal = CasaSpace.medium).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                     )
@@ -171,7 +172,7 @@ private fun LocalNetworkPrompt(allowModifier: Modifier) {
     ) {
         Text(
             text = stringResource(R.string.server_picker_local_network),
-            style = CasaType.caption,
+            style = CasaType.small,
             color = CasaTheme.colors.textSecondary,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -213,11 +214,11 @@ private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifi
         Column(modifier = Modifier.padding(horizontal = CasaSpace.large, vertical = CasaSpace.small)) {
             /* Beside the name rather than on a line of its own: the list has no height to spare. The name gives way to it. */
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.Bottom) {
-                Text(text = server.name, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(text = server.name, style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (ServerAddress.parse(server.baseUrl)?.isSecure == false) {
                     Text(
                         text = stringResource(R.string.server_picker_not_encrypted),
-                        style = CasaType.caption,
+                        style = CasaType.small,
                         color = CasaTheme.colors.textSecondary,
                         maxLines = 1,
                         softWrap = false,
@@ -227,11 +228,11 @@ private fun FoundServerRow(server: DiscoveredServer, onClick: () -> Unit, modifi
             /* The name is the announcer's to choose; the address is what was really seen, so it is
                measured first and never cut, and only the version gives way. */
             Row(horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium), verticalAlignment = Alignment.Bottom) {
-                Text(text = server.baseUrl, style = CasaType.body, maxLines = 1, softWrap = false)
+                Text(text = server.baseUrl, style = CasaType.caption, maxLines = 1, softWrap = false)
                 server.version?.let {
                     Text(
                         text = stringResource(R.string.server_picker_version, it),
-                        style = CasaType.caption,
+                        style = CasaType.small,
                         color = CasaTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

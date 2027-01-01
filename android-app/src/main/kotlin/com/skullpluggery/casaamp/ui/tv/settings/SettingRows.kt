@@ -328,7 +328,7 @@ private fun SettingRowsPreview() {
                         value = "https://music.example.com",
                         onConfirm = { true },
                         note = RowNote(stringResource(R.string.error_unreachable), isError = true),
-                        field = { edit -> CasaTextField(state = edit.text, focusRequester = edit.focus, onImeAction = edit.confirm) },
+                        field = { edit -> CasaTextField(state = edit.text, focusRequester = edit.focus, onImeAction = edit.confirm, textStyle = CasaType.caption) },
                     )
                     SettingDivider()
                     SettingRow(

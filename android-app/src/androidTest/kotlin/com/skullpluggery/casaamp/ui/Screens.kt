@@ -66,6 +66,12 @@ fun ScreenRule.press(vararg keys: Int) = runOnUiThread {
     keys.forEach { key -> listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { inFront().dispatchKeyEvent(KeyEvent(it, key)) } }
 }
 
+/* A key that is held repeats. */
+fun ScreenRule.hold(key: Int) = runOnUiThread {
+    listOf(0, 1).forEach { inFront().dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, key, it)) }
+    inFront().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+}
+
 fun ScreenRule.goBack() = runOnUiThread { checkNotNull(inFront().findViewTreeOnBackPressedDispatcherOwner()).onBackPressedDispatcher.onBackPressed() }
 
 /* Tells the window in front that a keyboard is there, which some of a television's are without any height. */

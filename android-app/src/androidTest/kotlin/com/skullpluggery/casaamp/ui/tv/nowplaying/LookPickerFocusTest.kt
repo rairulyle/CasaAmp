@@ -1,7 +1,6 @@
 package com.skullpluggery.casaamp.ui.tv.nowplaying
 
 import android.content.Context
-import android.view.KeyEvent
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import androidx.compose.runtime.getValue
@@ -20,6 +19,7 @@ import com.skullpluggery.casaamp.core.lyrics.Lyrics
 import com.skullpluggery.casaamp.core.playback.SleepTimer
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.ui.common.previewPlaylists
+import com.skullpluggery.casaamp.ui.hold
 import com.skullpluggery.casaamp.ui.press
 import com.skullpluggery.casaamp.ui.screenRule
 import com.skullpluggery.casaamp.ui.settle
@@ -74,10 +74,7 @@ class LookPickerFocusTest {
     }
 
     private fun hold() {
-        rule.runOnUiThread {
-            listOf(0, 1).forEach { rule.activity.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KEYCODE_DPAD_CENTER, it)) }
-            rule.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KEYCODE_DPAD_CENTER))
-        }
+        rule.hold(KEYCODE_DPAD_CENTER)
         rule.settle()
         assertEquals(true, picking, "the looks are not offered")
     }

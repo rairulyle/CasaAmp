@@ -91,8 +91,8 @@ There is no analytics, crash reporting, advertising or advertising ID, and the d
 
 The [declaration](https://support.google.com/googleplay/android-developer/answer/13392821) asks, for the type `mediaPlayback`, for a description, what happens if the service is interrupted, and a link to a video.
 
-- Use: Media playback. "CasaAmp plays music from the user's Music Assistant server on this device. The user starts it, and it goes on in the background with controls in a media notification."
-- If interrupted: "The music the user is listening to stops."
+- Use: Media playback. "CasaAmp plays music from the user's Music Assistant server on this device. The user starts it, and it goes on in the background with controls in a media notification. When the music plays on another speaker that the user chose in the app, the same notification controls that speaker; it begins only with the app open and ends a minute after the music does."
+- If interrupted: "The music the user is listening to stops, or, on another speaker, the controls for it disappear."
 - The video: start music in the app, go to the home screen, show that it goes on, pause it from the notification.
 
 ### Permissions

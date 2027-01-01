@@ -203,6 +203,83 @@ class MaClientTest {
         assertEquals(2, (client.state.value as ConnectionState.Connected).seq)
     }
 
+    private suspend fun TestScope.clientWaiting(untilAttempt: Int) = connectedClient().also {
+        it.awaitConnected()
+        server.refuse = true; server.drop(); runCurrent()
+        advanceTimeBy((0 until untilAttempt).sumOf { attempt -> reconnectDelay(attempt).inWholeMilliseconds } + 1)
+        assertEquals(1 + untilAttempt, server.openCount)
+    }
+
+    @Test fun aWaitingClientRetriesAtOnceWhenAsked() = runTest {
+        val client = clientWaiting(untilAttempt = 4)
+        advanceTimeBy(5_000)
+        server.refuse = false
+        client.retryNow(); runCurrent()
+        assertEquals(2, (client.state.value as ConnectionState.Connected).seq)
+    }
+
+    @Test fun aFailedRetryGoesOnWithTheBackoff() = runTest {
+        val client = clientWaiting(untilAttempt = 2)
+        advanceTimeBy(2_000)
+        client.retryNow(); runCurrent()
+        assertEquals(4, server.openCount)
+        advanceTimeBy(7_999)
+        assertEquals(4, server.openCount)
+        advanceTimeBy(2)
+        assertEquals(5, server.openCount)
+    }
+
+    @Test fun aConnectedClientIgnoresBeingAskedToRetry() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        client.retryNow(); advanceTimeBy(60_000)
+        assertEquals(1, (client.state.value as ConnectionState.Connected).seq)
+        assertEquals(1, server.openCount)
+        server.refuse = true; server.drop(); runCurrent()
+        assertEquals(1, server.openCount)
+        advanceTimeBy(1_000 + 1_999)
+        assertEquals(2, server.openCount)
+    }
+
+    @Test fun askingToRetryWithoutEndKeepsAttemptsASecondApart() = runTest {
+        val client = clientWaiting(untilAttempt = 4)
+        val before = server.openCount
+        repeat(100) { client.retryNow(); advanceTimeBy(100) }
+        assertEquals(10, server.openCount - before)
+    }
+
+    @Test fun askingToRetryDuringAnAttemptStartsNoSecondOne() = runTest {
+        server.helloJson = null
+        val client = connectedClient()
+        runCurrent()
+        repeat(3) { client.retryNow(); advanceTimeBy(1_000) }
+        assertEquals(1, server.openCount)
+        assertEquals(1, server.openSocketCount)
+        server.push(FakeMaServer.HELLO_2_10_16); runCurrent()
+        assertEquals(1, (client.state.value as ConnectionState.Connected).seq)
+        assertEquals(1, server.openCount)
+    }
+
+    @Test fun anAttemptThatFailsAfterBeingAskedIsFollowedSoon() = runTest {
+        val client = clientWaiting(untilAttempt = 3)
+        server.refuse = false
+        server.helloJson = null
+        advanceTimeBy(8_000)
+        assertEquals(5, server.openCount)
+        client.retryNow(); advanceTimeBy(10_000)
+        assertEquals(5, server.openCount)
+        advanceTimeBy(1_001)
+        assertEquals(6, server.openCount)
+    }
+
+    @Test fun aClientToldToDisconnectStaysSoWhenAskedToRetry() = runTest {
+        val client = connectedClient()
+        client.awaitConnected()
+        client.disconnect(); client.retryNow(); advanceTimeBy(60_000)
+        assertEquals(ConnectionState.Disconnected, client.state.value)
+        assertEquals(1, server.openCount)
+    }
+
     @Test fun socketWithoutHelloCountsAsFailedAttempt() = runTest {
         server.helloJson = null
         connectedClient()

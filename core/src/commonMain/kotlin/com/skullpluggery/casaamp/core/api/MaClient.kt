@@ -72,6 +72,10 @@ class NoReplyException : NotConnectedException()
 
 fun reconnectDelay(attempt: Int): Duration = if (attempt >= 4) 15.seconds else (1 shl attempt).seconds
 
+/* However often a retry is asked for, attempts stay this far apart: as far as after a drop, the soonest the client
+   retries on its own, so asking without end costs no more than a connection that keeps dropping. */
+private val retryFloor = reconnectDelay(0)
+
 private val helloTimeout = 10.seconds
 
 /* However steadily its chunks arrive, a reply is given up after this. */
@@ -120,6 +124,7 @@ class MaClient(
     private enum class Ending { NEVER_CONNECTED, CERTIFICATE_WANTED, LOCAL_NETWORK_WANTED, CERTIFICATE_UNTRUSTED, DROPPED }
 
     private val desired = MutableStateFlow<Target?>(null)
+    private val retries = Channel<Unit>(Channel.CONFLATED)
     private var seq = 0
 
     /* Guards `open` and `pending` together: a pending call exists only while `open` is set, so a
@@ -146,6 +151,12 @@ class MaClient(
 
     /** Drops the connection, if any, and connects to the same address afresh. */
     fun reconnect() = desired.update { it?.copy(round = it.round + 1) }
+
+    /** Something changed that may bring the server within reach, such as a network that appeared: a wait for the next
+     *  attempt ends now. Never touches a connection or an attempt under way; if that attempt fails, the next follows soon. */
+    fun retryNow() {
+        retries.trySend(Unit)
+    }
 
     fun disconnect() {
         desired.value = null
@@ -274,11 +285,17 @@ class MaClient(
         var last: Ending? = null
         while (true) {
             _state.value = ConnectionState.Connecting(attempt, last == Ending.CERTIFICATE_WANTED, last == Ending.LOCAL_NETWORK_WANTED, last == Ending.CERTIFICATE_UNTRUSTED)
-            if (attempt > 0) delay(reconnectDelay(attempt - 1))
+            if (attempt > 0) awaitRetry(reconnectDelay(attempt - 1))
+            retries.tryReceive()
             val ending = runSession(address)
             attempt = if (ending == Ending.DROPPED) 1 else attempt + 1
             last = ending
         }
+    }
+
+    private suspend fun awaitRetry(wait: Duration) {
+        delay(retryFloor)
+        withTimeoutOrNull(wait - retryFloor) { retries.receive() }
     }
 
     private suspend fun runSession(address: ServerAddress): Ending {

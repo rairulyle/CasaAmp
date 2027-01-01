@@ -126,7 +126,6 @@ import com.skullpluggery.casaamp.ui.tv.nav.pageChange
 import com.skullpluggery.casaamp.ui.tv.nav.transform
 import kotlin.math.roundToInt
 
-private val categoryHeight = 56.dp
 private val headingGap = 4.dp
 
 /* A focused row grows by about 6 dp on each side (CasaFocus.FOCUSED_SCALE_WIDE) and draws its 3 dp ring
@@ -316,37 +315,35 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions, startAt: Se
             KeyboardRoom()
         }
     }
-    CompositionLocalProvider(LocalSettingRowSize provides SettingRowSize.InSettings) {
-        Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
-            if (!layout.sectionsBelow) Text(
-                text = stringResource(R.string.settings_title),
-                style = CasaType.screenTitle,
-                color = CasaTheme.colors.text,
-                modifier = Modifier.padding(top = ScrollRoom),
-            )
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRestorer(if (place.leftFromRows) rowsFocus else categoriesFocus)
-                    .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(layout.settingsPanesGap),
-            ) {
-                if (layout.settingsPanes) {
-                    categories(Modifier.width(layout.settingsCategoriesWidth))
-                    AnimatedContent(
-                        targetState = place.category,
-                        modifier = Modifier.weight(1f),
-                        transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState < initialState) PageWay.Back else PageWay.Forward, paneWidth) using null },
-                        label = "settingsPane",
-                    ) { category -> rows(category, isInFront, Modifier.fillMaxSize()) }
-                } else {
-                    AnimatedContent(
-                        targetState = place.category.takeIf { place.rowsShown },
-                        transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState == null) PageWay.Back else PageWay.Forward) using null },
-                        label = "settingsPages",
-                    ) { category ->
-                        if (category == null) categories(Modifier.fillMaxWidth()) else rows(category, isInFront, Modifier.fillMaxSize())
-                    }
+    Column(modifier = Modifier.fillMaxSize().padding(start = if (layout.settingsPanes) CasaSpace.control else 0.dp)) {
+        if (!layout.sectionsBelow) Text(
+            text = stringResource(R.string.settings_title),
+            style = CasaType.screenTitle,
+            color = CasaTheme.colors.text,
+            modifier = Modifier.padding(top = ScrollRoom),
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .focusRestorer(if (place.leftFromRows) rowsFocus else categoriesFocus)
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(layout.settingsPanesGap),
+        ) {
+            if (layout.settingsPanes) {
+                categories(Modifier.width(layout.settingsCategoriesWidth))
+                AnimatedContent(
+                    targetState = place.category,
+                    modifier = Modifier.weight(1f),
+                    transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState < initialState) PageWay.Back else PageWay.Forward, paneWidth) using null },
+                    label = "settingsPane",
+                ) { category -> rows(category, isInFront, Modifier.fillMaxSize()) }
+            } else {
+                AnimatedContent(
+                    targetState = place.category.takeIf { place.rowsShown },
+                    transitionSpec = { pageChange(motion, byFinger = false).transform(if (targetState == null) PageWay.Back else PageWay.Forward) using null },
+                    label = "settingsPages",
+                ) { category ->
+                    if (category == null) categories(Modifier.fillMaxWidth()) else rows(category, isInFront, Modifier.fillMaxSize())
                 }
             }
         }
@@ -403,7 +400,6 @@ private fun Categories(
 @Composable
 private fun CategoryRow(category: SettingsCategory, summary: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val lit by animateFloatAsState(if (selected) 1f else 0f, if (LocalEffects.current.motion) CasaMotion.destinationLights() else snap(), label = "category")
-    val size = LocalSettingRowSize.current
     CasaSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().semantics { this.selected = selected },
@@ -413,14 +409,14 @@ private fun CategoryRow(category: SettingsCategory, summary: String, selected: B
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.heightIn(min = categoryHeight).padding(horizontal = CasaSpace.medium),
+            modifier = Modifier.heightIn(min = SettingRowHeight).padding(horizontal = CasaSpace.medium),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingIcon(if (category == SettingsCategory.ThisDevice && !LocalWindowLayout.current.television) AppIcons.Devices else category.icon)
             Column {
-                Text(text = stringResource(category.label), style = size.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                ChangingText(text = summary, style = size.detail, color = CasaTheme.colors.textSecondary, maxLines = 1)
+                Text(text = stringResource(category.label), style = CasaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ChangingText(text = summary, style = CasaType.small, color = CasaTheme.colors.textSecondary, maxLines = 1)
             }
         }
     }

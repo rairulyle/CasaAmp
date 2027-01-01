@@ -21,14 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,7 +37,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -83,16 +80,8 @@ private const val HALF_TURN = 180f
 private val besideStepWords = rowIconSize + CasaSpace.medium * 2 + StepperWidth
 private const val STEP_WORDS_EMS = 10f
 
-@Immutable
-class SettingRowSize(val label: TextStyle, val detail: TextStyle, val value: TextStyle, val height: Dp) {
-    companion object {
-        val InPanel = SettingRowSize(CasaType.body, CasaType.caption, CasaType.timecode, ExpandableRowHeight)
-        val InSettings = SettingRowSize(CasaType.caption, CasaType.small, CasaType.caption.copy(fontFeatureSettings = CasaType.timecode.fontFeatureSettings), 56.dp)
-    }
-}
-
-/* A panel's setting rows stand among rows of other lists, whose size they keep. */
-val LocalSettingRowSize = staticCompositionLocalOf { SettingRowSize.InPanel }
+internal val SettingRowHeight = 56.dp
+private val stepValue = CasaType.caption.copy(fontFeatureSettings = CasaType.timecode.fontFeatureSettings)
 
 /** A line under a row: what it is doing in the secondary colour, or why something failed in the error colour. */
 class RowNote(val text: String, val isError: Boolean = false)
@@ -101,7 +90,7 @@ class RowNote(val text: String, val isError: Boolean = false)
 fun SettingsHeading(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = LocalSettingRowSize.current.detail,
+        style = CasaType.small,
         color = CasaTheme.colors.textSecondary,
         modifier = modifier.padding(horizontal = CasaSpace.medium).semantics { heading() },
     )
@@ -130,25 +119,24 @@ fun SettingRow(
     end: @Composable () -> Unit = {},
 ) {
     val lines = if (LocalWindowLayout.current.television) 1 else 3
-    val size = LocalSettingRowSize.current
     CasaSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = size.height),
+        modifier = modifier.fillMaxWidth().heightIn(min = SettingRowHeight),
         shape = ClickableSurfaceDefaults.shape(CasaTheme.shapes.card),
         colors = CasaFocus.colors(container = Color.Transparent),
         border = CasaFocus.border(CasaTheme.shapes.card),
         scale = CasaFocus.wideScale,
     ) {
         Row(
-            modifier = Modifier.heightIn(min = size.height).padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
+            modifier = Modifier.heightIn(min = SettingRowHeight).padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
-                ChangingText(text = label, style = size.label, maxLines = lines)
+                ChangingText(text = label, style = CasaType.caption, maxLines = lines)
                 ComingRow(visible = detail != null) {
-                    lastOf(detail)?.let { ChangingText(text = it, style = size.detail, color = CasaTheme.colors.textSecondary, maxLines = if (detailInFull) Int.MAX_VALUE else lines) }
+                    lastOf(detail)?.let { ChangingText(text = it, style = CasaType.small, color = CasaTheme.colors.textSecondary, maxLines = if (detailInFull) Int.MAX_VALUE else lines) }
                 }
                 ComingNote(note)
             }
@@ -170,19 +158,18 @@ fun SettingStepRow(
     onStep: (up: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val size = LocalSettingRowSize.current
     BoxWithConstraints(modifier = modifier.focusGroup().fillMaxWidth().padding(horizontal = CasaSpace.medium, vertical = CasaSpace.small)) {
-        val beside = maxWidth - besideStepWords >= LocalWindowLayout.current.emsOf(size.label, STEP_WORDS_EMS)
-        val stepper = @Composable { Stepper(value = value, less = less, more = more, onStep = onStep, valueStyle = size.value) }
+        val beside = maxWidth - besideStepWords >= LocalWindowLayout.current.emsOf(CasaType.caption, STEP_WORDS_EMS)
+        val stepper = @Composable { Stepper(value = value, less = less, more = more, onStep = onStep, valueStyle = stepValue) }
         Row(
-            modifier = Modifier.heightIn(min = size.height - CasaSpace.small * 2),
+            modifier = Modifier.heightIn(min = SettingRowHeight - CasaSpace.small * 2),
             horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingIcon(icon)
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = size.label, color = CasaTheme.colors.text)
-                Text(text = help, style = size.detail, color = CasaTheme.colors.textSecondary)
+                Text(text = label, style = CasaType.caption, color = CasaTheme.colors.text)
+                Text(text = help, style = CasaType.small, color = CasaTheme.colors.textSecondary)
                 if (!beside) stepper()
             }
             if (beside) stepper()
@@ -207,7 +194,7 @@ fun OpensScreen() = SettingIcon(AppIcons.OpensPage)
 @Composable
 private fun ComingNote(note: RowNote?, modifier: Modifier = Modifier, gap: Dp = 0.dp) = ComingRow(visible = note != null, gap = gap) {
     lastOf(note)?.let {
-        ChangingText(text = it.text, style = LocalSettingRowSize.current.detail, color = if (it.isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary, modifier = modifier)
+        ChangingText(text = it.text, style = CasaType.small, color = if (it.isError) CasaTheme.colors.error else CasaTheme.colors.textSecondary, modifier = modifier)
     }
 }
 

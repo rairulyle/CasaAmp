@@ -140,7 +140,7 @@ private fun Sound(rows: SoundRows, all: Boolean, crossfadeModifier: Modifier) {
 
 @Composable
 private fun Caption(text: String) =
-    Text(text = text, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.medium))
+    Text(text = text, style = CasaType.small, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = CasaSpace.medium))
 
 @Composable
 private fun NameField(edit: SettingEdit) {

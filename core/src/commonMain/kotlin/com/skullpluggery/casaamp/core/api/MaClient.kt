@@ -226,7 +226,7 @@ class MaClient(
             return send(command, args, timeout, baseUrl, firstChunkOnly, on, onSilence)
                 .also { outcome = if (it == null) CallOutcome.NoReply else CallOutcome.Answered }
         } catch (e: MaException) {
-            outcome = CallOutcome.Refused(e.errorCode)
+            outcome = CallOutcome.Refused(e.errorCode, refusalReasonOf(e.details))
             throw e
         } catch (e: NotConnectedException) {
             outcome = CallOutcome.NoConnection

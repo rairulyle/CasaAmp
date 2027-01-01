@@ -51,7 +51,7 @@ internal fun isTelling(command: String, outcome: CallOutcome, took: Duration): B
 
 internal fun textOf(outcome: CallOutcome): String = when (outcome) {
     CallOutcome.Answered -> "answered"
-    is CallOutcome.Refused -> "refused with error ${outcome.errorCode}"
+    is CallOutcome.Refused -> "refused with error ${outcome.errorCode}" + outcome.reason?.let { " ($it)" }.orEmpty()
     CallOutcome.NoReply -> "no reply"
     CallOutcome.NoConnection -> "no connection"
     CallOutcome.GivenUp -> "given up"

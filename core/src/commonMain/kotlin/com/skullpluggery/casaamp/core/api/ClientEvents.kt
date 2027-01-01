@@ -5,7 +5,8 @@ import kotlinx.serialization.json.JsonObject
 
 sealed interface CallOutcome {
     data object Answered : CallOutcome
-    data class Refused(val errorCode: Int) : CallOutcome
+    /** `reason` only as `refusalReasonOf` lets it through. */
+    data class Refused(val errorCode: Int, val reason: String? = null) : CallOutcome
     data object NoReply : CallOutcome
     data object NoConnection : CallOutcome
     data object GivenUp : CallOutcome
@@ -16,7 +17,7 @@ enum class ConnectionTrouble { REFUSED, TIMED_OUT, NAME_NOT_FOUND, NO_ROUTE, TLS
 /** `httpStatus` is what answered instead of a WebSocket, as a proxy does; `error` the name of the exception's class. */
 data class ConnectionFailure(val trouble: ConnectionTrouble, val httpStatus: Int? = null, val error: String? = null)
 
-/** Hears what a client does, by names, kinds and times alone: never an address or an error's own text. `args` can name what
+/** Hears what a client does, by names, kinds and times alone: never an address or an error's own text, but for a refusal's `reason`. `args` can name what
  *  someone plays: only its kind may be kept. `errand` is for a second client, whose connection is not the session's. */
 interface ClientEvents {
     fun calling(command: String, args: JsonObject?)

@@ -175,4 +175,19 @@ class DiagnosticsWatchTest {
         assertFailsWith<MaException> { client.call("players/cmd/pause") }
         assertTrue(ring.text().single().startsWith("Command: players/cmd/pause refused with error 5 after "))
     }
+
+    @Test
+    fun aRefusalIsToldWithItsReason() = runTest {
+        val fake = FakeMaServer()
+        fake.on("player_queues/play_media") { Reply.Fail(999, "Server returned HTTP 401: Unauthorized.\nZoë is signed out") }
+        val ring = ring()
+        val watch = DiagnosticsWatch(ring, Aliases()) { currentTime }
+        val client = MaClient(fake, backgroundScope, watcher = watch)
+        client.connect(checkNotNull(ServerAddress.parse("https://music.example.com")))
+        client.state.first { it is ConnectionState.Connected }
+        assertFailsWith<MaException> { client.call("player_queues/play_media") }
+        val told = "refused with error 999 (Server returned HTTP 401: Unauthorized)"
+        assertTrue(ring.text().last().startsWith("Command: player_queues/play_media $told after "))
+        assertEquals(told, watch.lastStart?.outcome?.let(::textOf))
+    }
 }

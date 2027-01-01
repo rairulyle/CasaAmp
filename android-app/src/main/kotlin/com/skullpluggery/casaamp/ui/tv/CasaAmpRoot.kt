@@ -1436,6 +1436,8 @@ private fun SpeakersPanelRoute(visible: Boolean, atParty: Boolean, playback: Pla
 private fun HomeRowsPanelRoute(visible: Boolean, message: PlaybackMessage?, onClose: () -> Unit) {
     val viewModel = koinViewModel<HomeRowsViewModel>()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val say by rememberUpdatedState(LocalSays.current)
+    LaunchedEffect(viewModel) { viewModel.notSaved.collect { say(PlaybackMessage(R.string.home_rows_not_saved, MessageTone.Error)) } }
     val actions = remember(viewModel) { HomeRowsActions(viewModel::read, viewModel::show, viewModel::reorder, viewModel::rename, viewModel::reset) }
     HomeRowsPanel(visible, ui, message, actions, onClose)
 }

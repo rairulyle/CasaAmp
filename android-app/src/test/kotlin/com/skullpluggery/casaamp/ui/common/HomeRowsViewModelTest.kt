@@ -5,6 +5,7 @@ import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.library.HomeRows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -15,8 +16,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeRowsViewModelTest {
@@ -35,11 +34,13 @@ class HomeRowsViewModelTest {
         viewModel.read()
         advanceUntilIdle()
         assertEquals(Loadable.Failed, viewModel.ui.value.rows)
-        viewModel.show("library://folder/recently_played", false)
-        advanceUntilIdle()
-        assertTrue(viewModel.ui.value.notSaved)
-        viewModel.read()
+        var told = 0
+        backgroundScope.launch { viewModel.notSaved.collect { told++ } }
         runCurrent()
-        assertFalse(viewModel.ui.value.notSaved, "opened again it starts afresh")
+        repeat(2) {
+            viewModel.show("library://folder/recently_played", false)
+            advanceUntilIdle()
+        }
+        assertEquals(2, told, "every change that was not saved is told")
     }
 }

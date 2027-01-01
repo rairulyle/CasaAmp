@@ -70,7 +70,6 @@ import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MenuListRow
-import com.skullpluggery.casaamp.ui.common.MessageTone
 import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.RowAction
 import com.skullpluggery.casaamp.ui.common.RowMore
@@ -126,7 +125,7 @@ fun HomeRowsPanel(visible: Boolean, ui: HomeRowsUi, message: PlaybackMessage?, a
         visible = visible,
         title = title(page),
         words = { pages.Part { shown, _ -> PanelWords(title(shown), subtitle = renamed?.name?.takeIf { shown != HomeRowsPage.List }) } },
-        message = if (ui.notSaved) PlaybackMessage(R.string.home_rows_not_saved, MessageTone.Error) else message,
+        message = message,
         onClose = onClose,
         action = {
             pages.Buttons { shown ->

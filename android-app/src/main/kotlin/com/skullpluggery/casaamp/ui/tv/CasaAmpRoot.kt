@@ -1093,6 +1093,8 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val openOnPlay by viewModel.openNowPlayingOnPlay.collectAsStateWithLifecycle()
     val whenIdle by viewModel.showNowPlayingWhenIdle.collectAsStateWithLifecycle()
     val volumeInPlayer by viewModel.showVolumeInPlayer.collectAsStateWithLifecycle()
+    val television = LocalWindowLayout.current.television
+    val controlsForOthers by viewModel.controlsForOtherSpeakers.collectAsStateWithLifecycle()
     val controlsStay by viewModel.controlsStay.collectAsStateWithLifecycle()
     val showLyrics by viewModel.showLyrics.collectAsStateWithLifecycle()
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
@@ -1125,6 +1127,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setOpenNowPlayingOnPlay = viewModel::setOpenNowPlayingOnPlay,
             setShowNowPlayingWhenIdle = viewModel::setShowNowPlayingWhenIdle,
             setShowVolumeInPlayer = viewModel::setShowVolumeInPlayer,
+            setControlsForOtherSpeakers = viewModel::setControlsForOtherSpeakers,
             setControlsStay = viewModel::setControlsStay,
             setShowLyrics = viewModel::setShowLyrics,
             setReduceEffects = viewModel::setReduceEffects,
@@ -1180,6 +1183,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             clientCertificate = clientCertificate,
             certificateWanted = certificateWanted,
             releases = ReleaseChecks(daily = checkForReleases, note = checkNote).takeIf { newRelease.offered },
+            controlsForOtherSpeakers = controlsForOthers.takeUnless { television },
         ),
         actions = actions,
         startAt = startAt,

@@ -503,6 +503,8 @@
     <string name="volume_hint_group">the %1$s group</string>
     <string name="volume_hint_open_player">Open player</string>
     <string name="volume_hint_open_speakers">Open speakers</string>
+    <string name="settings_controls_other_speakers">Controls for other speakers</string>
+    <string name="settings_controls_other_speakers_help">In notifications and on the lock screen, while another speaker plays</string>
     <string name="settings_show_lyrics">Show lyrics</string>
     <string name="settings_show_lyrics_help">On now playing, for tracks that have them</string>
     <string name="settings_reduce_effects">Reduce effects</string>

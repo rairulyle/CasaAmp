@@ -12,6 +12,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     NowPlayingWhenIdle(R.string.settings_now_playing_when_idle, AppIcons.WhenIdle),
     HideButtons(R.string.settings_hide_buttons, AppIcons.Delay),
     VolumeInPlayer(R.string.settings_volume_in_player, AppIcons.Volume),
+    ControlsForOtherSpeakers(R.string.settings_controls_other_speakers, AppIcons.Devices),
     ShowLyrics(R.string.settings_show_lyrics, AppIcons.Lyrics),
     Colors(R.string.settings_colours, AppIcons.Colors),
     HomeLook(R.string.nav_home, AppIcons.Home),
@@ -63,7 +64,7 @@ enum class SettingsCategory(
         SettingsSection.Main,
         R.string.settings_category_playback,
         AppIcons.Playback,
-        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.HideButtons, Setting.VolumeInPlayer),
+        SettingGroup(R.string.settings_group_now_playing, Setting.OpenNowPlayingOnPlay, Setting.NowPlayingWhenIdle, Setting.HideButtons, Setting.VolumeInPlayer, Setting.ControlsForOtherSpeakers),
         SettingGroup(R.string.settings_group_lyrics, Setting.ShowLyrics),
     ),
     Appearance(
@@ -105,6 +106,7 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> values.useAsSpeaker
     Setting.Stream24Bit -> values.useAsSpeaker && values.streamFormat.hasDepthChoice
     Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat.followsOutput
+    Setting.ControlsForOtherSpeakers -> values.controlsForOtherSpeakers != null
     Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
     Setting.RemoveAccount -> values.accounts.removable.isNotEmpty()
     Setting.CheckForReleases, Setting.CheckNow -> values.releases != null

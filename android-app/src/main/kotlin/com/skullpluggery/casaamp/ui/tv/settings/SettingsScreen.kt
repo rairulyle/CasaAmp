@@ -167,6 +167,8 @@ data class SettingsValues(
     val clientCertificate: String? = null,
     val certificateWanted: Boolean = false,
     val releases: ReleaseChecks? = null,
+    /* Null on a television, where the system shows no such controls. */
+    val controlsForOtherSpeakers: Boolean? = null,
 )
 
 /* Null where this build does not look for releases. `note` is what the last check on request came to. */
@@ -188,6 +190,7 @@ class SettingsActions(
     val setOpenNowPlayingOnPlay: (Boolean) -> Unit,
     val setShowNowPlayingWhenIdle: (Boolean) -> Unit,
     val setShowVolumeInPlayer: (Boolean) -> Unit,
+    val setControlsForOtherSpeakers: (Boolean) -> Unit,
     val setControlsStay: (ControlsStay) -> Unit,
     val setShowLyrics: (Boolean) -> Unit,
     val setReduceEffects: (Boolean) -> Unit,
@@ -514,6 +517,8 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             LookSetting(icon, label, ControlsStay.entries, values.controlsStay, { it.words }, actions.setControlsStay, modifier, tip)
         }
         Setting.VolumeInPlayer -> toggle(volumeHelp(volumeKeysReachApps(LocalContext.current), volumePlace(values.showVolumeInPlayer, LocalWindowLayout.current)), values.showVolumeInPlayer, actions.setShowVolumeInPlayer)
+        Setting.ControlsForOtherSpeakers ->
+            toggle(R.string.settings_controls_other_speakers_help, values.controlsForOtherSpeakers == true, actions.setControlsForOtherSpeakers)
         Setting.ShowLyrics -> toggle(R.string.settings_show_lyrics_help, values.showLyrics, actions.setShowLyrics)
         Setting.Colors -> LookSetting(icon, label, ColorSource.entries, values.colorSource, { it.words }, actions.setColorSource, modifier)
         Setting.HomeLook -> LookSetting(icon, label, HomeLook.entries, values.homeLook, { it.words }, actions.setHomeLook, modifier)
@@ -789,6 +794,7 @@ private val previewValues = SettingsValues(
     autoSignIn = true,
     appVersion = "0.1.0",
     releases = ReleaseChecks(daily = true, note = R.string.settings_check_up_to_date),
+    controlsForOtherSpeakers = true,
 )
 
 private val previewActions = SettingsActions(
@@ -806,6 +812,7 @@ private val previewActions = SettingsActions(
     setOpenNowPlayingOnPlay = {},
     setShowNowPlayingWhenIdle = {},
     setShowVolumeInPlayer = {},
+    setControlsForOtherSpeakers = {},
     setControlsStay = {},
     setShowLyrics = {},
     setReduceEffects = {},

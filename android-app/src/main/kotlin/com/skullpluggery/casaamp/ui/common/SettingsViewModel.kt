@@ -138,10 +138,12 @@ class SettingsViewModel(
 
     val showNowPlayingWhenIdle: StateFlow<Boolean> = preferences.showNowPlayingWhenIdle
     val showVolumeInPlayer: StateFlow<Boolean> = preferences.showVolumeInPlayer
+    val controlsForOtherSpeakers: StateFlow<Boolean> = preferences.controlsForOtherSpeakers
     val controlsStay: StateFlow<ControlsStay> = preferences.controlsStay
 
     fun setShowNowPlayingWhenIdle(on: Boolean) = preferences.setShowNowPlayingWhenIdle(on)
     fun setShowVolumeInPlayer(on: Boolean) = preferences.setShowVolumeInPlayer(on)
+    fun setControlsForOtherSpeakers(on: Boolean) = preferences.setControlsForOtherSpeakers(on)
     fun setControlsStay(choice: ControlsStay) = preferences.setControlsStay(choice)
 
     val showLyrics: StateFlow<Boolean> = preferences.showLyrics

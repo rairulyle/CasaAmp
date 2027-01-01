@@ -39,6 +39,12 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
   <img src="docs/readme/lyrics-phone.webp" alt="Full-screen lyrics on a phone" width="21.1%" />
 </p>
 
+### Android Auto
+
+Browse Home, Playlists and Library in the car, search, or say "play" and what you want to hear. Music plays on your phone, through the car.
+
+**It needs testers.** So far it has been tested only on an emulator, not in a car. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
+
 ## Features
 
 - **Library:** artists, albums, playlists, tracks, radio, podcasts, audiobooks and genres, kept up to date with the server. Sort them, or jump to a letter.
@@ -61,8 +67,6 @@ CasaAmp is not on Google Play yet.
 3. Open CasaAmp, choose your server and sign in.
 
 For updates, add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium). Beta versions show there only with "Include prereleases" on.
-
-**Auto needs testers.** It has only run on an emulator so far. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
 
 ## Requirements
 

@@ -68,13 +68,13 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 
 ## Install
 
-CasaAmp is in beta and not on Google Play yet.
+CasaAmp is not on Google Play yet.
 
 1. Download the APK from [Releases](https://github.com/rairulyle/CasaAmp/releases). The same file works on every device.
 2. Open it on your tablet or phone. On a television, use a downloader app or `adb install -r CasaAmp-<version>.apk`.
 3. Open CasaAmp, choose your server and sign in.
 
-For updates, add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium) and turn on "Include prereleases".
+For updates, add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium). Beta versions show there only with "Include prereleases" on.
 
 **Auto needs testers.** It has only run on an emulator so far. Turn on "Unknown sources" in Android Auto's developer settings, sign in to CasaAmp on your phone, then connect to the car. Report how it went in an [issue](../../issues).
 

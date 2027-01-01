@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: CasaAmp version
-      description: Settings, About. For example 0.1.0-beta.1. Settings, About, Report a problem in the app fills in this form.
+      description: Settings, About. For example 1.0.0. Settings, About, Report a problem in the app fills in this form.
     validations:
       required: true
   - type: input

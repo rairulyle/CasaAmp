@@ -7,7 +7,7 @@
 
 CasaAmp plays your [Music Assistant](https://music-assistant.io) library on every screen you listen on. Big artwork, colors taken from the cover, a turntable, and an honest look at how your music reaches the speaker.
 
-**TV · Tablet · Phone · Auto**
+**Television · Tablet · Phone · Auto**
 
 One app with one design, fitted to each screen, foldables included. It runs on Android today; iOS, web and desktop are planned.
 
@@ -17,7 +17,7 @@ What plays now and what to play next. You choose the rows, their order and their
 
 <table>
   <tr>
-    <td width="62%" align="center"><img src="docs/readme/home-tv.webp" alt="Home on a TV" /><br /><sub>TV</sub></td>
+    <td width="62%" align="center"><img src="docs/readme/home-tv.webp" alt="Home on a television" /><br /><sub>Television</sub></td>
     <td width="38%" align="center" rowspan="2"><img src="docs/readme/home-phone.webp" alt="Home on a phone" /><br /><sub>Phone</sub></td>
   </tr>
   <tr>
@@ -31,7 +31,7 @@ A turntable with the cover as the record's label. Drag the arm to seek.
 
 <table>
   <tr>
-    <td width="62%" align="center"><img src="docs/readme/vinyl-tv.webp" alt="Now playing in the Vinyl look on a TV" /><br /><sub>TV</sub></td>
+    <td width="62%" align="center"><img src="docs/readme/vinyl-tv.webp" alt="Now playing in the Vinyl look on a television" /><br /><sub>Television</sub></td>
     <td width="38%" align="center" rowspan="2"><img src="docs/readme/vinyl-phone.webp" alt="Now playing in the Vinyl look on a phone" /><br /><sub>Phone</sub></td>
   </tr>
   <tr>
@@ -45,7 +45,7 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 
 <table>
   <tr>
-    <td width="62%" align="center"><img src="docs/readme/lyrics-tv.webp" alt="Full-screen lyrics on a TV" /><br /><sub>TV</sub></td>
+    <td width="62%" align="center"><img src="docs/readme/lyrics-tv.webp" alt="Full-screen lyrics on a television" /><br /><sub>Television</sub></td>
     <td width="38%" align="center" rowspan="2"><img src="docs/readme/lyrics-phone.webp" alt="Full-screen lyrics on a phone" /><br /><sub>Phone</sub></td>
   </tr>
   <tr>
@@ -71,7 +71,7 @@ Lines that follow the song, in four styles. Pick a line to jump to it.
 CasaAmp is in beta and not on Google Play yet.
 
 1. Download the APK from [Releases](https://github.com/rairulyle/CasaAmp/releases). The same file works on every device.
-2. Open it on your tablet or phone. On a TV, use a downloader app or `adb install -r CasaAmp-<version>.apk`.
+2. Open it on your tablet or phone. On a television, use a downloader app or `adb install -r CasaAmp-<version>.apk`.
 3. Open CasaAmp, choose your server and sign in.
 
 For updates, add `https://github.com/rairulyle/CasaAmp` to [Obtainium](https://github.com/ImranR98/Obtainium) and turn on "Include prereleases".

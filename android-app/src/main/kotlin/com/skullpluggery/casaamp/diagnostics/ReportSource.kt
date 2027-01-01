@@ -15,6 +15,7 @@ import com.skullpluggery.casaamp.core.diagnostics.DiagnosticsWatch
 import com.skullpluggery.casaamp.core.diagnostics.LogRing
 import com.skullpluggery.casaamp.core.diagnostics.OwnSpeakerFacts
 import com.skullpluggery.casaamp.core.diagnostics.ReportRow
+import com.skullpluggery.casaamp.core.diagnostics.ScreenFacts
 import com.skullpluggery.casaamp.core.diagnostics.addressOf
 import com.skullpluggery.casaamp.core.diagnostics.roundTripOf
 import com.skullpluggery.casaamp.core.network.AddressPlace
@@ -42,7 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private val askingWait = 3.seconds
 
 /** What only the window knows: `form` in the words of `DeviceFacts`. */
-data class WindowFacts(val form: String, val rows: List<ReportRow>)
+data class WindowFacts(val form: String, val rows: List<ReportRow>, val screen: ScreenFacts? = null)
 
 /** What the server and the network had to be asked for. */
 class AskedFacts(val offer: SignInOffer? = null, val place: AddressPlace? = null)
@@ -120,6 +121,7 @@ class ReportSource(
             aliases = aliases,
             crash = crashes.read(),
             log = ring.lines.value,
+            screen = window.screen,
         )
     }
 

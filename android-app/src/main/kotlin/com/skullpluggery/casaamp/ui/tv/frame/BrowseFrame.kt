@@ -165,6 +165,7 @@ fun BrowseFrame(
                         scroll.jumpedToTop = false
                     }
                     contentFocused = it.hasFocus
+                    if (onTop()) frame.contentFocused = it.hasFocus
                 }
                 .focusRequester(contentFocus)
                 .then(if (scroll.jumpedToTop) Modifier else Modifier.focusRestorer())

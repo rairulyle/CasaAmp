@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.common)
     implementation(libs.profileinstaller)
+    implementation(libs.androidx.window)
     implementation(libs.zxing.core)
     implementation(libs.car.app)
     implementation(libs.car.app.projected)

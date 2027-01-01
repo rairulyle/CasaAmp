@@ -83,6 +83,7 @@ class DiagnosticsReport(
     private val aliases: Aliases,
     private val crash: CrashRecord?,
     private val log: List<LogLine>,
+    private val screen: ScreenFacts? = null,
 ) {
     private val addressInUse = addressOf(session, lastCheck, lastSignIn)
 
@@ -100,6 +101,7 @@ class DiagnosticsReport(
         return listOfNotNull(
             buildSection(),
             deviceSection(),
+            screen?.let(::screenSection),
             serverSection(),
             signInSection(),
             playingSection(),

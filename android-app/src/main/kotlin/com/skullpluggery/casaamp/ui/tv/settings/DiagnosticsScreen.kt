@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,10 @@ import com.skullpluggery.casaamp.ui.common.DiagnosticsViewModel
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
+import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
+import com.skullpluggery.casaamp.ui.tv.frame.read
 
 private const val LABEL_SHARE = 0.4f
 private const val VALUE_SHARE = 0.6f
@@ -151,7 +155,11 @@ private fun ReportProblemScreen(sections: List<ReportSection>, titles: Boolean, 
 @Composable
 private fun rememberSections(viewModel: DiagnosticsViewModel): List<ReportSection> {
     val window = windowFacts()
-    LaunchedEffect(viewModel) { viewModel.open(window) }
+    val frame = LocalFrame.current
+    val layout = LocalWindowLayout.current
+    val activity = LocalActivity.current
+    val touch = byTouch()
+    LaunchedEffect(viewModel) { viewModel.open(window.copy(screen = frame.read(activity, layout, touch))) }
     val report by viewModel.report.collectAsStateWithLifecycle()
     val titles by viewModel.includeTitles.collectAsStateWithLifecycle()
     return remember(report, titles) { report?.sections(titles).orEmpty() }

@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.skullpluggery.casaamp.theme.CarriedBackdrop
+import com.skullpluggery.casaamp.core.diagnostics.PlayerLayerFacts
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -85,6 +86,8 @@ class PlayerSheet(open: Boolean, private val scope: CoroutineScope) {
     val inFront by derivedStateOf { offset < 1f && (this.open || covers) }
     val gone by derivedStateOf { !this.open && !held && offset >= 1f }
     internal val offset: Float get() = down.requireOffset()
+
+    internal val layer: PlayerLayerFacts get() = PlayerLayerFacts(open, offset, held, moves = down.isAnimationRunning)
 
     /* Asked for or away, or taken by a finger, and still where it was. */
     internal val setsOut: Boolean get() = held || offset == if (this.open) 1f else 0f

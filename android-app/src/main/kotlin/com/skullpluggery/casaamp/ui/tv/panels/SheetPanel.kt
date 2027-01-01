@@ -20,6 +20,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import com.skullpluggery.casaamp.core.diagnostics.SheetFacts
 import com.skullpluggery.casaamp.mediaSessionKeys
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -57,6 +59,7 @@ import com.skullpluggery.casaamp.ui.common.PlaybackMessage
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.drawHandle
 import com.skullpluggery.casaamp.ui.common.handleBend
+import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.LocalVolumeTravel
 import com.skullpluggery.casaamp.ui.tv.frame.MessageChip
 import com.skullpluggery.casaamp.volumeKeyOf
@@ -98,6 +101,12 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
             onThere(false)
         }
     }
+    val frame = LocalFrame.current
+    DisposableEffect(frame, state) {
+        val facts = { SheetFacts(placeOf(state.currentValue), moves = state.isAnimationRunning) }
+        frame.sheets += facts
+        onDispose { frame.sheets -= facts }
+    }
     var height by remember { mutableIntStateOf(0) }
     val bend = rememberBend(state) { height }
     val dragsEnd = rememberDragsEnd(state) { height }
@@ -127,6 +136,13 @@ private fun Sheet(visible: Boolean, whole: Boolean, message: PlaybackMessage?, o
         }
         KeyboardRoom()
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun placeOf(value: SheetValue) = when (value) {
+    SheetValue.Hidden -> "hidden"
+    SheetValue.PartiallyExpanded -> "half up"
+    SheetValue.Expanded -> "up"
 }
 
 /* Works around the platform (foundation 1.13): a sheet whose height changes while a finger moves it or has just let go, as by its

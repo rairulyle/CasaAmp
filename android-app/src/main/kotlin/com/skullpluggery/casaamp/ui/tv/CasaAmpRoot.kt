@@ -148,6 +148,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.BottomBar
 import com.skullpluggery.casaamp.ui.tv.frame.BrowseFrame
 import com.skullpluggery.casaamp.ui.tv.frame.ConnectionPill
 import com.skullpluggery.casaamp.ui.tv.frame.FrameState
+import com.skullpluggery.casaamp.ui.tv.frame.FrontPage
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import com.skullpluggery.casaamp.ui.tv.frame.MessageArea
@@ -165,6 +166,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.barPress
 import com.skullpluggery.casaamp.ui.tv.frame.barsRoom
 import com.skullpluggery.casaamp.ui.tv.frame.VolumeHintPill
 import com.skullpluggery.casaamp.ui.tv.frame.VolumePlace
+import com.skullpluggery.casaamp.ui.tv.frame.kindOf
 import com.skullpluggery.casaamp.ui.tv.frame.pillPlace
 import com.skullpluggery.casaamp.ui.tv.frame.pillsStandOn
 import com.skullpluggery.casaamp.ui.tv.frame.volumePlace
@@ -380,6 +382,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
     val page = pages.lastOrNull()
     val sheet = rememberPlayerSheet(open = top == Destination.NowPlaying)
     frame.playerSheet = sheet
+    frame.front = { FrontPage(kindOf(backStack.lastOrNull() as? Destination), backStack.size - 1, panels.map { it.name }) }
     val touch = byTouch()
     LaunchedEffect(top, page) {
         onTop(top)

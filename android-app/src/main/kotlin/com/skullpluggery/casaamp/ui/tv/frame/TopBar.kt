@@ -44,10 +44,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.diagnostics.SheetFacts
 import com.skullpluggery.casaamp.core.layout.BarArrangement
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.NowPlaying
@@ -148,6 +151,12 @@ class FrameState {
     var pendingBarFocus: BarItem? = null
 
     val barFocused: Boolean get() = focusedBarItem != null
+
+    /* For a report only, and read when one is made. */
+    internal var front: (() -> FrontPage)? = null
+    internal val sheets = mutableSetOf<() -> SheetFacts>()
+    internal var bar: LayoutCoordinates? = null
+    internal var contentFocused = false
 
     fun focusBar(item: BarItem): Boolean = requesters.getValue(item).tryRequestFocus()
 
@@ -279,7 +288,7 @@ private fun JoinedBar(facts: BarFacts, frame: FrameState, wiring: (BarItem) -> M
     if (track != null && !shown) MiniPlayerArtEffect(track)
     val policy = remember { JoinedBarPolicy { joining.value.coerceIn(0f, 1f) } }
     Layout(
-        modifier = Modifier.barWithPlayer(frame.playerSheet, hasPlayer = shown),
+        modifier = Modifier.onPlaced { frame.bar = it }.barWithPlayer(frame.playerSheet, hasPlayer = shown),
         content = {
             Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.padding(BarInset))
             if (track != null && player) {
@@ -397,7 +406,7 @@ internal fun BottomBar(facts: BarFacts, frame: FrameState) = BarColors(facts.tra
             RisingPlayer(facts.playerShown, frame) { MiniPlayer(facts, track, frame, wiring, Modifier.fillMaxWidth().barWithPlayer(frame.playerSheet, hasPlayer = true)) }
         }
     }
-    val destinations = @Composable { Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().makesWayForPlayer(below = edges.bottom).barSurface().padding(BarInset)) }
+    val destinations = @Composable { Destinations(facts.section, facts.items, facts.onPress, wiring, Modifier.fillMaxWidth().onPlaced { frame.bar = it }.makesWayForPlayer(below = edges.bottom).barSurface().padding(BarInset)) }
     Column(modifier = sides.padding(horizontal = twoBarsMargin), verticalArrangement = Arrangement.spacedBy(CasaSpace.small)) {
         player()
         destinations()

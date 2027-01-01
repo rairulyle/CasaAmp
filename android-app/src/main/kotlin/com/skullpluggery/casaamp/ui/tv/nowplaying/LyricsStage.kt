@@ -54,6 +54,7 @@ import androidx.compose.ui.util.lerp
 import com.skullpluggery.casaamp.core.theme.NowPlayingLook
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.SoftOutline
 import com.skullpluggery.casaamp.ui.common.held
 import com.skullpluggery.casaamp.ui.common.settleAt
 import kotlin.math.PI
@@ -64,8 +65,6 @@ import kotlinx.coroutines.launch
 
 private const val DIM_PEAK = 0.22f
 private const val CARD_FILL = 0.025f
-private const val CARD_OUTLINE = 0.08f
-private val outlineWidth = 1.15.dp
 private val cardBleed = 100.dp
 private val rowRise = 120.dp
 private val rowRiseStep = 26.dp
@@ -238,7 +237,7 @@ internal fun Density.pastTheEdge(card: Rect): Rect = card.copy(bottom = card.bot
 internal fun DrawScope.drawLyricsCard(at: Rect, corner: Float, color: Color, fill: Float = 1f, outline: Float = 1f) {
     val radius = CornerRadius(corner)
     if (fill > 0f) drawRoundRect(color.copy(alpha = CARD_FILL * fill), at.topLeft, at.size, radius)
-    if (outline > 0f) drawRoundRect(color.copy(alpha = CARD_OUTLINE * outline), at.topLeft, at.size, radius, style = Stroke(outlineWidth.toPx()))
+    if (outline > 0f) drawRoundRect(SoftOutline.color(color, outline), at.topLeft, at.size, radius, style = Stroke(SoftOutline.width.toPx()))
 }
 
 /* The glass growing from the card into the screen, thinning out as it does, over a player that dims on the way. */

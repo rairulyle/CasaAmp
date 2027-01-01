@@ -96,6 +96,7 @@ import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
 import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.creditedOf
+import com.skullpluggery.casaamp.ui.common.edgeFade
 import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
@@ -124,11 +125,6 @@ internal val controlsHeight = CasaSpace.small / 2 + TouchTarget + CasaSpace.medi
 /* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
    artwork stays bright beside what the text takes of it. */
 private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnless { compact }
-
-/* The strip under a title that stands on nothing, in which what scrolls there fades, line by line: words that were gone sooner would leave
-   an empty place over the shelves wherever a finger lets the list rest. */
-private val fadeUnderTitle = 32.dp
-
 
 /* What the emulator scripts look for. */
 const val HERO_BUTTON_TAG = "hero-button"
@@ -300,12 +296,13 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
     }
 }
 
-/* Only the words fade, not the artwork behind them. */
+/* As the shelves do in `scrollEdges`, line by line: words that were gone sooner would leave an empty place over the shelves wherever a
+   finger lets the list rest. Only the words fade, not the artwork behind them. */
 private fun Modifier.fadingUnderTitle(place: HomeHeroPlace) = graphicsLayer { compositingStrategy = if (place.scrolled > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
     .drawWithContent {
         drawContent()
         val top = if (place.gone) size.height else place.scrolled.toFloat()
-        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, fadeUnderTitle.toPx())), blendMode = BlendMode.DstIn)
+        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, edgeFade.toPx())), blendMode = BlendMode.DstIn)
     }
 
 /* The page's words go less far than the page, and further than its picture; the words of two pages are never over each

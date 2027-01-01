@@ -71,6 +71,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shownWhenChosen
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 import java.text.NumberFormat
 
 private const val PERIODS_KEY = "periods"
@@ -114,7 +115,7 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.medium, underTopBar = true, bottomCut = state::bottomCut)
+                .scrollEdges(CasaSpace.medium, underTopBar = true, topCut = state::topCut, bottomCut = state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
             contentPadding = PaddingValues(top = room.top, bottom = room.end(0.dp)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.medium),

@@ -111,6 +111,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 import com.skullpluggery.casaamp.ui.common.volumeKeysReachApps
 import com.skullpluggery.casaamp.ui.tv.accounts.host
 import com.skullpluggery.casaamp.ui.tv.connect.certificateMessage
@@ -373,7 +374,9 @@ private fun Categories(
     val selectedFocus = remember { FocusRequester() }
     val strings = rememberStrings()
     val under = LocalUnderBars.current.copy(top = 0.dp)
-    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().then(if (LocalWindowLayout.current.television) Modifier else Modifier.reaching(under).verticalScroll(rememberScrollState())).padding(top = ScrollRoom, bottom = under.bottom)) {
+    val scroll = rememberScrollState()
+    val scrolling = Modifier.reaching(under).scrollEdges(ScrollRoom, topCut = { _, longest -> scroll.value.toFloat().coerceAtMost(longest) }, bottomCut = { 0f }).verticalScroll(scroll)
+    Column(modifier = modifier.focusRestorer(selectedFocus).focusGroup().then(if (LocalWindowLayout.current.television) Modifier else scrolling).padding(top = ScrollRoom, bottom = under.bottom)) {
         SettingsCategory.entries.groupBy { it.section }.forEach { (section, categories) ->
             section.heading?.let { SettingsHeading(stringResource(it), Modifier.padding(top = CasaSpace.control, bottom = headingGap)) }
             categories.forEach { category ->
@@ -437,7 +440,7 @@ private fun CategoryRows(category: SettingsCategory, values: SettingsValues, act
                 .fillMaxSize()
                 .focusRestorer(rowFocus.getValue(lastRow))
                 .focusGroup()
-                .scrollEdges(CasaSpace.medium, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
+                .scrollEdges(CasaSpace.medium, topCut = listState::topCut, bottomCut = { listState.bottomCut().coerceAtMost(longestFade) }),
             contentPadding = PaddingValues(start = focusRoom, top = room.top, end = focusRoom, bottom = room.end(ExpandableRowHeight)),
         ) {
             itemsIndexed(category.groups) { index, group ->

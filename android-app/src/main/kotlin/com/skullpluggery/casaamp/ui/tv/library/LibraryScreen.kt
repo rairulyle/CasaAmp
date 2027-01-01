@@ -120,6 +120,7 @@ import com.skullpluggery.casaamp.ui.common.skeletonOverflow
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 import com.skullpluggery.casaamp.ui.tv.frame.LocalFrame
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -655,7 +656,7 @@ internal fun CardGrid(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.medium, bottomCut = state::bottomCut)
+                .scrollEdges(CasaSpace.medium, topCut = state::topCut, bottomCut = state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,
@@ -725,7 +726,7 @@ private fun TrackList(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, bottomCut = state::bottomCut)
+                .scrollEdges(CasaSpace.small, topCut = state::topCut, bottomCut = state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(
                 start = CasaSpace.control,

@@ -135,6 +135,7 @@ import com.skullpluggery.casaamp.ui.common.standingActions
 import com.skullpluggery.casaamp.ui.common.standingOf
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 import com.skullpluggery.casaamp.ui.common.trackMetaLine
 import com.skullpluggery.casaamp.ui.common.versionCardLine
 import com.skullpluggery.casaamp.ui.tv.panels.AboutText
@@ -322,7 +323,7 @@ fun ItemScreen(
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(CasaSpace.small, underTopBar = true, bottomCut = state::bottomCut)
+                .scrollEdges(CasaSpace.small, underTopBar = true, topCut = state::topCut, bottomCut = state::bottomCut)
                 .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }, fallback = playFocus),
             contentPadding = PaddingValues(top = room.top, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(CasaSpace.small),

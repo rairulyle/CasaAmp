@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.ui.common.reaching
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.scrolledByKeys
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.topCut
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -146,7 +147,7 @@ internal fun ReadingPage(title: String, spacing: Dp, loaded: Boolean, action: (@
                 .fillMaxWidth()
                 .graphicsLayer { alpha = there }
                 .reaching(under)
-                .scrollEdges(CasaSpace.large, bottomCut = listState::bottomCut)
+                .scrollEdges(CasaSpace.large, topCut = listState::topCut, bottomCut = listState::bottomCut)
                 .scrolledByKeys(listState),
             contentPadding = PaddingValues(bottom = maxOf(under.bottom + ScrollRoom, LocalWindowLayout.current.edges.bottom)),
             verticalArrangement = Arrangement.spacedBy(spacing),

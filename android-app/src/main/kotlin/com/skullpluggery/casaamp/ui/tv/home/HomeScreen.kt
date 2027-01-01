@@ -54,6 +54,7 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
+import com.skullpluggery.casaamp.ui.common.topCut
 import com.skullpluggery.casaamp.ui.tv.frame.HeroInViewEffect
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroActions
 import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroBackground
@@ -173,7 +174,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                 modifier = Modifier
                     .bleedToEnd(LocalWindowLayout.current.edges.end)
                     .fillMaxSize()
-                    .scrollEdges(shelfSpacing, underTopBar = true, bottomCut = state::bottomCut)
+                    .scrollEdges(shelfSpacing, underTopBar = true, topCut = { edge, longest -> if (hero.shows != null && state.firstVisibleItemIndex == 0) 0f else state.topCut(edge, longest) }, bottomCut = state::bottomCut)
                     .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
                 contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { endHeight.toDp() })),
                 verticalArrangement = Arrangement.spacedBy(shelfSpacing),

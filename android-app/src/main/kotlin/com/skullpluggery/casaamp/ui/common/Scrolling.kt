@@ -35,7 +35,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -245,21 +244,51 @@ fun LazyGridState.bottomCut(): Float {
     return 0f
 }
 
-/* On a television, whose lists move by whole items, fades out exactly the part of an item cut by the bottom edge, so a cut
+/* How long the top item's fade is: as far as the item has gone above where a list's first one starts, and no longer than what
+   still shows of it under `edge`, so that the item after it, which may have focus, stays clear. */
+internal fun topFade(gone: Float, end: Float, edge: Float, longest: Float): Float = minOf(gone, end - edge, longest).coerceAtLeast(0f)
+
+fun LazyListState.topCut(edge: Float, longest: Float): Float {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo
+    for (i in visible.indices) {
+        val end = visible[i].offset + visible[i].size - info.viewportStartOffset.toFloat()
+        if (end > edge) return topFade(-visible[i].offset.toFloat(), end, edge, longest)
+    }
+    return 0f
+}
+
+fun LazyGridState.topCut(edge: Float, longest: Float): Float {
+    val info = layoutInfo
+    val visible = info.visibleItemsInfo
+    for (i in visible.indices) {
+        val end = visible[i].offset.y + visible[i].size.height - info.viewportStartOffset.toFloat()
+        if (end > edge) return topFade(-visible[i].offset.y.toFloat(), end, edge, longest)
+    }
+    return 0f
+}
+
+/* What goes under something that stands still above a list fades out there; with focus, only in the room above the focused item.
+   On a television, whose lists move by whole items, fades out exactly the part of an item cut by the bottom edge, so a cut
    reads as "more below". A list moved by a finger goes on to the window's edge, under the bars. Above the top item's room the
    previous item's last few pixels would show when items are spaced closer than that room, so that strip is hidden, unless the
    list goes on there `underTopBar`. */
 @Composable
-fun Modifier.scrollEdges(spacing: Dp, underTopBar: Boolean = false, bottomCut: () -> Float): Modifier {
-    val hidden = if (underTopBar && LocalUnderBars.current.top > 0.dp) 0.dp else (ScrollRoom - spacing).coerceAtLeast(0.dp)
-    if (!LocalWindowLayout.current.television) return drawWithContent { clipRect(top = hidden.toPx()) { this@drawWithContent.drawContent() } }
+fun Modifier.scrollEdges(spacing: Dp, underTopBar: Boolean = false, topCut: (edge: Float, longest: Float) -> Float, bottomCut: () -> Float): Modifier {
+    val goesOn = underTopBar && LocalUnderBars.current.top > 0.dp
+    val hidden = if (goesOn) 0.dp else (ScrollRoom - spacing).coerceAtLeast(0.dp)
+    val longest = if (goesOn) 0.dp else if (byTouch()) edgeFade else ScrollRoom - hidden
+    val television = LocalWindowLayout.current.television
     return fadingIntoBackground {
         clipRect(top = hidden.toPx()) { this@fadingIntoBackground.drawContent() }
-        fadeBand(size.height - bottomCut().coerceIn(0f, size.height), size.height, topAlpha = 0f, bottomAlpha = 1f)
+        val edge = hidden.toPx()
+        fadeBand(edge, edge + topCut(edge, longest.toPx()), topAlpha = 1f, bottomAlpha = 0f)
+        if (television) fadeBand(size.height - bottomCut().coerceIn(0f, size.height), size.height, topAlpha = 0f, bottomAlpha = 1f)
     }
 }
 
-private val sideFade = 32.dp
+/* How long the fade is where a list or a row goes on past an edge. */
+internal val edgeFade = 32.dp
 
 /* More than the fade, so that the start of the neighbor shows clear of it. */
 private val besideRoom = 64.dp
@@ -311,7 +340,7 @@ fun ScrollingChips(chosen: Int, gap: Dp, startRoom: Dp, endRoom: Dp, modifier: M
     val state = rememberScrollState()
     val density = LocalDensity.current
     val beside = with(density) { besideRoom.toPx() }
-    val fade = with(density) { sideFade.toPx() }
+    val fade = with(density) { edgeFade.toPx() }
     val before = with(density) { startRoom.roundToPx() }
     val spec = remember(beside) { ScrollOnlyAsNeeded(beside) }
     var places by remember { mutableStateOf(emptyList<ChipPlace>()) }

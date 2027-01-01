@@ -87,6 +87,7 @@ import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.shuffleAction
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 
 private const val FOOTER_KEY = "footer"
 private const val PATH_SEPARATOR = " / "
@@ -280,7 +281,7 @@ private fun BrowseList(
             state = state,
             modifier = Modifier
                 .fillMaxSize()
-                .scrollEdges(spacing, bottomCut = state::bottomCut)
+                .scrollEdges(spacing, topCut = state::topCut, bottomCut = state::bottomCut)
                 .then(paged.list()),
             contentPadding = PaddingValues(start = CasaSpace.control, top = room.top, end = CasaSpace.control, bottom = room.end(ExpandableRowHeight)),
             verticalArrangement = Arrangement.spacedBy(spacing),

@@ -65,4 +65,13 @@ class AlignedScrollTest {
     fun aRowTallerThanTheViewIsPinnedByItsStartToo() {
         assertEquals(20f, pinned(offset = 100f, extent = 60f, 30f to CONTAINER + 100f))
     }
+
+    @Test
+    fun theTopItemFadesAsFarAsItHasGoneAndNotOverTheNextOne() {
+        assertEquals(0f, topFade(gone = 0f, end = 210f, edge = 0f, longest = 32f))
+        assertEquals(12f, topFade(gone = 12f, end = 198f, edge = 0f, longest = 32f))
+        assertEquals(32f, topFade(gone = 100f, end = 110f, edge = 0f, longest = 32f))
+        assertEquals(8f, topFade(gone = 198f, end = 12f, edge = 4f, longest = 32f))
+        assertEquals(0f, topFade(gone = 210f, end = 2f, edge = 4f, longest = 32f))
+    }
 }

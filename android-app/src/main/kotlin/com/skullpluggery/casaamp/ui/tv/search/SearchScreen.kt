@@ -80,6 +80,7 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.scrollEdges
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
+import com.skullpluggery.casaamp.ui.common.topCut
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -174,7 +175,7 @@ fun SearchScreen(
             modifier = Modifier
                 .bleedToEnd(LocalWindowLayout.current.edges.end)
                 .fillMaxSize()
-                .scrollEdges(shelfSpacing, underTopBar = true, bottomCut = state::bottomCut)
+                .scrollEdges(shelfSpacing, underTopBar = true, topCut = state::topCut, bottomCut = state::bottomCut)
                 .onFocusChanged { if (!it.hasFocus) memory.left() }
                 .focusRestorer(memory.restorer(restoreKey.takeIf { lastArea == SearchArea.Results && !entersFirstRow() }, fieldFocus))
                 .focusGroup(),

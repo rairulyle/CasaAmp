@@ -15,43 +15,29 @@ One app with one design, fitted to each screen, foldables included. It runs on A
 
 What plays now and what to play next. You choose the rows, their order and their names: press "Customize Home" at the end of the page, or touch and hold a row's title to hide it, rename it or edit all rows. With a remote, hold OK in a row. Your rows are kept on your Music Assistant server.
 
-<table>
-  <tr>
-    <td width="62%" align="center"><img src="docs/readme/home-tv.webp" alt="Home on a television" /><br /><sub>Television</sub></td>
-    <td width="38%" align="center" rowspan="2"><img src="docs/readme/home-phone.webp" alt="Home on a phone" /><br /><sub>Phone</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/readme/home-tablet.webp" alt="Home on a tablet" /><br /><sub>Tablet</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/readme/home-tv.webp" alt="Home on a television" width="45.1%" />
+  <img src="docs/readme/home-tablet.webp" alt="Home on a tablet" width="40.6%" />
+  <img src="docs/readme/home-phone.webp" alt="Home on a phone" width="11.3%" />
+</p>
 
-### Vinyl
+### Now playing
 
-A turntable with the cover as the record's label. Drag the arm to seek.
+The Vinyl look: a turntable with the cover as the record's label. Drag the arm to seek.
 
-<table>
-  <tr>
-    <td width="62%" align="center"><img src="docs/readme/vinyl-tv.webp" alt="Now playing in the Vinyl look on a television" /><br /><sub>Television</sub></td>
-    <td width="38%" align="center" rowspan="2"><img src="docs/readme/vinyl-phone.webp" alt="Now playing in the Vinyl look on a phone" /><br /><sub>Phone</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/readme/vinyl-tablet.webp" alt="Now playing in the Vinyl look on a tablet" /><br /><sub>Tablet</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/readme/vinyl-tablet.webp" alt="Now playing in the Vinyl look on a tablet" width="75.9%" />
+  <img src="docs/readme/vinyl-phone.webp" alt="Now playing in the Vinyl look on a phone" width="21.1%" />
+</p>
 
-### Full-screen lyrics
+### Full lyrics
 
 Lines that follow the song, in four styles. Pick a line to jump to it.
 
-<table>
-  <tr>
-    <td width="62%" align="center"><img src="docs/readme/lyrics-tv.webp" alt="Full-screen lyrics on a television" /><br /><sub>Television</sub></td>
-    <td width="38%" align="center" rowspan="2"><img src="docs/readme/lyrics-phone.webp" alt="Full-screen lyrics on a phone" /><br /><sub>Phone</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/readme/lyrics-tablet.webp" alt="Full-screen lyrics on a tablet" /><br /><sub>Tablet</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/readme/lyrics-tablet.webp" alt="Full-screen lyrics on a tablet" width="75.9%" />
+  <img src="docs/readme/lyrics-phone.webp" alt="Full-screen lyrics on a phone" width="21.1%" />
+</p>
 
 ## Features
 

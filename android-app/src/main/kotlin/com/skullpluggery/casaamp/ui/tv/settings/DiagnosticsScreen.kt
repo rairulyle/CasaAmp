@@ -131,7 +131,7 @@ private fun ReportProblemScreen(sections: List<ReportSection>, titles: Boolean, 
         item(key = "what happens") {
             Text(
                 text = if (television) stringResource(R.string.report_what_happens_scan, ProblemPage.ADDRESS) else stringResource(R.string.report_what_happens),
-                style = CasaType.body,
+                style = CasaType.caption,
                 color = CasaTheme.colors.text,
                 modifier = Modifier.widthIn(max = readingMaxWidth),
             )
@@ -139,7 +139,7 @@ private fun ReportProblemScreen(sections: List<ReportSection>, titles: Boolean, 
         item(key = "private") {
             Text(
                 text = stringResource(R.string.report_private),
-                style = CasaType.body,
+                style = CasaType.caption,
                 color = CasaTheme.colors.textSecondary,
                 modifier = Modifier.widthIn(max = readingMaxWidth).padding(bottom = CasaSpace.medium),
             )
@@ -207,7 +207,7 @@ private fun LazyListScope.report(sections: List<ReportSection>, moves: Boolean) 
     item(key = section.heading) { SectionHeading(section.heading, first = index == 0, modifier = comes(moves)) }
     items(section.rows, key = { "${section.heading} ${it.label}" }) { FactRow(it, comes(moves)) }
     itemsIndexed(section.lines, key = { line, _ -> "${section.heading} $line" }) { _, line ->
-        Text(text = line, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = comes(moves).widthIn(max = readingMaxWidth))
+        Text(text = line, style = CasaType.small, color = CasaTheme.colors.textSecondary, modifier = comes(moves).widthIn(max = readingMaxWidth))
     }
 }
 
@@ -218,7 +218,7 @@ private fun LazyItemScope.comes(moves: Boolean): Modifier =
 private fun SectionHeading(text: String, first: Boolean, modifier: Modifier) {
     Text(
         text = text,
-        style = CasaType.body,
+        style = CasaType.caption,
         color = CasaTheme.colors.text,
         modifier = modifier.padding(top = if (first) 0.dp else CasaSpace.medium).semantics { heading() },
     )
@@ -230,8 +230,8 @@ private fun FactRow(row: ReportRow, modifier: Modifier) {
         modifier = modifier.widthIn(max = readingMaxWidth).fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(CasaSpace.medium),
     ) {
-        Text(text = row.label, style = CasaType.caption, color = CasaTheme.colors.textSecondary, modifier = Modifier.weight(LABEL_SHARE))
-        Text(text = row.value, style = CasaType.caption, color = CasaTheme.colors.text, modifier = Modifier.weight(VALUE_SHARE))
+        Text(text = row.label, style = CasaType.small, color = CasaTheme.colors.textSecondary, modifier = Modifier.weight(LABEL_SHARE))
+        Text(text = row.value, style = CasaType.small, color = CasaTheme.colors.text, modifier = Modifier.weight(VALUE_SHARE))
     }
 }
 

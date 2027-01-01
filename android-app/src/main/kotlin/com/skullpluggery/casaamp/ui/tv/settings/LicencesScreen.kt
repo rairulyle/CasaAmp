@@ -113,7 +113,7 @@ fun TextPage(title: String, paragraphs: List<String>, action: (@Composable (Modi
         items(paragraphs) { paragraph ->
             Text(
                 text = paragraph,
-                style = CasaType.body,
+                style = CasaType.caption,
                 color = CasaTheme.colors.textSecondary,
                 modifier = Modifier.widthIn(max = readingMaxWidth),
             )

@@ -13,7 +13,7 @@ One app with one design, fitted to each screen, foldables included. It runs on A
 
 ### Home
 
-What plays now and what to play next. You choose the rows, their order and their names.
+What plays now and what to play next. You choose the rows, their order and their names: press "Customize Home" at the end of the page, or touch and hold a row's title to hide it, rename it or edit all rows. With a remote, hold OK in a row. Your rows are kept on your Music Assistant server.
 
 <table>
   <tr>

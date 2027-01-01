@@ -101,12 +101,13 @@ jobs:
       - name: Collect
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
+          NOTES_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           mkdir unsigned
           mv mapping.txt "unsigned/CasaAmp-$VERSION_NAME-mapping.txt"
           cp android-app/build/outputs/apk/release/android-app-release-unsigned.apk unsigned/unsigned.apk
           cp android-app/build/outputs/bundle/release/android-app-release.aab unsigned/unsigned.aab
-          sh .github/scripts/release-notes.sh "$GITHUB_SHA" > unsigned/release-notes.md
+          sh .github/scripts/release-notes.sh "$GITHUB_SHA" "$NOTES_TAG" > unsigned/release-notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

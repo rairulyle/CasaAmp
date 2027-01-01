@@ -53,6 +53,7 @@ internal class SpeechTurn(
     private val context: Context,
     private val prompt: String,
     private val field: TextFieldState,
+    private val onLoudness: (Float) -> Unit,
     private val onEnd: (heard: String?, failed: Boolean) -> Unit,
 ) : RecognitionListener {
     private val recogniser = SpeechRecognizer.createSpeechRecognizer(context)
@@ -163,7 +164,9 @@ internal class SpeechTurn(
     }
 
     override fun onRmsChanged(rmsdB: Float) {
-        if (dictation is Dictation.Listening && sound.isSound(rmsdB)) waitForAnswer()
+        if (dictation !is Dictation.Listening) return
+        onLoudness(sound.loudness(rmsdB))
+        if (sound.isSound(rmsdB)) waitForAnswer()
     }
 
     override fun onBufferReceived(buffer: ByteArray?) = Unit

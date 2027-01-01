@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +29,6 @@ import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 
 private val pillIconSize = 18.dp
 
-// TV Surfaces ignore OK key repeats, so `repeatIntervalMillis` makes a held OK key act repeatedly, throttled.
 @Composable
 fun CasaIconButton(
     icon: AppIcon,
@@ -41,6 +41,24 @@ fun CasaIconButton(
     tint: Color? = null,
     repeatIntervalMillis: Long? = null,
     iconModifier: Modifier = Modifier,
+) = CasaIconButton(onClick, size, modifier, enabled, repeatIntervalMillis) {
+    CasaIcon(
+        icon = icon,
+        contentDescription = contentDescription,
+        tint = tint ?: LocalContentColor.current,
+        modifier = iconModifier.size(iconSize).align(Alignment.Center),
+    )
+}
+
+// TV Surfaces ignore OK key repeats, so `repeatIntervalMillis` makes a held OK key act repeatedly, throttled.
+@Composable
+fun CasaIconButton(
+    onClick: () -> Unit,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    repeatIntervalMillis: Long? = null,
+    icon: @Composable BoxScope.() -> Unit,
 ) {
     val repeats = repeatIntervalMillis?.let { Modifier.repeatingClick(rememberKeyThrottle(it), onClick) } ?: Modifier
     CasaSurface(
@@ -51,14 +69,8 @@ fun CasaIconButton(
         colors = CasaFocus.colors(),
         border = CasaFocus.border(CasaTheme.shapes.pill),
         scale = CasaFocus.scale,
-    ) {
-        CasaIcon(
-            icon = icon,
-            contentDescription = contentDescription,
-            tint = tint ?: LocalContentColor.current,
-            modifier = iconModifier.size(iconSize).align(Alignment.Center),
-        )
-    }
+        content = icon,
+    )
 }
 
 /* The face of every play and pause button, and what it is called. It says so once music takes long to be heard. */

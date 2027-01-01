@@ -49,4 +49,14 @@ class VoiceInputTest {
         assertEquals("back", stopped)
         assertFalse(voice.listening)
     }
+
+    @Test
+    fun whatTheMicrophoneHeardIsForgottenWhenListeningEnds() {
+        val voice = VoiceInput(available = true)
+        voice.listens()
+        voice.hears(0.7f)
+        assertEquals(0.7f, voice.loudness)
+        voice.finished()
+        assertEquals(0f, voice.loudness)
+    }
 }

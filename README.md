@@ -13,8 +13,6 @@ One app with one design, fitted to each screen, foldables included. It runs on A
 
 ### Home
 
-What plays now and what to play next. You choose the rows, their order and their names: press "Customize Home" at the end of the page, or touch and hold a row's title to hide it, rename it or edit all rows. With a remote, hold OK in a row. Your rows are kept on your Music Assistant server.
-
 <p align="center">
   <img src="docs/readme/home-tv.webp" alt="Home on a television" width="45.1%" />
   <img src="docs/readme/home-tablet.webp" alt="Home on a tablet" width="40.6%" />
@@ -23,8 +21,6 @@ What plays now and what to play next. You choose the rows, their order and their
 
 ### Now playing
 
-The Vinyl look: a turntable with the cover as the record's label. Drag the arm to seek.
-
 <p align="center">
   <img src="docs/readme/vinyl-tablet.webp" alt="Now playing in the Vinyl look on a tablet" width="75.9%" />
   <img src="docs/readme/vinyl-phone.webp" alt="Now playing in the Vinyl look on a phone" width="21.1%" />
@@ -32,16 +28,12 @@ The Vinyl look: a turntable with the cover as the record's label. Drag the arm t
 
 ### Full lyrics
 
-Lines that follow the song, in four styles. Pick a line to jump to it.
-
 <p align="center">
   <img src="docs/readme/lyrics-tablet.webp" alt="Full-screen lyrics on a tablet" width="75.9%" />
   <img src="docs/readme/lyrics-phone.webp" alt="Full-screen lyrics on a phone" width="21.1%" />
 </p>
 
 ### Android Auto
-
-Browse Home, Playlists and Library in the car, search, or say "play" and what you want to hear. Music plays on your phone, through the car.
 
 <p align="center">
   <img src="docs/readme/auto-albums.webp" alt="Albums in Android Auto" width="48.5%" />
@@ -52,15 +44,18 @@ Browse Home, Playlists and Library in the car, search, or say "play" and what yo
 
 ## Features
 
+- **Home:** choose the rows, their order and their names with "Customize Home" at the end of the page, or touch and hold a row's title. With a remote, hold OK in a row. Your rows are kept on the server.
 - **Library:** artists, albums, playlists, tracks, radio, podcasts, audiobooks and genres, kept up to date with the server. Sort them, or jump to a letter. An artist's page opens with a large picture, as Home does.
 - **Search:** by voice or keyboard, across everything.
-- **Now playing:** a large cover or a turntable, with buttons that hide while you listen. Sleep timer, playback speed and chapters too. It opens by itself after a minute of music with nothing pressed, and on a television that keeps the screensaver from taking over; "Show now playing when idle" in Settings, Playback, turns this off.
+- **Now playing:** a large cover or a turntable, whose arm you drag to seek, with buttons that hide while you listen. Sleep timer, playback speed and chapters too. It opens by itself after a minute of music with nothing pressed, and on a television that keeps the screensaver from taking over; "Show now playing when idle" in Settings, Playback, turns this off.
+- **Lyrics:** lines that follow the song, in four styles. Pick a line to jump to it.
 - **Sound:** lossless or smaller streams, up to 24-bit. The audio path has a card for every step from the file to the speaker, and shows what each change costs.
 - **Speakers:** play to any Music Assistant speaker, group them and move the music between them. Your device can be one too. While another speaker plays, its controls are in notifications and on the lock screen; "Controls for other speakers" in Settings, Playback, turns them off. A television does not have these.
 - **Queue:** play next, shuffle, endless mix, or save it as a playlist.
 - **Stats:** your plays over time and your top tracks, artists and albums.
 - **Accounts:** sign in with a password or an access token, or by scanning a code with another device. Several people can share one device.
 - **Looks:** colors from the artwork, or pure black for OLED screens. Sound bars move on what is playing, and while voice search listens; "Reduce effects" keeps them still.
+- **Android Auto:** browse Home, Playlists and Library, search, or say "play" and what you want to hear. Music plays on your phone, through the car.
 - **Extras:** a home screen widget, and NFC tags that start an album or a playlist.
 
 ## Install

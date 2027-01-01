@@ -40,5 +40,6 @@ class RemoteVolumeTest {
         assertFalse(remote.isDeviceMuted)
         assertTrue(before.withVolumeOf(bedroom.copy(muted = true)).isDeviceMuted)
         assertEquals(DeviceInfo.PLAYBACK_TYPE_LOCAL, before.withVolumeOf(null).deviceInfo.playbackType)
+        assertEquals(DeviceInfo.PLAYBACK_TYPE_REMOTE, before.withVolumeOf(null, isOther = true).deviceInfo.playbackType, "elsewhere, without a volume")
     }
 }

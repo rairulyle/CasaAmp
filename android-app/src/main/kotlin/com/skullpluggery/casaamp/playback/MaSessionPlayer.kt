@@ -24,11 +24,12 @@ import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.model.DETAIL_SEPARATOR
 import com.skullpluggery.casaamp.core.playback.NORMAL_SPEED
 import com.skullpluggery.casaamp.core.playback.NowPlaying
-import com.skullpluggery.casaamp.core.playback.skipSeconds
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SystemControls
 import com.skullpluggery.casaamp.core.playback.VolumeKey
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.playback.VolumeTarget
+import com.skullpluggery.casaamp.core.playback.skipSeconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -115,8 +116,11 @@ private val elsewhere = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setM
 internal fun remoteVolumeOf(target: VolumeTarget?, playsHere: Boolean, selectedPlaysHere: Boolean, inCar: Boolean): VolumeTarget? =
     target.takeUnless { inCar || (playsHere && !selectedPlaysHere) }
 
+/* With no volume to tell of, another speaker is elsewhere all the same: the system would name this device as the output. */
 @OptIn(UnstableApi::class)
-internal fun SimpleBasePlayer.State.withVolumeOf(target: VolumeTarget?): SimpleBasePlayer.State = if (target == null) this else buildUpon()
+internal fun SimpleBasePlayer.State.withVolumeOf(target: VolumeTarget?, isOther: Boolean = false): SimpleBasePlayer.State = if (target == null) {
+    if (isOther) buildUpon().setDeviceInfo(elsewhere).build() else this
+} else buildUpon()
     .setAvailableCommands(availableCommands.buildUpon().addAll(*volumeCommands.toIntArray()).build())
     .setDeviceInfo(elsewhere)
     .setDeviceVolume(target.level)
@@ -126,13 +130,14 @@ internal fun SimpleBasePlayer.State.withVolumeOf(target: VolumeTarget?): SimpleB
 private const val PREVIOUS_UID = "previous"
 private const val NEXT_UID = "next"
 
-/* Mirrors this TV's own player in Music Assistant and sends its commands there. The queue lives on the
+/* Mirrors what `controls` are for, this device's own player in Music Assistant or another speaker, and sends its commands there. The queue lives on the
    server, so next and previous need neighbours to step to: placeholders stand on either side of the
    current track, and the step itself goes to the server. Controllers outside the app get no timeline
    command, so they never see the placeholders. */
 @OptIn(UnstableApi::class)
 class MaSessionPlayer(
     private val speaker: SelectedSpeaker,
+    private val controls: SystemControls,
     private val localPlaying: StateFlow<Boolean>,
     private val appScope: CoroutineScope,
     private val mainScope: CoroutineScope,
@@ -148,6 +153,7 @@ class MaSessionPlayer(
     private val uptime: () -> Long = SystemClock::uptimeMillis,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var shown: SessionPlayerState? = null
+    private var shownOther = false
 
     /* Chosen, and played on the next play. */
     private var chosen: MediaItem? = null
@@ -158,22 +164,23 @@ class MaSessionPlayer(
 
     init {
         mainScope.launch {
-            combine(speaker.ownPlayingNow, localPlaying, asked, starting, line) { now, _, _, _, _ -> now }.collect { invalidateState() }
+            combine(controls.current, localPlaying, asked, starting, line) { now, _, _, _, _ -> now }.collect { invalidateState() }
         }
         mainScope.launch { remoteVolume.collect { invalidateState() } }
     }
 
-    override fun getState(): State = playing().withVolumeOf(remoteVolume.value)
+    override fun getState(): State = playing().withVolumeOf(remoteVolume.value, controls.current.value.isOther)
 
     private fun playing(): State {
-        val now = speaker.ownPlayingNow.value
-        val session = sessionState(now?.track).asAsked(asked.value, starting.value, line.value)
+        val controlled = controls.current.value
+        val now = controlled.now
+        val session = sessionState(now?.track, controlled.isOther).asAsked(asked.value, starting.value, line.value)
         val track = session.track
         val builder = State.Builder()
             .setAvailableCommands(Player.Commands.Builder().addAll(*session.commands.toIntArray()).add(Player.COMMAND_SET_MEDIA_ITEM)
                 .addIf(Player.COMMAND_PLAY_PAUSE, chosen != null).build())
             .setPlayWhenReady(session.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
-            .setPlaybackState(if (now?.track?.isStarting == true && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
+            .setPlaybackState(if ((now?.track?.isStarting == true || controlled.isStale) && session.playbackState == Player.STATE_READY) Player.STATE_BUFFERING else session.playbackState)
             .setPlaybackParameters(PlaybackParameters((now?.track?.speed ?: NORMAL_SPEED).toFloat()))
             .setSeekForwardIncrementMs(skipSeconds * MS_PER_SECOND)
             .setSeekBackIncrementMs(skipSeconds * MS_PER_SECOND)
@@ -183,7 +190,7 @@ class MaSessionPlayer(
         return builder
             .setPlaylist(if (steps) listOf(placeholder(PREVIOUS_UID), current, placeholder(NEXT_UID)) else listOf(current))
             .setCurrentMediaItemIndex(if (steps) 1 else 0)
-            .setContentPositionMs { (speaker.ownPosition(now) * MS_PER_SECOND).toLong() }
+            .setContentPositionMs { (controls.position(controlled) * MS_PER_SECOND).toLong() }
             .build()
     }
 
@@ -195,15 +202,15 @@ class MaSessionPlayer(
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         val taken = if (playWhenReady) startAsked(chosen.also { chosen = null }) else pauseAsked()
         if (taken) return Futures.immediateVoidFuture()
-        return send(SettableFuture.create()) { if (playWhenReady) speaker.playOwn() else speaker.pauseOwn() }
+        return send(SettableFuture.create()) { if (playWhenReady) controls.play() else controls.pause() }
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
-        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { speaker.nextOwn() }
-        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> send { speaker.previousOwn() }
-        Player.COMMAND_SEEK_FORWARD -> send { speaker.skipOwn(skipSeconds) }
-        Player.COMMAND_SEEK_BACK -> send { speaker.skipOwn(-skipSeconds) }
-        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> send { speaker.seekOwn((positionMs / MS_PER_SECOND).toInt()) }
+        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> send { controls.next() }
+        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> send { controls.previous() }
+        Player.COMMAND_SEEK_FORWARD -> send { controls.skip(skipSeconds) }
+        Player.COMMAND_SEEK_BACK -> send { controls.skip(-skipSeconds) }
+        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> send { controls.seek((positionMs / MS_PER_SECOND).toInt()) }
         else -> Futures.immediateVoidFuture()
     }
 
@@ -235,9 +242,15 @@ class MaSessionPlayer(
         return done
     }
 
-    private val skipSeconds: Int get() = speaker.ownNowPlaying.value.skipSeconds
+    private val skipSeconds: Int get() = controls.current.value.now?.track.skipSeconds
 
-    private fun sessionState(nowPlaying: NowPlaying?): SessionPlayerState {
+    private fun sessionState(nowPlaying: NowPlaying?, isOther: Boolean): SessionPlayerState {
+        if (isOther != shownOther) {
+            shownOther = isOther
+            shown = null
+            blankSince = null
+            blankExpiry?.cancel()
+        }
         val now = SystemClock.elapsedRealtime()
         if (sessionPlayerStateOf(nowPlaying).track == null) {
             if (blankSince == null) {
@@ -251,7 +264,7 @@ class MaSessionPlayer(
             blankSince = null
             blankExpiry?.cancel()
         }
-        return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0, localPlaying.value).also { shown = it }
+        return sessionPlayerStateOf(nowPlaying, shown, blankSince?.let { now - it } ?: 0, !isOther && localPlaying.value).also { shown = it }
     }
 
     private fun send(done: SettableFuture<Unit>? = null, scope: CoroutineScope = appScope, command: suspend () -> Unit): ListenableFuture<*> {

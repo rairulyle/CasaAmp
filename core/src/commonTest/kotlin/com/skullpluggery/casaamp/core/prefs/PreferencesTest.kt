@@ -183,6 +183,14 @@ class PreferencesTest {
         assertEquals(false, Preferences(settings).showVolumeInPlayer.value)
     }
 
+    @Test fun theControlsForOtherSpeakersDefaultOnAndAreStored() {
+        val preferences = Preferences(settings)
+        assertEquals(true, preferences.controlsForOtherSpeakers.value)
+        preferences.setControlsForOtherSpeakers(false)
+        assertEquals(false, preferences.controlsForOtherSpeakers.value)
+        assertEquals(false, Preferences(settings).controlsForOtherSpeakers.value)
+    }
+
     @Test fun openNowPlayingOnPlayDefaultsOnAndIsStored() {
         val preferences = Preferences(settings)
         assertEquals(true, preferences.openNowPlayingOnPlay.value)

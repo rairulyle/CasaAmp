@@ -40,9 +40,11 @@ import com.skullpluggery.casaamp.core.network.LocalNetworkSockets
 import com.skullpluggery.casaamp.core.party.PartyRepository
 import com.skullpluggery.casaamp.core.playback.ControlsRest
 import com.skullpluggery.casaamp.core.playback.Glances
+import com.skullpluggery.casaamp.core.playback.OtherSpeaker
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
 import com.skullpluggery.casaamp.core.playback.VolumeHint
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
+import com.skullpluggery.casaamp.core.playback.otherSpeakerOf
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.players.SpeakerSettings
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -83,6 +85,7 @@ import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
 import com.skullpluggery.casaamp.playback.outputDetector
 import com.skullpluggery.casaamp.playback.playbackLog
+import com.skullpluggery.casaamp.playback.playsHere
 import com.skullpluggery.casaamp.playback.saveSpeakerName
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
@@ -130,6 +133,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -192,6 +196,15 @@ private fun deviceSignInTexts(context: Context, serverBaseUrl: String) = DeviceS
 
 /* A device set to a bare offset names its zone "GMT+08:00", which the server refuses. */
 private fun zoneName(): String = TimeZone.getDefault().id.takeIf { it in TimeZone.getAvailableIDs() } ?: "UTC"
+
+private fun otherSpeaker(television: Boolean, preferences: Preferences, selected: SelectedSpeaker, local: LocalSpeaker, asked: Flow<Boolean>): Flow<OtherSpeaker> =
+    combine(
+        preferences.controlsForOtherSpeakers,
+        combine(playsHere(selected.ownNowPlaying, local.isPlaying), asked, Boolean::or),
+        selected.selectedPlaysHere,
+        selected.live,
+        selected.nowPlaying,
+    ) { switchedOn, neededHere, selectedPlaysHere, live, now -> otherSpeakerOf(television, switchedOn, neededHere, selectedPlaysHere, live, now) }
 
 val appModule = module {
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -311,14 +324,16 @@ val appModule = module {
     single {
         val scope = get<CoroutineScope>()
         val selected = get<SelectedSpeaker>()
+        val asked = combine(get<CarConnected>().connected, get<CarPlayback>().asked, Boolean::or).stateIn(scope, SharingStarted.Eagerly, false)
         PresenceDriver(
             foreground = ProcessLifecycleOwner.get().lifecycle.currentStateFlow
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .stateIn(scope, SharingStarted.Eagerly, false),
             playing = get<LocalSpeaker>().isPlaying,
-            asked = combine(get<CarConnected>().connected, get<CarPlayback>().asked, Boolean::or).stateIn(scope, SharingStarted.Eagerly, false),
+            asked = asked,
             signedIn = get<MaSession>().state.map { it !is SessionState.SignedOut }.stateIn(scope, SharingStarted.Eagerly, false),
             useAsSpeaker = get<Preferences>().useAsSpeaker,
+            other = otherSpeaker(isTelevision(androidContext()), get(), selected, get<LocalSpeaker>(), asked).stateIn(scope, SharingStarted.Eagerly, OtherSpeaker.NONE),
             serviceInForeground = get<MutableStateFlow<Boolean>>(serviceInForeground),
             now = SystemClock::elapsedRealtime,
             scope = scope,

@@ -70,6 +70,7 @@ class Preferences(private val settings: Settings) {
 
     private val lyrics = Flag("show_lyrics", default = true)
     private val volumeInPlayer = Flag("volume_in_player", default = true)
+    private val otherSpeakerControls = Flag("controls_for_other_speakers", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val matchOutputFlag = Flag("match_output", default = true)
     private val deepStream = Flag("stream_24_bit", default = true)
@@ -97,6 +98,9 @@ class Preferences(private val settings: Settings) {
     val libraryLook: StateFlow<LibraryLook> = library.value
     val showLyrics: StateFlow<Boolean> = lyrics.value
     val showVolumeInPlayer: StateFlow<Boolean> = volumeInPlayer.value
+
+    /* Whether the system's media controls also show what plays on another speaker. */
+    val controlsForOtherSpeakers: StateFlow<Boolean> = otherSpeakerControls.value
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
     val streamFormat: StateFlow<StreamFormat> = format.value
@@ -130,6 +134,7 @@ class Preferences(private val settings: Settings) {
     fun setLibraryLook(look: LibraryLook) = library.set(look)
     fun setShowLyrics(on: Boolean) = lyrics.set(on)
     fun setShowVolumeInPlayer(on: Boolean) = volumeInPlayer.set(on)
+    fun setControlsForOtherSpeakers(on: Boolean) = otherSpeakerControls.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
     fun setStreamFormat(choice: StreamFormat) = format.set(choice)

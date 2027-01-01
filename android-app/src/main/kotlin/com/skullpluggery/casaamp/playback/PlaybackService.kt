@@ -45,6 +45,7 @@ import com.skullpluggery.casaamp.core.library.Outdated
 import com.skullpluggery.casaamp.core.library.PlayingLikes
 import com.skullpluggery.casaamp.core.library.followLibrary
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SystemControls
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.prefs.Preferences
 import com.skullpluggery.casaamp.core.session.MaSession
@@ -95,7 +96,7 @@ internal fun isOwnStart(action: String?, data: String?, mark: String?, sessionId
 
 internal fun Intent.markedAsOwn(): Intent = putExtra(OWN_START, ownStart)
 
-/* Runs while this TV is a wanted speaker. It is started as a plain service while the app is visible;
+/* Runs while this device is a wanted speaker, and while its controls are for another one that plays. It is started as a plain service while the app is visible;
    media3 promotes it to the foreground when playback starts and keeps it there for the speaker's grace
    after a pause, so a resume within that time needs no new promotion. */
 @OptIn(UnstableApi::class)
@@ -151,15 +152,15 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
         )
-        val like = PlayingLikes(client, likes, speaker.ownNowPlaying, mainScope)
+        val controls = SystemControls(speaker, presence.controlsOther, mainScope)
+        val like = PlayingLikes(client, likes, controls.nowPlaying, mainScope)
         val line = combine(carConnected.connected, preferences.lyricsInCar, Boolean::and)
             .flatMapLatest { wanted -> if (wanted) carLyrics.line else flowOf(null) }
             .stateIn(mainScope, SharingStarted.Eagerly, null)
-        val playsHere = combine(speaker.ownNowPlaying, localSpeaker.isPlaying) { now, isLocal -> isLocal || now?.isPlaying == true }
-        val remoteVolume = combine(speaker.volumeTarget, playsHere, speaker.selectedPlaysHere, carConnected.connected, ::remoteVolumeOf)
+        val remoteVolume = combine(speaker.volumeTarget, playsHere(speaker.ownNowPlaying, localSpeaker.isPlaying), speaker.selectedPlaysHere, carConnected.connected, ::remoteVolumeOf)
             .stateIn(mainScope, SharingStarted.Eagerly, null)
         val player = MaSessionPlayer(
-            speaker, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked, ::pauseAsked, { CarArtProvider.uriOf(this, it) }, remoteVolume, volumeKeys,
+            speaker, controls, localSpeaker.isPlaying, appScope, mainScope, car.asked, car.starting, line, ::startAsked, ::pauseAsked, { CarArtProvider.uriOf(this, it) }, remoteVolume, volumeKeys,
         )
         val callback = CarSessionCallback(this, car, CarTree(this, carIds) { maSession.state.value.baseUrl }, carIds, ::isFromCar, { toggleLike(like) }, mainScope)
         val built = MediaLibrarySession.Builder(this, player, callback)
@@ -176,7 +177,7 @@ class PlaybackService : MediaLibraryService() {
         mainScope.launch { localSpeaker.isStreaming.collect(::keepAwake) }
         mainScope.launch { car.troubles.collect { callback.tell(built, it) } }
         mainScope.launch {
-            combine(carConnected.connected, speaker.ownNowPlaying, like.current, likes.known, ::sessionButtonsOf).distinctUntilChanged().collect { buttons ->
+            combine(carConnected.connected, controls.nowPlaying, like.current, likes.known, ::sessionButtonsOf).distinctUntilChanged().collect { buttons ->
                 built.setMediaButtonPreferences(buttons.map { buttonOf(this@PlaybackService, it) })
             }
         }
@@ -233,7 +234,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val playing = localSpeaker.isPlaying.value
+        val playing = localSpeaker.isPlaying.value || presence.otherPlays
         log.i { "task removed, playing=$playing" }
         if (!playing) stopSelf()
     }

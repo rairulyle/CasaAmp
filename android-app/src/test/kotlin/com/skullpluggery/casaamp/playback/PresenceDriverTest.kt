@@ -1,5 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
+import com.skullpluggery.casaamp.core.playback.OtherSpeaker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -22,6 +23,7 @@ private class DriverHarness(scope: TestScope) {
     val asked = MutableStateFlow(false)
     val signedIn = MutableStateFlow(true)
     val useAsSpeaker = MutableStateFlow(true)
+    val other = MutableStateFlow(OtherSpeaker.NONE)
     val serviceInForeground = MutableStateFlow(false)
     var starts = 0
     var pauses = 0
@@ -31,6 +33,7 @@ private class DriverHarness(scope: TestScope) {
         asked = asked,
         signedIn = signedIn,
         useAsSpeaker = useAsSpeaker,
+        other = other,
         serviceInForeground = serviceInForeground,
         now = { scope.testScheduler.currentTime },
         scope = scope.backgroundScope,
@@ -195,6 +198,109 @@ class PresenceDriverTest {
         h.useAsSpeaker.value = false
         assertEquals(absent, h.presence)
         assertFalse(h.serviceWanted)
+    }
+
+    private fun TestScope.leaveWhileAnotherPlays(h: DriverHarness) {
+        h.foreground.value = true
+        h.other.value = OtherSpeaker.PLAYING
+        h.serviceInForeground.value = true
+        h.foreground.value = false
+        advanceTimeBy(600_000)
+    }
+
+    @Test
+    fun anotherSpeakerThatPlaysKeepsTheServiceButNotThisDeviceAsASpeaker() = test { h ->
+        leaveWhileAnotherPlays(h)
+        assertTrue(h.serviceWanted)
+        assertTrue(h.driver.controlsOther.value)
+        assertTrue(h.driver.otherPlays)
+        assertEquals(absent, h.presence)
+        assertEquals(1, h.starts)
+        assertEquals(0, h.pauses)
+    }
+
+    @Test
+    fun aDeviceThatIsNotASpeakerStillControlsAnother() = test { h ->
+        h.useAsSpeaker.value = false
+        h.foreground.value = true
+        assertEquals(0, h.starts)
+        h.other.value = OtherSpeaker.PLAYING
+        assertEquals(1, h.starts)
+        assertTrue(h.serviceWanted)
+    }
+
+    @Test
+    fun aPauseElsewhereKeepsTheControlsForAMinute() = test { h ->
+        leaveWhileAnotherPlays(h)
+        h.other.value = OtherSpeaker.SILENT
+        assertFalse(h.driver.otherPlays)
+        advanceTimeBy(59_999)
+        assertTrue(h.serviceWanted)
+        h.other.value = OtherSpeaker.PLAYING
+        advanceTimeBy(600_000)
+        assertTrue(h.serviceWanted, "gone on with in time")
+        h.other.value = OtherSpeaker.SILENT
+        advanceTimeBy(60_001)
+        assertFalse(h.serviceWanted)
+        assertFalse(h.driver.controlsOther.value)
+    }
+
+    @Test
+    fun whatStartsElsewhereWhileTheAppIsAwayWaitsForItToBeOpened() = test { h ->
+        leaveWhileAnotherPlays(h)
+        h.other.value = OtherSpeaker.SILENT
+        advanceTimeBy(61_000)
+        h.other.value = OtherSpeaker.PLAYING
+        assertFalse(h.serviceWanted)
+        assertFalse(h.driver.controlsOther.value)
+        advanceTimeBy(600_000)
+        assertFalse(h.serviceWanted)
+        h.foreground.value = true
+        assertTrue(h.driver.controlsOther.value)
+        assertEquals(2, h.starts)
+    }
+
+    @Test
+    fun withoutControlsForOthersTheServiceEndsAsItAlwaysDid() = test { h ->
+        leaveWhileAnotherPlays(h)
+        h.other.value = OtherSpeaker.NONE
+        assertFalse(h.serviceWanted)
+        h.foreground.value = true
+        h.foreground.value = false
+        advanceTimeBy(30_001)
+        assertFalse(h.serviceWanted)
+    }
+
+    @Test
+    fun signingOutEndsTheControlsOfAnotherSpeaker() = test { h ->
+        leaveWhileAnotherPlays(h)
+        h.signedIn.value = false
+        assertFalse(h.serviceWanted)
+    }
+
+    @Test
+    fun theControlsStayWithThisDeviceWhilePausedThoughAnotherPlays() = test { h ->
+        h.foreground.value = true
+        h.isPlaying.value = true
+        h.serviceInForeground.value = true
+        h.foreground.value = false
+        h.isPlaying.value = false
+        h.other.value = OtherSpeaker.PLAYING
+        assertFalse(h.driver.controlsOther.value)
+        assertTrue(h.serviceWanted)
+        advanceTimeBy(60_001)
+        assertFalse(h.serviceWanted)
+    }
+
+    @Test
+    fun aRefusedPromotionForAnotherSpeakerPausesNothingHere() = test { h ->
+        h.foreground.value = true
+        h.other.value = OtherSpeaker.PLAYING
+        h.driver.refusePlayback()
+        assertEquals(0, h.pauses)
+        h.other.value = OtherSpeaker.NONE
+        h.driver.refusePlayback()
+        assertEquals(1, h.pauses)
     }
 
     @Test

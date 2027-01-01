@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.MaClient
 import com.skullpluggery.casaamp.core.api.MaSocket
 import com.skullpluggery.casaamp.core.api.ServerClock
 import com.skullpluggery.casaamp.core.playback.SelectedSpeaker
+import com.skullpluggery.casaamp.core.playback.SystemControls
 import com.skullpluggery.casaamp.core.playback.VolumeKeys
 import com.skullpluggery.casaamp.core.players.PlayersRepository
 import com.skullpluggery.casaamp.core.prefs.Preferences
@@ -19,6 +20,7 @@ import com.skullpluggery.casaamp.core.session.StoredSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.TestScope
@@ -108,12 +110,13 @@ private class ScriptedSocket(private val players: List<String>, private val queu
 
 /* The player's constructor needs Android's main looper, which local tests do not have, and its command handlers use none
    of what the constructor sets up in media3: so the object is made without it, and the handlers are called as media3 does. */
-private class Commands(val speaker: SelectedSpeaker, scope: CoroutineScope, uptime: () -> Long, start: (MediaItem?) -> Boolean = { false }, pause: () -> Boolean = { false }) {
+private class Commands(val speaker: SelectedSpeaker, scope: CoroutineScope, uptime: () -> Long, start: (MediaItem?) -> Boolean = { false }, pause: () -> Boolean = { false }, other: Boolean = false) {
     private val player = Unsafe::class.java.getDeclaredField("theUnsafe").apply { isAccessible = true }
         .let { it.get(null) as Unsafe }
         .allocateInstance(MaSessionPlayer::class.java)
         .also {
             set(it, "speaker", speaker)
+            set(it, "controls", SystemControls(speaker, MutableStateFlow(other), scope))
             set(it, "appScope", scope)
             set(it, "startAsked", start)
             set(it, "pauseAsked", pause)
@@ -160,6 +163,7 @@ class MaSessionPlayerCommandsTest {
         selected: String = LIVING,
         start: (MediaItem?) -> Boolean = { false },
         pause: () -> Boolean = { false },
+        other: Boolean = false,
         queues: (String) -> String = ::queue,
     ): Commands {
         socket = ScriptedSocket(players.toList(), queues)
@@ -183,7 +187,7 @@ class MaSessionPlayerCommandsTest {
         speaker.select(selected)
         runCurrent()
         assertEquals(selected, speaker.selected.value?.playerId)
-        return Commands(speaker, backgroundScope, { testScheduler.currentTime }, start, pause)
+        return Commands(speaker, backgroundScope, { testScheduler.currentTime }, start, pause, other)
     }
 
     private fun TestScope.sentBy(command: () -> Unit): List<Sent> {
@@ -211,6 +215,18 @@ class MaSessionPlayerCommandsTest {
     @Test
     fun everyCommandGoesToThisDeviceThoughAnotherSpeakerIsSelected() = runTest {
         assertEveryCommandGoesTo(OWN, commands(OWN_ALONE, LIVING_ROOM))
+    }
+
+    @Test
+    fun everyCommandGoesToTheSelectedSpeakerWhileTheControlsAreForIt() = runTest {
+        val commands = commands(OWN_ALONE, LIVING_ROOM, other = true)
+        assertEquals(listOf(toPlayer("play", LIVING)), sentBy { commands.setPlayWhenReady(true) })
+        assertEquals(listOf(toPlayer("pause", LIVING)), sentBy { commands.setPlayWhenReady(false) })
+        mapOf(Player.COMMAND_SEEK_TO_NEXT to "next", Player.COMMAND_SEEK_TO_PREVIOUS to "previous").forEach { (command, name) ->
+            assertEquals(listOf(toQueue(name, LIVING)), sentBy { commands.seek(command) })
+        }
+        assertEquals(listOf(toQueue("seek", LIVING, "position" to "90")), sentBy { commands.seek(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, 90_999) })
+        assertEquals(listOf(toQueue("seek", LIVING, "position" to "50")), sentBy { commands.seek(Player.COMMAND_SEEK_FORWARD) })
     }
 
     @Test

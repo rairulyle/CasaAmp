@@ -2,12 +2,34 @@ package com.skullpluggery.casaamp.playback
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val NEVER = Long.MAX_VALUE
 
 class SpeakerPresenceTest {
     private fun presence(foreground: Boolean, playing: Boolean, sinceBackgrounded: Long = NEVER, sinceStopped: Long = NEVER) =
         presenceFor(PresenceInput(foreground, playing, sinceBackgrounded, sinceStopped))
+
+    private val away = PresenceInput(foreground = false, playing = false, msSinceBackgrounded = 600_000, msSincePlaybackStopped = NEVER)
+    private val playing = away.copy(playing = true)
+
+    private fun service(signedIn: Boolean = true, useAsSpeaker: Boolean = true, own: PresenceInput = away, other: PresenceInput? = null) =
+        isServiceWanted(signedIn, useAsSpeaker, own, other)
+
+    @Test
+    fun theServiceIsForThisDeviceOrForTheControlsOfAnother() {
+        assertTrue(service(own = playing), "this device plays")
+        assertTrue(service(other = playing), "another speaker plays")
+        assertTrue(service(useAsSpeaker = false, other = playing), "and this device is no speaker")
+        assertFalse(service(useAsSpeaker = false, own = playing))
+        assertFalse(service(other = null), "switched off, or a television")
+        assertFalse(service(other = away), "nothing plays")
+        assertTrue(service(other = away.copy(msSincePlaybackStopped = STOPPED_GRACE_MS - 1)), "paused, or the connection lost, a moment ago")
+        assertFalse(service(other = away.copy(msSincePlaybackStopped = STOPPED_GRACE_MS)))
+        assertFalse(service(signedIn = false, own = playing, other = playing))
+        assertTrue(service(own = away.copy(asked = true)), "a car is connected")
+    }
 
     @Test
     fun foregroundIdle() {

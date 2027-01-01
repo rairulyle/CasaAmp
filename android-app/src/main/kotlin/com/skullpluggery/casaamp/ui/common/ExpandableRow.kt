@@ -184,11 +184,17 @@ fun RowMore(focused: Boolean) {
 /* Whether the track that lists mark was named but takes long to be heard. */
 val LocalTrackStarts = compositionLocalOf { false }
 
+/* Whether that track is heard now. */
+val LocalTrackSounds = compositionLocalOf { false }
+
 /* What marks the playing track in a list. */
 @Composable
-fun PlayingMark() = CasaIcon(
-    icon = if (LocalTrackStarts.current) AppIcons.Starting else AppIcons.Sound,
-    contentDescription = stringResource(if (LocalTrackStarts.current) R.string.playback_starting else R.string.queue_now_playing),
-    tint = CasaTheme.colors.accent,
-    modifier = Modifier.size(playingMarkSize),
-)
+fun PlayingMark() {
+    val modifier = Modifier.size(playingMarkSize)
+    val tint = CasaTheme.colors.accent
+    if (LocalTrackStarts.current) {
+        CasaIcon(icon = AppIcons.Starting, contentDescription = stringResource(R.string.playback_starting), tint = tint, modifier = modifier)
+    } else {
+        SoundBars(sounds = LocalTrackSounds.current, contentDescription = stringResource(R.string.queue_now_playing), tint = tint, modifier = modifier)
+    }
+}

@@ -107,6 +107,7 @@ import com.skullpluggery.casaamp.ui.common.LocalPlayingItem
 import com.skullpluggery.casaamp.ui.common.LocalProviderNames
 import com.skullpluggery.casaamp.ui.common.LocalSays
 import com.skullpluggery.casaamp.ui.common.LocalTextFieldFocus
+import com.skullpluggery.casaamp.ui.common.LocalTrackSounds
 import com.skullpluggery.casaamp.ui.common.LocalTrackStarts
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.LyricsViewModel
@@ -529,6 +530,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
         LocalItemQualities provides koinInject<ItemQualities>(),
         LocalPlayingItem provides nowPlaying?.playingItem,
         LocalTrackStarts provides (nowPlaying?.run { isPlaying && showsStarting } == true),
+        LocalTrackSounds provides (nowPlaying?.isHeard == true),
         LocalLikes provides likes,
         LocalEmptyItems provides emptyItems,
         LocalListened provides listened,
@@ -757,7 +759,7 @@ private fun SignedInNavigation(
                     onTop = { backStack.lastOrNull() == destination },
                     covered = panelOpen,
                     underPlayer = underPlayer,
-                    content = { CompositionLocalProvider(LocalCardActions provides cardActions, content = content) },
+                    content = { CompositionLocalProvider(LocalCardActions provides cardActions, LocalTrackSounds provides (LocalTrackSounds.current && !underPlayer), content = content) },
                 )
             }
         }

@@ -67,6 +67,7 @@ import com.skullpluggery.casaamp.ui.tv.frame.HomeHeroItem
 import com.skullpluggery.casaamp.ui.tv.frame.NoHeroEffect
 import com.skullpluggery.casaamp.ui.tv.frame.SuggestedItemEffect
 import com.skullpluggery.casaamp.ui.tv.frame.rememberHomeHeroPlace
+import com.skullpluggery.casaamp.ui.tv.frame.topCutUnderHero
 import com.skullpluggery.casaamp.ui.tv.item.Playing
 
 private const val SKELETON_SHELVES = 3
@@ -192,7 +193,7 @@ private fun Shelves(shelves: List<Shelf>, baseUrl: String, onItem: (MediaItem) -
                 modifier = Modifier
                     .bleedToEnd(LocalWindowLayout.current.edges.end)
                     .fillMaxSize()
-                    .scrollEdges(shelfSpacing, underTopBar = true, topCut = { edge, longest -> if (hero.shows != null && state.firstVisibleItemIndex == 0) 0f else state.topCut(edge, longest) }, bottomCut = state::bottomCut)
+                    .scrollEdges(shelfSpacing, underTopBar = true, topCut = if (hero.shows != null) state::topCutUnderHero else state::topCut, bottomCut = state::bottomCut)
                     .remembersFocus(memory, restoreKey.takeUnless { entersFirstRow() }),
                 contentPadding = PaddingValues(top = room.top, bottom = room.end(with(LocalDensity.current) { endHeight.toDp() })),
                 verticalArrangement = Arrangement.spacedBy(shelfSpacing),

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -41,13 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -65,7 +60,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -83,8 +77,6 @@ import com.skullpluggery.casaamp.core.playback.heroPageAfter
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
-import com.skullpluggery.casaamp.theme.CasaType
-import com.skullpluggery.casaamp.theme.HomeHeroArt
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.ui.common.CasaPill
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -94,9 +86,7 @@ import com.skullpluggery.casaamp.ui.common.LocalUnderBars
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TouchTarget
-import com.skullpluggery.casaamp.ui.common.WindowLayout
 import com.skullpluggery.casaamp.ui.common.creditedOf
-import com.skullpluggery.casaamp.ui.common.edgeFade
 import com.skullpluggery.casaamp.ui.common.heroDetails
 import com.skullpluggery.casaamp.ui.common.playPauseFace
 import com.skullpluggery.casaamp.ui.common.tappable
@@ -107,9 +97,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-
-/* The hero's own spaces; its height is WindowLayout's. */
-private const val WIDE_TEXT_WIDTH = 0.5f
 
 /* Around the words, for the ring that says they have focus. */
 private val wordsRoomBeside = CasaSpace.small
@@ -122,29 +109,21 @@ private const val DOT_ALPHA = 0.4f
 /* What the button and the dots take under the words. */
 internal val controlsHeight = CasaSpace.small / 2 + TouchTarget + CasaSpace.medium
 
-/* The part of the width, from the content's start, that the text keeps to where the window is wider than a column. The
-   artwork stays bright beside what the text takes of it. */
-private val WindowLayout.heroTextWidth: Float? get() = WIDE_TEXT_WIDTH.takeUnless { compact }
-
 /* What the emulator scripts look for. */
 const val HERO_BUTTON_TAG = "hero-button"
 
 class HomeHeroActions(val openPlaying: () -> Unit, val playPause: () -> Unit, val open: (MediaItem) -> Unit, val play: (MediaItem) -> Unit)
 
-/* Which page of the hero shows and where the hero is, for its words, the artwork behind the list and the frame. In pixels. */
+/* Which page of the hero shows besides, for the frame as well. */
 @Stable
-class HomeHeroPlace internal constructor(private val list: LazyListState, internal val pager: PagerState) {
-    internal var height by mutableIntStateOf(0)
-    internal var controls by mutableIntStateOf(0)
+class HomeHeroPlace internal constructor(private val list: LazyListState, internal val pager: PagerState) : HeroPlace(list) {
     internal var underBars by mutableIntStateOf(0)
     internal val words = mutableStateMapOf<Int, IntSize>()
-    internal val gone: Boolean get() = list.firstVisibleItemIndex > 0
-    internal val scrolled: Int get() = list.firstVisibleItemScrollOffset
 
-    internal val position: Float get() = pager.currentPage + pager.currentPageOffsetFraction
+    override val position: Float get() = pager.currentPage + pager.currentPageOffsetFraction
 
     /* From one page to the next it grows or shrinks with the turn. */
-    internal val wordsSize: IntSize
+    override val wordsSize: IntSize
         get() {
             val page = floor(position).toInt()
             val from = words[page] ?: IntSize.Zero
@@ -251,7 +230,7 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
             .fillMaxWidth()
             .onSizeChanged { place.height = it.height }
             .heightIn(min = height)
-            .then(if (LocalWindowLayout.current.sectionsBelow) Modifier.fadingUnderTitle(place) else Modifier)
+            .fadingUnderTitle(place)
             .onKeyEvent { event ->
                 val pager = place.pager
                 val to = heroPageTo(pager.targetPage, pages.size, event.key) ?: return@onKeyEvent false
@@ -296,15 +275,6 @@ fun HomeHeroItem(hero: HomeHero, silentHere: Boolean, playing: Playing, place: H
     }
 }
 
-/* As the shelves do in `scrollEdges`, line by line: words that were gone sooner would leave an empty place over the shelves wherever a
-   finger lets the list rest. Only the words fade, not the artwork behind them. */
-private fun Modifier.fadingUnderTitle(place: HomeHeroPlace) = graphicsLayer { compositingStrategy = if (place.scrolled > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-    .drawWithContent {
-        drawContent()
-        val top = if (place.gone) size.height else place.scrolled.toFloat()
-        if (top > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = top, endY = top + minOf(top, edgeFade.toPx())), blendMode = BlendMode.DstIn)
-    }
-
 /* The page's words go less far than the page, and further than its picture; the words of two pages are never over each
    other. Without `motion` they stay in place and only fade. */
 private fun Modifier.turning(index: Int, place: HomeHeroPlace, motion: Boolean) = graphicsLayer {
@@ -318,25 +288,18 @@ private fun Modifier.turning(index: Int, place: HomeHeroPlace, motion: Boolean) 
 private fun HeroWords(text: Shown, playing: Playing?, onSize: (IntSize) -> Unit) {
     val layout = LocalWindowLayout.current
     val motion = LocalEffects.current.motion
-    val colors = CasaTheme.colors
-    Column(
-        modifier = Modifier
-            .padding(horizontal = CasaSpace.control)
-            .then(layout.heroTextWidth?.let { Modifier.widthIn(max = (layout.width - layout.edges.start) * it) } ?: Modifier)
-            .onSizeChanged(onSize)
-            .clearAndSetSemantics { },
-    ) {
-        Text(text = text.label, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    HeroColumn(onSize, Modifier.clearAndSetSemantics { }) {
+        HeroLine(text.label)
         AnimatedContent(targetState = text.title to text.byline, transitionSpec = { wordsChange(motion) }, label = "homeHeroWords") { (title, byline) ->
             Column {
                 Text(
                     text = title,
-                    style = if (layout.compact) CasaType.screenTitle else CasaType.trackTitle,
-                    color = colors.text,
+                    style = layout.heroTitleStyle,
+                    color = CasaTheme.colors.text,
                     maxLines = if (layout.homeHeroLow) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (byline.isNotEmpty()) Text(text = byline, style = CasaType.body, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (byline.isNotEmpty()) HeroLine(byline)
             }
         }
         /* Its room is there on every page, so the words of all of them stand at one height. */
@@ -402,17 +365,8 @@ private fun PlayButton(playing: Boolean, starting: Boolean, onClick: () -> Unit,
 
 private const val BUTTON_ALPHA = 0.8f
 
-/* The hero's artwork, from edge to edge of the window and up under the bar at the top. It stands behind the list, which
-   is cut off under that bar, and moves with it. */
 @Composable
 fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place: HomeHeroPlace, page: Int, focused: FocusedItem) {
-    val layout = LocalWindowLayout.current
-    val density = LocalDensity.current
-    val barHeight = LocalFrame.current.barHeight
-    val above = with(density) { (barHeight + ScrollRoom).toPx() }
-    val aboveText = with(density) { ScrollRoom.toPx() }
-    val start = with(density) { (layout.edges.start + CasaSpace.control).toPx() }
-    val width = with(density) { layout.width.toPx() }
     val urls = remember(hero, playing.now, baseUrl) {
         hero.pages.map { each ->
             when (each) {
@@ -421,25 +375,7 @@ fun HomeHeroBackground(hero: HomeHero, playing: Playing, baseUrl: String, place:
             }
         }
     }
-    HomeHeroArt(
-        pages = urls,
-        settled = page,
-        position = place::position,
-        target = focused.target.collectAsStateWithLifecycle().value?.largeArt,
-        onLoaded = focused::ready,
-        onFailed = focused::failed,
-        height = { above + place.height },
-        textTop = { above + place.height - place.controls - place.wordsSize.height - aboveText },
-        scrolled = { if (place.gone) above + place.height else place.scrolled.toFloat() },
-        modifier = Modifier.fromTheWindowsCorner(layout.width, layout.homeHeroHeight, start = layout.edges.start, top = barHeight),
-        barHasBacking = !layout.sectionsBelow,
-        textEnd = if (layout.compact) null else ({ (start + place.wordsSize.width) / width }),
-    )
-}
-
-private fun Modifier.fromTheWindowsCorner(width: Dp, height: Dp, start: Dp, top: Dp) = layout { measurable, _ ->
-    val placeable = measurable.measure(Constraints.fixed(width.roundToPx(), height.roundToPx()))
-    layout(0, 0) { placeable.place(-start.roundToPx(), -top.roundToPx()) }
+    HeroBackground(urls, page, place, target = focused.target.collectAsStateWithLifecycle().value?.largeArt, onLoaded = focused::ready, onFailed = focused::failed)
 }
 
 /* The artwork and colors of the page in view are the hero's; on the first page, while a track is there, the track's are. */

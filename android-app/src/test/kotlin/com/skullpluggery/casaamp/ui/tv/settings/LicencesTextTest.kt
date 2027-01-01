@@ -39,7 +39,7 @@ class LicencesTextTest {
     private val adapted = mapOf(
         "android-app/src/main/kotlin/com/skullpluggery/casaamp/car" to listOf("CarApp", "CarArtProvider", "CarListScreen", "CarPlayerScreens", "CarTabsScreen", "CasaCarAppService"),
         "android-app/src/main/kotlin/com/skullpluggery/casaamp/playback" to listOf("MaSessionPlayer", "WireVersions"),
-        "android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame" to listOf("HomeHero", "PlayerSheet"),
+        "android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/frame" to listOf("Hero", "HomeHero", "PlayerSheet"),
         "android-app/src/main/kotlin/com/skullpluggery/casaamp/ui/tv/nowplaying" to listOf("LookPicker", "LookPickerState", "LyricsCard", "LyricsFullScreen", "LyricsStage", "MoreActions", "PlayerButtons", "SheetHandle"),
         "core/src/commonMain/kotlin/com/skullpluggery/casaamp/core/car" to listOf("CarLyrics"),
         "theme/src/main/kotlin/com/skullpluggery/casaamp/theme" to listOf("ArmDrag", "BrandIcons", "HomeHeroArt", "Motion", "RecordLettering", "Tonearm", "Turntable", "VinylRecord"),

@@ -39,7 +39,7 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
     // The module adds this to the time each sound is due, so a late output needs it negative.
     userDelayMs = -inputs.delayMs,
     source = null,
-    sampleRates = SampleRateRange.STANDARD,
+    sampleRates = SampleRateRange.STANDARD + inputs.request.hiResRates,
     volume = volume,
 )
 

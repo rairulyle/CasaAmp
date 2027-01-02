@@ -9,7 +9,10 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.MixerFormat
+import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.SpeakerCodec
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
@@ -818,6 +821,42 @@ class LocalSpeakerTest {
         h.matchOutput.value = false
         assertEquals(listOf(AudioCodec.FLAC), assertNotNull(h.config).codecPreference)
         assertEquals(24, assertNotNull(h.config).bitDepth)
+    }
+
+    @Test
+    fun theRatesOfADacAreAskedForAndGivenUpOnlyOnceNothingPlays() = test { h ->
+        val usb = OutputFormat(48_000, null, fromDevice = true, OutputDevice("DAC", OutputRoute.USB, 192_000, 24))
+        val dac = usb.copy(mixerFormats = listOf(MixerFormat(48_000, 24), MixerFormat(192_000, 24)))
+        fun rates() = assertNotNull(h.config).sampleRates
+        val high = SampleRateRange.STANDARD + listOf(192_000)
+        h.output.value = usb
+        h.speaker.setWanted(true)
+        h.ready()
+        h.player.connect(phase = AudioPhase.Playing)
+        h.output.value = dac
+        advanceTimeBy(60_000)
+        assertEquals(SampleRateRange.STANDARD, rates())
+        h.player.connect(phase = AudioPhase.Idle)
+        advanceTimeBy(1_000)
+        h.player.connect(phase = AudioPhase.Playing)
+        advanceTimeBy(60_000)
+        assertEquals(SampleRateRange.STANDARD, rates(), "a moment between two tracks is not the end")
+        h.player.connect(phase = AudioPhase.Idle)
+        advanceTimeBy(2_100)
+        assertEquals(high, rates())
+        h.player.connect(phase = AudioPhase.Playing)
+        h.output.value = dac.copy(sampleRate = 192_000, bitDepth = 24)
+        h.output.value = usb
+        advanceTimeBy(60_000)
+        assertEquals(high, rates())
+        h.player.connect(phase = AudioPhase.Idle)
+        advanceTimeBy(2_100)
+        assertEquals(SampleRateRange.STANDARD, rates())
+        h.output.value = dac
+        advanceTimeBy(2_100)
+        assertEquals(high, rates())
+        h.output.value = OutputFormat(48_000, null, fromDevice = true, OutputDevice(null, OutputRoute.BUILT_IN, 48_000, null))
+        assertEquals(SampleRateRange.STANDARD, rates(), "unplugged, the next play is asked for as ever")
     }
 
     @Test

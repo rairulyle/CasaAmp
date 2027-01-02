@@ -166,6 +166,14 @@ class AudioPathTest {
         assertEquals(OutputFormat(48000, 16, fromDevice = true), output.output)
     }
 
+    @Test fun aMixerThatFollowsTheTrackChangesNothing() {
+        val hiRes = AudioFormat("flac", 192_000, 24)
+        val dac = OutputFormat(48_000, null, fromDevice = true, mixerFormats = listOf(MixerFormat(192_000, 32)))
+        fun reasons(output: OutputFormat) = path(stream(hiRes, delivered = hiRes, inputQuality = AudioQuality.HI_RES), local(output = output)).reasons
+        assertEquals(listOf<Reason>(Reason.TimingAdjusted), reasons(dac.runningAt(RunningMixer(192_000, 32))).filter { it.place == PathPlace.DEVICE })
+        assertTrue(Reason.OutputResampled(192_000, 48_000) in reasons(dac))
+    }
+
     @Test fun cd44kDeliveredIntoA48kOutputIsResampledOnThisDevice() {
         val path = path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true)))
         assertTrue(path.outputStage().resampled)

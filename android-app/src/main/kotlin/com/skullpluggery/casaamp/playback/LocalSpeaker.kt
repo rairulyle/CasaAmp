@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.requestFor
@@ -23,6 +24,7 @@ import io.music_assistant.sendspin.api.VolumeControl
 import io.music_assistant.sendspin.api.WarningCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -64,6 +67,9 @@ private val listingGrace = 1.seconds
 private val disableWait = 1.seconds
 private val pauseSeenWait = 2.seconds
 private val pauseReplyWait = 5.seconds
+
+/* Between two tracks the stream can end for a moment. */
+private val ratesIdleWait = 2.seconds
 
 /* The module retries a failed connection forever, for example behind a proxy that does not pass
    /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
@@ -191,9 +197,26 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    private val request: SharedFlow<SpeakerRequest> = combine(output, matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
+    /* Other rates are asked for by connecting again, which would stop the music when a DAC is plugged in or turns out to
+       refuse them, so a change of what its mixer can be set to waits until nothing plays. Unplugging has ended the music. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun withRatesOnceIdle(output: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
+        var followed = output.value?.mixerFormats.orEmpty()
+        return combine(output, player.state.map { phaseOf(it) != AudioPhase.Idle }.distinctUntilChanged(), ::Pair).transformLatest { (now, streams) ->
+            val offered = now?.mixerFormats.orEmpty()
+            if (offered != followed) {
+                emit(now?.copy(mixerFormats = followed))
+                if (streams) return@transformLatest
+                if (now?.device?.route == OutputRoute.USB) delay(ratesIdleWait)
+                followed = offered
+            }
+            emit(now)
+        }
+    }
+
+    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceIdle(output), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
-    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit" } }
+    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}" } }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 
     /* What this device adds to the audio path: null until the volume is first read. */

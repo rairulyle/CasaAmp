@@ -208,6 +208,20 @@ class TrackMixerTest {
     }
 
     @Test
+    fun aPauseAtTheMomentOfTheCheckOnlyPutsItOff() = runTest {
+        control.ignores = true
+        val mixer = mixer()
+        val handle = MixerSink(output, mixer).open(hiRes)
+        advanceTimeBy(1_400)
+        handle.pause()
+        advanceTimeBy(200)
+        handle.resume()
+        assertNull(mixer.refusedBy.value)
+        advanceTimeBy(1_600)
+        assertEquals(DAC, mixer.refusedBy.value)
+    }
+
+    @Test
     fun aFreeDacIsTriedOnceWhenItIsPluggedIn() = runTest {
         control.quiet = true
         val mixer = mixer()

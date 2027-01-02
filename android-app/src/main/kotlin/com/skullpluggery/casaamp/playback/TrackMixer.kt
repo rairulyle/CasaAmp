@@ -111,7 +111,12 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     fun resumed(format: SinkFormat): Unit = synchronized(lock) {
         idle?.cancel()
-        sounding = setFor != null || prepare(format)
+        if (setFor == null) {
+            prepare(format)
+        } else {
+            sounding = true
+            checkSoon()
+        }
     }
 
     /* A seek pauses and resumes at once, and the next track opens right after the last one closes. */

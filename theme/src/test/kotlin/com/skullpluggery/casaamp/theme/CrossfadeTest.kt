@@ -1,6 +1,8 @@
 package com.skullpluggery.casaamp.theme
 
 import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -290,5 +292,56 @@ class CrossfadeTest {
         launch(frames()) { fade.run("a") }
         advanceTimeBy(1_000)
         assertEquals(1f, fade.fade)
+    }
+
+    @Test
+    fun onARideAChangeIsAsFarAsTheRide() = runTest {
+        val fade = Crossfade<String>()
+        fade.show("page", crossfade = false)
+        val ride = mutableStateOf<Float?>(0f)
+        val change = launch(frames()) { fade.show("behind", crossfade = true) { ride.value } }
+        runCurrent()
+        listOf(0.2f, 0.7f, 0.4f).forEach { far ->
+            ride.value = far
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            assertEquals(far, fade.fade, 0.001f)
+        }
+        ride.value = null
+        Snapshot.sendApplyNotifications()
+        change.join()
+        assertEquals(1f, fade.fade)
+    }
+
+    @Test
+    fun aRideThatGoesBackLeavesWhatWasThere() = runTest {
+        val fade = Crossfade<String>()
+        fade.show("page", crossfade = false)
+        val ride = mutableStateOf<Float?>(0f)
+        val change = launch(frames()) { fade.show("behind", crossfade = true) { ride.value } }
+        runCurrent()
+        listOf(0.6f, 0f, null).forEach { far ->
+            ride.value = far
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+        }
+        change.join()
+        assertEquals("page", fade.above)
+        assertNull(fade.below)
+    }
+
+    @Test
+    fun aChangeThatJoinsARideOnTheWayBeginsFromNothing() = runTest {
+        val fade = Crossfade<String>()
+        fade.show("library", crossfade = false)
+        val ride = mutableStateOf<Float?>(0.5f)
+        val change = launch(frames()) { fade.show("page", crossfade = true) { ride.value } }
+        runCurrent()
+        assertEquals(0f, fade.fade)
+        ride.value = 0.75f
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(0.5f, fade.fade, 0.001f)
+        change.cancel()
     }
 }

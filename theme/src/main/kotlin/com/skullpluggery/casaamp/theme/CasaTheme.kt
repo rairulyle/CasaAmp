@@ -92,11 +92,15 @@ fun CasaTheme(
    user is. */
 @Composable
 fun ArtworkColors(artUrl: String?, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalCasaColors provides rememberColors(rememberArtwork(artUrl)), content = content)
+}
+
+@Composable
+internal fun rememberColors(artwork: ArtworkStatus): CasaColors {
     val spec = CasaTheme.spec
     val source = LocalColorSource.current
-    val fromArtwork = artworkColors(rememberArtwork(artUrl))
-    val colors = remember(spec, fromArtwork, source) { themeColors(spec, fromArtwork, source) }
-    CompositionLocalProvider(LocalCasaColors provides colors, content = content)
+    val fromArtwork = artworkColors(artwork)
+    return remember(spec, fromArtwork, source) { themeColors(spec, fromArtwork, source) }
 }
 
 object CasaTheme {

@@ -37,9 +37,10 @@ data class Hero(
     val details: HeroDetails,
     val largeArt: String?,
     val smallArt: String?,
+    val cardArt: String? = null,
 )
 
-/* The picture is drawn from the large image and the colours come from the small one, so a hero has both or neither. */
+/* The picture is drawn from the large image and the colours come from the small one, or from a card's if that is at hand, so a hero has both or neither. */
 private fun Hero.withoutArt() = copy(largeArt = null, smallArt = null)
 
 internal fun heroDetails(item: MediaItem): HeroDetails {
@@ -64,6 +65,7 @@ fun NowPlaying.hero(): Hero? {
         details = HeroDetails(null, listOfNotNull(subtitle.takeIf { it.isNotEmpty() })),
         largeArt = artUrl(ArtSize.S1024),
         smallArt = artUrl(ArtSize.S80),
+        cardArt = artUrl(ArtSize.S256),
     )
 }
 
@@ -103,6 +105,7 @@ class FocusedItem(
     private var focusedItem: MediaItem? = null
     private var focusOwner: Any? = null
     private var page: Page? = null
+    private val before = mutableMapOf<String, Before>()
     private var playingHero: Hero? = null
     private var settling: Job? = null
     private var followsPlaying = true
@@ -146,15 +149,27 @@ class FocusedItem(
        to settle. The full item replaces the one the page opened with, and is not looked up again for the same artwork. */
     fun opened(uri: String, item: MediaItem, art: MediaImage? = item.art) {
         val same = page?.uri == uri && page?.art == art
+        if (before[uri]?.left != false) before[uri] = Before(_target.value, followsPlaying)
         page = Page(uri, item, art)
         if (!same) settle(after = Duration.ZERO)
     }
 
-    fun closed(uri: String) {
+    /* Once it has `left`, and is not only covered by another page, the colors of what it was opened from are back at once, and
+       not after the time that focus takes to settle there. */
+    fun closed(uri: String, left: Boolean = false) {
         if (page?.uri != uri) return
         page = null
+        if (left) {
+            before[uri]?.left = true
+            show(heroBefore(uri))
+        }
         settle()
     }
+
+    /* The small artwork of what was the hero when the page with this `uri` was opened. */
+    fun artBefore(uri: String): String? = heroBefore(uri)?.smallArt
+
+    private fun heroBefore(uri: String): Hero? = before[uri]?.run { if (wasPlaying) playingHero else hero }
 
     /* The top bar opened a screen and keeps focus, so there is no card to wait for: not the open page's item either. */
     fun openedFromBar() {
@@ -224,6 +239,7 @@ class FocusedItem(
         playingHero = null
         followsPlaying = true
         coloursLoaded = null
+        before.clear()
         playlistArt.clear()
         show(null)
     }
@@ -264,6 +280,7 @@ class FocusedItem(
             details = heroDetails(item),
             largeArt = art?.let { artUrl(it, ArtSize.S1024) },
             smallArt = art?.let { artUrl(it, ArtSize.S80) },
+            cardArt = art?.let { artUrl(it, ArtSize.S256) },
         )
     }
 
@@ -283,6 +300,8 @@ class FocusedItem(
 
 /* `uri` is the one the page was opened with: the item read for it can come back under its library uri. */
 private class Page(val uri: String, val item: MediaItem, val art: MediaImage?)
+
+private class Before(val hero: Hero?, val wasPlaying: Boolean, var left: Boolean = false)
 
 /* Cards and track rows report focus here on the screens that follow it; elsewhere nothing is provided and they report nothing. */
 interface FocusReporter {

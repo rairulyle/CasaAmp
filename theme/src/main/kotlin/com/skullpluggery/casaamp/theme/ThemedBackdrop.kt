@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.toSize
 import com.skullpluggery.casaamp.core.theme.Themes
+import kotlinx.coroutines.flow.takeWhile
 
 /* What sits behind every signed-in screen; there is one: a quiet gradient of the palette. It never moves: on the TV box
    every frame of a moving backdrop took longer than a frame lasts. At rest nothing here redraws. */
@@ -42,7 +44,7 @@ fun ThemedBackdrop(modifier: Modifier = Modifier) {
     val colors = CasaTheme.colors
     val tones = tonalTones(colors)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
-    LaunchedEffect(tones) { state.tones.show(tones, crossfade = motion) }
+    LaunchedEffect(tones) { state.tones.show(tones, crossfade = motion, ride = state.ride) }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -63,7 +65,13 @@ fun ThemedBackdrop(modifier: Modifier = Modifier) {
 internal class BackdropState(val tones: Crossfade<TonalTones> = Crossfade()) {
     var origin = Offset.Zero
     var size = Size.Zero
+
+    /* How far a change of pages is, that the color behind them changes with. Null while there is none. */
+    var ride: () -> Float? = { null }
 }
+
+/* Later than this on a ride the rest of it is too short for a change of color. */
+private const val LAST_TO_RIDE = 0.85f
 
 private const val MAX_SET_ASIDE = 3
 private const val FAINTEST_SET_ASIDE = 0.02f
@@ -147,10 +155,11 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
 
     /* Begins and runs in one. Cut short, it leaves the one of the two that showed more, whole, for the caller's next `show`
        to start from. */
-    suspend fun show(next: T, crossfade: Boolean) {
+    suspend fun show(next: T, crossfade: Boolean, ride: () -> Float? = { null }) {
         if (!begin(next, crossfade)) return
         try {
-            run(next)
+            val from = ride()
+            if (from != null && from <= LAST_TO_RIDE) ride(next, from, ride) else run(next)
         } finally {
             if (above === next) {
                 below?.takeIf { fade < 0.5f }?.let { above = it }
@@ -158,6 +167,9 @@ internal class Crossfade<T : Any>(private val fadeOut: Boolean = false) {
             }
         }
     }
+
+    /* Follows `ride` to its end, or back to where it began. */
+    private suspend fun ride(next: T, from: Float, ride: () -> Float?) = snapshotFlow(ride).takeWhile { it != null && above === next }.collect { far -> fade = ((far!! - from) / (1f - from)).coerceIn(0f, 1f) }
 
     fun clear() {
         below = null

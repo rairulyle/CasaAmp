@@ -1,17 +1,21 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -21,12 +25,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.BackdropRides
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.HeroLook
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.PageArt
+import com.skullpluggery.casaamp.theme.SteadyColors
 import com.skullpluggery.casaamp.theme.heroLook
 import com.skullpluggery.casaamp.theme.pictureAtHand
+import com.skullpluggery.casaamp.theme.preloadArtwork
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 /* The card each page was opened from, by the page's uri. One item can stand on a screen more than once, and two covers
    with one key would fight for the flight. */
@@ -57,7 +66,7 @@ internal class HeroFlight(val modifier: Modifier, private val flying: () -> Bool
 internal fun partOfWay(width: Float, card: Int, hero: Int): Float = if (hero <= card) 1f else ((width - card) / (hero - card)).coerceIn(0f, 1f)
 
 @Stable
-internal class CoverFlight(private val shared: SharedTransitionScope, val opened: OpenedCards, private val flies: () -> Boolean, private val held: () -> Boolean) {
+internal class CoverFlight(private val shared: SharedTransitionScope, val opened: OpenedCards, private val flies: () -> Boolean, private val held: () -> Boolean, val colorsOf: (MediaItem) -> String?) {
     private val config = object : SharedTransitionScope.SharedContentConfig {
         override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = flies()
     }
@@ -80,6 +89,13 @@ internal class CoverFlight(private val shared: SharedTransitionScope, val opened
         }
     }
 
+    /* How much of the way to the page has been gone, as the page sees it or what it was opened from. */
+    @Composable
+    fun wayToPage(onPage: Boolean): State<Float> = LocalNavAnimatedContentScope.current.transition.animateFloat(
+        transitionSpec = { if (targetState == EnterExitState.Visible == onPage) CasaMotion.coverBecomesHero else if (held()) CasaMotion.heroBecomesCoverHeld else CasaMotion.heroBecomesCover },
+        label = "wayToPage",
+    ) { if (it == EnterExitState.Visible == onPage) 1f else 0f }
+
     /* Stands over the picture that flies, and fades with its page. */
     @Composable
     fun Modifier.overFlight(): Modifier = with(shared) {
@@ -98,15 +114,16 @@ private val LocalCoverFlight = staticCompositionLocalOf<CoverFlight?> { null }
 internal val LocalCoverPage = staticCompositionLocalOf<String?> { null }
 
 /* `flies` says whether covers may: not while a finger carries the page they are on. Without motion they stay where they are. `held`
-   says whether a finger takes them back. */
+   says whether a finger takes them back. `colorsOf` tells the artwork that an item's page will have its colors from. */
 @Composable
-internal fun CoverFlights(flies: () -> Boolean, held: () -> Boolean, pages: @Composable () -> Unit) {
+internal fun CoverFlights(flies: () -> Boolean, held: () -> Boolean, colorsOf: (MediaItem) -> String?, pages: @Composable () -> Unit) {
     val opened = remember { OpenedCards() }
     val may by rememberUpdatedState(flies)
     val finger by rememberUpdatedState(held)
+    val colors by rememberUpdatedState(colorsOf)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
     SharedTransitionLayout {
-        val flight = remember(this) { CoverFlight(this, opened, flies = { motion && may() }, held = { finger() }) }
+        val flight = remember(this) { CoverFlight(this, opened, flies = { motion && may() }, held = { finger() }, colorsOf = { colors(it) }) }
         CompositionLocalProvider(LocalCoverFlight provides flight, content = pages)
     }
 }
@@ -117,6 +134,20 @@ internal fun rememberFlown(): (page: String) -> Boolean {
     val opened = LocalCoverFlight.current?.opened
     val motion by rememberUpdatedState(LocalEffects.current.motion)
     return remember(opened) { { page -> motion && opened?.hasCardOf(page) == true } }
+}
+
+/* Has the color behind the pages come and go with the flight into the page this is on, and `page` have its colors, of its `art`, from
+   the start. `behind` is the artwork that the page under it has its colors from. */
+@Composable
+internal fun PageColorsFly(art: PageArt?, behind: () -> String?, page: @Composable () -> Unit) {
+    val flight = LocalCoverFlight.current
+    val uri = LocalCoverPage.current
+    if (flight == null || uri == null || !flight.opened.hasCardOf(uri) || !LocalEffects.current.motion) return page()
+    val transition = LocalNavAnimatedContentScope.current.transition
+    val way = flight.wayToPage(onPage = true)
+    BackdropRides(there = way::value, moving = { transition.currentState != transition.targetState }, leaving = transition.targetState == EnterExitState.PostExit, art = art, behind = behind())
+    val comes = transition.targetState == EnterExitState.Visible && transition.currentState == EnterExitState.PreEnter
+    SteadyColors(leaves = false, comes = comes && art != null, art = art?.small, page)
 }
 
 /* The cover of a card: `opens` is told before the card opens its page. */
@@ -132,7 +163,12 @@ internal fun rememberCardCover(item: MediaItem, artUrl: String?): CardCover {
         item.mediaType == MediaType.ARTIST -> flight.becomesHero(uri, artUrl)
         else -> with(flight) { Modifier.flies(uri) }
     }
-    return CardCover(modifier) { flight.opened.opened(uri, card) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return CardCover(modifier) {
+        flight.opened.opened(uri, card)
+        flight.colorsOf(item)?.let { scope.launch { preloadArtwork(context, it, shown = artUrl) } }
+    }
 }
 
 /* A card without a picture has nothing that a hero could show. */

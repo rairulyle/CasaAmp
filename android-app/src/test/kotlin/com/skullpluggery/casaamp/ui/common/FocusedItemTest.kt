@@ -608,4 +608,29 @@ class FocusedItemTest {
         settle()
         assertNull(hero.target.value)
     }
+
+    private fun TestScope.libraryWithAPage(): FocusedItem = holder().also { hero ->
+        hero.setHeroOnTop(false)
+        hero.playing(playingHero)
+        hero.opened(item(MediaType.ARTIST, "Band"))
+        runCurrent()
+    }
+
+    @Test fun aPageThatIsLeftGivesItsColoursBackAtOnce() = runTest {
+        val hero = libraryWithAPage()
+        assertEquals("Band", hero.target.value?.name)
+        hero.closed("library://artist/Band", left = true)
+        assertEquals(playingHero, hero.target.value)
+    }
+
+    @Test fun aPageTellsTheColoursOfWhatItWasOpenedFrom() = runTest {
+        val hero = libraryWithAPage()
+        assertEquals("now@80", hero.artBefore("library://artist/Band"))
+        hero.playing(playingHero.copy(smallArt = "next@80"))
+        assertEquals("next@80", hero.artBefore("library://artist/Band"))
+        hero.closed("library://artist/Band")
+        hero.opened(item(MediaType.ALBUM, "Over"))
+        runCurrent()
+        assertEquals("Band@80", hero.artBefore("library://album/Over"))
+    }
 }

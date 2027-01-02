@@ -3,12 +3,14 @@ package com.skullpluggery.casaamp.ui.tv
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -43,12 +45,15 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
 import com.skullpluggery.casaamp.BuildConfig
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.artworkUrl
 import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -79,6 +84,8 @@ import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.PageArt
+import com.skullpluggery.casaamp.theme.SteadyColors
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
 import com.skullpluggery.casaamp.theme.preloadArtwork
 import com.skullpluggery.casaamp.ui.common.AccountsViewModel
@@ -96,6 +103,8 @@ import com.skullpluggery.casaamp.ui.common.LibraryViewModel
 import com.skullpluggery.casaamp.ui.common.Loadable
 import com.skullpluggery.casaamp.ui.common.LocalCardActions
 import com.skullpluggery.casaamp.ui.common.LocalCoverPage
+import com.skullpluggery.casaamp.ui.common.PageColorsFly
+import com.skullpluggery.casaamp.ui.common.rememberFlown
 import com.skullpluggery.casaamp.ui.common.LocalEmptyItems
 import com.skullpluggery.casaamp.ui.common.LocalFocusReporter
 import com.skullpluggery.casaamp.ui.common.LocalInputUsed
@@ -131,7 +140,6 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.heroShelves
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
-import com.skullpluggery.casaamp.ui.common.rememberFlown
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.showsHero
@@ -586,7 +594,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val context = LocalContext.current
             LaunchedEffect(heroTarget?.smallArt) {
                 val small = heroTarget?.smallArt ?: return@LaunchedEffect
-                preloadArtwork(context, small)
+                preloadArtwork(context, small, shown = heroTarget?.cardArt)
                 heroes.focused.coloursReady(small)
             }
             val player: @Composable () -> Unit = {
@@ -609,7 +617,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val inLine by volumeKeys.inLine.collectAsStateWithLifecycle()
             VolumeTravels(sheet, keysChange, inLine) { volumePill ->
             PlayerGrows(sheet, nowPlaying?.takeIf { it.hasTrack }) { Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                PagesBack { back -> CoverFlights(flies = { back?.carried == null }, held = { back?.byFinger == true }) {
+                val serverUrl = rememberBaseUrl()
+                PagesBack { back -> CoverFlights(flies = { back?.carried == null }, held = { back?.byFinger == true }, colorsOf = { artworkUrl(serverUrl, it.art, ArtSize.S80) }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
                     }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } }, openProblemPage = { openReleasePage(problemPage(it), emptyList()) }, editHomeRows = editHomeRows)
@@ -767,16 +776,35 @@ private fun SignedInNavigation(
     /* By an entry's key, also of one that has left the back stack and is still on screen. */
     val pageSections = remember { mutableMapOf<Any, Destination>() }
     val itemPages = remember { mutableMapOf<Any, String>() }
+    /* The page that was opened from a card of each page, until that is back. */
+    val openedOver = remember { mutableMapOf<NavKey, String>() }
     val flown = rememberFlown()
+    val playingArt by playback.backgroundArt.collectAsStateWithLifecycle()
     val change = { from: Scene<NavKey>, to: Scene<NavKey>, goesBack: Boolean, byFinger: Boolean ->
         val way = pageWay(pageSections.of(from), pageSections.of(to), goesBack)
         val deeper = itemPages[(if (goesBack) from else to).entries.last().contentKey]
         pageChange(motion, byFinger, flies = deeper != null && flown(deeper)).transform(way)
     }
+    val artBehind: @Composable (Destination.Item) -> () -> String? = { destination ->
+        val under = remember { mutableStateOf<NavKey?>(null) }
+        val place = backStack.indexOf(destination)
+        if (place > 0) under.value = backStack[place - 1].also { openedOver[it] = destination.uri }
+        val playingNow by rememberUpdatedState(playingArt);
+        { artworkInView(under.value, heroes.focused.artBefore(destination.uri), playingNow) }
+    }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
+        val pagesChange = LocalNavAnimatedContentScope.current.transition
+        val comes = pagesChange.targetState == EnterExitState.Visible
+        val over = openedOver[destination]
         val flies = destination is Destination.Item && flown(destination.uri)
-        CarriedPage(back, inFront = backStack.lastOrNull() == destination, flies = flies) { carried ->
+        val isBack = comes && pagesChange.currentState == EnterExitState.Visible
+        if (isBack && backStack.lastOrNull() == destination) SideEffect { openedOver.remove(destination) }
+        SteadyColors(
+            leaves = !comes,
+            comes = comes && !isBack && over != null,
+            art = over?.let { artworkInView(destination, heroes.focused.artBefore(it), playingArt) },
+        ) { CarriedPage(back, inFront = backStack.lastOrNull() == destination, flies = flies) { carried ->
             Box(modifier = carried.fillMaxSize()) {
                 BrowseFrame(
                     screen = destination,
@@ -788,7 +816,7 @@ private fun SignedInNavigation(
                     content = { CompositionLocalProvider(LocalCardActions provides cardActions, LocalTrackSounds provides (LocalTrackSounds.current && !underPlayer), content = content) },
                 )
             }
-        }
+        } }
     }
     NavDisplay(
         backStack = pages,
@@ -814,7 +842,7 @@ private fun SignedInNavigation(
                 }
             }
             entry<Destination.Stats> { framed(Destination.Stats) { StatsRoute(playback, navigate) } }
-            entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
+            entry<Destination.Item> { framed(it) { CompositionLocalProvider(LocalCoverPage provides it.uri) { ItemRoute(it, onTop = backStack.lastOrNull() == it, playback, heroes, navigate, openAbout, behind = artBehind(it), left = { it !in backStack }, onGone = { if (backStack.lastOrNull() == it) backStack.removeLastOrNull() }) } } }
             entry<Destination.Settings> { framed(Destination.Settings) { SettingsRoute(accounts, navigate, settingsStart, onSettingsStarted, newRelease, onNewRelease, openInstalledPage, openHomeRows = { editHomeRows.open(null, null) }) } }
             entry<Destination.Licences> { framed(Destination.Licences) {
                 LicencesRoute(
@@ -1001,15 +1029,17 @@ private fun StatsRoute(playback: PlaybackViewModel, onNavigate: (Destination) ->
 }
 
 @Composable
-private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, openAbout: (AboutText) -> Unit, onGone: () -> Unit) {
+private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: PlaybackViewModel, heroes: HeroViewModel, onNavigate: (Destination) -> Unit, openAbout: (AboutText) -> Unit, behind: () -> String?, left: () -> Boolean, onGone: () -> Unit) {
     val viewModel = koinViewModel<ItemViewModel> { parametersOf(destination) }
     val header by viewModel.header.collectAsStateWithLifecycle()
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     LaunchedEffect(gone, onTop) { if (gone && onTop) onGone() }
+    val baseUrl = rememberBaseUrl()
     val art = header.heroArt(LocalWindowLayout.current.homeHeroAspect)
     LaunchedEffect(heroes, header, art, onTop) { if (onTop) heroes.focused.opened(destination.uri, header, art) }
+    val leaves by rememberUpdatedState(left)
     DisposableEffect(heroes, destination, onTop) {
-        onDispose { if (onTop) heroes.focused.closed(destination.uri) }
+        onDispose { if (onTop) heroes.focused.closed(destination.uri, left = leaves()) }
     }
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val releases by viewModel.releases.collectAsStateWithLifecycle()
@@ -1049,12 +1079,13 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
             openAbout = openAbout,
         )
     }
-    ItemScreen(
+    val pageColors = remember(baseUrl, art) { artworkUrl(baseUrl, art, ArtSize.S80)?.let { PageArt(it, shown = artworkUrl(baseUrl, art, ArtSize.S256)) } }
+    PageColorsFly(pageColors, behind) { ItemScreen(
         header = header,
         tracks = tracks,
         releases = releases,
         source = source,
-        baseUrl = rememberBaseUrl(),
+        baseUrl = baseUrl,
         actions = actions,
         tracksKind = tracksKind,
         tracksSort = tracksSort,
@@ -1065,7 +1096,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         genre = genre,
         starting = awaited == AskedMusic.Media(listOf(uri), defaultPlayOption(destination.mediaType)),
         playing = remember(playback, playingNow) { playingNow.let { now -> Playing(now?.track) { playback.position(now) } } },
-    )
+    ) }
 }
 
 @Composable

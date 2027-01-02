@@ -24,6 +24,6 @@ class AudioPathViewModel(
     streamFormat: StateFlow<StreamFormat>,
 ) : ViewModel() {
     val fixes: StateFlow<Map<NotBitPerfectReason, PathFix>> = combine(playing, players, scopes, combine(matchOutput, highSampleRates, ::Pair), streamFormat) { now, all, granted, (match, highRates), format ->
-        now?.path?.let { pathFixesOf(it.path.reasons, it.stream, all, granted, matchingHelps(it.local?.output, match, format), ratesLeftOut(it.local, highRates)) }.orEmpty()
+        now?.path?.let { pathFixesOf(it.path.reasons, it.stream, all, granted, matchingHelps(it.local?.output, match, format), ratesLeftOut(it.stream, it.local, highRates)) }.orEmpty()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 }

@@ -47,9 +47,15 @@ fun pathFixesOf(
     fix?.let { reason to it }
 }.toMap()
 
-/* The rates this device's output takes and is not sent, as long as `highRates` is off. */
-fun ratesLeftOut(local: LocalStage?, highRates: Boolean): List<Int> =
-    if (highRates || local?.asked == null || local.asked.codec == SpeakerCodec.OPUS) emptyList() else hiResRatesOf(local.output?.mixerFormats.orEmpty())
+/* The rates this device's output takes and is not sent, as long as `highRates` is off. Another codec than the one that was
+   asked for is a format the server chose itself, which the setting does not change. */
+fun ratesLeftOut(playing: PlayingStream, local: LocalStage?, highRates: Boolean): List<Int> {
+    val asked = local?.asked
+    if (highRates || asked == null || asked.codec == SpeakerCodec.OPUS) return emptyList()
+    val sent = outputFor(playing.details.audioProcessing, playing.speakerId, playing.leaderId, local)?.outputFormat
+    val isAsAsked = sent == null || if (asked.codec == SpeakerCodec.PCM) sent.isPcm else sent.codec == asked.codec.name.lowercase()
+    return if (isAsAsked) hiResRatesOf(local.output?.mixerFormats.orEmpty()) else emptyList()
+}
 
 private fun settingOf(reason: NotBitPerfectReason): ServerSetting? = when (reason) {
     NotBitPerfectReason.Normalisation -> ServerSetting.NORMALISATION

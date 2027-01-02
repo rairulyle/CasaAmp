@@ -1,7 +1,10 @@
 package com.skullpluggery.casaamp.ui.common
 
 import com.skullpluggery.casaamp.core.audio.LocalStage
+import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.OutputFormat
+import com.skullpluggery.casaamp.core.audio.SpeakerCodec
+import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.NotBitPerfectReason
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.audio.PathStage
@@ -123,6 +126,24 @@ class AudioPathViewModelTest {
         assertTrue(PathFix.MatchOutput in model.fixes.value.values)
         streamFormat.value = StreamFormat.FLAC
         assertFalse(PathFix.MatchOutput in model.fixes.value.values)
+    }
+
+    @Test fun aTrackThatIsConvertedForTheSwitchAloneLeadsToIt() = runTest {
+        val model = viewModel()
+        own.value = true
+        val dac = OutputFormat(48000, 24, fromDevice = true, mixerFormats = listOf(MixerFormat(48000, 24), MixerFormat(96000, 24)))
+        stage.value = LocalStage(null, dac, 100, muted = false, SpeakerRequest(SpeakerCodec.FLAC, 24))
+        fun sent(format: AudioFormat) {
+            val outputs = listOf(OutputDetails(listOf("tv"), null, format, AudioFidelity(AudioQuality.LOSSLESS, false)))
+            stream.value = PlayingStream(details.copy(audioProcessing = details.audioProcessing!!.copy(outputs = outputs)), "tv", "tv", "tv")
+        }
+        sent(AudioFormat("flac", 48000, 24))
+        assertEquals(mapOf<NotBitPerfectReason, PathFix>(NotBitPerfectReason.Resampled(96000, 48000) to PathFix.HighSampleRates), model.fixes.value)
+        sent(AudioFormat("s16le", 48000, 16))
+        assertEquals(emptyMap(), model.fixes.value)
+        sent(AudioFormat("flac", 48000, 24))
+        highSampleRates.value = true
+        assertEquals(emptyMap(), model.fixes.value)
     }
 
     @Test fun nothingPlayingGivesNothing() = runTest {

@@ -89,11 +89,13 @@ private fun routeOf(type: Int): OutputRoute? = when (type) {
 class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScope, mixer: StateFlow<RunningMixer?> = MutableStateFlow(null)) {
     private val routeChanges = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    private val routed: StateFlow<OutputFormat?> = routeChanges
+    /** As the system tells of it, whatever the mixer is set to for the track that plays. */
+    val routed: StateFlow<OutputFormat?> = routeChanges
         .debounce(ROUTE_SETTLE)
         .map { read() }
         .stateIn(scope, SharingStarted.Eagerly, read().also { log.i { describe(it) } })
 
+    /** As it runs now. */
     val output: StateFlow<OutputFormat?> = combine(routed, mixer) { output, running -> output?.runningAt(running) }
         .stateIn(scope, SharingStarted.Eagerly, routed.value)
 

@@ -290,7 +290,7 @@ val appModule = module {
         val players = get<PlayersRepository>()
         val volume = get<GainVolumeControl>()
         val probe = get<QualityProbe>()
-        val output = get<OutputDetector>().output
+        val detector = get<OutputDetector>()
         val preferences = get<Preferences>()
         val silent = MutableStateFlow(false)
         LocalSpeaker(
@@ -304,7 +304,8 @@ val appModule = module {
             resumeOwn = selected::resumeOwn,
             volume = volume,
             probe = probe,
-            output = output,
+            output = detector.output,
+            routedOutput = detector.routed,
             matchOutput = preferences.matchOutput,
             streamFormat = preferences.streamFormat,
             prefer24Bit = preferences.prefer24Bit,
@@ -320,7 +321,7 @@ val appModule = module {
             silent = silent,
             scope = get(),
             playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.playsAskedHere, silent) {
-                matchesOutput(output.value, preferences.matchOutput.value, preferences.streamFormat.value)
+                matchesOutput(detector.routed.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )
     }

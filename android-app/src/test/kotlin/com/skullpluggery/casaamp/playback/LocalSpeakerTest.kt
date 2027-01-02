@@ -143,6 +143,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
         volume = volume,
         probe = probe,
         output = combine(output, running) { out, mixer -> out?.runningAt(mixer) }.stateIn(scope.backgroundScope, SharingStarted.Eagerly, output.value),
+        routedOutput = output,
         matchOutput = matchOutput,
         streamFormat = streamFormat,
         prefer24Bit = prefer24Bit,
@@ -865,6 +866,20 @@ class LocalSpeakerTest {
         h.plays(false)
         advanceTimeBy(2_100)
         assertEquals(SampleRateRange.STANDARD, h.rates())
+    }
+
+    @Test
+    fun theFormatOfTheTrackThatPlaysNeverChangesWhatIsAskedFor() = test { h ->
+        h.output.value = usb
+        h.speaker.setWanted(true)
+        h.ready()
+        h.plays(true)
+        val before = h.player.history.size
+        h.output.value = dac
+        h.running.value = RunningMixer(192_000, 24)
+        h.running.value = RunningMixer(44_100, 16)
+        assertEquals(before, h.player.history.size)
+        assertEquals(16, h.speaker.stage.value?.output?.bitDepth)
     }
 
     @Test

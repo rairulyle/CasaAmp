@@ -154,6 +154,8 @@ class LocalSpeaker(
     private val volume: VolumeControl,
     private val probe: QualityProbe,
     output: StateFlow<OutputFormat?>,
+    /* Without the format of the track that plays now, which must not change what is asked for. */
+    routedOutput: StateFlow<OutputFormat?>,
     matchOutput: StateFlow<Boolean>,
     streamFormat: StateFlow<StreamFormat>,
     prefer24Bit: StateFlow<Boolean>,
@@ -215,15 +217,15 @@ class LocalSpeaker(
 
     /* Other rates are asked for by connecting again, which would stop the music when a DAC is plugged in or turns out to
        refuse them, so a change of what its mixer can be set to waits until nothing plays. */
-    private fun withRatesOnceQuiet(output: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
-        var followed = output.value?.mixerFormats.orEmpty()
-        return combine(output, busy) { now, isBusy ->
+    private fun withRatesOnceQuiet(routed: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
+        var followed = routed.value?.mixerFormats.orEmpty()
+        return combine(routed, busy) { now, isBusy ->
             if (!isBusy) followed = now?.mixerFormats.orEmpty()
             now?.copy(mixerFormats = followed)
         }
     }
 
-    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(output), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
+    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(routedOutput), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}" } }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)

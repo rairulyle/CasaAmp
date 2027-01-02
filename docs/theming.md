@@ -36,7 +36,7 @@ A change of look keeps the screen, the back stack, open panels and the loaded ar
 
 1. Add an entry to its enum in `Looks.kt`.
 2. The compiler then points at each `when` to complete: its words in `LookSetting.kt` (`words`, with a line saying how it differs, for the picker) and, for now playing, what `NowPlayingScreen` draws beside the text (`ColumnLayout`, `NothingPlaying`) and where its buttons stand (`primaryPlace`). Home's or Library's second look is where their screens start to take the look as a parameter, and a color source is mapped to its colors in `themeColors` (`CasaTheme.kt`).
-3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list. Holding now playing, a held OK on any of its controls, or "Change the look" in its list of actions offers its looks as cards (`LookPicker`); it lists the enum, draws each card with the real screen and writes the same preference, so it needs nothing either.
+3. The row in Settings needs nothing: with one choice it only shows its name, and with two or more it opens a list. Holding now playing, or a held OK on any of its controls, offers its looks as cards (`LookPicker`); it lists the enum, draws each card with the real screen and writes the same preference, so it needs nothing either.
 
 ## What a theme is
 
@@ -112,7 +112,7 @@ Whatever the app says for a moment is one pill, the same on every device and in 
 | the app, the music, the speaker, the server, and the volume where now playing's own line does not show it | the one place for messages (`MessageArea`, `pillPlace`): over a page at its bottom, on the bars or clear of what a television cuts off; over now playing on the artwork under the handle; over the lyrics' page under the names |
 | any of these while a sheet is open, and what was asked in it | over the sheet, at the bottom of the window (`LocalSheetPills`, `AppPanel`'s `message`) |
 | a row, a field or a button | in that row, as its second line or its changed words, without a pill |
-| a gesture | nowhere by itself: quietly beside the name of what it does, in the list that offers it ("Change the look", "Hold OK") |
+| a gesture | nowhere by itself: in the line under the setting it changes ("Touch and hold now playing to change its look.") |
 
 It fades in and out in 0.31 s and stays 4 s, or 8 s with a link and as long as the link has focus; what tells of a state, as "Reconnecting…", stays while that lasts. Two at once stand one over the other: the one at the edge keeps its place and the other makes room for it in 0.36 s, at once with "reduce effects". Messages show whether the player's buttons are hidden or not. Only what has to be said while the system's own settings are in front is a toast of the system.
 

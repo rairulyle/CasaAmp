@@ -261,6 +261,18 @@ class SampleExactSchedulerTest {
         assertExact()
     }
 
+    @Test
+    fun aloneTheNextFormatStartsInTimeWithoutTheLagOfTheLast() = runTest {
+        val pipeline = playing(ppm = -1_000)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 200)
+        rate = 2 * RATE
+        pipeline.changeFormat(rate)
+        stream(pipeline, seconds = 4)
+        assertEquals(2, outputs.size)
+        assertTrue(abs(lateMs()) <= 40, "${lateMs()} ms late")
+    }
+
     private fun checksum() = CRC32().apply { update(taken) }.value to taken.size
 
     @Test

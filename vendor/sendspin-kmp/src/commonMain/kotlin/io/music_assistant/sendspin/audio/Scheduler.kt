@@ -107,7 +107,7 @@ internal class Scheduler(
     /** Alone, and on the way back to the server's timeline. */
     private var returning = false
 
-    /** Alone, and the next write is to be in time again: it was too far off for a drift. */
+    /** Alone, and the next write is to be in time again: the output is new, or it was too far off for a drift. */
     private var realigning = false
 
     /** When samples were last altered, added or cut in this stream; null while none were. */
@@ -224,6 +224,7 @@ internal class Scheduler(
         closeSink()
         pendingSink = null
         if (!openSink(pending, openGeneration, scope)) return false
+        realigning = true
         logger.i { "Format switch: sink rebuilt in ${(clock.nowMicros() - startedAt) / MICROS_PER_MILLI} ms" }
         return true
     }

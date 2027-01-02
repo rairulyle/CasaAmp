@@ -889,8 +889,11 @@ class LocalSpeakerTest {
         h.ready()
         h.plays(false)
         advanceTimeBy(60_000)
-        h.own.value = OwnPlayback("track-1", playing = true)
+        h.own.value = OwnPlayback("track-1", playing = false, starting = true)
         h.output.value = dac
+        advanceTimeBy(60_000)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+        h.own.value = OwnPlayback("track-1", playing = true)
         advanceTimeBy(60_000)
         assertEquals(SampleRateRange.STANDARD, h.rates())
         h.plays(true)

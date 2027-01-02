@@ -312,7 +312,7 @@ val appModule = module {
             metered = get<DefaultNetwork>().metered,
             delayMs = preferences.speakerDelayMs,
             ownState = selected.ownNowPlaying
-                .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying) } }
+                .map { it?.let { now -> OwnPlayback(now.trackRef?.toString() ?: now.title, now.isPlaying, now.isStarting) } }
                 .stateIn(get(), SharingStarted.Eagerly, null),
             now = SystemClock::elapsedRealtime,
             name = { speakerName(context, get(speakerSettings)) },

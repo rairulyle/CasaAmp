@@ -199,13 +199,13 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    /* The server plays from the moment it is asked to, which is before a stream gets here. Between two tracks neither may
+    /* The server gets ready to play before a stream gets here. Between two tracks neither may
        play for a moment. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val busy: Flow<Boolean> = flow {
         var played = false
         emitAll(
-            combine(player.state.map { phaseOf(it) != AudioPhase.Idle }, ownState.map { it?.playing == true }, Boolean::or)
+            combine(player.state.map { phaseOf(it) != AudioPhase.Idle }, ownState.map { it != null && (it.playing || it.starting) }, Boolean::or)
                 .distinctUntilChanged()
                 .transformLatest { plays ->
                     if (played && !plays) delay(quietWait)

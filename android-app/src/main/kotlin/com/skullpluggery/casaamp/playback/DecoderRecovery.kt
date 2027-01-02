@@ -12,8 +12,9 @@ fun decoderRecovery(nowMs: Long, lastRestartMs: Long?, userPaused: Boolean): Dec
     else -> DecoderRecovery.Restart
 }
 
-/** What the server last said about this TV's own player: the item it plays (any stable key) and whether it plays. */
-data class OwnPlayback(val itemKey: String?, val playing: Boolean)
+/** What the server last said about this TV's own player: the item it plays (any stable key), whether it plays, and
+ *  whether it is still getting ready to, which it can be without playing yet. */
+data class OwnPlayback(val itemKey: String?, val playing: Boolean, val starting: Boolean = false)
 
 /* After the restart's own pause, the resume is skipped when someone else acted in between: another
    item means a track change, and playing again after the pause was seen means someone resumed. A

@@ -1,3 +1,4 @@
+// Modified by CasaAmp: SampleRateRange takes any list of rates (see vendored.md).
 // PCM bit-depth literals (16/24) and sample-rate bounds are audio-format standards;
 // naming them `BIT_DEPTH_16` etc. doesn't add clarity over the literal.
 @file:Suppress("MagicNumber")
@@ -31,15 +32,14 @@ private const val OPUS_BYTES_PER_SECOND = 16_000
  * The sample rates advertised for FLAC and PCM. Opus is always 48 kHz. 48 kHz stays first,
  * because a server that does not match the source rate sends the first format.
  */
-public enum class SampleRateRange(internal val rates: List<Int>) {
-    /** 48 and 44.1 kHz: every output plays them, and the Android mixer runs at one of them. */
-    STANDARD(listOf(ADVERTISED_SAMPLE_RATE, CD_SAMPLE_RATE)),
+public data class SampleRateRange(internal val rates: List<Int>) {
+    /** Also [higher] rates, for an output that plays them without a resample (a USB DAC). */
+    public operator fun plus(higher: List<Int>): SampleRateRange = SampleRateRange(rates + higher)
 
-    /**
-     * Also 88.2 to 192 kHz, for an output that plays them without a resample (a USB DAC).
-     * Up to four times the data of [STANDARD].
-     */
-    HIGH(listOf(ADVERTISED_SAMPLE_RATE, CD_SAMPLE_RATE, 88_200, 96_000, 176_400, 192_000)),
+    public companion object {
+        /** 48 and 44.1 kHz: every output plays them, and the Android mixer runs at one of them. */
+        public val STANDARD: SampleRateRange = SampleRateRange(listOf(ADVERTISED_SAMPLE_RATE, CD_SAMPLE_RATE))
+    }
 }
 
 /**

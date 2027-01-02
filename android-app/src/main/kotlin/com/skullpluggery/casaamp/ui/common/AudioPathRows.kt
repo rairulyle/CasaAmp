@@ -75,7 +75,7 @@ fun pathSheetOf(path: AudioPath, s: Strings, fixes: Map<NotBitPerfectReason, Pat
         PathChange(reason::class, reasonText(reason, s), cost, fix = fixes[reason]?.let { PathFixAction(fixText(it, s), it) })
     },
     cards = path.stages.mapNotNull { cardOf(it, path, s) }.filter { it.facts.isNotEmpty() },
-    settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.StreamFormat).takeIf { path.onThisDevice && PathFix.MatchOutput !in fixes.values },
+    settings = PathFixAction(s.get(R.string.audio_path_settings), PathFix.StreamFormat).takeIf { path.onThisDevice && fixes.values.all { it is PathFix.Server } },
 )
 
 /* Music Assistant's AudioChannel. */
@@ -206,7 +206,7 @@ fun reasonText(reason: NotBitPerfectReason, s: Strings): String = when (reason) 
 fun shortNumber(value: Double): String = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
 private fun fixText(fix: PathFix, s: Strings): String = when (fix) {
-    PathFix.MatchOutput, PathFix.StreamFormat -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))
+    PathFix.MatchOutput, PathFix.HighSampleRates, PathFix.StreamFormat -> s.get(R.string.audio_fix_open_settings, s.get(R.string.settings_category_this_device))
     is PathFix.Server -> s.get(
         when (fix.setting) {
             ServerSetting.NORMALISATION -> R.string.audio_fix_normalisation

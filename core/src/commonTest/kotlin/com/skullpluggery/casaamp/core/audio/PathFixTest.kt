@@ -19,7 +19,8 @@ class PathFixTest {
         players: List<Player> = listOf(living, kitchen),
         scopes: Set<String>? = setOf("*"),
         matchingHelps: Boolean = false,
-    ) = pathFixesOf(reasons, playing, players, scopes, matchingHelps)
+        ratesLeftOut: List<Int> = emptyList(),
+    ) = pathFixesOf(reasons, playing, players, scopes, matchingHelps, ratesLeftOut)
 
     private fun Map<Reason, PathFix>.holders() = values.map { (it as PathFix.Server).playerId }
 
@@ -59,6 +60,21 @@ class PathFixTest {
             Reason.Bluetooth, Reason.TimingAdjusted,
         )
         assertEquals(emptyMap(), fixes(unfixable, matchingHelps = true))
+    }
+
+    @Test fun aRateTheDacTakesIsOfferedTheSettingThatSendsIt() {
+        val dac = OutputFormat(48_000, 24, fromDevice = true, mixerFormats = listOf(48_000, 96_000, 192_000).map { MixerFormat(it, 24) })
+        val local = { codec: SpeakerCodec -> LocalStage(null, dac, 100, muted = false, SpeakerRequest(codec, 24)) }
+        val left = ratesLeftOut(local(SpeakerCodec.FLAC), highRates = false)
+        assertEquals(listOf(96_000, 192_000), left)
+        val converted = Reason.Resampled(192_000, 48_000)
+        assertEquals(mapOf<Reason, PathFix>(converted to PathFix.HighSampleRates), fixes(listOf(converted), ratesLeftOut = left))
+        assertEquals(emptyMap(), fixes(listOf(Reason.Resampled(176_400, 48_000), Reason.Resampled(44_100, 48_000)), ratesLeftOut = left))
+        val following = PlayingStream(stream(playerIds = listOf("living", "kitchen")), "kitchen", "living", "living")
+        assertEquals(emptyMap(), fixes(listOf(converted), following, ratesLeftOut = left), "the leader's rate is sent to all")
+        assertEquals(emptyList(), ratesLeftOut(local(SpeakerCodec.FLAC), highRates = true))
+        assertEquals(emptyList(), ratesLeftOut(local(SpeakerCodec.OPUS), highRates = false))
+        assertEquals(emptyList(), ratesLeftOut(null, highRates = false))
     }
 
     @Test fun matchingIsNoFixForAResampleItWouldLeave() {

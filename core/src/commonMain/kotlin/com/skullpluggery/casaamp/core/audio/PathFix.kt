@@ -21,6 +21,8 @@ sealed interface PathFix {
 
     data object MatchOutput : PathFix
 
+    data object HighSampleRates : PathFix
+
     data object StreamFormat : PathFix
 }
 
@@ -32,8 +34,10 @@ fun pathFixesOf(
     players: List<Player>,
     scopes: Set<String>?,
     matchingHelps: Boolean,
+    ratesLeftOut: List<Int> = emptyList(),
 ): Map<NotBitPerfectReason, PathFix> = reasons.mapNotNull { reason ->
     val fix = when (reason) {
+        is NotBitPerfectReason.Resampled -> PathFix.HighSampleRates.takeIf { reason.from in ratesLeftOut && playing.speakerId == playing.leaderId }
         is NotBitPerfectReason.OutputResampled -> PathFix.MatchOutput.takeIf { matchingHelps && matchedCodecAt(reason.to) == SpeakerCodec.PCM }
         is NotBitPerfectReason.OutputReducedDepth -> PathFix.MatchOutput.takeIf { matchingHelps }
         else -> settingOf(reason)?.let { setting ->
@@ -42,6 +46,10 @@ fun pathFixesOf(
     }
     fix?.let { reason to it }
 }.toMap()
+
+/* The rates this device's output takes and is not sent, as long as `highRates` is off. */
+fun ratesLeftOut(local: LocalStage?, highRates: Boolean): List<Int> =
+    if (highRates || local?.asked == null || local.asked.codec == SpeakerCodec.OPUS) emptyList() else hiResRatesOf(local.output?.mixerFormats.orEmpty())
 
 private fun settingOf(reason: NotBitPerfectReason): ServerSetting? = when (reason) {
     NotBitPerfectReason.Normalisation -> ServerSetting.NORMALISATION

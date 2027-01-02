@@ -238,7 +238,7 @@ class AudioPathRowsTest {
         assertEquals("Audio settings", sheet(stream(chain = false), local).settings?.label)
         assertNull(sheet(stream()).settings)
         val path = audioPathOf(stream(), "living", "living", local, names)!!
-        assertNull(pathSheetOf(path, EnglishStrings, path.reasons.associateWith { PathFix.MatchOutput }).settings)
+        listOf(PathFix.MatchOutput, PathFix.HighSampleRates).forEach { fix -> assertNull(pathSheetOf(path, EnglishStrings, path.reasons.associateWith { fix }).settings) }
     }
 
     @Test fun onThisDeviceUntouchedSamplesReadAsOnAnyOtherSpeaker() {

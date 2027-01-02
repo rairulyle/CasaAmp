@@ -72,11 +72,12 @@ class AudioPathViewModelTest {
     private val players = MutableStateFlow(listOf(Player("tv", name = "Den")))
     private val scopes = MutableStateFlow<Set<String>?>(null)
     private val matchOutput = MutableStateFlow(true)
+    private val highSampleRates = MutableStateFlow(false)
     private val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
 
     private val scope = CoroutineScope(UnconfinedTestDispatcher())
 
-    private fun viewModel() = AudioPathViewModel(PlayingAudio(playing, own, stage, names, players, scope).track, players, scopes, matchOutput, streamFormat)
+    private fun viewModel() = AudioPathViewModel(PlayingAudio(playing, own, stage, names, players, scope).track, players, scopes, matchOutput, highSampleRates, streamFormat)
 
     @Test fun anotherSpeakerGetsTheServersPathAndTier() = runTest {
         val model = viewModel()

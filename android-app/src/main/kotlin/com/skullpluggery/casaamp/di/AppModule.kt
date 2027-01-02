@@ -413,7 +413,7 @@ val appModule = module {
     viewModelOf(::HeroViewModel)
     viewModelOf(::AccountsViewModel)
     viewModelOf(::PartyViewModel)
-    viewModel { AudioPathViewModel(get<PlayingAudio>().track, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput, get<Preferences>().streamFormat) }
+    viewModel { AudioPathViewModel(get<PlayingAudio>().track, get<PlayersRepository>().players, get<PathFixes>().scopes, get<Preferences>().matchOutput, get<Preferences>().highSampleRates, get<Preferences>().streamFormat) }
     viewModel {
         LyricsViewModel(
             nowPlaying = get<SelectedSpeaker>().nowPlaying,

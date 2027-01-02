@@ -1394,6 +1394,7 @@ private fun AudioPathPanelRoute(
             when (fix) {
                 is PathFix.Server -> playback.fix(fix)
                 PathFix.MatchOutput -> onOpenSetting(Setting.MatchOutput)
+                PathFix.HighSampleRates -> onOpenSetting(Setting.HighSampleRates)
                 PathFix.StreamFormat -> onOpenSetting(Setting.StreamFormat)
             }
         },

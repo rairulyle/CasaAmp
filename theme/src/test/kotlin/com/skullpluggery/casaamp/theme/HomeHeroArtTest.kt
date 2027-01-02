@@ -142,4 +142,19 @@ class HomeHeroArtTest {
     }
 
     private fun assertEquals(expected: Int, actual: Int, message: String, within: Int) = assertTrue(kotlin.math.abs(expected - actual) <= within, "$message: $expected, $actual")
+
+    @Test fun anArtistsPictureIsWholeAtItsTopAndHomesIsShadedAndSoftThere() {
+        val upper = heights.filter { it < 0.5f }
+        listOf(false, true).forEach { backed ->
+            assertTrue(heights.all { topShadeAt(it, backed, shadedTop = false) == 0f })
+            assertEquals(if (backed) 0.7f else 0.86f, topShadeAt(0f, backed))
+        }
+        assertTrue(upper.all { softnessAt(it, shadedTop = false) == 0f })
+        assertEquals(1f, softnessAt(0f))
+        heights.filter { it >= 0.5f }.forEach { assertEquals(softnessAt(it), softnessAt(it, shadedTop = false)) }
+        val lines = lines(256)
+        val whole = bakeHomeHero(lines, shadedTop = false)
+        assertTrue((0 until 128 * 256).all { whole.argb[it] and 0xFF == dimmed(lines.argb[it] and 0xFF) })
+        assertTrue(rowRange(bakeHomeHero(lines), 0..15) < rowRange(whole, 0..15))
+    }
 }

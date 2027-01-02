@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 
 /* What a hero looks like besides the card's picture: where its text begins and ends, as parts of its height and width, the same picture
    as large as the hero (`sharp`) and as soft as it gets there (`soft`), and what the hero shows instead where that is another one. */
-class HeroLook(val barHasBacking: Boolean, val textTop: () -> Float, val textEnd: (() -> Float)?, val sharp: () -> ImageBitmap?, val soft: () -> ImageBitmap?, val instead: () -> HeroPictures?)
+class HeroLook(val barHasBacking: Boolean, val shadedTop: Boolean, val textTop: () -> Float, val textEnd: (() -> Float)?, val sharp: () -> ImageBitmap?, val soft: () -> ImageBitmap?, val instead: () -> HeroPictures?)
 
 /* A picture on its way between a round card and a hero, drawn over the content: at `strength` 0 it is as on the card, at 1 as `HomeHeroArt`
    draws it in the same place. All that makes the one the other comes and goes with that, or it would be seen to switch on at the end.
@@ -60,10 +60,10 @@ fun Modifier.heroLook(art: ImageBitmap?, look: HeroLook?, strength: (width: Floa
             val fromTop = lerp(0.5f, HERO_CROP_FROM_TOP, hero)
             cropped(art, fromTop)
             look.sharp()?.let { cropped(it, fromTop, alpha = hero) }
-            look.soft()?.let { soft(it, fromTop, strength = hero) }
+            look.soft()?.let { soft(it, fromTop, look.shadedTop, strength = hero) }
             drawRect(Color.Black, alpha = HOME_HERO_DIM * hero)
             look.instead()?.resting?.let { instead(it, area, strength = hero) }
-            shades(area, hero, look.textTop(), look.textEnd?.invoke(), look.barHasBacking)
+            shades(area, hero, look.textTop(), look.textEnd?.invoke(), look.barHasBacking, look.shadedTop)
             melt(backdrop, origin - backdrop.origin, area, look.textTop(), look.barHasBacking, hero)
         }
     }
@@ -86,8 +86,8 @@ private fun placed(image: ImageBitmap, at: Rect) = ImageShader(image).apply {
 private fun DrawScope.cropped(image: ImageBitmap, fromTop: Float, alpha: Float = 1f) =
     drawRect(ShaderBrush(placed(image, covering(image, fromTop))), alpha = alpha)
 
-private fun DrawScope.soft(image: ImageBitmap, fromTop: Float, strength: Float) =
-    drawRect(ShaderBrush(ComposeShader(placed(image, covering(image, fromTop)), softnessDown(Rect(Offset.Zero, size)), PorterDuff.Mode.DST_IN)), alpha = strength)
+private fun DrawScope.soft(image: ImageBitmap, fromTop: Float, shadedTop: Boolean, strength: Float) =
+    drawRect(ShaderBrush(ComposeShader(placed(image, covering(image, fromTop)), softnessDown(Rect(Offset.Zero, size), shadedTop), PorterDuff.Mode.DST_IN)), alpha = strength)
 
 private fun DrawScope.instead(pictures: Wipe<ImageBitmap>, area: Rect, strength: Float) {
     if (strength <= 0f) return

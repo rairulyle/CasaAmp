@@ -76,6 +76,7 @@ private const val TEXT_SHADE_BESIDE_LEAST = 0.4f
 private const val SHADE_STOPS = 24
 private const val BACKDROP_FROM_BACKED = 0.55f
 private val softness = listOf(0f to 1f, 0.16f to 0.85f, 0.46f to 0f, 0.5f to 0f, 0.775f to 0.85f, 1f to 1f)
+private val softnessBelow = softness.filter { (at) -> at >= 0.5f }
 
 /* The soft copy has this many rows, whatever the picture's size. */
 private const val SOFT_ROWS = 64
@@ -89,7 +90,11 @@ private const val WIPE_STOPS = 8
 /* A pager comes to rest a hair beside its page. */
 private const val AT_REST = 0.001f
 
-internal fun topShadeAt(y: Float, barHasBacking: Boolean = false): Float = between(if (barHasBacking) topShadeBacked else topShade, y)
+private fun topShadeStops(barHasBacking: Boolean, shadedTop: Boolean) = if (!shadedTop) null else if (barHasBacking) topShadeBacked else topShade
+
+private fun softnessStops(shadedTop: Boolean) = if (shadedTop) softness else softnessBelow
+
+internal fun topShadeAt(y: Float, barHasBacking: Boolean = false, shadedTop: Boolean = true): Float = topShadeStops(barHasBacking, shadedTop)?.let { between(it, y) } ?: 0f
 
 internal fun textShadeAt(y: Float, textTop: Float): Float =
     TEXT_SHADE * eased(((y - textTop + TEXT_SHADE_RISE) / TEXT_SHADE_RISE).coerceIn(0f, 1f))
@@ -104,9 +109,11 @@ internal fun besideShadeAcross(x: Float, textEnd: Float): Float =
 internal fun backdropAt(y: Float, textTop: Float): Float =
     eased(((y - textTop) / (BACKDROP_ALONE_FROM - textTop)).coerceIn(0f, 1f))
 
-internal fun softnessAt(y: Float): Float = between(softness, y)
+internal fun softnessAt(y: Float, shadedTop: Boolean = true): Float = between(softnessStops(shadedTop), y)
 
-internal fun softnessDown(area: Rect) = LinearGradientShader(area.topLeft, area.bottomLeft, softness.map { Color.Black.copy(alpha = it.second) }, softness.map { it.first })
+internal fun softnessDown(area: Rect, shadedTop: Boolean) = softnessStops(shadedTop).let { stops ->
+    LinearGradientShader(area.topLeft, area.bottomLeft, stops.map { Color.Black.copy(alpha = it.second) }, stops.map { it.first })
+}
 
 private fun between(stops: List<Pair<Float, Float>>, at: Float): Float {
     val next = stops.indexOfFirst { it.first > at }
@@ -147,7 +154,8 @@ internal fun driftAt(offset: Float) = Drift(scale = 1f + 2 * CasaMotion.PICTURE_
    read only when drawing. `textEnd` is where the text ends, as a part of the width, in a window wide enough to leave some of
    it: its shade ends beside it, so the rest of the artwork stays bright. While something else shows the picture (`covered`) a new one is there at
    once, and while that is on its way to this place or from it (`hidden`) nothing is drawn. This element's own size is what a picture is baked
-   for: turning a page draws two finished pictures and blurs nothing. */
+   for: turning a page draws two finished pictures and blurs nothing. Without a `shadedTop` the picture is whole at its upper end, neither
+   shaded nor soft. */
 @Composable
 fun HomeHeroArt(
     pages: List<String?>,
@@ -165,6 +173,7 @@ fun HomeHeroArt(
     covered: () -> Boolean = { false },
     hidden: () -> Boolean = { false },
     pictures: HeroPictures = remember { HeroPictures() },
+    shadedTop: Boolean = true,
 ) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
@@ -176,7 +185,7 @@ fun HomeHeroArt(
     LaunchedEffect(pages, settled, box) {
         if (box == IntSize.Zero) return@LaunchedEffect
         val near = listOf(settled, settled + 1, settled - 1).mapNotNull(pages::getOrNull).distinct()
-        near.filter { pictures.of(it)?.box != box }.forEach { pictures.loaded(it, loadPicture(context, it, box)) }
+        near.filter { pictures.of(it)?.box != box }.forEach { pictures.loaded(it, loadPicture(context, it, box, shadedTop)) }
         pictures.keep(near)
     }
     val url = pages.getOrNull(settled)
@@ -207,7 +216,7 @@ fun HomeHeroArt(
                     translate(top = if (motion) -area.top * CasaMotion.SCROLL_LAG else 0f) {
                         if (wipe != null) drawWipe(wipe.leaving, wipe.shown, wipe.progress, area) else drawTurn(from, to, turn.part, area, motion)
                     }
-                    shades(area, presence, textTop() / area.height, textEnd?.invoke(), barHasBacking)
+                    shades(area, presence, textTop() / area.height, textEnd?.invoke(), barHasBacking, shadedTop)
                 }
                 melt(backdrop, origin - backdrop.origin, area, textTop() / area.height, barHasBacking)
             },
@@ -216,9 +225,9 @@ fun HomeHeroArt(
 
 private fun textIn(textTop: Float) = textTop.coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
 
-internal fun DrawScope.shades(area: Rect, strength: Float, textTop: Float, textEnd: Float?, barHasBacking: Boolean) {
+internal fun DrawScope.shades(area: Rect, strength: Float, textTop: Float, textEnd: Float?, barHasBacking: Boolean, shadedTop: Boolean) {
     val text = textIn(textTop)
-    shade(if (barHasBacking) topShadeBacked else topShade, Rect(Offset.Zero, area.size), strength)
+    topShadeStops(barHasBacking, shadedTop)?.let { shade(it, Rect(Offset.Zero, area.size), strength) }
     if (textEnd == null) {
         shade(easedStops(solid = text, gone = text - TEXT_SHADE_RISE).reversed().map { (at, alpha) -> at to alpha * TEXT_SHADE }, area, strength)
     } else {
@@ -388,33 +397,33 @@ internal class Wipe<T : Any> {
 internal class HomeHeroPicture(val image: ImageBitmap, val box: IntSize, val atHand: Boolean)
 
 /* Reads the picture at `url` ahead as `HomeHeroArt` draws it in a `box` of this size, and tells whether it could be read. */
-suspend fun preloadHeroPicture(context: Context, url: String, box: IntSize): Boolean = loadPicture(context, url, box) != null
+suspend fun preloadHeroPicture(context: Context, url: String, box: IntSize, shadedTop: Boolean): Boolean = loadPicture(context, url, box, shadedTop) != null
 
-private suspend fun loadPicture(context: Context, url: String, box: IntSize): HomeHeroPicture? =
-    load(context, url, box, HomeHeroBake(box.width, box.height))?.let {
+private suspend fun loadPicture(context: Context, url: String, box: IntSize, shadedTop: Boolean): HomeHeroPicture? =
+    load(context, url, box, HomeHeroBake(box.width, box.height, shadedTop))?.let {
         HomeHeroPicture(it.image.toBitmap().asImageBitmap(), box, atHand = it.dataSource == DataSource.MEMORY_CACHE)
     }
 
-/* The picture cropped to the hero's shape, soft at the top and the bottom, and dimmed. */
-internal data class HomeHeroBake(val boxWidth: Int, val boxHeight: Int) : Transformation() {
-    override val cacheKey = "HomeHeroBake($boxWidth,$boxHeight)"
+/* The picture cropped to the hero's shape, soft at the bottom and a `shadedTop`, and dimmed. */
+internal data class HomeHeroBake(val boxWidth: Int, val boxHeight: Int, val shadedTop: Boolean) : Transformation() {
+    override val cacheKey = "HomeHeroBake($boxWidth,$boxHeight,$shadedTop)"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val (width, height) = coverCrop(input.width, input.height, boxWidth.toFloat() / boxHeight)
         val argb = IntArray(width * height)
         input.getPixels(argb, 0, width, (input.width - width) / 2, ((input.height - height) * HERO_CROP_FROM_TOP).roundToInt(), width, height)
-        val baked = bakeHomeHero(Pixels(argb, width, height))
+        val baked = bakeHomeHero(Pixels(argb, width, height), shadedTop)
         return Bitmap.createBitmap(baked.argb, width, height, Bitmap.Config.ARGB_8888)
     }
 }
 
 /* Every pixel of the picture goes through here, so nothing is made for one: that alone took seconds on a slow device. */
-internal fun bakeHomeHero(image: Pixels): Pixels {
+internal fun bakeHomeHero(image: Pixels, shadedTop: Boolean = true): Pixels {
     val soft = SoftCopy(image)
     val out = IntArray(image.argb.size)
     val softRow = FloatArray(image.width * 3)
     for (y in 0 until image.height) {
-        val softness = softnessAt((y + 0.5f) / image.height)
+        val softness = softnessAt((y + 0.5f) / image.height, shadedTop)
         if (softness > 0f) soft.readRow(y, softRow)
         for (x in 0 until image.width) {
             val i = y * image.width + x

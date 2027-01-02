@@ -76,6 +76,9 @@ import kotlinx.coroutines.flow.first
 
 private val missingIconSize = 96.dp
 
+/* Unlike Home, whose title stands on the picture, the page shows the artist whole. */
+private const val SHADED_TOP = false
+
 /* Home has the played part of the track there. */
 private val underWords = CasaSpace.small / 2 + PlayedLineHeight
 
@@ -107,8 +110,8 @@ internal fun rememberPageArt(header: MediaItem, baseUrl: String): MediaImage? {
     val pages = LocalNavAnimatedContentScope.current.transition
     LaunchedEffect(url, own, box) {
         if (url == null || url == own) return@LaunchedEffect
-        if (url != known) own?.let { preloadHeroPicture(context, it, box) }
-        if (!preloadHeroPicture(context, url, box)) {
+        if (url != known) own?.let { preloadHeroPicture(context, it, box, SHADED_TOP) }
+        if (!preloadHeroPicture(context, url, box, SHADED_TOP)) {
             ready = null
             return@LaunchedEffect
         }
@@ -145,6 +148,7 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
     val look = remember(text, layout) {
         HeroLook(
             barHasBacking = !layout.sectionsBelow,
+            shadedTop = SHADED_TOP,
             textTop = { text.top / text.height },
             textEnd = text.end,
             sharp = { sharp },
@@ -173,6 +177,7 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
         covered = { flight?.inFlight == true || flew && !landed && pictures.hero == pictures.own },
         hidden = { flight?.inFlight == true },
         shown = heroPictures,
+        shadedTop = SHADED_TOP,
     )
     if (flight != null && !place.gone) {
         Spacer(

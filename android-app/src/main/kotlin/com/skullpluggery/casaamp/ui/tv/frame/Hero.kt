@@ -125,6 +125,7 @@ internal fun HeroBackground(
     covered: () -> Boolean = { false },
     hidden: () -> Boolean = { false },
     shown: HeroPictures = remember { HeroPictures() },
+    shadedTop: Boolean = true,
 ) {
     val layout = LocalWindowLayout.current
     val text = rememberHeroText(place)
@@ -144,6 +145,7 @@ internal fun HeroBackground(
         covered = covered,
         hidden = hidden,
         pictures = shown,
+        shadedTop = shadedTop,
     )
 }
 

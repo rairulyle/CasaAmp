@@ -2,15 +2,18 @@ package com.skullpluggery.casaamp.playback
 
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
+import com.skullpluggery.casaamp.core.audio.RunningMixer
 import com.skullpluggery.casaamp.core.audio.SpeakerCodec
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.matchesOutput
 import com.skullpluggery.casaamp.core.audio.requestFor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -116,5 +119,23 @@ class OutputDetectorTest {
         advanceTimeBy(500)
         assertEquals(2, reads)
         assertEquals(listOf<OutputFormat?>(hdmiOutput, usbOutput), seen)
+    }
+
+    @Test
+    fun aMixerThatFollowsTheTrackIsShownAtOnce() = runTest {
+        val dac = OutputFormat(48_000, null, fromDevice = true, mixerFormats = listOf(MixerFormat(192_000, 24)))
+        val running = MutableStateFlow<RunningMixer?>(null)
+        val detector = OutputDetector(read = { dac }, scope = backgroundScope, mixer = running)
+        runCurrent()
+        assertEquals(dac, detector.output.value)
+        running.value = RunningMixer(192_000, 24)
+        runCurrent()
+        assertEquals(dac.copy(sampleRate = 192_000, bitDepth = 24), detector.output.value)
+    }
+
+    @Test
+    fun onlyIntegerPcmHasADepth() {
+        val encodings = listOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_24BIT_PACKED, AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT)
+        assertEquals(listOf(16, 24, 32, null), encodings.map(::depthOfPcm))
     }
 }

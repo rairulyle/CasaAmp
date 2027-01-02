@@ -45,6 +45,7 @@ fun sendspinPlayerFactory(
     online: StateFlow<Boolean>,
     volume: GainVolumeControl,
     probe: QualityProbe,
+    mixer: TrackMixer,
     grouped: StateFlow<Boolean>,
     playsAskedHere: StateFlow<Int>,
     silent: MutableStateFlow<Boolean>,
@@ -56,7 +57,7 @@ fun sendspinPlayerFactory(
         config = config,
         deps = SendspinDeps(
             sink = GroupSink(
-                delegate = GainSink(output, volume.gain, reduceTo16Bit),
+                delegate = GainSink(MixerSink(output, mixer), volume.gain, reduceTo16Bit),
                 resumable = output::resumable,
                 grouped = grouped,
                 playsAskedHere = playsAskedHere,

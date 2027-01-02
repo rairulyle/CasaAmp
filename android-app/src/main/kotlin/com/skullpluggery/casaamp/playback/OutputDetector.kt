@@ -1,7 +1,6 @@
 package com.skullpluggery.casaamp.playback
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -12,12 +11,16 @@ import android.os.Looper
 import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
+import com.skullpluggery.casaamp.core.audio.RunningMixer
+import com.skullpluggery.casaamp.core.audio.runningAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
@@ -83,13 +86,16 @@ private fun routeOf(type: Int): OutputRoute? = when (type) {
 /* A plug or unplug arrives as a burst of device callbacks; reading once they settle reconnects the
    speaker once instead of once per callback, and reads the mixer's rate after the switch. */
 @OptIn(FlowPreview::class)
-class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScope) {
+class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScope, mixer: StateFlow<RunningMixer?> = MutableStateFlow(null)) {
     private val routeChanges = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    val output: StateFlow<OutputFormat?> = routeChanges
+    private val routed: StateFlow<OutputFormat?> = routeChanges
         .debounce(ROUTE_SETTLE)
         .map { read() }
         .stateIn(scope, SharingStarted.Eagerly, read().also { log.i { describe(it) } })
+
+    val output: StateFlow<OutputFormat?> = combine(routed, mixer) { output, running -> output?.runningAt(running) }
+        .stateIn(scope, SharingStarted.Eagerly, routed.value)
 
     init {
         output.drop(1).onEach { log.i { describe(it) } }.launchIn(scope)
@@ -100,34 +106,31 @@ class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScop
     }
 
     private fun describe(output: OutputFormat?): String =
-        "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, fromDevice=${output?.fromDevice}"
+        "output ${output?.sampleRate ?: "unknown"} Hz, ${output?.bitDepth ?: "unknown"} bit, fromDevice=${output?.fromDevice}, mixer formats=${output?.mixerFormats?.size ?: 0}"
 }
 
 /* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
    only public from API 33; below it the depth stays unknown, so nothing is reduced on a guess. */
-fun outputDetector(context: Context, scope: CoroutineScope): OutputDetector {
+fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer): OutputDetector {
     val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    val media = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
-        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-        .build()
-    val routed = {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            null
-        } else {
-            audioManager.getAudioDevicesForAttributes(media).singleOrNull()
-        }
-    }
+    val routed = { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else audioManager.mediaDevice() }
     val read = {
         val device = routed()
         outputFormatOf(audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE), device?.type, device?.encodings)
-            ?.copy(device = device?.let { outputDeviceOf(it.productName, it.type, it.sampleRates, it.encodings, Build.MODEL) })
+            ?.copy(
+                device = device?.let { outputDeviceOf(it.productName, it.type, it.sampleRates, it.encodings, Build.MODEL) },
+                mixerFormats = mixer.offered(),
+            )
     }
-    val detector = OutputDetector(read, scope)
+    val detector = OutputDetector(read, scope, mixer.running)
+    mixer.refusedBy.drop(1).onEach { detector.routeChanged() }.launchIn(scope)
     audioManager.registerAudioDeviceCallback(
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                mixer.unplugged(removedDevices.orEmpty().map { it.id })
+                detector.routeChanged()
+            }
         },
         Handler(Looper.getMainLooper()),
     )

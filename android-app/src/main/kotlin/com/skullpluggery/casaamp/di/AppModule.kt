@@ -84,6 +84,8 @@ import com.skullpluggery.casaamp.playback.OwnPlayback
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
 import com.skullpluggery.casaamp.playback.QualityProbe
+import com.skullpluggery.casaamp.playback.TrackMixer
+import com.skullpluggery.casaamp.playback.mixerControl
 import com.skullpluggery.casaamp.playback.outputDetector
 import com.skullpluggery.casaamp.playback.playbackLog
 import com.skullpluggery.casaamp.playback.playsHere
@@ -278,7 +280,8 @@ val appModule = module {
     single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
-    single { outputDetector(androidContext(), get()) }
+    single { TrackMixer(mixerControl(androidContext()), get()) }
+    single { outputDetector(androidContext(), get(), get()) }
     single { DefaultNetwork(androidContext(), get()) }
     single {
         val context = androidContext()
@@ -316,7 +319,7 @@ val appModule = module {
             sdkInt = Build.VERSION.SDK_INT,
             silent = silent,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, selected.ownGrouped, selected.playsAskedHere, silent) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.playsAskedHere, silent) {
                 matchesOutput(output.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )

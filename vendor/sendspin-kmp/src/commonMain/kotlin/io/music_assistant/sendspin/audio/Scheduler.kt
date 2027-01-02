@@ -107,6 +107,9 @@ internal class Scheduler(
     /** Alone, and on the way back to the server's timeline. */
     private var returning = false
 
+    /** Alone, and the next write is to be in time again: it was too far off for a drift. */
+    private var realigning = false
+
     /** When samples were last altered, added or cut in this stream; null while none were. */
     private var adjustedAtMicros: Long? = null
 
@@ -319,7 +322,9 @@ internal class Scheduler(
             return decodeAndWrite(out, chunk)
         }
         val alone = pipeline.alone
-        val tolerance = if (alone && played) ALONE_HARD_TOLERANCE_MICROS else HARD_TOLERANCE_MICROS
+        if (abs(lead) > ALONE_HARD_TOLERANCE_MICROS) realigning = true
+        if (abs(lead) <= HARD_TOLERANCE_MICROS) realigning = false
+        val tolerance = if (alone && played && !realigning) ALONE_HARD_TOLERANCE_MICROS else HARD_TOLERANCE_MICROS
         if (lead < -tolerance) {
             val late = -lead
             noteAdjustment()
@@ -338,6 +343,7 @@ internal class Scheduler(
             return write(out, pcm, skip, pcm.size - skip)
         }
         if (lead > maxOf(MAX_SILENCE_MICROS, tolerance)) {
+            noteAdjustment()
             waitOrWake(lead - MAX_SILENCE_MICROS)
             return false
         }
@@ -389,12 +395,15 @@ internal class Scheduler(
 
     /** The first write after an open or a flush is the alignment, not an adjustment. */
     private fun noteAdjustment() {
-        if (played) adjustedAtMicros = clock.nowMicros()
+        if (!played) return
+        adjustedAtMicros = clock.nowMicros()
+        publish(AudioPhase.Playing, starved = false)
     }
 
     private fun restartCorrection() {
         corrector?.reset()
         returning = false
+        realigning = false
         smoothedLeadMicros = null
     }
 
@@ -584,7 +593,7 @@ internal class Scheduler(
 
         /**
          * Alone, beyond this it was no drift but a stall or a step of the clock, and the audio is cut or
-         * padded as ever. A clock that is 2000 ppm off is taken back before it gets here.
+         * padded until it is in time, as ever. A clock that is 2000 ppm off is taken back before it gets here.
          */
         const val ALONE_HARD_TOLERANCE_MICROS = 500_000L
 

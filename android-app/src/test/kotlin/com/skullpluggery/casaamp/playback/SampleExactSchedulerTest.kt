@@ -26,7 +26,6 @@ import kotlin.test.assertTrue
 private const val RATE = 8_000
 private const val FRAME = 4
 private const val CHUNK_MS = 20
-private const val CHUNK_FRAMES = RATE * CHUNK_MS / 1_000
 private const val AHEAD_MS = 2_000L
 
 /* An output whose own clock is `ppm` off. It keeps all that it is given. */
@@ -35,25 +34,34 @@ private class SkewedOutput(private val format: SinkFormat, private val ppm: Int,
     override val latencyMicros: Long? = null
     val taken = ByteArrayOutputStream()
     var unplayedMs: Long? = null
+    var flushedAt: Long? = null
     private var startedAt: Long? = null
+    private var playedBefore = 0L
+    private val framesTaken get() = (taken.size() / format.bytesPerFrame).toLong()
+    private val framesDue get() = startedAt?.let { playedBefore + (nowMs() - it) * format.sampleRate * (1_000_000L + ppm) / 1_000_000_000 } ?: 0
+    val queuedMs get() = (framesTaken - position().framesPlayed) * 1_000 / format.sampleRate
 
+    /* One that ran dry goes on from where it stopped. */
     override fun write(pcm: ByteArray, offset: Int, length: Int): Int {
-        startedAt = startedAt ?: nowMs()
+        if (startedAt == null || framesDue > framesTaken) {
+            playedBefore = framesTaken
+            startedAt = nowMs()
+        }
         taken.write(pcm, offset, length)
         return length
     }
 
-    override fun position(): SinkPosition {
-        val played = startedAt?.let { (nowMs() - it) * format.sampleRate * (1_000_000L + ppm) / 1_000_000_000 } ?: 0
-        return SinkPosition(minOf(played, (taken.size() / FRAME).toLong()), nowMs() * 1_000)
-    }
+    override fun position() = SinkPosition(minOf(framesDue, framesTaken), nowMs() * 1_000)
 
     override fun pause() = Unit
     override fun resume() = Unit
-    override fun flush() = Unit
+    override fun flush() {
+        flushedAt = nowMs()
+        unplayedMs = queuedMs
+    }
     override fun underrunCount() = 0
     override fun close() {
-        unplayedMs = (taken.size() / FRAME - position().framesPlayed) * 1_000 / format.sampleRate
+        unplayedMs = unplayedMs ?: queuedMs
     }
 }
 
@@ -62,6 +70,16 @@ class SampleExactSchedulerTest {
     private val outputs = mutableListOf<SkewedOutput>()
     private val sent = ByteArrayOutputStream()
     private var chunk = 0
+    private var frame = 0
+    private var rate = RATE
+    private var timelineMs = AHEAD_MS
+
+    private fun afresh() {
+        outputs.clear()
+        sent.reset()
+        chunk = 0
+        frame = 0
+    }
 
     private fun TestScope.playing(ppm: Int): ModulePipeline {
         val sink = object : AudioSink {
@@ -81,14 +99,27 @@ class SampleExactSchedulerTest {
         return byteArrayOf(left.toByte(), (left shr 8).toByte(), right.toByte(), (right shr 8).toByte())
     }
 
-    private suspend fun TestScope.stream(pipeline: ModulePipeline, seconds: Int) = repeat(seconds * 1_000 / CHUNK_MS) {
-        val pcm = ByteArray(CHUNK_FRAMES * FRAME)
-        repeat(CHUNK_FRAMES) { wave(chunk * CHUNK_FRAMES + it).copyInto(pcm, it * FRAME) }
+    private fun send(pipeline: ModulePipeline) {
+        val pcm = ByteArray(rate * CHUNK_MS / 1_000 * FRAME)
+        repeat(pcm.size / FRAME) { wave(frame++).copyInto(pcm, it * FRAME) }
         sent.write(pcm)
-        pipeline.receive((chunk * CHUNK_MS + AHEAD_MS) * 1_000, pcm)
-        chunk++
+        pipeline.receive((chunk++ * CHUNK_MS + timelineMs) * 1_000, pcm)
+    }
+
+    private suspend fun TestScope.stream(pipeline: ModulePipeline, seconds: Int) = repeat(seconds * 1_000 / CHUNK_MS) {
+        send(pipeline)
         delay(CHUNK_MS.toLong())
     }
+
+    /* Nothing arrives for a while, and then all of it at once. */
+    private suspend fun TestScope.stall(pipeline: ModulePipeline, seconds: Int) {
+        delay(seconds * 1_000L)
+        repeat(seconds * 1_000 / CHUNK_MS) { send(pipeline) }
+        runCurrent()
+    }
+
+    /* How much later than due the last sample is heard. */
+    private fun TestScope.lateMs() = testScheduler.currentTime + outputs.last().queuedMs - (chunk * CHUNK_MS + timelineMs)
 
     @Test
     fun inAGroupTheSamplesAreKeptInTimeAsEver() = runTest {
@@ -97,7 +128,7 @@ class SampleExactSchedulerTest {
         assertEquals(2_008_681_780L to 1_926_896, CRC32().apply { update(pcm) }.value to pcm.size)
     }
 
-    private val taken get() = outputs.single().taken.toByteArray()
+    private val taken get() = outputs.last().taken.toByteArray()
 
     private val silence get() = taken.size - sent.size()
 
@@ -110,9 +141,7 @@ class SampleExactSchedulerTest {
 
     @Test
     fun aloneEverySampleGoesOutAsItWasSent() = listOf(-400, 0, 400).forEach { ppm ->
-        outputs.clear()
-        sent.reset()
-        chunk = 0
+        afresh()
         runTest {
             val pipeline = playing(ppm)
             pipeline.setAlone(true)
@@ -124,9 +153,7 @@ class SampleExactSchedulerTest {
 
     @Test
     fun aloneALongDriftIsTakenBackGentlyAndTheSamplesAreThenLeftAloneAgain() = listOf(-1_000, 1_000).forEach { ppm ->
-        outputs.clear()
-        sent.reset()
-        chunk = 0
+        afresh()
         runTest {
             val pipeline = playing(ppm)
             pipeline.setAlone(true)
@@ -184,5 +211,116 @@ class SampleExactSchedulerTest {
         val pipeline = playing(ppm = 300)
         stream(pipeline, seconds = 30)
         assertTrue(pipeline.isAdjusted)
+    }
+
+    private fun TestScope.assertRepaired(pipeline: ModulePipeline) {
+        assertTrue(abs(lateMs()) <= 40, "${lateMs()} ms late")
+        assertTrue(pipeline.isAdjusted, "the gap is told")
+    }
+
+    private suspend fun TestScope.assertExactAfter(pipeline: ModulePipeline) {
+        stream(pipeline, seconds = 20)
+        assertFalse(pipeline.isAdjusted)
+        val last = 15 * RATE * FRAME
+        assertContentEquals(sent.toByteArray().takeLast(last), taken.takeLast(last))
+    }
+
+    @Test
+    fun aloneAfterALongStallItIsBackInTimeAtOnce() = runTest {
+        val pipeline = playing(ppm = 0)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 20)
+        stall(pipeline, seconds = 3)
+        stream(pipeline, seconds = 1)
+        assertRepaired(pipeline)
+        assertExactAfter(pipeline)
+    }
+
+    @Test
+    fun aloneAJumpAheadIsPaddedInOneGoAndToldWhileItLasts() = runTest {
+        val pipeline = playing(ppm = 0)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 20)
+        timelineMs += 1_500
+        stream(pipeline, seconds = 3)
+        assertEquals(0, outputs.single().queuedMs)
+        assertTrue(pipeline.isAdjusted, "nothing is heard, and that is told")
+        stream(pipeline, seconds = 2)
+        assertRepaired(pipeline)
+        assertExactAfter(pipeline)
+    }
+
+    @Test
+    fun aloneAShortJumpIsLeftAsItIs() = runTest {
+        val pipeline = playing(ppm = 0)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 20)
+        timelineMs += 250
+        stream(pipeline, seconds = 20)
+        assertFalse(pipeline.isAdjusted)
+        assertExact()
+    }
+
+    private fun checksum() = CRC32().apply { update(taken) }.value to taken.size
+
+    @Test
+    fun inAGroupAStallIsCutAsEver() = runTest {
+        val pipeline = playing(ppm = 300)
+        stream(pipeline, seconds = 10)
+        stall(pipeline, seconds = 3)
+        stream(pipeline, seconds = 10)
+        assertEquals(1_963_698_034L to 710_924, checksum())
+    }
+
+    @Test
+    fun inAGroupAJumpIsPaddedAsEver() = runTest {
+        val pipeline = playing(ppm = 300)
+        stream(pipeline, seconds = 10)
+        listOf(100L, 1_500L).forEach {
+            timelineMs += it
+            stream(pipeline, seconds = 10)
+        }
+        assertEquals(2_177_111_566L to 976_112, checksum())
+    }
+
+    @Test
+    fun aPauseAndTheEndInAGroupAreNotDelayed() = listOf(true to 0L, false to AHEAD_MS).forEach { (alone, wait) ->
+        afresh()
+        runTest {
+            val pipeline = playing(ppm = -400)
+            pipeline.setAlone(alone)
+            stream(pipeline, seconds = 60)
+            delay(wait)
+            pipeline.end()
+            runCurrent()
+            assertEquals(testScheduler.currentTime, outputs.single().flushedAt)
+        }
+    }
+
+    @Test
+    fun aNewStreamDoesNotWaitForTheEndOfTheOldOne() = runTest {
+        val pipeline = playing(ppm = -400)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 600)
+        delay(AHEAD_MS)
+        pipeline.end()
+        runCurrent()
+        pipeline.start(RATE)
+        runCurrent()
+        assertEquals(2, outputs.size)
+    }
+
+    @Test
+    fun atHighRatesAnd24BitTheSamplesAreExactToo() = runTest {
+        val pipeline = playing(ppm = 100)
+        pipeline.setAlone(true)
+        pipeline.start(192_000, 24)
+        repeat(500) { at ->
+            val pcm = ByteArray(192_000 * CHUNK_MS / 1_000 * 6) { ((at * 31 + it) % 251 + 1).toByte() }
+            sent.write(pcm)
+            pipeline.receive((at * CHUNK_MS + AHEAD_MS) * 1_000, pcm)
+            delay(CHUNK_MS.toLong())
+        }
+        assertContentEquals(sent.toByteArray(), taken.copyOfRange(taken.size - sent.size(), taken.size))
     }
 }

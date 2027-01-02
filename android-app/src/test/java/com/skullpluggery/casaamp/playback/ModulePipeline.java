@@ -22,7 +22,7 @@ final class ModulePipeline {
         ClockSync clockSync = new ClockSync(clock);
         clockSync.onReply(new ServerTimePayload(0, 500, 500), 1_000L);
         clockSync.endBurst(true);
-        pipeline = new AudioPipeline(sink, decoders, clockSync, clock, 1_000_000);
+        pipeline = new AudioPipeline(sink, decoders, clockSync, clock, 10_000_000);
     }
 
     Object run(Continuation<?> continuation) {
@@ -46,7 +46,11 @@ final class ModulePipeline {
     }
 
     void start(int sampleRate) {
-        pipeline.apply(new StreamAction.StartFresh(pcm(sampleRate)));
+        start(sampleRate, 16);
+    }
+
+    void start(int sampleRate, int bitDepth) {
+        pipeline.apply(new StreamAction.StartFresh(new StreamStartPlayer("pcm", sampleRate, 2, bitDepth, null)));
     }
 
     void changeFormat(int sampleRate) {

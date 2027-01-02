@@ -33,6 +33,7 @@ import com.skullpluggery.casaamp.core.session.SignInCalls
 import com.skullpluggery.casaamp.core.session.SignInOffer
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.OutputDetector
+import com.skullpluggery.casaamp.playback.OutputWatch
 import com.skullpluggery.casaamp.update.thisBuild
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.async
@@ -59,6 +60,7 @@ class ReportSource(
     private val audio: PlayingAudio,
     private val speaker: LocalSpeaker,
     private val output: OutputDetector,
+    private val sound: OutputWatch,
     private val providers: ProvidersRepository,
     private val preferences: Preferences,
     private val localNetwork: LocalNetworkPermission,
@@ -118,6 +120,7 @@ class ReportSource(
                 matchOutput = preferences.matchOutput.value,
                 output = output.output.value,
                 stage = speaker.stage.value,
+                sound = sound.rows,
             ),
             providers = providers.names.value,
             aliases = aliases,

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.playback;
 import io.music_assistant.sendspin.api.AudioSink;
 import io.music_assistant.sendspin.api.DecoderFactory;
 import io.music_assistant.sendspin.api.MonotonicClock;
+import io.music_assistant.sendspin.api.OutputStats;
 import io.music_assistant.sendspin.audio.AudioPipeline;
 import io.music_assistant.sendspin.audio.StreamAction;
 import io.music_assistant.sendspin.audio.StreamPhase;
@@ -10,7 +11,9 @@ import io.music_assistant.sendspin.clock.ClockSync;
 import io.music_assistant.sendspin.wire.AudioChunk;
 import io.music_assistant.sendspin.wire.ServerTimePayload;
 import io.music_assistant.sendspin.wire.StreamStartPlayer;
+import kotlin.Unit;
 import kotlin.coroutines.Continuation;
+import kotlin.jvm.functions.Function1;
 import kotlinx.coroutines.flow.Flow;
 
 /* The module's own audio loop, for tests. It is internal to the module, which only Kotlin enforces: hence Java. */
@@ -19,10 +22,14 @@ final class ModulePipeline {
 
     /* The server's clock is the local one. */
     ModulePipeline(AudioSink sink, DecoderFactory decoders, MonotonicClock clock) {
+        this(sink, decoders, clock, stats -> Unit.INSTANCE);
+    }
+
+    ModulePipeline(AudioSink sink, DecoderFactory decoders, MonotonicClock clock, Function1<OutputStats, Unit> onOutputStats) {
         ClockSync clockSync = new ClockSync(clock);
         clockSync.onReply(new ServerTimePayload(0, 500, 500), 1_000L);
         clockSync.endBurst(true);
-        pipeline = new AudioPipeline(sink, decoders, clockSync, clock, 10_000_000);
+        pipeline = new AudioPipeline(sink, decoders, clockSync, clock, 10_000_000, onOutputStats);
     }
 
     Object run(Continuation<?> continuation) {

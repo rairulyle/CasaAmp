@@ -50,6 +50,7 @@ fun sendspinPlayerFactory(
     alone: StateFlow<Boolean>,
     playsAskedHere: StateFlow<Int>,
     silent: MutableStateFlow<Boolean>,
+    watch: OutputWatch,
     reduceTo16Bit: () -> Boolean,
 ): (StateFlow<LocalPlayerConfig?>, CoroutineScope) -> SendspinPlayerApi = { config, scope ->
     val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -74,6 +75,7 @@ fun sendspinPlayerFactory(
             deviceInfo = DeviceInfo(productName = PRODUCT_NAME, manufacturer = MANUFACTURER, softwareVersion = version),
             clock = ElapsedRealtimeClock,
             alone = alone,
+            onOutputStats = watch::take,
         ),
         scope = scope,
     )

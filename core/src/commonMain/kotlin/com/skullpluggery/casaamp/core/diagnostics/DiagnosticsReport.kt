@@ -46,7 +46,8 @@ data class BuildFacts(val build: AppBuild, val installedBy: String, val features
 /** What the device tells of itself, in words of the app's own: `more` holds what only one platform knows. */
 data class DeviceFacts(val model: String, val system: String, val form: String, val localNetwork: LocalNetworkAccess, val vpnActive: Boolean, val more: List<ReportRow> = emptyList())
 
-data class OwnSpeakerFacts(val used: Boolean, val status: String, val asksFor: String?, val lastStop: String?, val lastStopAt: Long?, val name: String, val streamFormat: StreamFormat, val matchOutput: Boolean, val output: OutputFormat?, val stage: LocalStage?)
+/** `sound` is how the last sound got to the output, in what the platform can tell of it. */
+data class OwnSpeakerFacts(val used: Boolean, val status: String, val asksFor: String?, val lastStop: String?, val lastStopAt: Long?, val name: String, val streamFormat: StreamFormat, val matchOutput: Boolean, val output: OutputFormat?, val stage: LocalStage?, val sound: List<ReportRow> = emptyList())
 
 /** The crash that ended the app before, kept on the device until it is reported. */
 @Serializable
@@ -378,7 +379,7 @@ class DiagnosticsReport(
             ReportRow("Volume in the app", own.stage?.run { "$volumeLevel${if (muted) ", muted" else ""}" } ?: "not known"),
             ReportRow("Volume of the device", own.stage?.system?.run { "$level${if (muted) ", muted" else ""}" } ?: "not known"),
             ReportRow("Last stop", own.lastStop?.let { "$it, ${ago(own.lastStopAt)}" } ?: "none since the app started"),
-        ),
+        ) + own.sound,
     )
 
     private fun speakersSection() = ReportSection(

@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.playback.OutputDetector
 import com.skullpluggery.casaamp.playback.OwnPlayback
 import com.skullpluggery.casaamp.playback.PlaybackService
 import com.skullpluggery.casaamp.playback.PresenceDriver
+import com.skullpluggery.casaamp.playback.OutputWatch
 import com.skullpluggery.casaamp.playback.QualityProbe
 import com.skullpluggery.casaamp.playback.TrackMixer
 import com.skullpluggery.casaamp.playback.mixerControl
@@ -281,6 +282,7 @@ val appModule = module {
     single<Settings>(speakerSettings) { SharedPreferencesSettings(androidContext().getSharedPreferences("speaker", Context.MODE_PRIVATE)) }
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
+    single { OutputWatch(get()) }
     single { TrackMixer(mixerControl(androidContext()), get()) }
     single { outputDetector(androidContext(), get(), get()) }
     single { DefaultNetwork(androidContext(), get()) }
@@ -322,7 +324,7 @@ val appModule = module {
             sdkInt = Build.VERSION.SDK_INT,
             silent = silent,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.ownAlone, selected.playsAskedHere, silent) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.ownAlone, selected.playsAskedHere, silent, get()) {
                 matchesOutput(detector.routed.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )
@@ -469,7 +471,7 @@ val appModule = module {
     }
     viewModel {
         val source = ReportSource(
-            androidContext(), get(), SignInCalls(get(), SESSION_DEVICE_NAME), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            androidContext(), get(), SignInCalls(get(), SESSION_DEVICE_NAME), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
         )
         DiagnosticsViewModel(source::ask, source::take, source::reported)
     }

@@ -33,8 +33,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.image.ArtSize
+import com.skullpluggery.casaamp.core.image.artworkUrl
+import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.image.placeholder
+import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
@@ -45,6 +50,8 @@ import com.skullpluggery.casaamp.theme.heroLook
 import com.skullpluggery.casaamp.theme.icon
 import com.skullpluggery.casaamp.theme.pictureAtHand
 import com.skullpluggery.casaamp.theme.pictureFor
+import com.skullpluggery.casaamp.theme.preloadArtwork
+import com.skullpluggery.casaamp.theme.preloadHeroPicture
 import com.skullpluggery.casaamp.theme.softPicture
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.FittedText
@@ -81,6 +88,36 @@ internal class ArtistHeroPlace(list: LazyListState) : HeroPlace(list) {
     var failed by mutableStateOf<String?>(null)
     override val position get() = 0f
     override val wordsSize get() = words
+}
+
+/* The picture an item's page shows and has its colors from. The server's lists tell of an artist's own picture alone, so a wide one is
+   first known once the artist has been read: it takes the other's place when the page has landed, and its colors are at hand by then,
+   for both to change in one go. One that is known as the page opens is there from the start. */
+@Composable
+internal fun rememberPageArt(header: MediaItem, baseUrl: String): MediaImage? {
+    val context = LocalContext.current
+    val layout = LocalWindowLayout.current
+    val best = header.heroArt(layout.homeHeroAspect)
+    val url = artworkUrl(baseUrl, best, ArtSize.S1024)
+    val own = artworkUrl(baseUrl, header.art, ArtSize.S1024)
+    val colors = artworkUrl(baseUrl, best, ArtSize.S80)
+    val box = heroBox()
+    val known = remember { url }
+    var ready by remember { mutableStateOf(url) }
+    val pages = LocalNavAnimatedContentScope.current.transition
+    LaunchedEffect(url, own, box) {
+        if (url == null || url == own) return@LaunchedEffect
+        if (url != known) own?.let { preloadHeroPicture(context, it, box) }
+        if (!preloadHeroPicture(context, url, box)) {
+            ready = null
+            return@LaunchedEffect
+        }
+        if (url == known) return@LaunchedEffect
+        colors?.let { preloadArtwork(context, it) }
+        snapshotFlow { pages.currentState == pages.targetState }.first { it }
+        ready = url
+    }
+    return if (url == own || own == null || url == ready) best else header.art
 }
 
 @Composable

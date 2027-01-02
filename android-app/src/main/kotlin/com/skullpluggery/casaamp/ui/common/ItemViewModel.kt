@@ -30,6 +30,7 @@ import com.skullpluggery.casaamp.core.library.sourceChoiceOf
 import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.core.model.Metadata
 import com.skullpluggery.casaamp.core.model.isSpoken
 import com.skullpluggery.casaamp.core.playback.NowPlaying
 import com.skullpluggery.casaamp.core.playback.isOn
@@ -83,6 +84,7 @@ private val savedAfter = 2.seconds
 class ItemViewModel(
     private val destination: Destination.Item,
     private val loadItem: suspend (MediaType, String, String) -> MediaItem,
+    knownImages: (itemId: String, provider: String) -> List<MediaImage> = { _, _ -> emptyList() },
     private val albumTracks: Children,
     private val loadAlbumRows: suspend (album: MediaItem, listsArtistAlbums: (String) -> Boolean) -> AlbumRows,
     private val loadTrackRows: suspend (track: MediaItem) -> TrackRows,
@@ -111,6 +113,7 @@ class ItemViewModel(
     ) : this(
         destination = destination,
         loadItem = library::item,
+        knownImages = library::artistImages,
         albumTracks = library::albumTracks,
         loadAlbumRows = library::albumRows,
         loadTrackRows = library::trackRows,
@@ -137,7 +140,7 @@ class ItemViewModel(
     /** Whether the library's item that this page is of is there no more. */
     val gone: StateFlow<Boolean> = _gone.asStateFlow()
 
-    private val _header = MutableStateFlow(destination.toMediaItem())
+    private val _header = MutableStateFlow(destination.toMediaItem().copy(metadata = knownImages(destination.itemId, destination.provider).takeIf { isArtist && it.isNotEmpty() }?.let { Metadata(images = it) }))
     val header: StateFlow<MediaItem> = _header.asStateFlow()
 
     /* An artist's tracks are its top tracks, or its own when the server has none; null until a load says which. */

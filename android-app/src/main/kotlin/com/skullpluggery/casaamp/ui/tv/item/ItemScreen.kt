@@ -44,7 +44,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.hasFormat
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.image.placeholder
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistTracksKind
@@ -250,6 +249,7 @@ fun ItemScreen(
     releases: Loadable<List<ReleaseSection>>,
     baseUrl: String,
     actions: ItemActions,
+    pageArt: MediaImage? = header.art,
     source: SourceChoice = SourceChoice(),
     tracksKind: ArtistTracksKind? = null,
     tracksSort: SortChoice? = null,
@@ -318,10 +318,9 @@ fun ItemScreen(
     }
 
     val about = remember(header) { header.about }
-    val heroAspect = LocalWindowLayout.current.homeHeroAspect
-    val pictures = remember(baseUrl, header, heroAspect) {
+    val pictures = remember(baseUrl, header, pageArt) {
         val of = { image: MediaImage?, size: ArtSize -> artworkUrl(baseUrl, image, size) }
-        ArtistPictures(card = of(header.art, ArtSize.S256), own = of(header.art, ArtSize.S1024), hero = of(header.heroArt(heroAspect), ArtSize.S1024))
+        ArtistPictures(card = of(header.art, ArtSize.S256), own = of(header.art, ArtSize.S1024), hero = of(pageArt, ArtSize.S1024))
     }
     val heroPlace = remember(state) { ArtistHeroPlace(state) }
     ReportScroll(state)

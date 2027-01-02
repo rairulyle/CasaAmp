@@ -54,7 +54,6 @@ import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.PathFix
 import com.skullpluggery.casaamp.core.image.ArtSize
 import com.skullpluggery.casaamp.core.image.artworkUrl
-import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.library.ItemQualities
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
@@ -193,6 +192,7 @@ import com.skullpluggery.casaamp.ui.tv.home.OwnHero
 import com.skullpluggery.casaamp.ui.tv.item.ItemActions
 import com.skullpluggery.casaamp.ui.tv.item.ItemScreen
 import com.skullpluggery.casaamp.ui.tv.item.Playing
+import com.skullpluggery.casaamp.ui.tv.item.rememberPageArt
 import com.skullpluggery.casaamp.ui.tv.library.BrowseActions
 import com.skullpluggery.casaamp.ui.tv.library.LibraryScreen
 import com.skullpluggery.casaamp.ui.tv.library.RowScreen
@@ -1035,7 +1035,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
     val gone by viewModel.gone.collectAsStateWithLifecycle()
     LaunchedEffect(gone, onTop) { if (gone && onTop) onGone() }
     val baseUrl = rememberBaseUrl()
-    val art = header.heroArt(LocalWindowLayout.current.homeHeroAspect)
+    val art = rememberPageArt(header, baseUrl)
     LaunchedEffect(heroes, header, art, onTop) { if (onTop) heroes.focused.opened(destination.uri, header, art) }
     val leaves by rememberUpdatedState(left)
     DisposableEffect(heroes, destination, onTop) {
@@ -1085,6 +1085,7 @@ private fun ItemRoute(destination: Destination.Item, onTop: Boolean, playback: P
         tracks = tracks,
         releases = releases,
         source = source,
+        pageArt = art,
         baseUrl = baseUrl,
         actions = actions,
         tracksKind = tracksKind,

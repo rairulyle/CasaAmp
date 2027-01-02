@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.ui.common
 import com.skullpluggery.casaamp.core.api.MaException
 import com.skullpluggery.casaamp.core.api.NotConnectedException
 import com.skullpluggery.casaamp.core.api.ServerInfo
+import com.skullpluggery.casaamp.core.image.heroArt
 import com.skullpluggery.casaamp.core.library.AlbumRows
 import com.skullpluggery.casaamp.core.library.ArtistReleases
 import com.skullpluggery.casaamp.core.library.ArtistTracks
@@ -172,10 +173,12 @@ class ItemViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private val changes = MutableSharedFlow<LibraryChange>()
+    private var known = emptyMap<String, List<MediaImage>>()
 
     private fun TestScope.viewModel(destination: Destination.Item) = ItemViewModel(
         destination = destination,
         loadItem = library::item,
+        knownImages = { itemId, _ -> known[itemId].orEmpty() },
         albumTracks = library::albumTracks,
         loadAlbumRows = library::albumRows,
         loadTrackRows = library::trackRows,
@@ -646,5 +649,17 @@ class ItemViewModelTest {
         assertTrue(gone.endsPageOf(page("library")))
         assertFalse(LibraryChange.Added(gone.item).endsPageOf(page("library")))
         listOf(page("spotify--x"), page("library", id = "8"), page("library", type = MediaType.TRACK)).forEach { assertFalse(gone.endsPageOf(it)) }
+    }
+
+    @Test
+    fun anArtistsPageOpensWithThePicturesThatAreKnown() = runTest(dispatcher) {
+        library.itemReply = { type, id ->
+            delay(1_000)
+            mediaItem(type, id, "Full $id")
+        }
+        val wide = MediaImage(type = "fanart", proxyId = "wide")
+        known = mapOf("ar1" to listOf(wide))
+        assertEquals(wide, viewModel(destinationOf(MediaType.ARTIST, "ar1")).header.value.heroArt(aspect = 2f))
+        assertEquals("proxy-ar2", viewModel(destinationOf(MediaType.ARTIST, "ar2")).header.value.heroArt(aspect = 2f)?.proxyId)
     }
 }

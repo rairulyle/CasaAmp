@@ -387,6 +387,9 @@ internal class Wipe<T : Any> {
 
 internal class HomeHeroPicture(val image: ImageBitmap, val box: IntSize, val atHand: Boolean)
 
+/* Reads the picture at `url` ahead as `HomeHeroArt` draws it in a `box` of this size, and tells whether it could be read. */
+suspend fun preloadHeroPicture(context: Context, url: String, box: IntSize): Boolean = loadPicture(context, url, box) != null
+
 private suspend fun loadPicture(context: Context, url: String, box: IntSize): HomeHeroPicture? =
     load(context, url, box, HomeHeroBake(box.width, box.height))?.let {
         HomeHeroPicture(it.image.toBitmap().asImageBitmap(), box, atHand = it.dataSource == DataSource.MEMORY_CACHE)

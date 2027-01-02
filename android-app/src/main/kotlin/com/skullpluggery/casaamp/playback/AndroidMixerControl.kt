@@ -47,8 +47,10 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
     override fun dac(): UsbDac? = audioManager.mediaDevice()?.takeIf { it.type in usbTypes }
         ?.let { device -> UsbDac(device.id, mixers(device).mapNotNull(::formatOf).distinct()) }
 
-    override fun isFree(dacId: Int): Boolean =
-        !audioManager.isMusicActive && device(dacId)?.let { audioManager.getPreferredMixerAttributes(mediaAttributes, it) } == null
+    override fun isQuiet(): Boolean = !audioManager.isMusicActive
+
+    override fun isSet(dacId: Int): Boolean =
+        device(dacId)?.let { audioManager.getPreferredMixerAttributes(mediaAttributes, it) } != null
 
     override fun set(dacId: Int, format: MixerFormat): Boolean {
         val device = device(dacId) ?: return false
@@ -57,6 +59,7 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
             audioManager.getPreferredMixerAttributes(mediaAttributes, device) == mixer
     }
 
+    /* Android keeps the app with each setting, clears it for that app alone, and keeps it when the app's process ends. */
     override fun clear(dacId: Int) {
         device(dacId)?.let { audioManager.clearPreferredMixerAttributes(mediaAttributes, it) }
     }

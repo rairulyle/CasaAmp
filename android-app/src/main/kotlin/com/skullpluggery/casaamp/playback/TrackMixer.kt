@@ -30,12 +30,16 @@ interface MixerControl {
     /** The USB DAC that media goes to, if it does. */
     fun dac(): UsbDac?
 
-    /** Whether nothing plays, here or in another app, and no app has set a format. */
-    fun isFree(dacId: Int): Boolean
+    /** Whether no music plays, here or in another app. */
+    fun isQuiet(): Boolean
+
+    /** Whether this or another app has set a format. */
+    fun isSet(dacId: Int): Boolean
 
     /** False when the system does not take the format. */
     fun set(dacId: Int, format: MixerFormat): Boolean
 
+    /** Takes back what this app has set, also before it was last started; another app's stays. */
     fun clear(dacId: Int)
 
     /** The rate of the mixer that media goes through. */
@@ -53,6 +57,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     private val lock = Any()
     private var tried: Int? = null
     private var setFor: Int? = null
+    private var setTo: MixerFormat? = null
     private var sounding = false
     private var idle: Job? = null
     private var check: Job? = null
@@ -68,9 +73,13 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     /* A DAC is tried once, so that a system that refuses outright is known before the server is asked for anything. */
     fun offered(): List<MixerFormat> = synchronized(lock) {
         val dac = followedDac() ?: return emptyList()
-        if (tried != dac.id && attempt { isFree(dac.id) } == true) {
+        if (tried != dac.id && setFor == null && attempt { isQuiet() } == true) {
             tried = dac.id
-            if (!set(dac.id, dac.formats.maxBy { it.sampleRate })) return emptyList()
+            release(dac.id)
+            if (attempt { isSet(dac.id) } == false) {
+                if (!set(dac.id, dac.formats.maxBy { it.sampleRate })) return emptyList()
+                release()
+            }
         }
         dac.formats
     }
@@ -83,14 +92,12 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
         val wanted = dac?.takeIf { format.channels == STEREO }?.let { mixerFormatFor(format.sampleRate, format.bitDepth, it.formats) }
         sounding = wanted != null && set(dac.id, wanted)
         if (wanted == null || !sounding) {
-            drop()
+            release(dac?.id)
+            _running.value = null
             return false
         }
         _running.value = RunningMixer(wanted.sampleRate, wanted.bitDepth)
-        check = scope.launch {
-            delay(CHECK_AFTER)
-            check(dac.id, wanted)
-        }
+        checkSoon()
         true
     }
 
@@ -98,7 +105,8 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
         sounding = false
         check?.cancel()
         _refusedBy.value = setFor ?: _refusedBy.value
-        drop()
+        release()
+        _running.value = null
     }
 
     fun resumed(format: SinkFormat): Unit = synchronized(lock) {
@@ -126,8 +134,18 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     }
 
     /* A system can take the format and go on as before, which only the rate its mixer then has shows. */
-    private fun CoroutineScope.check(dacId: Int, format: MixerFormat): Unit = synchronized(lock) {
-        if (!isActive || !sounding || followedDac()?.id != dacId) return
+    private fun checkSoon() {
+        check?.cancel()
+        check = scope.launch {
+            delay(CHECK_AFTER)
+            check()
+        }
+    }
+
+    private fun CoroutineScope.check(): Unit = synchronized(lock) {
+        val dacId = setFor
+        val format = setTo
+        if (!isActive || !sounding || dacId == null || format == null || followedDac()?.id != dacId) return
         val actual = attempt { actualRate() } ?: return
         log.i { "asked for ${format.sampleRate} Hz, runs at $actual Hz" }
         if (actual == format.sampleRate) return
@@ -139,18 +157,18 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     private fun set(dacId: Int, format: MixerFormat): Boolean {
         val taken = attempt { set(dacId, format) } == true
-        if (taken) setFor = dacId else _refusedBy.value = dacId
+        if (taken) {
+            setFor = dacId
+            setTo = format
+        } else {
+            _refusedBy.value = dacId
+        }
         log.i { "${format.sampleRate} Hz ${format.bitDepth} bit ${if (taken) "taken" else "refused"}" }
         return taken
     }
 
-    private fun drop() {
-        release()
-        _running.value = null
-    }
-
-    private fun release() {
-        setFor?.let { id -> attempt { clear(id) } }
+    private fun release(dacId: Int? = setFor) {
+        (setFor ?: dacId)?.let { id -> attempt { clear(id) } }
         setFor = null
     }
 

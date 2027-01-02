@@ -26,7 +26,8 @@ private val formats = listOf(44_100, 48_000, 192_000).flatMap { listOf(MixerForm
 
 private class FakeControl(val calls: MutableList<String>) : MixerControl {
     var dac: UsbDac? = UsbDac(DAC, formats)
-    var free = false
+    var quiet = false
+    var setBy: String? = null
     var takes = true
     var ignores = false
     var throwsOn = setOf<String>()
@@ -39,13 +40,20 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     }
 
     override fun dac(): UsbDac? = if ("dac" in throwsOn) throw IllegalStateException() else dac
-    override fun isFree(dacId: Int): Boolean = free
+    override fun isQuiet(): Boolean = if ("isQuiet" in throwsOn) throw IllegalStateException() else quiet
+    override fun isSet(dacId: Int): Boolean = if ("isSet" in throwsOn) throw IllegalStateException() else setBy != null
     override fun set(dacId: Int, format: MixerFormat) = call("set", "set ${format.sampleRate}/${format.bitDepth}") {
         if (takes && !ignores) rate = format.sampleRate
+        if (takes) setBy = "us"
         takes
     }
-    override fun clear(dacId: Int) = call("clear") { rate = 48_000 }
-    override fun actualRate(): Int? = rate
+    override fun clear(dacId: Int) = call("clear") {
+        if (setBy == "us") {
+            setBy = null
+            rate = 48_000
+        }
+    }
+    override fun actualRate(): Int? = if ("actualRate" in throwsOn) throw IllegalStateException() else rate
 }
 
 private object Track : SinkHandle {
@@ -108,9 +116,33 @@ class TrackMixerTest {
     }
 
     @Test
+    fun aTrackPlaysOnWhenWhatItWasSetToCannotBeCheckedOrCleared() = runTest {
+        control.throwsOn = setOf("actualRate", "clear")
+        val mixer = mixer()
+        val sink = MixerSink(output, mixer)
+        sink.open(hiRes).pause()
+        advanceTimeBy(5_000)
+        sink.open(hiRes)
+        advanceTimeBy(5_000)
+        assertNull(mixer.refusedBy.value)
+        assertSame(Track, sink.open(SinkFormat(88_200, 2, 24)))
+        assertEquals(listOf("set 192000/32", "open 192000", "set 192000/32", "open 192000", "open 88200"), calls)
+        assertNull(mixer.running.value)
+    }
+
+    @Test
+    fun aDacThatCannotBeTriedIsStillOffered() = runTest {
+        control.quiet = true
+        listOf("isQuiet", "isSet", "clear").forEach {
+            control.throwsOn = setOf(it)
+            assertEquals(formats, mixer().offered(), it)
+        }
+    }
+
+    @Test
     fun aRefusalPlaysAsBefore() = runTest {
         control.takes = false
-        assertAsBefore(mixer(), "set 192000/32")
+        assertAsBefore(mixer(), "set 192000/32", "clear")
     }
 
     @Test
@@ -120,7 +152,30 @@ class TrackMixerTest {
         calls.clear()
         assertSame(Track, sink.open(SinkFormat(88_200, 2, 24)))
         assertSame(Track, sink.open(SinkFormat(44_100, 1, 16)))
-        assertEquals(listOf("clear", "open 88200", "open 44100"), calls)
+        assertEquals(listOf("clear", "open 88200", "clear", "open 44100"), calls)
+    }
+
+    @Test
+    fun whatWasSetBeforeTheAppWasLastStartedIsTakenBack() = runTest {
+        control.setBy = "us"
+        control.rate = 192_000
+        MixerSink(output, mixer()).open(SinkFormat(88_200, 2, 24))
+        assertEquals(48_000, control.rate)
+        control.setBy = "us"
+        control.quiet = true
+        calls.clear()
+        assertEquals(formats, mixer().offered())
+        assertEquals(listOf("clear", "set 192000/16", "clear"), calls)
+        assertNull(control.setBy)
+    }
+
+    @Test
+    fun whatAnotherAppHasSetIsLeftAloneUntilMusicPlaysHere() = runTest {
+        control.setBy = "another"
+        control.quiet = true
+        assertEquals(formats, mixer().offered())
+        assertEquals("another", control.setBy)
+        assertEquals(listOf("clear"), calls)
     }
 
     @Test
@@ -154,11 +209,11 @@ class TrackMixerTest {
 
     @Test
     fun aFreeDacIsTriedOnceWhenItIsPluggedIn() = runTest {
-        control.free = true
+        control.quiet = true
         val mixer = mixer()
         assertEquals(formats, mixer.offered())
         mixer.offered()
-        assertEquals(listOf("set 192000/16"), calls)
+        assertEquals(listOf("clear", "set 192000/16", "clear"), calls)
         mixer.unplugged(listOf(DAC))
         control.takes = false
         assertEquals(emptyList(), mixer.offered())

@@ -380,14 +380,14 @@ private fun relatedMappingJson(item: LibraryItem) =
     if (item is Artist) JsonObject(mappingJson(item) + ("image" to JsonNull)) else mappingJson(item)
 
 /* Summary items are what library_items sends by default: keys whose value would be null are left out
-   and metadata keeps only the images. */
+   and metadata keeps only the first thumb. */
 internal fun summaryJson(item: LibraryItem): JsonElement = buildJsonObject {
     putIdentity(item)
     put("available", true)
     put("favorite", false)
     putJsonArray("provider_mappings") { mappingsJson(item).forEach(::add) }
     putJsonObject("metadata") {
-        imagesJson(item).takeIf { it.isNotEmpty() }?.let { put("images", it) }
+        item.art?.let { art -> putJsonArray("images") { add(artJson(art)) } }
         if (item is Track && item.isExplicit) put("explicit", true)
     }
     putDetails(item, ::relatedMappingJson)

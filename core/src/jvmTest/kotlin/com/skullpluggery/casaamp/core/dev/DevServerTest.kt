@@ -3325,4 +3325,13 @@ class DevServerTest {
     private suspend fun <T> Flow<T>.awaitFirst(predicate: (T) -> Boolean): T = first(predicate)
 
     private fun devTest(block: suspend () -> Unit) = runBlocking { withTimeout(30.seconds) { block() } }
+
+    @Test
+    fun aListOfArtistsSendsTheFirstThumbAloneLikeTheRealServer() = devTest {
+        signIn()
+        val listed = client.call("music/artists/library_items", buildJsonObject { put("search", "Junebug") })!!.jsonArray.map { it.jsonObject }.single { it.getValue("name").jsonPrimitive.content == "Junebug Paraffin" }
+        assertEquals(listOf("thumb"), decodeList<MediaItem>(JsonArray(listOf(listed))).single().metadata?.images?.map { it.type })
+        val read = library.item(MediaType.ARTIST, listed.getValue("item_id").jsonPrimitive.content, "library")
+        assertEquals(listOf("thumb", "fanart"), read.metadata?.images?.map { it.type })
+    }
 }

@@ -456,7 +456,7 @@
     <string name="settings_use_as_speaker_help">Off: it only controls other speakers</string>
     <string name="settings_summary_speaker_off">Not used as a speaker</string>
     <string name="settings_match_output">Match this device\'s audio output</string>
-    <string name="settings_match_output_help">Music Assistant converts music for HDMI or USB that takes only 16-bit</string>
+    <string name="settings_match_output_help">Music Assistant converts what this device\'s HDMI or USB can\'t play</string>
     <string name="settings_stream_format">Stream format</string>
     <string name="settings_stream_24_bit">24-bit audio</string>
     <string name="settings_stream_24_bit_help">Uses more data. HDMI or USB that takes only 16-bit still plays 16-bit.</string>

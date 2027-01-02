@@ -85,9 +85,10 @@ internal class PageCarry {
     }
 }
 
-/* Between the system's back gesture and the pages. The pages' host only puts the page behind in place while a finger
-   carries the one in front: it would else play its transition under the finger, and have what is left of it to show once
-   the finger lets go, which after a long swipe is nothing. */
+/* Between the system's back gesture and the pages. A page whose cover flies back to its card is left to the pages' host, which
+   plays the flight under the finger. With any other the host only puts the page behind in place while a finger carries the one in
+   front: it would else play its transition under the finger, and have what is left of it to show once the finger lets go, which
+   after a long swipe is nothing. */
 internal class PageBack(val system: NavigationEventDispatcherOwner, private val scope: CoroutineScope, private val motion: () -> Boolean) : NavigationEventDispatcherOwner {
     override val navigationEventDispatcher = NavigationEventDispatcher()
 
@@ -95,6 +96,11 @@ internal class PageBack(val system: NavigationEventDispatcherOwner, private val 
     var carried by mutableStateOf<PageCarry?>(null)
         private set
     private var goingHome: Job? = null
+    private var begun = false
+
+    /* Whether the page that leaves, or left last, went back under a finger. */
+    var byFinger = false
+        private set
 
     private val fromSystem = FromSystem()
     private val toPages = ToPages()
@@ -129,6 +135,8 @@ internal class PageBack(val system: NavigationEventDispatcherOwner, private val 
             goingHome?.cancel()
             val page = front.takeIf { finger != null && motion() }
             carried = page
+            begun = true
+            byFinger = finger != null
             if (page == null || finger == null) return toPages.start(event)
             page.take(finger)
             if (!caught) toPages.start(NavigationEvent(swipeEdge = event.swipeEdge))
@@ -141,10 +149,13 @@ internal class PageBack(val system: NavigationEventDispatcherOwner, private val 
 
         override fun onBackCompleted() {
             goingHome?.cancel()
+            if (!begun) byFinger = false
+            begun = false
             toPages.complete()
         }
 
         override fun onBackCancelled() {
+            begun = false
             val page = carried ?: return toPages.cancel()
             goingHome = scope.launch {
                 page.goHome()
@@ -180,13 +191,14 @@ internal fun PagesBack(pages: @Composable (PageBack?) -> Unit) {
     CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides back) { pages(back) }
 }
 
-/* Whatever closes something on a page comes before the page itself, as its handlers are added after the host's. */
+/* Whatever closes something on a page comes before the page itself, as its handlers are added after the host's. A page that `flies`
+   is not carried. */
 @Composable
-internal fun CarriedPage(back: PageBack?, inFront: Boolean, page: @Composable (Modifier) -> Unit) {
+internal fun CarriedPage(back: PageBack?, inFront: Boolean, flies: Boolean = false, page: @Composable (Modifier) -> Unit) {
     if (back == null) return page(Modifier)
     val carry = remember { PageCarry() }
-    DisposableEffect(back, carry, inFront) {
-        if (inFront) back.front = carry
+    DisposableEffect(back, carry, inFront, flies) {
+        if (inFront && !flies) back.front = carry
         onDispose { if (back.front === carry) back.front = null }
     }
     DisposableEffect(back, carry) { onDispose { back.gone(carry) } }

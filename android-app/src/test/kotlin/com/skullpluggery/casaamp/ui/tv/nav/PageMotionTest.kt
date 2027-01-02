@@ -1,8 +1,11 @@
 package com.skullpluggery.casaamp.ui.tv.nav
 
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import com.skullpluggery.casaamp.core.model.MediaType
+import com.skullpluggery.casaamp.theme.CasaMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,6 +47,24 @@ class PageMotionTest {
     @Test fun aPageTheFingerCarriesIsNotSlidUnderIt() {
         assertEquals(PageChange.Carried, pageChange(motion = true, byFinger = true))
         assertEquals(PageChange.Slide, pageChange(motion = true, byFinger = false))
+    }
+
+    @Test fun whereACoverFliesItIsAllThatMovesAlsoUnderAFinger() {
+        assertEquals(PageChange.Flight, pageChange(motion = true, byFinger = false, flies = true))
+        assertEquals(PageChange.Flight, pageChange(motion = true, byFinger = true, flies = true))
+        assertEquals(PageChange.Fade, pageChange(motion = false, byFinger = true, flies = true))
+    }
+
+    @Test fun onePageIsGoneBeforeTheOtherComes() {
+        val clears = CasaMotion.flightClears.vectorize(Float.VectorConverter)
+        val fills = CasaMotion.flightFills.vectorize(Float.VectorConverter)
+        val nothing = AnimationVector1D(0f)
+        val all = AnimationVector1D(1f)
+        (0L..600L).forEach { millis ->
+            val leaving = clears.getValueFromNanos(millis * 1_000_000, all, nothing, nothing).value
+            val coming = fills.getValueFromNanos(millis * 1_000_000, nothing, all, nothing).value
+            assertTrue(leaving == 0f || coming == 0f, "both show at $millis ms")
+        }
     }
 
     @Test fun aCarriedPageShrinksLessAndLess() {

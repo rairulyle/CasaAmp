@@ -131,6 +131,7 @@ import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.heroShelves
 import com.skullpluggery.casaamp.ui.common.onTouched
 import com.skullpluggery.casaamp.ui.common.opensNowPlaying
+import com.skullpluggery.casaamp.ui.common.rememberFlown
 import com.skullpluggery.casaamp.ui.common.rememberVoiceInput
 import com.skullpluggery.casaamp.ui.common.shownMessage
 import com.skullpluggery.casaamp.ui.common.showsHero
@@ -608,7 +609,7 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
             val inLine by volumeKeys.inLine.collectAsStateWithLifecycle()
             VolumeTravels(sheet, keysChange, inLine) { volumePill ->
             PlayerGrows(sheet, nowPlaying?.takeIf { it.hasTrack }) { Box(modifier = Modifier.fillMaxSize().underPlayer(sheet)) {
-                PagesBack { back -> CoverFlights(flies = { back?.carried == null }) {
+                PagesBack { back -> CoverFlights(flies = { back?.carried == null }, held = { back?.byFinger == true }) {
                     SignedInNavigation(back, backStack, pages, playback, heroes, accounts, panelOpen = panel != null, underPlayer = sheet.open, openTag = openTag, openAbout = openAbout, settingsStart = settingsStart, onSettingsStarted = { settingsStart = null }, newRelease = newRelease, onNewRelease = {
                         if (panel == null && backStack.lastOrNull() == Destination.Settings) openNewRelease()
                     }, openInstalledPage = openInstalledPage?.let { open -> { open(emptyList()) } }, openProblemPage = { openReleasePage(problemPage(it), emptyList()) }, editHomeRows = editHomeRows)
@@ -765,13 +766,17 @@ private fun SignedInNavigation(
     val motion = LocalEffects.current.motion
     /* By an entry's key, also of one that has left the back stack and is still on screen. */
     val pageSections = remember { mutableMapOf<Any, Destination>() }
+    val itemPages = remember { mutableMapOf<Any, String>() }
+    val flown = rememberFlown()
     val change = { from: Scene<NavKey>, to: Scene<NavKey>, goesBack: Boolean, byFinger: Boolean ->
         val way = pageWay(pageSections.of(from), pageSections.of(to), goesBack)
-        pageChange(motion, byFinger).transform(way)
+        val deeper = itemPages[(if (goesBack) from else to).entries.last().contentKey]
+        pageChange(motion, byFinger, flies = deeper != null && flown(deeper)).transform(way)
     }
     val framed: @Composable (Destination, @Composable () -> Unit) -> Unit = { destination, content ->
         val section = remember(destination) { backStack.sectionOf(destination) }
-        CarriedPage(back, inFront = backStack.lastOrNull() == destination) { carried ->
+        val flies = destination is Destination.Item && flown(destination.uri)
+        CarriedPage(back, inFront = backStack.lastOrNull() == destination, flies = flies) { carried ->
             Box(modifier = carried.fillMaxSize()) {
                 BrowseFrame(
                     screen = destination,
@@ -838,7 +843,12 @@ private fun SignedInNavigation(
                 }
             }
         }.let { entryOf ->
-            { key -> entryOf(key).also { if (key is Destination) pageSections[it.contentKey] = backStack.sectionOf(key) } }
+            { key ->
+                entryOf(key).also {
+                    if (key is Destination) pageSections[it.contentKey] = backStack.sectionOf(key)
+                    if (key is Destination.Item) itemPages[it.contentKey] = key.uri
+                }
+            }
         },
     )
 }

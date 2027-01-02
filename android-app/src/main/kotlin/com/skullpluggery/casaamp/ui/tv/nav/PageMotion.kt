@@ -28,12 +28,13 @@ internal fun pageWay(from: Destination, to: Destination, goesBack: Boolean): Pag
     return if (ahead < 0 || (ahead == 0 && goesBack)) PageWay.Back else PageWay.Forward
 }
 
-internal enum class PageChange { Slide, Carried, Fade }
+internal enum class PageChange { Slide, Flight, Carried, Fade }
 
 /* A page a finger carried is on its way already, and the page under it was there to be seen: moved aside, its edge would show
-   for as long as the finger holds the other. */
-internal fun pageChange(motion: Boolean, byFinger: Boolean): PageChange = when {
+   for as long as the finger holds the other. Where a cover flies between two pages it is all that moves. */
+internal fun pageChange(motion: Boolean, byFinger: Boolean, flies: Boolean = false): PageChange = when {
     !motion -> PageChange.Fade
+    flies -> PageChange.Flight
     byFinger -> PageChange.Carried
     else -> PageChange.Slide
 }
@@ -45,6 +46,7 @@ internal fun PageChange.transform(way: PageWay, width: Int? = null): ContentTran
     val goes = slideOutHorizontally(CasaMotion.pageSlides) { -((width ?: it) * side).roundToInt() } + fadeOut(CasaMotion.pageFades)
     return when (this) {
         PageChange.Slide -> comes + fadeIn(CasaMotion.pageFades) togetherWith goes
+        PageChange.Flight -> fadeIn(CasaMotion.flightFills) togetherWith fadeOut(CasaMotion.flightClears)
         PageChange.Carried -> EnterTransition.None togetherWith goes
         /* The screens share one background, so the outgoing one would show through the incoming one's empty areas: it
            leaves quickly while the incoming one eases in. */

@@ -38,6 +38,8 @@ internal class OpenedCards {
         cards[page] = card
     }
 
+    fun hasCardOf(page: String): Boolean = page in cards
+
     fun isFrom(page: String, card: Long): Boolean = cards[page] == card
 }
 
@@ -55,10 +57,12 @@ internal class HeroFlight(val modifier: Modifier, private val flying: () -> Bool
 internal fun partOfWay(width: Float, card: Int, hero: Int): Float = if (hero <= card) 1f else ((width - card) / (hero - card)).coerceIn(0f, 1f)
 
 @Stable
-internal class CoverFlight(private val shared: SharedTransitionScope, val opened: OpenedCards, private val flies: () -> Boolean) {
+internal class CoverFlight(private val shared: SharedTransitionScope, val opened: OpenedCards, private val flies: () -> Boolean, private val held: () -> Boolean) {
     private val config = object : SharedTransitionScope.SharedContentConfig {
         override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = flies()
     }
+
+    private val bounds = BoundsTransform { from, to -> if (to.width >= from.width) CasaMotion.coverGrows else if (held()) CasaMotion.coverReturnsHeld else CasaMotion.coverReturns }
 
     /* By the uri of their page, for the cards that take their pictures back. */
     val heroes = mutableStateMapOf<String, HeroLook>()
@@ -72,39 +76,47 @@ internal class CoverFlight(private val shared: SharedTransitionScope, val opened
         val scope = LocalNavAnimatedContentScope.current
         val state = rememberSharedContentState(page, config)
         remember(state, scope, page) {
-            HeroFlight(Modifier.sharedElement(state, scope, boundsTransform = coverBounds), { flies() && state.isMatchFound && scope.transition.run { currentState != targetState } }, { cardWidths[page]?.let { card -> heroWidths[page]?.let { hero -> card to hero } } })
+            HeroFlight(Modifier.sharedElement(state, scope, boundsTransform = bounds), { flies() && state.isMatchFound && scope.transition.run { currentState != targetState } }, { cardWidths[page]?.let { card -> heroWidths[page]?.let { hero -> card to hero } } })
         }
     }
 
     /* Stands over the picture that flies, and fades with its page. */
     @Composable
     fun Modifier.overFlight(): Modifier = with(shared) {
-        with(LocalNavAnimatedContentScope.current) { renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f).animateEnterExit(fadeIn(CasaMotion.pageFades), fadeOut(CasaMotion.pageFades)) }
+        with(LocalNavAnimatedContentScope.current) { renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f).animateEnterExit(fadeIn(CasaMotion.flightFills), fadeOut(CasaMotion.flightClears)) }
     }
 
     @Composable
     fun Modifier.flies(page: String): Modifier = with(shared) {
-        sharedElement(rememberSharedContentState(page, config), LocalNavAnimatedContentScope.current, boundsTransform = coverBounds)
+        sharedElement(rememberSharedContentState(page, config), LocalNavAnimatedContentScope.current, boundsTransform = bounds)
     }
 }
-
-private val coverBounds = BoundsTransform { from, to -> if (to.width < from.width) CasaMotion.coverReturns else CasaMotion.coverGrows }
 
 private val LocalCoverFlight = staticCompositionLocalOf<CoverFlight?> { null }
 
 /* The uri of the page this is on, while that page has a cover for one to grow into. */
 internal val LocalCoverPage = staticCompositionLocalOf<String?> { null }
 
-/* `flies` says whether covers may: not while a finger carries the page they are on. Without motion they stay where they are. */
+/* `flies` says whether covers may: not while a finger carries the page they are on. Without motion they stay where they are. `held`
+   says whether a finger takes them back. */
 @Composable
-internal fun CoverFlights(flies: () -> Boolean, pages: @Composable () -> Unit) {
+internal fun CoverFlights(flies: () -> Boolean, held: () -> Boolean, pages: @Composable () -> Unit) {
     val opened = remember { OpenedCards() }
     val may by rememberUpdatedState(flies)
+    val finger by rememberUpdatedState(held)
     val motion by rememberUpdatedState(LocalEffects.current.motion)
     SharedTransitionLayout {
-        val flight = remember(this) { CoverFlight(this, opened) { motion && may() } }
+        val flight = remember(this) { CoverFlight(this, opened, flies = { motion && may() }, held = { finger() }) }
         CompositionLocalProvider(LocalCoverFlight provides flight, content = pages)
     }
+}
+
+/* Tells of a page, by its uri, whether a card's cover flew into it, or its picture into the hero. */
+@Composable
+internal fun rememberFlown(): (page: String) -> Boolean {
+    val opened = LocalCoverFlight.current?.opened
+    val motion by rememberUpdatedState(LocalEffects.current.motion)
+    return remember(opened) { { page -> motion && opened?.hasCardOf(page) == true } }
 }
 
 /* The cover of a card: `opens` is told before the card opens its page. */
@@ -155,5 +167,6 @@ internal fun rememberPageHero(look: HeroLook, width: Int): HeroFlight? {
 @Composable
 internal fun Modifier.overFlight(): Modifier {
     val flight = LocalCoverFlight.current ?: return this
-    return with(flight) { overFlight() }
+    val page = LocalCoverPage.current
+    return if (page == null || !flight.opened.hasCardOf(page)) this else with(flight) { overFlight() }
 }

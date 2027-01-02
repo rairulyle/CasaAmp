@@ -8,6 +8,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -124,9 +125,20 @@ object CasaMotion {
     val coverGrows: FiniteAnimationSpec<Rect> = spring(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = Rect.VisibilityThreshold)
     val coverReturns: FiniteAnimationSpec<Rect> = tween(600, easing = coverEasing)
 
-    /* The same, from a card's look to a hero's and back. */
+    /* The same, from a card's look to a hero's and back, and for the color behind the pages. */
     val coverBecomesHero: FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 150f)
     val heroBecomesCover: FiniteAnimationSpec<Float> = tween(600, easing = coverEasing)
+
+    /* Going back under a finger, which wants the cover to keep up with it: an easing that hurries ahead would be there halfway. */
+    private val heldEasing = CubicBezierEasing(0.33f, 0.33f, 0.3f, 1f)
+    val coverReturnsHeld: FiniteAnimationSpec<Rect> = tween(600, easing = heldEasing)
+    val heroBecomesCoverHeld: FiniteAnimationSpec<Float> = tween(600, easing = heldEasing)
+
+    /* What does not fly: one page is gone before the other comes, as their words would be read over each other, also under a finger
+       that holds them there. */
+    private const val FLIGHT_CLEARS_MILLIS = 140
+    val flightClears: FiniteAnimationSpec<Float> = tween(FLIGHT_CLEARS_MILLIS, easing = LinearEasing)
+    val flightFills: FiniteAnimationSpec<Float> = tween(260, delayMillis = FLIGHT_CLEARS_MILLIS, easing = LinearOutSlowInEasing)
 
     /* A sheet's handle on its way between a pill and an arrow, behind the finger. */
     val handleBends: AnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = 1500f)

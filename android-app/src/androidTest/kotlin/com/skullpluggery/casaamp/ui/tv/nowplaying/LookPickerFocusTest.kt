@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
@@ -79,36 +78,18 @@ class LookPickerFocusTest {
         assertEquals(true, picking, "the looks are not offered")
     }
 
-    private fun openFromTheList() {
-        rule.onNode(hasContentDescription(context.getString(R.string.action_more)) and hasClickAction()).requestFocus()
-        rule.press(KEYCODE_DPAD_CENTER)
-        rule.settle()
-        rule.onNode(hasText(context.getString(R.string.action_change_look)) and hasClickAction()).requestFocus()
-        rule.press(KEYCODE_DPAD_CENTER)
-        rule.settle()
-        assertEquals(true, picking, "the looks are not offered")
-    }
-
     private fun back() {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.settle()
         assertEquals(false, picking, "the looks are still offered")
     }
 
-    private val more get() = listOf(context.getString(R.string.action_more))
     private val next get() = listOf(context.getString(R.string.action_next))
 
     private fun focusNext() {
         rule.onNode(hasContentDescription(next.single()) and hasClickAction()).requestFocus()
         rule.settle()
         assertEquals(next, focused)
-    }
-
-    @Test fun backGoesToWhatOpenedTheListThatOfferedTheLooks() {
-        shows()
-        openFromTheList()
-        back()
-        assertEquals(more, focused)
     }
 
     @Test fun backGoesToTheControlThatWasHeld() {
@@ -125,19 +106,17 @@ class LookPickerFocusTest {
         hold()
         back()
         assertEquals(next, focused)
-        openFromTheList()
-        back()
-        assertEquals(more, focused)
     }
 
-    @Test fun anotherLookGoesThereToo() {
+    @Test fun anotherLookStartsAtPause() {
         shows()
-        openFromTheList()
+        focusNext()
+        hold()
         rule.press(KEYCODE_DPAD_RIGHT)
         rule.settle()
         rule.press(KEYCODE_DPAD_CENTER)
         rule.settle()
         assertEquals(NowPlayingLook.VINYL, look)
-        assertEquals(more, focused)
+        assertEquals(listOf(context.getString(R.string.action_pause)), focused)
     }
 }

@@ -275,7 +275,6 @@ fun NowPlayingScreen(
                 timerOffered = track != null || timerSeen,
                 streamKnown = quality != null,
                 partyOffered = partyOffered,
-                lookOffered = onHold != null,
             ),
             state = MoreState(speakerName, state?.stops, track?.takeIf { it.canReorder }?.let { PlaybackModes(it.shuffle, it.repeat) }, track?.speed ?: NORMAL_SPEED, actions.setSpeed, lyrics, sleepTimer, canStopAtEnd, actions.setSleepTimer, track?.playingItem, actions.playlists),
         ) { action ->
@@ -293,11 +292,6 @@ fun NowPlayingScreen(
                 MoreAction.STOP -> actions.stop()
                 MoreAction.AUDIO_PATH -> onOpenAudioPath(back)
                 MoreAction.PARTY -> onOpenParty(back)
-                MoreAction.LOOK -> {
-                    more.close()
-                    onHold?.invoke()
-                    backFromLooks = more.focus::tryRequestFocus
-                }
                 MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.ADD_TO_PLAYLIST -> Unit
             }
         }

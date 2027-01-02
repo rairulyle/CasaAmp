@@ -6,7 +6,6 @@ import com.skullpluggery.casaamp.core.model.PlaybackState
 import com.skullpluggery.casaamp.core.model.Player
 import com.skullpluggery.casaamp.core.playback.MoreAction.ADD_TO_PLAYLIST
 import com.skullpluggery.casaamp.core.playback.MoreAction.AUDIO_PATH
-import com.skullpluggery.casaamp.core.playback.MoreAction.LOOK
 import com.skullpluggery.casaamp.core.playback.MoreAction.LYRICS
 import com.skullpluggery.casaamp.core.playback.MoreAction.PARTY
 import com.skullpluggery.casaamp.core.playback.MoreAction.QUEUE
@@ -35,8 +34,8 @@ class PlayerActionsTest {
         playingItem = MediaItem(itemId = "1", provider = "library", name = "Item", uri = "library://item/1", mediaType = type),
     )
 
-    private fun more(playing: NowPlaying?, lyrics: Boolean = true, timer: Boolean = true, party: Boolean = false, look: Boolean = false) =
-        moreActions(playing, lyricsUseful = lyrics, timerOffered = timer, streamKnown = false, partyOffered = party, lookOffered = look)
+    private fun more(playing: NowPlaying?, lyrics: Boolean = true, timer: Boolean = true, party: Boolean = false) =
+        moreActions(playing, lyricsUseful = lyrics, timerOffered = timer, streamKnown = false, partyOffered = party)
 
     @Test fun aTrackSkipsToItsNeighbors() {
         assertEquals(listOf(PREVIOUS, PLAY_PAUSE, NEXT), playing(MediaType.TRACK).transportActions)
@@ -60,7 +59,6 @@ class PlayerActionsTest {
             listOf(SPEAKER, QUEUE, SHUFFLE, REPEAT, SLEEP_TIMER, ADD_TO_PLAYLIST, LYRICS, AUDIO_PATH, PARTY),
             more(playing(MediaType.TRACK), party = true),
         )
-        assertEquals(LOOK, more(playing(MediaType.TRACK), party = true, look = true).last())
     }
 
     @Test fun stopIsOfferedWhileThereIsSomethingToStop() {
@@ -80,12 +78,12 @@ class PlayerActionsTest {
 
     @Test fun musicFromOutsideAQueueHasNoQueueActions() {
         assertEquals(listOf(SPEAKER, SLEEP_TIMER), more(outside, lyrics = false))
-        assertEquals(listOf(SPEAKER, SLEEP_TIMER, AUDIO_PATH), moreActions(outside, lyricsUseful = false, timerOffered = true, streamKnown = true, partyOffered = false, lookOffered = false))
+        assertEquals(listOf(SPEAKER, SLEEP_TIMER, AUDIO_PATH), moreActions(outside, lyricsUseful = false, timerOffered = true, streamKnown = true, partyOffered = false))
     }
 
     @Test fun withNothingPlayingTheSpeakerAndItsQueueStay() {
         listOf(null, outside.copy(title = "")).forEach {
-            assertEquals(listOf(SPEAKER, QUEUE), more(it, timer = false, look = true))
+            assertEquals(listOf(SPEAKER, QUEUE), more(it, timer = false))
             assertEquals(listOf(SPEAKER, QUEUE, SLEEP_TIMER, PARTY), more(it, party = true))
         }
     }

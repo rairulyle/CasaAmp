@@ -66,7 +66,7 @@ class MorePlaceTest {
     }
 
     @Test fun aListThatHoldsAllItsRowsDoesNotScrollWhereverItStands() {
-        (0..40).map { chevron(740.dp, 200.dp + it.dp * 0.381f) }.forEach { assertFalse(morePlace(unfoldedSideways, it, all - 1).scrolls, "$it") }
+        (0..40).map { chevron(740.dp, 200.dp + it.dp * 0.381f) }.forEach { assertFalse(morePlace(unfoldedSideways, it, all).scrolls, "$it") }
         assertTrue(morePlace(touched(320.dp, 240.dp), chevron(260.dp, 60.dp), all).scrolls)
     }
 

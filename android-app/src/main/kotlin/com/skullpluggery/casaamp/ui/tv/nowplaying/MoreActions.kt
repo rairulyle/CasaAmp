@@ -17,7 +17,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +72,6 @@ import com.skullpluggery.casaamp.ui.common.MenuAnchor
 import com.skullpluggery.casaamp.ui.common.MenuContent
 import com.skullpluggery.casaamp.ui.common.PlaylistChoice
 import com.skullpluggery.casaamp.ui.common.TouchTarget
-import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.stopLabel
 import com.skullpluggery.casaamp.ui.common.theme.CasaFocus
 import com.skullpluggery.casaamp.ui.common.theme.InitialFocusEffect
@@ -89,7 +87,7 @@ private val circleRoom = (TouchTarget - circleSize) / 2
 internal val MoreAction.keepsMenu: Boolean
     get() = when (this) {
         MoreAction.SHUFFLE, MoreAction.REPEAT, MoreAction.SPEED, MoreAction.SLEEP_TIMER, MoreAction.LYRICS -> true
-        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.STOP, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY, MoreAction.LOOK -> false
+        MoreAction.SPEAKER, MoreAction.QUEUE, MoreAction.STOP, MoreAction.ADD_TO_PLAYLIST, MoreAction.AUDIO_PATH, MoreAction.PARTY -> false
     }
 
 internal class MoreState(
@@ -168,7 +166,6 @@ private fun faceOf(action: MoreAction, state: MoreState): ActionFace = when (act
     MoreAction.LYRICS -> faceOf(state.lyrics)
     MoreAction.AUDIO_PATH -> ActionFace(AppIcons.Sound, stringResource(R.string.audio_path_title))
     MoreAction.PARTY -> ActionFace(AppIcons.Party, stringResource(R.string.party_title))
-    MoreAction.LOOK -> ActionFace(AppIcons.Colors, stringResource(R.string.action_change_look), short = stringResource(if (byTouch()) R.string.look_by_touch else R.string.look_by_ok))
 }
 
 @Composable
@@ -248,11 +245,6 @@ private fun MoreRow(face: ActionFace, onClick: () -> Unit, modifier: Modifier = 
                 modifier = Modifier.size(circleIconSize),
             )
         }
-        /* What does not fit beside the name goes under it, or is left out where the row is too low for two lines. */
-        val lines = with(LocalWindowLayout.current) { if (lineOf(CasaType.body) + lineOf(CasaType.caption) <= TouchTarget) 2 else 1 }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(CasaSpace.small), itemVerticalAlignment = Alignment.CenterVertically, maxLines = lines) {
-            Text(text = face.label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (face.short != null) Text(text = face.short, style = CasaType.caption, color = CasaTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(text = face.label, style = CasaType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

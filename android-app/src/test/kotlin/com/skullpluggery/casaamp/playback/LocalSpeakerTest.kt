@@ -13,9 +13,11 @@ import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.OutputDevice
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.OutputRoute
+import com.skullpluggery.casaamp.core.audio.RunningMixer
 import com.skullpluggery.casaamp.core.audio.SpeakerCodec
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.audio.runningAt
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
 import io.music_assistant.sendspin.api.AudioCodec
@@ -37,7 +39,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -107,6 +112,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
     var pauseSent = true
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
+    val running = MutableStateFlow<RunningMixer?>(null)
     val matchOutput = MutableStateFlow(true)
     val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
     val prefer24Bit = MutableStateFlow(true)
@@ -136,7 +142,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
         },
         volume = volume,
         probe = probe,
-        output = output,
+        output = combine(output, running) { out, mixer -> out?.runningAt(mixer) }.stateIn(scope.backgroundScope, SharingStarted.Eagerly, output.value),
         matchOutput = matchOutput,
         streamFormat = streamFormat,
         prefer24Bit = prefer24Bit,
@@ -823,40 +829,74 @@ class LocalSpeakerTest {
         assertEquals(24, assertNotNull(h.config).bitDepth)
     }
 
+    private val usb = OutputFormat(48_000, null, fromDevice = true, OutputDevice("DAC", OutputRoute.USB, 192_000, 24))
+    private val dac = usb.copy(mixerFormats = listOf(MixerFormat(44_100, 16), MixerFormat(48_000, 24), MixerFormat(192_000, 24)))
+    private val highRates = SampleRateRange.STANDARD + listOf(192_000)
+
+    private fun Harness.rates() = assertNotNull(config).sampleRates
+
+    /* As the module and the server see it. */
+    private fun Harness.plays(playing: Boolean) {
+        own.value = OwnPlayback("track-1", playing)
+        player.connect(phase = if (playing) AudioPhase.Playing else AudioPhase.Idle)
+    }
+
     @Test
     fun theRatesOfADacAreAskedForAndGivenUpOnlyOnceNothingPlays() = test { h ->
-        val usb = OutputFormat(48_000, null, fromDevice = true, OutputDevice("DAC", OutputRoute.USB, 192_000, 24))
-        val dac = usb.copy(mixerFormats = listOf(MixerFormat(48_000, 24), MixerFormat(192_000, 24)))
-        fun rates() = assertNotNull(h.config).sampleRates
-        val high = SampleRateRange.STANDARD + listOf(192_000)
         h.output.value = usb
         h.speaker.setWanted(true)
         h.ready()
-        h.player.connect(phase = AudioPhase.Playing)
+        h.plays(true)
         h.output.value = dac
         advanceTimeBy(60_000)
-        assertEquals(SampleRateRange.STANDARD, rates())
-        h.player.connect(phase = AudioPhase.Idle)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+        h.plays(false)
         advanceTimeBy(1_000)
-        h.player.connect(phase = AudioPhase.Playing)
+        h.plays(true)
         advanceTimeBy(60_000)
-        assertEquals(SampleRateRange.STANDARD, rates(), "a moment between two tracks is not the end")
-        h.player.connect(phase = AudioPhase.Idle)
+        assertEquals(SampleRateRange.STANDARD, h.rates(), "a moment between two tracks is not the end")
+        h.plays(false)
         advanceTimeBy(2_100)
-        assertEquals(high, rates())
-        h.player.connect(phase = AudioPhase.Playing)
-        h.output.value = dac.copy(sampleRate = 192_000, bitDepth = 24)
+        assertEquals(highRates, h.rates())
+        h.plays(true)
         h.output.value = usb
         advanceTimeBy(60_000)
-        assertEquals(high, rates())
-        h.player.connect(phase = AudioPhase.Idle)
+        assertEquals(highRates, h.rates())
+        h.plays(false)
         advanceTimeBy(2_100)
-        assertEquals(SampleRateRange.STANDARD, rates())
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+    }
+
+    @Test
+    fun theRatesWaitWhileTheServerStillPreparesWhatItPlays() = test { h ->
+        h.output.value = usb
+        h.speaker.setWanted(true)
+        h.ready()
+        h.plays(false)
+        advanceTimeBy(60_000)
+        h.own.value = OwnPlayback("track-1", playing = true)
         h.output.value = dac
+        advanceTimeBy(60_000)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+        h.plays(true)
+        h.plays(false)
         advanceTimeBy(2_100)
-        assertEquals(high, rates())
-        h.output.value = OutputFormat(48_000, null, fromDevice = true, OutputDevice(null, OutputRoute.BUILT_IN, 48_000, null))
-        assertEquals(SampleRateRange.STANDARD, rates(), "unplugged, the next play is asked for as ever")
+        assertEquals(highRates, h.rates())
+    }
+
+    @Test
+    fun aDacPluggedInWhileNothingPlaysIsAskedForInOneGo() = test { h ->
+        h.output.value = usb
+        h.speaker.setWanted(true)
+        h.ready()
+        h.plays(false)
+        advanceTimeBy(60_000)
+        val before = h.player.history.size
+        h.output.value = usb.copy(bitDepth = 16, mixerFormats = listOf(MixerFormat(48_000, 16), MixerFormat(192_000, 16)))
+        advanceTimeBy(60_000)
+        assertEquals(before + 1, h.player.history.size)
+        assertEquals(highRates, h.rates())
+        assertEquals(16, h.config?.bitDepth)
     }
 
     @Test

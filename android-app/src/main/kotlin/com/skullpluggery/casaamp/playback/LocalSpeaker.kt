@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
 import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
-import com.skullpluggery.casaamp.core.audio.OutputRoute
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.requestFor
@@ -40,7 +39,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
@@ -68,8 +69,7 @@ private val disableWait = 1.seconds
 private val pauseSeenWait = 2.seconds
 private val pauseReplyWait = 5.seconds
 
-/* Between two tracks the stream can end for a moment. */
-private val ratesIdleWait = 2.seconds
+private val quietWait = 2.seconds
 
 /* The module retries a failed connection forever, for example behind a proxy that does not pass
    /sendspin; from the fourth try the speaker reads as unavailable until it connects. */
@@ -197,24 +197,33 @@ class LocalSpeaker(
         }
     }.stateIn(scope, SharingStarted.Eagerly, LocalSpeakerStatus.Off)
 
-    /* Other rates are asked for by connecting again, which would stop the music when a DAC is plugged in or turns out to
-       refuse them, so a change of what its mixer can be set to waits until nothing plays. Unplugging has ended the music. */
+    /* The server plays from the moment it is asked to, which is before a stream gets here. Between two tracks neither may
+       play for a moment. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun withRatesOnceIdle(output: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
+    private val busy: Flow<Boolean> = flow {
+        var played = false
+        emitAll(
+            combine(player.state.map { phaseOf(it) != AudioPhase.Idle }, ownState.map { it?.playing == true }, Boolean::or)
+                .distinctUntilChanged()
+                .transformLatest { plays ->
+                    if (played && !plays) delay(quietWait)
+                    played = plays
+                    emit(plays)
+                },
+        )
+    }
+
+    /* Other rates are asked for by connecting again, which would stop the music when a DAC is plugged in or turns out to
+       refuse them, so a change of what its mixer can be set to waits until nothing plays. */
+    private fun withRatesOnceQuiet(output: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
         var followed = output.value?.mixerFormats.orEmpty()
-        return combine(output, player.state.map { phaseOf(it) != AudioPhase.Idle }.distinctUntilChanged(), ::Pair).transformLatest { (now, streams) ->
-            val offered = now?.mixerFormats.orEmpty()
-            if (offered != followed) {
-                emit(now?.copy(mixerFormats = followed))
-                if (streams) return@transformLatest
-                if (now?.device?.route == OutputRoute.USB) delay(ratesIdleWait)
-                followed = offered
-            }
-            emit(now)
+        return combine(output, busy) { now, isBusy ->
+            if (!isBusy) followed = now?.mixerFormats.orEmpty()
+            now?.copy(mixerFormats = followed)
         }
     }
 
-    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceIdle(output), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
+    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(output), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
     }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}" } }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)

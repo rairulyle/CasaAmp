@@ -91,6 +91,7 @@ Television | solar | Linear/Electronic, Devices/TV
 Devices | solar | Linear/Electronic, Devices/Devices
 Delay | solar | Linear/Time/Clock Circle
 StreamFormat | solar | Linear/Settings, Fine Tuning/Tuning 2
+Usb | solar | Linear/Network, IT, Programming/USB
 Account | solar | Linear/Users/User Circle
 SwitchAccount | solar | Linear/Users/Users Group Rounded
 RemoveAccount | solar | Linear/Users/User Minus Rounded

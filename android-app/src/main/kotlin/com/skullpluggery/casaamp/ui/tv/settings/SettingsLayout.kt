@@ -28,7 +28,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     StreamFormat(R.string.settings_stream_format, AppIcons.StreamFormat),
     Stream24Bit(R.string.settings_stream_24_bit, AppIcons.Sound),
     MatchOutput(R.string.settings_match_output, AppIcons.Sound),
-    HighSampleRates(R.string.settings_high_sample_rates, AppIcons.Sound),
+    HighSampleRates(R.string.settings_high_sample_rates, AppIcons.Usb),
     SignedInAs(R.string.settings_signed_in_as, AppIcons.Account),
     SwitchAccount(R.string.settings_switch_account, AppIcons.SwitchAccount),
     AutoSignIn(R.string.settings_auto_sign_in, AppIcons.Key),

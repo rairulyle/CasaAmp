@@ -163,6 +163,8 @@ class LocalSpeaker(
     systemVolume: Flow<SystemVolume>,
     matchOutput: StateFlow<Boolean>,
     private val highSampleRates: StateFlow<Boolean>,
+    /* Tries the DAC at them where it has not been yet. */
+    private val takesHighRates: () -> Boolean,
     streamFormat: StateFlow<StreamFormat>,
     prefer24Bit: StateFlow<Boolean>,
     metered: StateFlow<Boolean>,
@@ -229,7 +231,7 @@ class LocalSpeaker(
         return combine(routed, highSampleRates, busy) { now, chosen, isBusy ->
             if (!isBusy) {
                 followed = now?.mixerFormats.orEmpty()
-                highRates = chosen
+                highRates = chosen && takesHighRates()
             }
             now?.copy(mixerFormats = followed) to highRates
         }

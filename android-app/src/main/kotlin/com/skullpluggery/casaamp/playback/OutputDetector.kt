@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -114,7 +115,7 @@ class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScop
 
 /* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
    only public from API 33; below it the depth stays unknown, so nothing is reduced on a guess. */
-fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer): OutputDetector {
+fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer, highRates: StateFlow<Boolean>): OutputDetector {
     val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val routed = { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else audioManager.mediaDevice() }
     val read = {
@@ -126,7 +127,7 @@ fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer): 
             )
     }
     val detector = OutputDetector(read, scope, mixer.running)
-    mixer.refusedBy.drop(1).onEach { detector.routeChanged() }.launchIn(scope)
+    merge(mixer.refusedBy.drop(1), highRates.drop(1)).onEach { detector.routeChanged() }.launchIn(scope)
     audioManager.registerAudioDeviceCallback(
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()

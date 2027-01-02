@@ -13,6 +13,7 @@ import io.music_assistant.sendspin.api.SinkHandle
 import io.music_assistant.sendspin.api.SinkPosition
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,6 +34,7 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     var quiet = false
     var setBy: String? = null
     var takes = true
+    var takesUpTo = Int.MAX_VALUE
     var throwsOn = setOf<String>()
     var rate = 48_000
     var afterSet: UsbDac? = null
@@ -48,10 +50,11 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     override fun isQuiet(): Boolean = if ("isQuiet" in throwsOn) throw IllegalStateException() else quiet
     override fun isSet(dacId: Int): Boolean = if ("isSet" in throwsOn) throw IllegalStateException() else setBy != null
     override fun set(dacId: Int, format: MixerFormat) = call("set", "set ${format.sampleRate}/${format.bitDepth}") {
-        if (takes) rate = format.sampleRate
-        if (takes) setBy = "us"
+        val taken = takes && format.sampleRate <= takesUpTo
+        if (taken) rate = format.sampleRate
+        if (taken) setBy = "us"
         afterSet?.let { dac = it }
-        takes
+        taken
     }
     override fun clear(dacId: Int) = call("clear") {
         if (setBy == "us") {
@@ -77,6 +80,7 @@ private object Track : SinkHandle {
 class TrackMixerTest {
     private val calls = mutableListOf<String>()
     private val control = FakeControl(calls)
+    private val highRates = MutableStateFlow(true)
     private var failOpens = 0
     private val output = object : AudioSink {
         override fun open(format: SinkFormat): SinkHandle {
@@ -86,7 +90,7 @@ class TrackMixerTest {
         }
     }
 
-    private fun TestScope.mixer(system: MixerControl? = control) = TrackMixer(system, backgroundScope)
+    private fun TestScope.mixer(system: MixerControl? = control) = TrackMixer(system, highRates, backgroundScope)
 
     /* The track is opened with the same format and handed on as it is. */
     private fun assertAsBefore(mixer: TrackMixer, vararg before: String) {
@@ -133,6 +137,76 @@ class TrackMixerTest {
         assertSame(Track, sink.open(SinkFormat(88_200, 2, 24)))
         assertEquals(listOf("set 192000/32", "open 192000", "set 192000/32", "open 192000", "open 88200"), calls)
         assertNull(mixer.running.value)
+    }
+
+    @Test
+    fun withHighRatesOffTheDacIsNeverSetAbove48000ToTryIt() = runTest {
+        control.quiet = true
+        control.takesUpTo = 48_000
+        highRates.value = false
+        val mixer = mixer()
+        repeat(2) { assertEquals(formats, mixer.offered()) }
+        assertEquals(listOf("clear", "set 48000/16", "clear"), calls)
+        assertNull(mixer.refusedBy.value)
+    }
+
+    @Test
+    fun aDacIsTriedAgainAtItsHighRatesBeforeTheyAreAskedFor() = runTest {
+        control.quiet = true
+        highRates.value = false
+        val mixer = mixer()
+        mixer.offered()
+        calls.clear()
+        highRates.value = true
+        control.quiet = false
+        assertEquals(false, mixer.takesHighRates(), "music plays, so it cannot be tried")
+        assertEquals(emptyList(), calls)
+        control.quiet = true
+        repeat(2) { assertEquals(true, mixer.takesHighRates()) }
+        assertEquals(listOf("clear", "set 192000/16", "clear"), calls)
+        highRates.value = false
+        mixer.offered()
+        assertEquals(3, calls.size, "a lower rate needs no trial of its own")
+    }
+
+    @Test
+    fun highRatesThatAreRefusedCostTheOthersOnlyWhileTheyAreOn() = runTest {
+        control.quiet = true
+        control.takesUpTo = 48_000
+        highRates.value = false
+        val mixer = mixer()
+        mixer.offered()
+        highRates.value = true
+        assertEquals(false, mixer.takesHighRates())
+        assertEquals(emptyList(), mixer.offered())
+        highRates.value = false
+        calls.clear()
+        assertEquals(formats, mixer.offered())
+        assertEquals(listOf("clear", "set 48000/16", "clear"), calls)
+        assertNull(mixer.refusedBy.value)
+    }
+
+    @Test
+    fun aDacThatRefusesTheLowRatesTooStaysLeftAlone() = runTest {
+        control.quiet = true
+        control.takes = false
+        highRates.value = false
+        val mixer = mixer()
+        repeat(3) { assertEquals(emptyList(), mixer.offered()) }
+        assertEquals(listOf("clear", "set 48000/16"), calls)
+    }
+
+    @Test
+    fun aPausedTracksMixerIsLetGoToTryTheHighRates() = runTest {
+        control.quiet = true
+        highRates.value = false
+        val mixer = mixer()
+        mixer.offered()
+        MixerSink(output, mixer).open(cd).pause()
+        highRates.value = true
+        calls.clear()
+        assertEquals(true, mixer.takesHighRates())
+        assertEquals(listOf("clear", "clear", "set 192000/16", "clear"), calls)
     }
 
     @Test

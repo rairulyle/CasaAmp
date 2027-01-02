@@ -2,7 +2,7 @@ package com.skullpluggery.casaamp.core.audio
 
 import com.skullpluggery.casaamp.core.model.AudioFormat
 
-private const val MIXER_RATE = 48_000
+internal const val MIXER_RATE = 48_000
 private const val CD_RATE = 44_100
 internal const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24

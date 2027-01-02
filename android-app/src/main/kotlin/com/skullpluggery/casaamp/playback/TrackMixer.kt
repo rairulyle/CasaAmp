@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.playback
 
 import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.RunningMixer
+import com.skullpluggery.casaamp.core.audio.highestOf
 import com.skullpluggery.casaamp.core.audio.mixerFormatFor
 import io.music_assistant.sendspin.api.AudioSink
 import io.music_assistant.sendspin.api.SinkFormat
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val STEREO = 2
+private const val STANDARD_RATE = 48_000
 private val IDLE_AFTER = 2_000.milliseconds
 
 private val log = playbackLog("Mixer")
@@ -53,9 +55,10 @@ interface MixerControl {
  * for what it was asked for before. No public call tells the rate of the mixer a track goes through, and what
  * AudioTrack.getNativeOutputSampleRate gives can be another mixer's, so a format that is taken counts as in use.
  */
-class TrackMixer(private val system: MixerControl?, private val scope: CoroutineScope) {
+class TrackMixer(private val system: MixerControl?, private val highRates: StateFlow<Boolean>, private val scope: CoroutineScope) {
     private val lock = Any()
-    private var tried: Int? = null
+    private var tried: Trial? = null
+    private var refusedRate = 0
     private var setFor: Int? = null
     private var listed: List<Any?>? = null
     private var sounding = false
@@ -69,26 +72,47 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     /** Of the last track, also while it is paused; null while the mixer does not follow the track. */
     val running: StateFlow<RunningMixer?> = _running.asStateFlow()
 
-    /* A DAC is tried once, so that a system that refuses outright is known before the server is asked for anything. */
+    private class Trial(val dacId: Int, val rate: Int)
+
     fun offered(): List<MixerFormat> = synchronized(lock) {
         val dac = followedDac() ?: return emptyList()
-        if (tried != dac.id && setFor == null) {
-            if (attempt { isQuiet() } == true) {
-                tried = dac.id
-                release(dac.id)
-                if (attempt { isSet(dac.id) } == false) {
-                    log.i { "trying the DAC" }
-                    if (!set(dac.id, dac.formats.maxBy { it.sampleRate })) return emptyList()
-                    release()
-                    connectedDac()
-                } else {
-                    log.i { "the DAC is not tried: another app has set its format" }
-                }
-            } else {
-                log.i { "the DAC is not tried yet: music plays" }
-            }
+        if (tryOut(dac)) dac.formats else emptyList()
+    }
+
+    /** Whether the server can be asked for the DAC's high rates. Called while nothing plays here. */
+    fun takesHighRates(): Boolean = synchronized(lock) {
+        if (!sounding) release()
+        val dac = followedDac() ?: return false
+        tryOut(dac) && (tried?.dacId != dac.id || !needsTrial(dac))
+    }
+
+    private fun needsTrial(dac: UsbDac): Boolean {
+        val highest = highestOf(dac.formats, highRates.value) ?: return false
+        return tried?.takeIf { it.dacId == dac.id }.let { it == null || it.rate < highest.sampleRate }
+    }
+
+    /*
+     * A DAC is tried once at the highest rate that can be asked for, so that a system that refuses outright is known before
+     * the server is asked for anything. False when it refuses.
+     */
+    private fun tryOut(dac: UsbDac): Boolean {
+        if (setFor != null || !needsTrial(dac)) return true
+        val highest = highestOf(dac.formats, highRates.value) ?: return true
+        if (attempt { isQuiet() } != true) {
+            log.i { "the DAC is not tried yet: music plays" }
+            return true
         }
-        dac.formats
+        tried = Trial(dac.id, highest.sampleRate)
+        release(dac.id)
+        if (attempt { isSet(dac.id) } != false) {
+            log.i { "the DAC is not tried: another app has set its format" }
+            return true
+        }
+        log.i { "trying the DAC" }
+        if (!set(dac.id, highest)) return false
+        release()
+        connectedDac()
+        return true
     }
 
     /** Called before a track opens. False when the mixer stays as it is, as for every track without such a DAC. */
@@ -111,7 +135,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     fun openFailed(): Unit = synchronized(lock) {
         sounding = false
-        _refusedBy.value = setFor ?: _refusedBy.value
+        setFor?.let { refused(it, _running.value?.sampleRate ?: 0) }
         release()
         _running.value = null
     }
@@ -132,7 +156,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     }
 
     fun unplugged(ids: Collection<Int>): Unit = synchronized(lock) {
-        if (listOf(tried, setFor, refusedBy.value).none { it in ids }) return
+        if (listOf(tried?.dacId, setFor, refusedBy.value).none { it in ids }) return
         tried = null
         setFor = null
         _refusedBy.value = null
@@ -141,7 +165,22 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     private fun follows(dac: UsbDac): Boolean = dac.formats.isNotEmpty() && dac.id != refusedBy.value
 
-    private fun followedDac(): UsbDac? = connectedDac()?.takeIf(::follows)
+    private fun followedDac(): UsbDac? {
+        forgetHighRefusal()
+        return connectedDac()?.takeIf(::follows)
+    }
+
+    /* What a DAC refused above 48 kHz says nothing of the rates that are left once the high ones are switched off. */
+    private fun forgetHighRefusal() {
+        if (refusedBy.value == null || highRates.value || refusedRate <= STANDARD_RATE) return
+        _refusedBy.value = null
+        tried = null
+    }
+
+    private fun refused(dacId: Int, rate: Int) {
+        refusedRate = rate
+        _refusedBy.value = dacId
+    }
 
     /* What the system lists is not taken to stay the same, so each change of it leaves a line. */
     private fun connectedDac(): UsbDac? = attempt { dac() }?.also { dac ->
@@ -164,7 +203,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     private fun set(dacId: Int, format: MixerFormat): Boolean {
         val taken = attempt { set(dacId, format) } == true
-        if (taken) setFor = dacId else _refusedBy.value = dacId
+        if (taken) setFor = dacId else refused(dacId, format.sampleRate)
         log.i { "${format.sampleRate} Hz ${format.bitDepth} bit ${if (taken) "taken" else "refused"}" }
         return taken
     }

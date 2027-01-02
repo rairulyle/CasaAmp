@@ -283,8 +283,8 @@ val appModule = module {
     single { GainVolumeControl(get(speakerSettings)) }
     single { QualityProbe(AndroidDecoderFactory()) }
     single { OutputWatch(get()) }
-    single { TrackMixer(mixerControl(androidContext()), get()) }
-    single { outputDetector(androidContext(), get(), get()) }
+    single { TrackMixer(mixerControl(androidContext()), get<Preferences>().highSampleRates, get()) }
+    single { outputDetector(androidContext(), get(), get(), get<Preferences>().highSampleRates) }
     single { DefaultNetwork(androidContext(), get()) }
     single {
         val context = androidContext()
@@ -312,6 +312,7 @@ val appModule = module {
             systemVolume = systemVolume(context, detector.output),
             matchOutput = preferences.matchOutput,
             highSampleRates = preferences.highSampleRates,
+            takesHighRates = get<TrackMixer>()::takesHighRates,
             streamFormat = preferences.streamFormat,
             prefer24Bit = preferences.prefer24Bit,
             metered = get<DefaultNetwork>().metered,

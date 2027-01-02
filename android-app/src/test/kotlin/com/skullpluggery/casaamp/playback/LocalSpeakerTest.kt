@@ -117,6 +117,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
     val systemVolume = MutableStateFlow(SystemVolume.FULL)
     val matchOutput = MutableStateFlow(true)
     val highSampleRates = MutableStateFlow(true)
+    var dacTakesHighRates = true
     val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
     val prefer24Bit = MutableStateFlow(true)
     val metered = MutableStateFlow(false)
@@ -150,6 +151,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
         systemVolume = systemVolume,
         matchOutput = matchOutput,
         highSampleRates = highSampleRates,
+        takesHighRates = { dacTakesHighRates },
         streamFormat = streamFormat,
         prefer24Bit = prefer24Bit,
         metered = metered,
@@ -895,6 +897,20 @@ class LocalSpeakerTest {
         advanceTimeBy(60_000)
         assertEquals(highRates, h.rates())
         h.plays(false)
+        advanceTimeBy(2_100)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+    }
+
+    @Test
+    fun highRatesThatTheDacDoesNotTakeWhenTriedAreNotAskedFor() = test { h ->
+        h.highSampleRates.value = false
+        h.output.value = dac
+        h.speaker.setWanted(true)
+        h.ready()
+        h.plays(false)
+        advanceTimeBy(2_100)
+        h.dacTakesHighRates = false
+        h.highSampleRates.value = true
         advanceTimeBy(2_100)
         assertEquals(SampleRateRange.STANDARD, h.rates())
     }

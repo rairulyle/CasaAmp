@@ -66,6 +66,11 @@ internal fun playsWithOthers(playerId: String?, all: List<Player>): Boolean {
     return all.any { it.playerId in members && it.playerId != playerId && it.available }
 }
 
+/* Surely alone: known to the server, and together with no speaker, not even one that is away or that this user may not be
+   shown. So it is more than `playsWithOthers` being false, and what has to stay in time asks this. */
+internal fun playsAlone(playerId: String?, all: List<Player>): Boolean =
+    playerId != null && all.any { it.playerId == playerId } && !isTogether(playerId, all)
+
 /* The id of the group or the speaker it plays along with, which this user may not be shown. */
 internal fun followedBy(player: Player): String? = listOf(player.activeGroup, player.syncedTo).firstOrNull { !it.isNullOrEmpty() && it != player.playerId }
 

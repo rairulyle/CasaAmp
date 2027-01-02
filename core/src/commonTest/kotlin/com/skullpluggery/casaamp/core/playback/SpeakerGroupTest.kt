@@ -455,4 +455,24 @@ class SpeakerGroupTest {
         assertTrue(change.await().isSuccess)
         assertEquals(OUT, speaker.choices()["kitchen"])
     }
+
+    @Test fun thisDeviceIsAloneOnlyWhereThatIsSure() {
+        val own = Player(playerId = "own", available = true)
+        val other = Player(playerId = "kitchen", available = true)
+        assertTrue(playsAlone("own", listOf(own, other)))
+        assertFalse(playsAlone(null, listOf(own)), "not known yet")
+        assertFalse(playsAlone("own", listOf(other)), "not listed yet")
+        assertFalse(playsAlone("own", listOf(own.copy(syncedTo = "hidden"))), "it follows a speaker that this user is not shown")
+        assertFalse(playsAlone("own", listOf(own.copy(activeGroup = "hidden"))))
+        assertFalse(playsAlone("own", listOf(own.copy(groupMembers = listOf("own", "hidden")))), "it leads one")
+        assertFalse(playsAlone("own", listOf(own.copy(syncedTo = "kitchen"), other.copy(available = false))), "one that is away comes back")
+    }
+
+    @Test fun thisDeviceCountsAsAloneOnceItHasBeenForAWhile() = runTest {
+        val selected = speaker(Player(playerId = "own", available = true), Player(playerId = "living", available = true), ownId = "own")
+        assertFalse(selected.ownAlone.value)
+        advanceTimeBy(2_100)
+        assertTrue(selected.ownAlone.value)
+        assertFalse(selected.ownGrouped.value)
+    }
 }

@@ -16,10 +16,7 @@ import io.music_assistant.sendspin.api.LocalPlayerConfig
 import io.music_assistant.sendspin.api.SendspinDeps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import io.music_assistant.sendspin.api.SendspinPlayer as SendspinPlayerApi
@@ -50,6 +47,7 @@ fun sendspinPlayerFactory(
     probe: QualityProbe,
     mixer: TrackMixer,
     grouped: StateFlow<Boolean>,
+    alone: StateFlow<Boolean>,
     playsAskedHere: StateFlow<Int>,
     silent: MutableStateFlow<Boolean>,
     reduceTo16Bit: () -> Boolean,
@@ -75,7 +73,7 @@ fun sendspinPlayerFactory(
             audioDispatcher = sendspinAudioDispatcher(),
             deviceInfo = DeviceInfo(productName = PRODUCT_NAME, manufacturer = MANUFACTURER, softwareVersion = version),
             clock = ElapsedRealtimeClock,
-            alone = grouped.map { !it }.stateIn(scope, SharingStarted.Eagerly, !grouped.value),
+            alone = alone,
         ),
         scope = scope,
     )

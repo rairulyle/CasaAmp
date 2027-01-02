@@ -249,6 +249,14 @@ class SelectedSpeaker(
             emit(grouped)
         }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    /* True only once this device has surely played alone for `aloneAfter`. */
+    val ownAlone: StateFlow<Boolean> = combine(ownPlayerId, players.players, ::playsAlone)
+        .distinctUntilChanged()
+        .transformLatest { alone ->
+            if (alone) delay(aloneAfter)
+            emit(alone)
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+
     /* Whether what the selected speaker plays is what this device plays. */
     val selectedPlaysHere: StateFlow<Boolean> = combine(selected, ownPlayerId, players.players) { player, ownId, all ->
         player != null && playTogether(player.playerId, ownId, all)

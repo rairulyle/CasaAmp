@@ -320,7 +320,7 @@ val appModule = module {
             sdkInt = Build.VERSION.SDK_INT,
             silent = silent,
             scope = get(),
-            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.playsAskedHere, silent) {
+            playerFactory = sendspinPlayerFactory(context, get(), get(sendspinHttp), get<DefaultNetwork>().online, volume, probe, get(), selected.ownGrouped, selected.ownAlone, selected.playsAskedHere, silent) {
                 matchesOutput(detector.routed.value, preferences.matchOutput.value, preferences.streamFormat.value)
             },
         )

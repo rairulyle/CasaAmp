@@ -157,6 +157,8 @@ class GroupSink(
 
         override fun underrunCount(): Int = underrunsBefore + if (sound == Sound.AUDIBLE) current.value.underrunCount() else 0
 
+        override val bufferFrames: Int? get() = current.value.bufferFrames
+
         override fun pause() {
             ended = true
             if (sound == Sound.AUDIBLE) current.value.pause()

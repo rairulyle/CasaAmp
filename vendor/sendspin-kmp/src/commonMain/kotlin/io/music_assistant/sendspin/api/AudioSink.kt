@@ -1,3 +1,4 @@
+// Modified by CasaAmp: SinkHandle.bufferFrames (see vendored.md).
 package io.music_assistant.sendspin.api
 
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,9 @@ public interface SinkHandle : AutoCloseable {
 
     /** Cumulative count of device underruns; 0 when the platform cannot say. */
     public fun underrunCount(): Int
+
+    /** The frames the device stream can hold, or null when the platform cannot say. */
+    public val bufferFrames: Int? get() = null
 
     /** Output latency after the last written frame, or null when unknown. */
     public val latencyMicros: Long?

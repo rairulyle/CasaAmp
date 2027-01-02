@@ -1,4 +1,4 @@
-// Modified by CasaAmp: the FLAC input buffer fits the blocks of high sample rates (see vendored.md).
+// Modified by CasaAmp: the FLAC input buffer fits the blocks of high sample rates, FlacDecoder.name (see vendored.md).
 // PCM bit-depth literals (16/24) and codec frame-size hints are audio-format standards.
 @file:Suppress("MagicNumber")
 
@@ -66,6 +66,9 @@ internal class FlacDecoder : AudioDecoder {
         private set
     override val outputCodec: AudioCodec = AudioCodec.PCM
 
+    override var name: String? = null
+        private set
+
     /** The codec outputs float, which [decode] converts to 24-bit packed. */
     private var floatOutput = false
 
@@ -100,6 +103,7 @@ internal class FlacDecoder : AudioDecoder {
         codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_FLAC).also {
             it.configure(mediaFormat, null, null, 0)
             it.start()
+            name = it.name
         }
     }
 

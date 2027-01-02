@@ -1,4 +1,4 @@
-// Modified by CasaAmp: SendspinDeps.alone (see vendored.md).
+// Modified by CasaAmp: SendspinDeps.alone, SendspinDeps.onOutputStats (see vendored.md).
 package io.music_assistant.sendspin.api
 
 import io.ktor.client.HttpClient
@@ -63,6 +63,8 @@ public class SendspinDeps(
      * is within 300 ms of the server's timeline, where the spec asks for 1 ms. Applies live.
      */
     public val alone: StateFlow<Boolean> = MutableStateFlow(false),
+    /** Once a second while sound goes out, and at the end of each stretch. Runs on the audio thread, so it must return at once. */
+    public val onOutputStats: (OutputStats) -> Unit = {},
 )
 
 /**

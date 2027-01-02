@@ -1,3 +1,4 @@
+// Modified by CasaAmp: AudioDecoder.name (see vendored.md).
 package io.music_assistant.sendspin.api
 
 /** Decodes one codec to interleaved PCM. Single-threaded: called only from the audio thread. */
@@ -16,6 +17,9 @@ public interface AudioDecoder {
 
     /** [AudioCodec.PCM] for a real decoder; the input codec for a pass-through (native decode in the sink). */
     public val outputCodec: AudioCodec
+
+    /** The platform's name of the decoder in use after [configure], or null when it has none. */
+    public val name: String? get() = null
 
     public fun reset()
 

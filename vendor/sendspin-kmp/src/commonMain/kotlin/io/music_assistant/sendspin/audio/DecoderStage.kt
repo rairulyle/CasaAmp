@@ -1,3 +1,4 @@
+// Modified by CasaAmp: DecoderStage.name (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import io.music_assistant.sendspin.api.AudioCodec
@@ -12,6 +13,7 @@ import kotlin.io.encoding.Base64
 /** Owns one decoder at a time on the audio thread. No locks: single owner. */
 internal class DecoderStage(private val factory: DecoderFactory) {
     private var decoder: AudioDecoder? = null
+    val name: String? get() = decoder?.name
     var consecutiveFailures = 0
         private set
 

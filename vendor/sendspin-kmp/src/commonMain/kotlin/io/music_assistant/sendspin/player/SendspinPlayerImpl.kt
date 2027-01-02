@@ -202,6 +202,7 @@ internal class SendspinPlayerImpl(
             clockSync,
             deps.clock,
             0,
+            deps.onOutputStats,
         )
         val connector = connectorFactory(deps.httpClient)
         val supervisor = ConnectionSupervisor(

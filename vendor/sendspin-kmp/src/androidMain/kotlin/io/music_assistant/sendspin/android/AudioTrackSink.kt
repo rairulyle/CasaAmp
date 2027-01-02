@@ -1,3 +1,4 @@
+// Modified by CasaAmp: AudioTrackSink.resumable, bufferFrames (see vendored.md).
 package io.music_assistant.sendspin.android
 
 import android.content.BroadcastReceiver
@@ -254,6 +255,8 @@ public class AudioTrackSink(
             head.position(frames.extend(track.playbackHeadPosition.toLong()), clock.nowMicros())
 
         override fun underrunCount(): Int = runCatching { track.underrunCount }.getOrDefault(0)
+
+        override val bufferFrames: Int? get() = runCatching { track.bufferSizeInFrames }.getOrNull()
 
         override fun close() {
             track.removeOnRoutingChangedListener(routingListener)

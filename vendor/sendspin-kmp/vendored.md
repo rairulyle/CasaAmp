@@ -25,6 +25,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
   - The local buffer keeps a second more than it advertises, as an output may then lag by up to 500 ms.
   - Alone, it is back in time at once after a gap of more than 500 ms and at a format change, and plays out what it lags behind when the server ends the stream after its last chunk. `DriftCorrector.finish` ends a correction without losing a frame.
 - `AudioStatus.adjusted`: whether samples are being altered to stay in time.
+- `SendspinDeps.onOutputStats`: once a second, and at the end of each stretch of sound, how it got to the output (`OutputStats`): underruns, what was left in the output's buffer, the time decoding took, and what was lost or altered. `OutputMeter` sums it up in `Scheduler`. It changes nothing of what is played. For it, `SinkHandle.bufferFrames` and `AudioDecoder.name` were added.
 - `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 
 ## What was left out

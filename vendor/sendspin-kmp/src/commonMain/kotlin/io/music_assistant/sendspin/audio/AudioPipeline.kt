@@ -1,4 +1,4 @@
-// Modified by CasaAmp: alone (see vendored.md).
+// Modified by CasaAmp: alone, onOutputStats (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import co.touchlab.kermit.Logger
@@ -6,6 +6,7 @@ import io.music_assistant.sendspin.api.AudioSink
 import io.music_assistant.sendspin.api.AudioStatus
 import io.music_assistant.sendspin.api.DecoderFactory
 import io.music_assistant.sendspin.api.MonotonicClock
+import io.music_assistant.sendspin.api.OutputStats
 import io.music_assistant.sendspin.clock.ClockSync
 import io.music_assistant.sendspin.wire.AudioChunk
 import io.music_assistant.sendspin.wire.StreamStartPlayer
@@ -44,6 +45,7 @@ internal class AudioPipeline(
     private val clockSync: ClockSync,
     private val clock: MonotonicClock,
     capacityBytes: Int,
+    onOutputStats: (OutputStats) -> Unit = {},
 ) {
     internal data class StreamState(
         val phase: StreamPhase,
@@ -67,7 +69,7 @@ internal class AudioPipeline(
     internal val wakeups = Channel<Unit>(Channel.CONFLATED)
     private val eventChannel = Channel<AudioEvent>(Channel.BUFFERED)
     private val decoderStage = DecoderStage(decoders)
-    private val scheduler = Scheduler(this, sink, decoderStage, clockSync, clock)
+    private val scheduler = Scheduler(this, sink, decoderStage, clockSync, clock, OutputMeter(onOutputStats))
 
     val events: Flow<AudioEvent> = eventChannel.receiveAsFlow()
     val status: StateFlow<AudioStatus> get() = scheduler.status

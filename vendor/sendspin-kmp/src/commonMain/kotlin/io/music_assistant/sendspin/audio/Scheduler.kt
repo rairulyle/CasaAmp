@@ -1,4 +1,4 @@
-// Modified by CasaAmp: leaves the samples as they are while no other player plays along (see vendored.md).
+// Modified by CasaAmp: leaves the samples as they are while no other player plays along, and measures the output (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import co.touchlab.kermit.Logger
@@ -57,6 +57,7 @@ internal class Scheduler(
     private val decoder: DecoderStage,
     private val clockSync: ClockSync,
     private val clock: MonotonicClock,
+    private val meter: OutputMeter,
 ) {
     private val logger = Logger.withTag("Sendspin.AudioScheduler")
 
@@ -101,6 +102,9 @@ internal class Scheduler(
     /** Lead of the chunk being written, for the first-audio report. */
     private var lastLeadMicros = 0L
 
+    /** In the sink when the chunk being written was taken up; null when the sink cannot say. */
+    private var inSinkMicros: Long? = null
+
     /** The lead averaged over [LEAD_SMOOTHING_MICROS]; null at the start of a continuous run. */
     private var smoothedLeadMicros: Double? = null
 
@@ -133,6 +137,7 @@ internal class Scheduler(
         val state = pipeline.stream.value
         if (state.flushGeneration != seenFlush) {
             seenFlush = state.flushGeneration
+            meter.end()
             handle?.let {
                 it.pause()
                 it.flush()
@@ -304,6 +309,7 @@ internal class Scheduler(
         checkUnderruns(out)
         val target = clockSync.toLocalMicros(chunk.timestampMicros)?.plus(pipeline.userDelayMicros)
         lastLeadMicros = 0L
+        inSinkMicros = null
         if (target == null) {
             // No clock estimate yet (first probe burst pending): hold the chunk briefly
             // rather than dump the server's lead-in into the sink; give up after a bound.
@@ -319,7 +325,8 @@ internal class Scheduler(
         val opaque = !fmt.isPcm
         val position = if (opaque) null else out.position()
         val latency = out.latencyMicros ?: 0L
-        val queuedMicros = position?.let { queuedMicros(it, fmt) } ?: 0L
+        inSinkMicros = position?.let { queuedMicros(it, fmt) }
+        val queuedMicros = inSinkMicros ?: 0L
         val lead = target - (clock.nowMicros() + queuedMicros + latency)
         lastLeadMicros = lead
 
@@ -346,9 +353,11 @@ internal class Scheduler(
             val blockMicros = framesToMicros((pcm.size / fmt.bytesPerFrame).toLong(), fmt)
             if (late >= blockMicros) {
                 skippedMicros += blockMicros
+                if (played) meter.cut(blockMicros)
                 return true // whole chunk is in the past
             }
             skippedMicros += late
+            if (played) meter.cut(late)
             val skip = microsToBytes(late, fmt)
             restartCorrection() // the trim is a deliberate gap: no interpolation across it
             return write(out, pcm, skip, pcm.size - skip)
@@ -365,6 +374,7 @@ internal class Scheduler(
                 // The first write after an open or a flush is the alignment, not a correction.
                 if (played) {
                     insertedSilenceMicros += lead
+                    meter.padded(lead)
                     logCorrection("early", lead, queuedMicros, position)
                 }
                 restartCorrection() // the silence is a deliberate gap: no interpolation across it
@@ -383,7 +393,9 @@ internal class Scheduler(
                 }
                 val corrected = corrector?.correct(pcm, driftMicros = drift, blockMicros = blockMicros) ?: pcm
                 if (corrected !== pcm) noteAdjustment()
-                resampledMicros += framesToMicros(((pcm.size - corrected.size) / fmt.bytesPerFrame).toLong(), fmt)
+                val removed = framesToMicros(((pcm.size - corrected.size) / fmt.bytesPerFrame).toLong(), fmt)
+                resampledMicros += removed
+                meter.resampled(removed)
                 write(out, corrected)
             }
         }
@@ -425,7 +437,12 @@ internal class Scheduler(
 
     /** PCM for [chunk], or null when the chunk is dropped for a decode failure (the stream ends at the limit). */
     private fun decode(chunk: AudioChunk): ByteArray? {
+        val startedAt = clock.nowMicros()
         val pcm = decoder.decode(chunk)
+        format?.takeIf { it.isPcm }?.let { fmt ->
+            val audioMicros = framesToMicros(((pcm?.size ?: 0) / fmt.bytesPerFrame).toLong(), fmt)
+            meter.decoded(chunk.timestampMicros, audioMicros, clock.nowMicros() - startedAt, inSinkMicros, pipeline.buffer.spanMicros)
+        }
         if (pcm == null && decoder.consecutiveFailures >= DECODER_FAILURE_LIMIT) {
             pipeline.onSinkFailure(AudioEvent.DecoderFailed(pipeline.stream.value.format?.codec ?: "?"))
         }
@@ -440,6 +457,7 @@ internal class Scheduler(
     private fun write(out: SinkHandle, pcm: ByteArray, offset: Int = 0, length: Int = pcm.size): Boolean {
         val fmt = format ?: return false
         checkLoopGap()
+        if (fmt.isPcm) measureStart(out, fmt)
         var at = offset
         val end = offset + length
         while (at < end) {
@@ -452,8 +470,12 @@ internal class Scheduler(
             }
             at += written
         }
-        if (fmt.isPcm) framesWritten += length / fmt.bytesPerFrame
         lastWriteMicros = clock.nowMicros()
+        if (fmt.isPcm) {
+            val frames = (length / fmt.bytesPerFrame).toLong()
+            framesWritten += frames
+            meter.wrote(framesToMicros(frames, fmt), smoothedLeadMicros?.toLong(), lastWriteMicros)
+        }
         if (!played && length > 0) {
             played = true
             reportFirstAudio()
@@ -462,6 +484,11 @@ internal class Scheduler(
         publish(AudioPhase.Playing, starved = false)
         reportDrift()
         return true
+    }
+
+    private fun measureStart(out: SinkHandle, fmt: SinkFormat) {
+        val now = clock.nowMicros()
+        if (meter.isRunning) meter.paused(now - lastWriteMicros) else meter.begin(fmt, decoder.name, out.bufferFrames, out.underrunCount(), now)
     }
 
     /**
@@ -503,6 +530,7 @@ internal class Scheduler(
     /** A sink underrun is audible by itself; the gap since the last write tells a stalled feeder from a slow sink. */
     private fun checkUnderruns(out: SinkHandle) {
         val count = out.underrunCount()
+        meter.underruns(count)
         if (count <= underruns) return
         if (correctionLogs++ < MAX_CORRECTION_LOGS) {
             logger.w { "Sink underrun: +${count - underruns} total=$count sinceWriteMs=${sinceWriteMillis()}" }
@@ -557,6 +585,7 @@ internal class Scheduler(
     }
 
     private fun closeSink() {
+        meter.end()
         handleEvents?.cancel()
         handleEvents = null
         try {

@@ -21,6 +21,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val RATE = 8_000
@@ -293,6 +295,21 @@ class SampleExactSchedulerTest {
             stream(pipeline, seconds = 10)
         }
         assertEquals(2_177_111_566L to 976_112, checksum())
+    }
+
+    @Test
+    fun aloneTheLastSamplesAreHeardWhenTheQueueEnds() = runTest {
+        val pipeline = playing(ppm = -400)
+        pipeline.setAlone(true)
+        stream(pipeline, seconds = 600)
+        delay(AHEAD_MS)
+        assertTrue(outputs.single().queuedMs in 200..300)
+        pipeline.end()
+        runCurrent()
+        assertNull(outputs.single().flushedAt)
+        delay(1_100)
+        assertNotNull(outputs.single().flushedAt)
+        assertTrue(outputs.single().unplayedMs!! <= 1)
     }
 
     @Test

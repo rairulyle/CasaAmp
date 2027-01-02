@@ -147,7 +147,7 @@ internal class Scheduler(
             restartCorrection()
         }
         when {
-            state.phase != StreamPhase.Playing || state.held -> {
+            (state.phase != StreamPhase.Playing && state.playsOutUntilMicros == null) || state.held -> {
                 publish(AudioPhase.Idle, starved = false)
                 pipeline.wakeups.receive()
             }
@@ -159,6 +159,7 @@ internal class Scheduler(
                     return
                 }
                 val head = pipeline.buffer.peek()
+                if (state.playsOutUntilMicros != null && playsOut(state.playsOutUntilMicros, head)) return
                 val phase = if (played) AudioPhase.Playing else AudioPhase.Buffering
                 if (head == null) {
                     publish(phase, starved = played)
@@ -171,6 +172,15 @@ internal class Scheduler(
                 if (play(head.chunk)) pipeline.buffer.pollIf(head)
             }
         }
+    }
+
+    /** True when nothing is left to write of a stream that is over: the sink is waited for, or done. */
+    private suspend fun playsOut(untilMicros: Long, head: QueuedChunk?): Boolean {
+        val timeLeft = untilMicros - clock.nowMicros()
+        if (head != null && timeLeft > 0) return false
+        val left = minOf(sinkQueueMicros() ?: 0L, timeLeft)
+        if (left > 0) waitOrWake(left) else pipeline.playedOut()
+        return true
     }
 
     private fun reopen(state: AudioPipeline.StreamState, scope: kotlinx.coroutines.CoroutineScope) {
@@ -211,7 +221,7 @@ internal class Scheduler(
         val pending = pendingSink ?: return true
         // The chunks before [head] end where it starts: closing the sink earlier cuts them.
         // Alone, they may end up to half a second off the timeline, so the sink says when.
-        val untilHeard = queuedWhenAlone()
+        val untilHeard = sinkQueueMicros().takeIf { pipeline.alone }
             ?: clockSync.toLocalMicros(head.chunk.timestampMicros)
                 ?.plus(pipeline.userDelayMicros)
                 ?.minus(clock.nowMicros())
@@ -535,8 +545,8 @@ internal class Scheduler(
         return framesToMicros((framesWritten - playedByNow).coerceAtLeast(0L), fmt)
     }
 
-    private fun queuedWhenAlone(): Long? {
-        val fmt = format?.takeIf { pipeline.alone && it.isPcm } ?: return null
+    private fun sinkQueueMicros(): Long? {
+        val fmt = format?.takeIf { it.isPcm } ?: return null
         return handle?.position()?.let { queuedMicros(it, fmt) }
     }
 

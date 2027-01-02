@@ -41,7 +41,7 @@ internal sealed interface AudioEvent {
 internal class AudioPipeline(
     sink: AudioSink,
     decoders: DecoderFactory,
-    clockSync: ClockSync,
+    private val clockSync: ClockSync,
     private val clock: MonotonicClock,
     capacityBytes: Int,
 ) {
@@ -57,6 +57,8 @@ internal class AudioPipeline(
         val changedAtMicros: Long = 0L,
         /** The app holds the output: the sink stays paused and audio is discarded. */
         val held: Boolean = false,
+        /** The stream is over, but until this local time at the latest the sink plays out what it was sent. */
+        val playsOutUntilMicros: Long? = null,
     )
 
     private val logger = Logger.withTag("Sendspin.AudioPipeline")
@@ -79,6 +81,10 @@ internal class AudioPipeline(
     @Volatile
     var alone: Boolean = false
 
+    /** Server time of the last chunk that arrived for this timeline. */
+    @Volatile
+    private var lastChunkMicros: Long? = null
+
     var capacityBytes: Int
         get() = buffer.capacityBytes
         set(value) {
@@ -95,6 +101,7 @@ internal class AudioPipeline(
         if (state.phase != StreamPhase.Playing || state.held) return
         val format = state.format ?: return
         if (buffer.offer(chunk, format) != JitterBuffer.Offer.Stale) wakeups.trySend(Unit)
+        lastChunkMicros = chunk.timestampMicros
     }
 
     fun apply(action: StreamAction) {
@@ -109,7 +116,11 @@ internal class AudioPipeline(
             }
             is StreamAction.Continue -> continueWith(action.format)
 
-            StreamAction.End, StreamAction.Abort -> {
+            StreamAction.End, StreamAction.Abort -> if (action == StreamAction.End && isPlayedOutOnTheServer()) {
+                stream.update { it.copy(phase = StreamPhase.Ended, playsOutUntilMicros = clock.nowMicros() + PLAY_OUT_MICROS) }
+                emit(AudioEvent.Ended)
+                wakeups.trySend(Unit)
+            } else {
                 stream.update { it.copy(phase = StreamPhase.Ended, flushGeneration = it.flushGeneration + 1) }
                 buffer.clear(resetDedup = false)
                 if (action == StreamAction.End) emit(AudioEvent.Ended)
@@ -119,7 +130,8 @@ internal class AudioPipeline(
             StreamAction.Clear -> {
                 logDiscontinuity("clear")
                 buffer.clear(resetDedup = true)
-                stream.update { it.copy(flushGeneration = it.flushGeneration + 1, changedAtMicros = clock.nowMicros()) }
+                lastChunkMicros = null
+                stream.update { it.copy(flushGeneration = it.flushGeneration + 1, changedAtMicros = clock.nowMicros(), playsOutUntilMicros = null) }
                 emit(AudioEvent.Cleared)
                 wakeups.trySend(Unit)
             }
@@ -127,12 +139,30 @@ internal class AudioPipeline(
             is StreamAction.ClearFrom -> {
                 // The timeline continues: no flush, no decoder reset, and no stop for the app.
                 val dropped = buffer.clearFrom(action.fromTimestampMicros)
+                lastChunkMicros = lastChunkMicros?.coerceAtMost(action.fromTimestampMicros)
                 logger.i { "Stream clear from ${action.fromTimestampMicros}: discarded=$dropped chunks" }
                 wakeups.trySend(Unit)
             }
 
             StreamAction.Ignore -> Unit
         }
+    }
+
+    /**
+     * At the end of its queue the server waits until its own clock has played the last chunk, and then ends the
+     * stream; a pause ends it with seconds of audio still to come. Alone, an output that lags has up to
+     * 500 ms left then, which a flush would cut.
+     */
+    private fun isPlayedOutOnTheServer(): Boolean {
+        val last = lastChunkMicros?.takeIf { alone && phase == StreamPhase.Playing && !stream.value.held } ?: return false
+        return clockSync.toLocalMicros(last)?.let { it + userDelayMicros <= clock.nowMicros() } == true
+    }
+
+    /** The sink has played out the stream that is over. */
+    internal fun playedOut() {
+        if (stream.value.playsOutUntilMicros == null) return
+        stream.update { it.copy(flushGeneration = it.flushGeneration + 1, playsOutUntilMicros = null) }
+        buffer.clear(resetDedup = false)
     }
 
     /** The scheduler switches decoder, and sink if needed, at the first chunk in [format]. */
@@ -159,7 +189,7 @@ internal class AudioPipeline(
     fun hold(held: Boolean) {
         if (stream.value.held == held) return
         logger.i { "Output ${if (held) "held" else "released"}" }
-        stream.update { it.copy(held = held, flushGeneration = it.flushGeneration + 1) }
+        stream.update { it.copy(held = held, flushGeneration = it.flushGeneration + 1, playsOutUntilMicros = null) }
         buffer.clear(resetDedup = false)
         wakeups.trySend(Unit)
     }
@@ -174,8 +204,10 @@ internal class AudioPipeline(
         // Admission opens here, before the sink and decoder exist: the server
         // front-loads the stream at ~25x realtime and those chunks are future audio.
         buffer.clear(resetDedup = true)
+        lastChunkMicros = null
         stream.update {
             it.copy(
+                playsOutUntilMicros = null,
                 phase = StreamPhase.Playing,
                 format = format,
                 generation = it.generation + 1,
@@ -221,6 +253,9 @@ internal class AudioPipeline(
 
     private companion object {
         const val MICROS_PER_MILLI = 1_000L
+
+        /** The 500 ms an output can lag when alone, and as much for its own buffer. */
+        const val PLAY_OUT_MICROS = 1_000_000L
         const val BYTES_PER_KB = 1_024
     }
 }

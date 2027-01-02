@@ -29,7 +29,7 @@ android {
         targetSdk = target
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = (findProperty("casaamp.versionCode") as String?)?.toInt() ?: 1
-        versionName = givenVersion ?: "0.1.0"
+        versionName = givenVersion ?: "1.0.0"
     }
 
     buildTypes {

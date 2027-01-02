@@ -244,6 +244,16 @@ class AudioPathTest {
         assertEquals(4.5, path(stream(bitPerfect = false), local(volume = 80, timingAdjusted = false)).let { it.stars!! + 1 }, "another change still costs")
     }
 
+    @Test fun theVolumeOfTheDeviceItselfCountsAsTheAppsOwn() {
+        fun path(system: SystemVolume, volume: Int = 100) = path(stream(), local(volume = volume, timingAdjusted = false).copy(system = system))
+        assertVerdict(PathVerdict.BIT_PERFECT, path(SystemVolume(100, muted = false)))
+        assertVerdict(PathVerdict.EXCELLENT, path(SystemVolume(60, muted = false)), Reason.InAppVolume(60))
+        assertVerdict(PathVerdict.EXCELLENT, path(SystemVolume(50, muted = false), volume = 80), Reason.InAppVolume(40))
+        assertVerdict(PathVerdict.EXCELLENT, path(SystemVolume(1, muted = false), volume = 1), Reason.InAppVolume(1))
+        assertEquals(PathStage.Volume(40, muted = false), path(SystemVolume(50, muted = false), volume = 80).stages.filterIsInstance<PathStage.Volume>().single())
+        assertVerdict(PathVerdict.EXCELLENT, path(SystemVolume(100, muted = true)), Reason.Muted)
+    }
+
     @Test fun thisDevicesOwnPlayerAdjustsTheTimingSoItIsNeverBitPerfect() {
         val cdIntoUnreportedDepth = local(output = OutputFormat(44100, null, fromDevice = false))
         val clean = listOf(

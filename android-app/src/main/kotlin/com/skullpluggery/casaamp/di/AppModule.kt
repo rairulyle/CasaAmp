@@ -92,6 +92,7 @@ import com.skullpluggery.casaamp.playback.playsHere
 import com.skullpluggery.casaamp.playback.saveSpeakerName
 import com.skullpluggery.casaamp.playback.sendspinPlayerFactory
 import com.skullpluggery.casaamp.playback.speakerName
+import com.skullpluggery.casaamp.playback.systemVolume
 import com.skullpluggery.casaamp.signin.AndroidClientKeys
 import com.skullpluggery.casaamp.signin.DeviceSignIn
 import com.skullpluggery.casaamp.signin.DeviceSignInServer
@@ -306,6 +307,7 @@ val appModule = module {
             probe = probe,
             output = detector.output,
             routedOutput = detector.routed,
+            systemVolume = systemVolume(context, detector.output),
             matchOutput = preferences.matchOutput,
             streamFormat = preferences.streamFormat,
             prefer24Bit = preferences.prefer24Bit,

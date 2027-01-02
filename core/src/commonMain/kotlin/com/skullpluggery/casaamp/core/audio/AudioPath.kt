@@ -22,6 +22,14 @@ import kotlin.math.ceil
 private const val FULL_VOLUME = 100
 private const val NORMAL_SPEED = 1.0
 
+/** The device's own volume for music, which comes after the app's: 0 to 100. */
+data class SystemVolume(val level: Int, val muted: Boolean) {
+    companion object {
+        val FULL = SystemVolume(FULL_VOLUME, muted = false)
+    }
+}
+
+/* `volumeLevel` and `muted` are the app's own; what is heard has gone through `system` too. */
 data class LocalStage(
     val decoded: StreamQualityInfo?,
     val output: OutputFormat?,
@@ -30,7 +38,13 @@ data class LocalStage(
     val asked: SpeakerRequest? = null,
     /* Whether its player alters samples now to stay in time, which it mostly does only beside other speakers. */
     val timingAdjusted: Boolean = false,
-)
+    val system: SystemVolume = SystemVolume.FULL,
+) {
+    internal val heardVolume: PathStage.Volume = PathStage.Volume(
+        level = (volumeLevel * system.level / FULL_VOLUME).coerceAtLeast(minOf(volumeLevel, system.level, 1)),
+        muted = muted || system.muted,
+    )
+}
 
 sealed interface PathStage {
     /* `loudness` and `albumLoudness` are in LUFS, as the server measured them; `size` is in bytes, `duration` in seconds. */
@@ -307,7 +321,7 @@ fun audioPathOf(
         queue?.let { PathStage.Server(it.pcmFormat?.let(::partsOf), it.normalization, it.playbackSpeed, it.crossfadeMode, it.overlayActive, output.dsp, output.sourceChannel) },
         delivery,
         local?.let { PathStage.Decoder(it.decoded?.asFormat()?.let(::partsOf)) },
-        local?.let { PathStage.Volume(it.volumeLevel, it.muted) },
+        local?.heardVolume,
         outputStage ?: speaker?.name?.takeIf { it.isNotBlank() }?.let(PathStage::Speaker),
     )
     val reasons = reasonsOf(stream.audioFormat, sourceQuality, queue, output, delivery, local, outputStage)
@@ -433,8 +447,8 @@ private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectRe
     change(stage?.reachingRate, output?.sampleRate, NotBitPerfectReason::OutputResampled).takeIf { stage?.resampled == true },
     change(stage?.carriedDepth, output?.bitDepth, NotBitPerfectReason::OutputReducedDepth).takeIf { stage?.depthReduced == true },
     NotBitPerfectReason.Bluetooth.takeIf { isBluetooth },
-    NotBitPerfectReason.InAppVolume(volumeLevel).takeIf { volumeLevel < FULL_VOLUME },
-    NotBitPerfectReason.Muted.takeIf { muted },
+    NotBitPerfectReason.InAppVolume(heardVolume.level).takeIf { heardVolume.level < FULL_VOLUME },
+    NotBitPerfectReason.Muted.takeIf { heardVolume.muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
     /* Last, so that every other change is charged before it. */
     NotBitPerfectReason.TimingAdjusted.takeIf { timingAdjusted },

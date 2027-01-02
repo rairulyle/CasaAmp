@@ -376,6 +376,7 @@ class DiagnosticsReport(
             ReportRow("Stream format", own.streamFormat.name.lowercase()),
             ReportRow("Match output", if (own.streamFormat.followsOutput) yesOrNo(own.matchOutput) else "not used"),
             ReportRow("Volume in the app", own.stage?.run { "$volumeLevel${if (muted) ", muted" else ""}" } ?: "not known"),
+            ReportRow("Volume of the device", own.stage?.system?.run { "$level${if (muted) ", muted" else ""}" } ?: "not known"),
             ReportRow("Last stop", own.lastStop?.let { "$it, ${ago(own.lastStopAt)}" } ?: "none since the app started"),
         ),
     )

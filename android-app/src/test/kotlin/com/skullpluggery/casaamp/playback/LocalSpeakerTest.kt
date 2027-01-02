@@ -17,6 +17,7 @@ import com.skullpluggery.casaamp.core.audio.RunningMixer
 import com.skullpluggery.casaamp.core.audio.SpeakerCodec
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.audio.SystemVolume
 import com.skullpluggery.casaamp.core.audio.runningAt
 import com.skullpluggery.casaamp.core.model.StreamQualityInfo
 import com.skullpluggery.casaamp.core.session.SessionState
@@ -113,6 +114,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
     val probe = QualityProbe(FakeDecoders())
     val output = MutableStateFlow<OutputFormat?>(null)
     val running = MutableStateFlow<RunningMixer?>(null)
+    val systemVolume = MutableStateFlow(SystemVolume.FULL)
     val matchOutput = MutableStateFlow(true)
     val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
     val prefer24Bit = MutableStateFlow(true)
@@ -144,6 +146,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
         probe = probe,
         output = combine(output, running) { out, mixer -> out?.runningAt(mixer) }.stateIn(scope.backgroundScope, SharingStarted.Eagerly, output.value),
         routedOutput = output,
+        systemVolume = systemVolume,
         matchOutput = matchOutput,
         streamFormat = streamFormat,
         prefer24Bit = prefer24Bit,
@@ -978,6 +981,13 @@ class LocalSpeakerTest {
         h.output.value = OutputFormat(48_000, 24, fromDevice = true)
         h.output.value = OutputFormat(44_100, null, fromDevice = false)
         assertEquals(before, h.player.history.size)
+    }
+
+    @Test
+    fun theStageFollowsTheVolumeOfTheDeviceItself() = test { h ->
+        h.systemVolume.value = SystemVolume(60, muted = false)
+        assertEquals(SystemVolume(60, muted = false), h.speaker.stage.value?.system)
+        assertEquals(100, h.speaker.stage.value?.volumeLevel)
     }
 
     @Test

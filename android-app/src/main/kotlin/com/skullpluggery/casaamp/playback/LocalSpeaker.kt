@@ -6,6 +6,7 @@ import com.skullpluggery.casaamp.core.audio.LocalStage
 import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.SpeakerRequest
 import com.skullpluggery.casaamp.core.audio.StreamFormat
+import com.skullpluggery.casaamp.core.audio.SystemVolume
 import com.skullpluggery.casaamp.core.audio.requestFor
 import com.skullpluggery.casaamp.core.playback.speakerNameOf
 import com.skullpluggery.casaamp.core.server.ServerAddress
@@ -159,6 +160,7 @@ class LocalSpeaker(
     output: StateFlow<OutputFormat?>,
     /* Without the format of the track that plays now, which must not change what is asked for. */
     routedOutput: StateFlow<OutputFormat?>,
+    systemVolume: Flow<SystemVolume>,
     matchOutput: StateFlow<Boolean>,
     streamFormat: StateFlow<StreamFormat>,
     prefer24Bit: StateFlow<Boolean>,
@@ -239,8 +241,8 @@ class LocalSpeaker(
     private val timingAdjusted: Flow<Boolean> = player.state.map { audioOf(it)?.adjusted == true }.distinctUntilChanged()
 
     /* What this device adds to the audio path: null until the volume is first read. */
-    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels(), request, timingAdjusted) { decoded, out, level, asked, adjusted ->
-        LocalStage(decoded, out, level.volume, level.muted, asked, adjusted)
+    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, combine(volume.levels(), systemVolume, ::Pair), request, timingAdjusted) { decoded, out, (level, system), asked, adjusted ->
+        LocalStage(decoded, out, level.volume, level.muted, asked, adjusted, system)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)

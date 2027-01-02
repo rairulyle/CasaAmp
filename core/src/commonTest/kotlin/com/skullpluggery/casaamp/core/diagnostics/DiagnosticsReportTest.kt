@@ -212,6 +212,7 @@ class DiagnosticsReportTest {
         Stream format: lossless
         Match output: yes
         Volume in the app: 80
+        Volume of the device: 100
         Last stop: Starved, 3 min ago
 
         ## Speakers

@@ -1,3 +1,4 @@
+// Modified by CasaAmp: leaves the samples as they are while no other player plays along (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import co.touchlab.kermit.Logger
@@ -42,6 +43,11 @@ import kotlin.math.abs
  * switches at the first chunk tagged with the new format. A switch that keeps the
  * sink format is gapless. Another sink format rebuilds the sink after the old audio
  * was heard, so the gap is the sink build time.
+ *
+ * While [AudioPipeline.alone], nobody hears the difference to the server's timeline, so the
+ * samples go out untouched until it reaches [ALONE_TOLERANCE_MICROS]. The gentle resample then
+ * takes it back, and the samples are left alone again. Both ways of playing start at the same
+ * point of the timeline, and a change between them applies from the next chunk on.
  *
  * Only this coroutine touches the sink handle and the decoder.
  */
@@ -98,6 +104,12 @@ internal class Scheduler(
     /** The lead averaged over [LEAD_SMOOTHING_MICROS]; null at the start of a continuous run. */
     private var smoothedLeadMicros: Double? = null
 
+    /** Alone, and on the way back to the server's timeline. */
+    private var returning = false
+
+    /** When samples were last altered, added or cut in this stream; null while none were. */
+    private var adjustedAtMicros: Long? = null
+
     suspend fun run(): Nothing = coroutineScope {
         try {
             // The sink-event collectors share this thread. While the device keeps accepting audio,
@@ -128,6 +140,7 @@ internal class Scheduler(
             framesWritten = 0
             played = false // the next write is a new start: the app must be told again
             flushes++
+            adjustedAtMicros = null
             restartCorrection()
         }
         when {
@@ -172,6 +185,7 @@ internal class Scheduler(
         skippedMicros = 0
         resampledMicros = 0
         flushes = 0
+        adjustedAtMicros = null
         driftReportAtMicros = clock.nowMicros()
         evictedAtOpen = pipeline.buffer.evicted
         correctionLogs = 0
@@ -193,9 +207,11 @@ internal class Scheduler(
         }
         val pending = pendingSink ?: return true
         // The chunks before [head] end where it starts: closing the sink earlier cuts them.
-        val untilHeard = clockSync.toLocalMicros(head.chunk.timestampMicros)
-            ?.plus(pipeline.userDelayMicros)
-            ?.minus(clock.nowMicros())
+        // Alone, they may end up to half a second off the timeline, so the sink says when.
+        val untilHeard = queuedWhenAlone()
+            ?: clockSync.toLocalMicros(head.chunk.timestampMicros)
+                ?.plus(pipeline.userDelayMicros)
+                ?.minus(clock.nowMicros())
             ?: 0L
         if (played && untilHeard > 0) {
             waitOrWake(untilHeard)
@@ -302,8 +318,11 @@ internal class Scheduler(
             if (lead < -HARD_TOLERANCE_MICROS) logCorrection("late", lead, queuedMicros, position)
             return decodeAndWrite(out, chunk)
         }
-        if (lead < -HARD_TOLERANCE_MICROS) {
+        val alone = pipeline.alone
+        val tolerance = if (alone && played) ALONE_HARD_TOLERANCE_MICROS else HARD_TOLERANCE_MICROS
+        if (lead < -tolerance) {
             val late = -lead
+            noteAdjustment()
             lateDrops++
             lateMicros += late
             logCorrection("late", lead, queuedMicros, position)
@@ -318,13 +337,14 @@ internal class Scheduler(
             restartCorrection() // the trim is a deliberate gap: no interpolation across it
             return write(out, pcm, skip, pcm.size - skip)
         }
-        if (lead > MAX_SILENCE_MICROS) {
+        if (lead > maxOf(MAX_SILENCE_MICROS, tolerance)) {
             waitOrWake(lead - MAX_SILENCE_MICROS)
             return false
         }
         val pcm = decode(chunk) ?: return true
         return when {
-            lead > HARD_TOLERANCE_MICROS -> {
+            lead > tolerance -> {
+                noteAdjustment()
                 // The first write after an open or a flush is the alignment, not a correction.
                 if (played) {
                     insertedSilenceMicros += lead
@@ -339,7 +359,13 @@ internal class Scheduler(
                 // block, so every block of a continuous run goes through it, even with nothing to correct.
                 val blockMicros = framesToMicros((pcm.size / fmt.bytesPerFrame).toLong(), fmt)
                 val drift = correctionMicros(lead, blockMicros)
+                returning = alone && abs(smoothedLeadMicros ?: 0.0) > if (returning) RETURNED_MICROS else ALONE_TOLERANCE_MICROS
+                if (alone && !returning) {
+                    corrector?.reset()
+                    return write(out, pcm)
+                }
                 val corrected = corrector?.correct(pcm, driftMicros = drift, blockMicros = blockMicros) ?: pcm
+                if (corrected !== pcm) noteAdjustment()
                 resampledMicros += framesToMicros(((pcm.size - corrected.size) / fmt.bytesPerFrame).toLong(), fmt)
                 write(out, corrected)
             }
@@ -361,8 +387,14 @@ internal class Scheduler(
         return (-smoothed * blockMicros / CORRECTION_HORIZON_MICROS).toLong()
     }
 
+    /** The first write after an open or a flush is the alignment, not an adjustment. */
+    private fun noteAdjustment() {
+        if (played) adjustedAtMicros = clock.nowMicros()
+    }
+
     private fun restartCorrection() {
         corrector?.reset()
+        returning = false
         smoothedLeadMicros = null
     }
 
@@ -493,9 +525,15 @@ internal class Scheduler(
         return framesToMicros((framesWritten - playedByNow).coerceAtLeast(0L), fmt)
     }
 
+    private fun queuedWhenAlone(): Long? {
+        val fmt = format?.takeIf { pipeline.alone && it.isPcm } ?: return null
+        return handle?.position()?.let { queuedMicros(it, fmt) }
+    }
+
     private fun publish(phase: AudioPhase, starved: Boolean) {
         val bufferedMs = (pipeline.buffer.spanMicros / MICROS_PER_MILLI).toInt()
-        _status.update { AudioStatus(phase, bufferedMs, starved) }
+        val adjusted = adjustedAtMicros?.let { clock.nowMicros() - it < ADJUSTED_HOLD_MICROS } ?: false
+        _status.update { AudioStatus(phase, bufferedMs, starved, adjusted) }
     }
 
     private fun closeSink() {
@@ -537,6 +575,21 @@ internal class Scheduler(
 
         /** Between soft and hard, resample; beyond, insert silence or drop. */
         const val HARD_TOLERANCE_MICROS = 40_000L
+
+        /** Alone, how far the output may drift before the gentle resample takes it back. */
+        const val ALONE_TOLERANCE_MICROS = 300_000L
+
+        /** Where that ends. Nearer, the proportional correction can settle against the drift and never end. */
+        const val RETURNED_MICROS = 10_000L
+
+        /**
+         * Alone, beyond this it was no drift but a stall or a step of the clock, and the audio is cut or
+         * padded as ever. A clock that is 2000 ppm off is taken back before it gets here.
+         */
+        const val ALONE_HARD_TOLERANCE_MICROS = 500_000L
+
+        /** One cut or padded chunk still counts as adjusted for this long. */
+        const val ADJUSTED_HOLD_MICROS = 5_000_000L
 
         /** Largest silence written in one go; larger leads wait instead. */
         const val MAX_SILENCE_MICROS = 200_000L

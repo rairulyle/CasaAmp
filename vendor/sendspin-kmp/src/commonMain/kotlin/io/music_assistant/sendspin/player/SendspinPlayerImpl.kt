@@ -1,3 +1,4 @@
+// Modified by CasaAmp: SendspinDeps.alone reaches the pipeline, which keeps a second more than it advertises (see vendored.md).
 package io.music_assistant.sendspin.player
 
 import co.touchlab.kermit.Logger
@@ -153,9 +154,12 @@ internal class SendspinPlayerImpl(
     /**
      * `buffer_capacity` reaches the server only in `client/hello`, so the local cap changes with
      * the connection. A smaller local cap than the advertised one evicts the future chunks that
-     * the server still sends, and every evicted chunk is a gap in the timeline.
+     * the server still sends, and every evicted chunk is a gap in the timeline. The server counts
+     * a chunk as played by its own clock, so an output that lags by the 500 ms allowed when alone
+     * holds that much more: the local cap has [extraSeconds] on top.
      */
-    private fun ConnectionKey.capacityBytes() = bufferCapacityBytes(formats(deps.decoders::supports), bufferSeconds)
+    private fun ConnectionKey.capacityBytes(extraSeconds: Int = 0) =
+        bufferCapacityBytes(formats(deps.decoders::supports), bufferSeconds + extraSeconds)
 
     /** An unsupported endpoint never reaches a session, so its wire is moot. */
     private val Endpoint.wire: WireVersion
@@ -218,6 +222,7 @@ internal class SendspinPlayerImpl(
             }
         }
         launch { held.collect(pipeline::hold) }
+        launch { deps.alone.collect { pipeline.alone = it } }
         launch { session.publishState() }
         launch { session.forwardAudioEvents() }
         launch { session.watchStarvation() }
@@ -238,7 +243,7 @@ internal class SendspinPlayerImpl(
                 }
                 .distinctUntilChanged()
                 .collectLatest { key ->
-                    pipeline.capacityBytes = key.capacityBytes()
+                    pipeline.capacityBytes = key.capacityBytes(extraSeconds = 1)
                     session.volume = key.volume
                     session.source.value = key.source?.let { source ->
                         SourceStreamer(

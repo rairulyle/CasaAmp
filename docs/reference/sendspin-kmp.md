@@ -311,7 +311,7 @@ Endpoint selection (composeApp/.../data/LocalPlayerEndpoints.kt `connected()`, `
 - `AudioManagerVolumeControl` = STREAM_MUSIC; on TVs with fixed/CEC/HDMI-controlled volume (`AudioManager.isVolumeFixed`) server volume/mute is silently ignored; Android "mutes" at the lowest step and that reports volume 0, not muted. Leave `LocalPlayerConfig.volume = null` if the amp controls volume (then no commands are advertised).
 - 24-bit needs API 31 (`ENCODING_PCM_24BIT_PACKED` + MediaCodec `KEY_PCM_ENCODING`). Gate `bitDepth` on `SDK_INT >= 31` (as `HiResAudio.kt`). The HAL/HDMI route may still resample; `AudioTrack.getMinBufferSize <= 0` throws `IllegalStateException("audio configuration not supported by the device")`. Mixer runs at 44.1/48k, so hi-res rates are resampled unless USB DAC.
 - Higher rates multiply bandwidth and buffer; they are advertised only for a USB DAC whose mixer Android lets follow the track.
-- Not bit-perfect (drift corrector). Stereo only.
+- The drift corrector alters samples, except while `SendspinDeps.alone` (CasaAmp's addition) and within 300 ms of the server's timeline. Stereo only.
 - App service blanket-pauses MA on BT/USB/wired sink removal; likely unwanted on a TV.
 - No wake lock in module: keep process alive with a `mediaPlayback` foreground service (+ WifiLock if Wi-Fi). Ethernet fine (`connectivityOnline` uses default network).
 - `Failed` is terminal until config set to null and back. After 5 consecutive `pairing_required` => `Failed(Unauthorized)`.

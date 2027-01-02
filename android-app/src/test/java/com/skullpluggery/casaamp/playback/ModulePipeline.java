@@ -37,6 +37,14 @@ final class ModulePipeline {
         return pipeline.getPhase() == StreamPhase.Playing;
     }
 
+    void setAlone(boolean alone) {
+        pipeline.setAlone(alone);
+    }
+
+    boolean isAdjusted() {
+        return pipeline.getStatus().getValue().getAdjusted();
+    }
+
     void start(int sampleRate) {
         pipeline.apply(new StreamAction.StartFresh(pcm(sampleRate)));
     }

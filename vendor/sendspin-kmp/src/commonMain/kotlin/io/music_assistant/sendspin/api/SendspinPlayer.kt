@@ -1,8 +1,10 @@
+// Modified by CasaAmp: SendspinDeps.alone (see vendored.md).
 package io.music_assistant.sendspin.api
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.TimeSource
 
@@ -56,6 +58,11 @@ public class SendspinDeps(
     public val clock: MonotonicClock = SystemMonotonicClock,
     /** Encoders for the source role. Without a factory, or without a FLAC encoder, the source sends PCM. */
     public val encoders: EncoderFactory? = null,
+    /**
+     * Whether no other player plays along. The samples then stay as the server sent them while the output
+     * is within 300 ms of the server's timeline, where the spec asks for 1 ms. Applies live.
+     */
+    public val alone: StateFlow<Boolean> = MutableStateFlow(false),
 )
 
 /**

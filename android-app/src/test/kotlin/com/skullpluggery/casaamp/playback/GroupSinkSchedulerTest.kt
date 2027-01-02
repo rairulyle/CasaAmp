@@ -36,7 +36,7 @@ private const val CD = 44_100
 private const val DVD = 48_000
 private const val FOCUS_LOST = "FocusLost"
 
-private object PlainPcm : DecoderFactory {
+internal object PlainPcm : DecoderFactory {
     override fun supports(codec: AudioCodec) = codec == AudioCodec.PCM
 
     override fun create(codec: AudioCodec) = object : AudioDecoder {

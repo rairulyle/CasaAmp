@@ -1,3 +1,4 @@
+// Modified by CasaAmp: alone (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import co.touchlab.kermit.Logger
@@ -73,6 +74,10 @@ internal class AudioPipeline(
 
     @Volatile
     var userDelayMicros: Long = 0L
+
+    /** No other player plays along, so nothing has to be kept in time with this one. */
+    @Volatile
+    var alone: Boolean = false
 
     var capacityBytes: Int
         get() = buffer.capacityBytes

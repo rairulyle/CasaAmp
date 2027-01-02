@@ -1,3 +1,4 @@
+// Modified by CasaAmp: AudioStatus.adjusted (see vendored.md).
 package io.music_assistant.sendspin.api
 
 public sealed interface PlayerState {
@@ -32,6 +33,8 @@ public data class AudioStatus(
     val bufferedMs: Int,
     /** True while the sink has nothing to play. Carries no judgement about why. */
     val starved: Boolean,
+    /** Samples are being altered, added or cut to stay in time; the alignment at the start does not count. */
+    val adjusted: Boolean = false,
 ) {
     public companion object {
         public val IDLE: AudioStatus = AudioStatus(AudioPhase.Idle, bufferedMs = 0, starved = false)

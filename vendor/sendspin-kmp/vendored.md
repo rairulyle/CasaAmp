@@ -21,6 +21,9 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 - `SinkInterruption.kt` starts with a line that says CasaAmp modified it, and the comment on `AudioTrackSink.resumable` says the same of that file (Apache License 2.0, section 4(b)). `README.md` and `build.gradle.kts` start with such a line too.
 - `SampleRateRange` is a data class over a list of rates where upstream has an enum with `STANDARD` and `HIGH`, so that `android-app` advertises exactly the rates a USB DAC takes, and leaves out 44.1 kHz for one that does not. `README.md` says so too.
 - `flacInputSize` in `AndroidDecoders.kt`: the FLAC decoder's input buffer grows with the stream's block size. Upstream's fixed 32 KiB can be too small for a block at 176.4 or 192 kHz. It is public so that `android-app` can test it.
+- `SendspinDeps.alone`: while no other player plays along, `Scheduler` leaves the samples as they are until the output is 300 ms off the server's timeline, resamples it back gently, and then leaves them alone again. Upstream always resamples beyond 2 ms, and once it has, every later block of the stream goes through its interpolation. Without the flow, or in a group, nothing differs. `AudioPipeline.alone` carries it.
+  - The local buffer keeps a second more than it advertises, as an output may then lag by up to 500 ms.
+- `AudioStatus.adjusted`: whether samples are being altered to stay in time.
 - `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 
 ## What was left out

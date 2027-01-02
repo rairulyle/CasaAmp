@@ -67,7 +67,6 @@ import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
-import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.ui.common.Artwork
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.CasaSurface
@@ -265,7 +264,7 @@ internal fun speakerFace(notice: ConnectionNotice?, speaker: Player?, @StringRes
    it says why, since nothing can play until one is chosen. While that is awaited it keeps its place and focus and
    does nothing. */
 @Composable
-internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, asPage: Boolean = false) {
     val shape = CasaTheme.shapes.pill
     val awaited = face == SpeakerFace.Awaited
     val name = when (face) {
@@ -281,8 +280,8 @@ internal fun SpeakerButton(face: SpeakerFace, playing: Boolean, onClick: () -> U
             if (awaited) disabled()
         },
         shape = ClickableSurfaceDefaults.shape(shape),
-        colors = CasaFocus.overArt(CasaTheme.colors.barSurface),
-        border = CasaFocus.border(shape, resting = barEdge(shape)),
+        colors = besideBarColors(asPage),
+        border = CasaFocus.border(shape, resting = besideBarEdge(shape, asPage)),
         scale = CasaFocus.scale,
     ) {
         /* The bar has room for a short label only, without the speaker glyph: why no speaker can play is in the button's

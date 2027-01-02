@@ -82,7 +82,6 @@ import com.skullpluggery.casaamp.theme.CasaThemePreview
 import com.skullpluggery.casaamp.theme.CasaType
 import com.skullpluggery.casaamp.theme.LocalEffects
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
-import com.skullpluggery.casaamp.theme.barSurface
 import com.skullpluggery.casaamp.theme.overArtCurrent
 import com.skullpluggery.casaamp.ui.common.Avatar
 import com.skullpluggery.casaamp.ui.common.CasaIconButton
@@ -329,16 +328,17 @@ private fun SpeakerAndProfile(
     section: Destination,
     onPress: (BarItem) -> Unit,
     wiring: (BarItem) -> Modifier,
-    modifier: Modifier = Modifier,
+    asPage: Boolean = false,
 ) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(besideBar), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(besideBar), verticalAlignment = Alignment.CenterVertically) {
         SpeakerButton(
             face = speaker,
             playing = playing,
             onClick = { onPress(BarItem.Speakers) },
             modifier = Modifier.weight(1f, fill = false).then(wiring(BarItem.Speakers)),
+            asPage = asPage,
         )
-        Profile(account = account, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile))
+        Profile(account = account, current = section == Destination.Settings, onClick = { onPress(BarItem.Profile) }, modifier = wiring(BarItem.Profile), asPage = asPage)
     }
 }
 
@@ -383,7 +383,8 @@ internal fun TopCorner(
                 )
             }
         }
-        BarColors(track) { SpeakerAndProfile(speaker, playing, account, section, onPress, wiring = { frame.follows(it) }) }
+        val asPage = onBack != null
+        BarColors(track, asPage) { SpeakerAndProfile(speaker, playing, account, section, onPress, wiring = { frame.follows(it) }, asPage = asPage) }
     }
 }
 
@@ -442,7 +443,7 @@ private fun target(move: BarMove, frame: FrameState): FocusRequester = when (mov
 
 /* The account in use; Settings sit behind it. */
 @Composable
-private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, asPage: Boolean = false) {
     val label = stringResource(R.string.nav_settings)
     CasaSurface(
         onClick = onClick,
@@ -451,8 +452,8 @@ private fun Profile(account: Account?, current: Boolean, onClick: () -> Unit, mo
             selected = current
         },
         shape = ClickableSurfaceDefaults.shape(CircleShape),
-        colors = if (current) CasaFocus.overArt(CasaTheme.colors.overArtCurrent) else CasaFocus.overArt(CasaTheme.colors.barSurface),
-        border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else barEdge(CircleShape), aroundPicture = true),
+        colors = if (current) CasaFocus.overArt(CasaTheme.colors.overArtCurrent) else besideBarColors(asPage),
+        border = CasaFocus.border(CircleShape, resting = if (current) CasaFocus.edge(CircleShape) else besideBarEdge(CircleShape, asPage), aroundPicture = true),
         scale = CasaFocus.pictureScale(),
     ) {
         account?.let { Avatar(account = it, initialStyle = CasaType.rowTitle) }

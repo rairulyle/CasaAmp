@@ -89,10 +89,11 @@ fun CasaTheme(
 }
 
 /* What is under it takes its colors from another artwork than the screen: the compact player from the music, wherever its
-   user is. */
+   user is. With `asScreen` it has the screen's all the same, and keeps its state when that changes. */
 @Composable
-fun ArtworkColors(artUrl: String?, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalCasaColors provides rememberColors(rememberArtwork(artUrl)), content = content)
+fun ArtworkColors(artUrl: String?, asScreen: Boolean = false, content: @Composable () -> Unit) {
+    val own = rememberColors(rememberArtwork(artUrl))
+    CompositionLocalProvider(LocalCasaColors provides if (asScreen) CasaTheme.colors else own, content = content)
 }
 
 @Composable

@@ -5,16 +5,19 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -26,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -60,6 +65,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
 import com.skullpluggery.casaamp.ui.common.TextFit
 import com.skullpluggery.casaamp.ui.common.overFlight
+import com.skullpluggery.casaamp.ui.common.pageInFront
 import com.skullpluggery.casaamp.ui.common.rememberPageHero
 import com.skullpluggery.casaamp.ui.tv.frame.HeroBackground
 import com.skullpluggery.casaamp.ui.tv.frame.HeroColumn
@@ -163,6 +169,9 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
         snapshotFlow { flight?.inFlight == false && (loaded == shown.hero || place.failed == shown.hero) }.first { it }
         landed = true
     }
+    val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val inFront = pageInFront()
+    var top by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     val staying by animateFloatAsState(if (landed) 0f else 1f, CasaMotion.pictureOnlyFades, label = "artistPicture")
     HeroBackground(
         listOf(pictures.hero),
@@ -178,6 +187,8 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
         hidden = { flight?.inFlight == true },
         shown = heroPictures,
         shadedTop = SHADED_TOP,
+        there = { if (flight?.inFlight == true) top < statusBar / 2 else inFront() },
+        card = card,
     )
     if (flight != null && !place.gone) {
         Spacer(
@@ -188,6 +199,7 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
                     layout(0, 0) { placeable.place(-layout.edges.start.roundToPx(), -barHeight.roundToPx() - place.scrolled) }
                 }
                 .then(flight.modifier)
+                .onGloballyPositioned { top = it.positionInRoot().y }
                 .graphicsLayer { alpha = if (flight.inFlight) 1f else staying }
                 .heroLook(card, look) { width -> flight.strengthAt(width) ?: 1f.takeIf { flew && staying > 0f } },
         )

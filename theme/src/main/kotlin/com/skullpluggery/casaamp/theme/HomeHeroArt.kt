@@ -155,7 +155,8 @@ internal fun driftAt(offset: Float) = Drift(scale = 1f + 2 * CasaMotion.PICTURE_
    it: its shade ends beside it, so the rest of the artwork stays bright. While something else shows the picture (`covered`) a new one is there at
    once, and while that is on its way to this place or from it (`hidden`) nothing is drawn. This element's own size is what a picture is baked
    for: turning a page draws two finished pictures and blurs nothing. Without a `shadedTop` the picture is whole at its upper end, neither
-   shaded nor soft. */
+   shaded nor soft, and the status bar's icons go by what is under them while the page is `there`: this picture, or until that is loaded
+   the `card`'s. */
 @Composable
 fun HomeHeroArt(
     pages: List<String?>,
@@ -174,6 +175,8 @@ fun HomeHeroArt(
     hidden: () -> Boolean = { false },
     pictures: HeroPictures = remember { HeroPictures() },
     shadedTop: Boolean = true,
+    there: () -> Boolean = { true },
+    card: ImageBitmap? = null,
 ) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
@@ -198,6 +201,19 @@ fun HomeHeroArt(
         if (target != null && targetFailed) reportFailed(target)
     }
     LaunchedEffect(pages, settled, picture, failed) { pictures.settle(pages, settled, picture, waiting = url != null && picture == null && !failed, motion && !covered()) }
+    if (!shadedTop) {
+        UnderStatusBar(
+            pictures,
+            card.takeUnless { failed },
+            box,
+            there,
+            height,
+            scrolled,
+            pictureScrolled = { if (motion) scrolled() * (1 - CasaMotion.SCROLL_LAG) else scrolled() },
+            aspect = { box.width / height() },
+            shadeAt = { y -> darkAt(y, textTop() / height(), textEnd?.invoke(), barHasBacking) },
+        )
+    }
     Box(
         modifier = modifier
             .onSizeChanged { box = it }
@@ -223,6 +239,16 @@ fun HomeHeroArt(
     )
 }
 
+/* How much of the picture the shades for the text and the backdrop take toward the sides of the window, at `y`. Beside the text that is
+   half of its shade, which ends before the other side. */
+internal fun darkAt(y: Float, textTop: Float, textEnd: Float?, barHasBacking: Boolean): Float {
+    val text = textIn(textTop)
+    val shade = if (textEnd == null) textShadeAt(y, text) else besideShadeDown(y, text) / 2
+    return 1 - (1 - shade) * (1 - backdropAt(y, backdropFrom(text, barHasBacking)))
+}
+
+private fun backdropFrom(text: Float, barHasBacking: Boolean) = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text
+
 private fun textIn(textTop: Float) = textTop.coerceIn(TEXT_SHADE_RISE, BACKDROP_ALONE_FROM - TEXT_SHADE_RISE)
 
 internal fun DrawScope.shades(area: Rect, strength: Float, textTop: Float, textEnd: Float?, barHasBacking: Boolean, shadedTop: Boolean) {
@@ -237,7 +263,7 @@ internal fun DrawScope.shades(area: Rect, strength: Float, textTop: Float, textE
 
 internal fun DrawScope.melt(backdrop: BackdropState, origin: Offset, area: Rect, textTop: Float, barHasBacking: Boolean, strength: Float = 1f) {
     val text = textIn(textTop)
-    val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = if (barHasBacking) maxOf(text, BACKDROP_FROM_BACKED) else text).reversed()
+    val cover = easedStops(solid = BACKDROP_ALONE_FROM, gone = backdropFrom(text, barHasBacking)).reversed()
     val mask = LinearGradientShader(area.topLeft, area.bottomLeft, cover.map { Color.Black.copy(alpha = it.second * strength) }, cover.map { it.first })
     paintBackdrop(backdrop, origin, area, mask)
 }

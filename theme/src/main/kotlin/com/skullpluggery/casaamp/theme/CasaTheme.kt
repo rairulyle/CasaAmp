@@ -84,6 +84,7 @@ fun CasaTheme(
         LocalColorSource provides colorSource,
         LocalCasaColors provides colors,
         LocalBackdrop provides remember { BackdropState() },
+        LocalStatusBarGround provides remember { StatusBarGround() },
         content = content,
     )
 }

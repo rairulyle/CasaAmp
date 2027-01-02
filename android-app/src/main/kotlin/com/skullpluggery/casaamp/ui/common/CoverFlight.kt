@@ -150,6 +150,15 @@ internal fun PageColorsFly(art: PageArt?, behind: () -> String?, page: @Composab
     SteadyColors(leaves = false, comes = comes && art != null, art = art?.small, page)
 }
 
+/* Whether the page this is on is the one in front. It is no longer from the start of a change to another, as a finger that swipes back takes
+   it from the window's top at once. */
+@Composable
+internal fun pageInFront(): () -> Boolean {
+    if (LocalCoverFlight.current == null) return { true }
+    val transition = LocalNavAnimatedContentScope.current.transition
+    return { transition.targetState == EnterExitState.Visible }
+}
+
 /* The cover of a card: `opens` is told before the card opens its page. */
 internal class CardCover(val modifier: Modifier, val opens: () -> Unit)
 

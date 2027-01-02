@@ -96,9 +96,12 @@ private fun DrawScope.instead(pictures: Wipe<ImageBitmap>, area: Rect, strength:
     drawContext.canvas.restore()
 }
 
+/* A picture as a card shows it can be one whose pixels only the graphics chip has. */
+internal fun ImageBitmap.readable(): Bitmap = asAndroidBitmap().let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+
 /* The card's picture as soft as a hero of this `aspect` has it at its ends. */
 suspend fun softPicture(picture: ImageBitmap, aspect: Float): ImageBitmap = withContext(Dispatchers.Default) {
-    val bitmap = picture.asAndroidBitmap().let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+    val bitmap = picture.readable()
     val argb = IntArray(bitmap.width * bitmap.height)
     bitmap.getPixels(argb, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
     val soft = softWhole(Pixels(argb, bitmap.width, bitmap.height), aspect)

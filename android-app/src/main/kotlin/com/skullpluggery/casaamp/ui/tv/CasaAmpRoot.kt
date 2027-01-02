@@ -83,6 +83,7 @@ import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.LocalConnection
 import com.skullpluggery.casaamp.theme.LocalEffects
+import com.skullpluggery.casaamp.theme.LocalStatusBarGround
 import com.skullpluggery.casaamp.theme.PageArt
 import com.skullpluggery.casaamp.theme.SteadyColors
 import com.skullpluggery.casaamp.theme.ThemedBackdrop
@@ -134,6 +135,7 @@ import com.skullpluggery.casaamp.ui.common.RowViewModel
 import com.skullpluggery.casaamp.ui.common.SearchViewModel
 import com.skullpluggery.casaamp.ui.common.SettingsViewModel
 import com.skullpluggery.casaamp.ui.common.StatsViewModel
+import com.skullpluggery.casaamp.ui.common.StatusBarIcons
 import com.skullpluggery.casaamp.ui.common.artworkInView
 import com.skullpluggery.casaamp.ui.common.byTouch
 import com.skullpluggery.casaamp.ui.common.heroShelves
@@ -677,6 +679,8 @@ private fun SignedInRoot(playback: PlaybackViewModel, heroes: HeroViewModel, acc
                     onClose = closePanel,
                 )
             }
+            val ground = LocalStatusBarGround.current
+            StatusBarIcons(dark = { ground.bright && (sheet.gone || sheet.offset > 0.5f) })
             val playerThere by remember(frame) { derivedStateOf { frame.playerRisen > 0.5f } }
             val pillOver = if (top != Destination.NowPlaying || volumePill.travels) PillOver.PAGE else if (frame.lyricsOpen) PillOver.LYRICS else PillOver.PLAYER
             val place = pillPlace(layout, pillOver, pillsStandOn(layout, frame.bottomBarHeight, playerThere))

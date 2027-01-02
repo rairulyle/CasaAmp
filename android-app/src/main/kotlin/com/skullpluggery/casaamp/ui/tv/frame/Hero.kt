@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -126,6 +127,8 @@ internal fun HeroBackground(
     hidden: () -> Boolean = { false },
     shown: HeroPictures = remember { HeroPictures() },
     shadedTop: Boolean = true,
+    there: () -> Boolean = { true },
+    card: ImageBitmap? = null,
 ) {
     val layout = LocalWindowLayout.current
     val text = rememberHeroText(place)
@@ -146,6 +149,8 @@ internal fun HeroBackground(
         hidden = hidden,
         pictures = shown,
         shadedTop = shadedTop,
+        there = there,
+        card = card,
     )
 }
 

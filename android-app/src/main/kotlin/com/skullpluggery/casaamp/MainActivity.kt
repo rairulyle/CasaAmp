@@ -17,6 +17,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -99,8 +100,10 @@ class MainActivity : ComponentActivity() {
     /* The keyboard then takes its room from the screen, which keeps the field in view. A TV's keyboard goes on moving the
        whole window. */
     private fun drawBehindSystemBars() {
-        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        /* Asked again whenever the configuration changes, and then it is to stay as `StatusBarIcons` has set it. */
+        val statusBar = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { !bars.isAppearanceLightStatusBars }
+        enableEdgeToEdge(statusBarStyle = statusBar, navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 

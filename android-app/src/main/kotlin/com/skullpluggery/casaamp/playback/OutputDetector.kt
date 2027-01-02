@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val PCM_16 = 16
@@ -130,8 +131,12 @@ fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer): 
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                mixer.unplugged(removedDevices.orEmpty().map { it.id })
-                detector.routeChanged()
+                val ids = removedDevices.orEmpty().map { it.id }
+                /* Off the main thread: it waits while a track sets the mixer. */
+                scope.launch {
+                    mixer.unplugged(ids)
+                    detector.routeChanged()
+                }
             }
         },
         Handler(Looper.getMainLooper()),

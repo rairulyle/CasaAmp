@@ -79,7 +79,7 @@ private val lossy = QualityClass.Word("Lossy")
 class AudioPathRowsTest {
     @Test fun anUntouchedLosslessStreamToAnotherSpeaker() {
         val sheet = sheet(stream())
-        assertEquals("Lossless, untouched", sheet.summary.headline)
+        assertEquals("Bit-perfect", sheet.summary.headline)
         assertEquals("Every sample arrives as the source has it.", sheet.summary.why)
         assertEquals("Bit-perfect" to 5.0, sheet.summary.rating to sheet.summary.stars)
         assertEquals(lossless, sheet.summary.quality)
@@ -244,7 +244,7 @@ class AudioPathRowsTest {
     @Test fun onThisDeviceUntouchedSamplesReadAsOnAnyOtherSpeaker() {
         val summary = sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true), timingAdjusted = false)).summary
         val elsewhere = sheet(stream()).summary
-        assertEquals(listOf("Lossless, untouched", "Bit-perfect", 5.0), listOf(summary.headline, summary.rating, summary.stars))
+        assertEquals(listOf("Bit-perfect", "Bit-perfect", 5.0), listOf(summary.headline, summary.rating, summary.stars))
         assertEquals(listOf(elsewhere.headline, elsewhere.rating, elsewhere.stars, elsewhere.why), listOf(summary.headline, summary.rating, summary.stars, summary.why))
     }
 

@@ -554,7 +554,7 @@
     <string name="audio_verdict_good">Good</string>
     <string name="audio_verdict_fair">Fair</string>
     <string name="audio_verdict_poor">Poor</string>
-    <string name="audio_outcome_bit_perfect">Lossless, untouched</string>
+    <string name="audio_outcome_bit_perfect">Bit-perfect</string>
     <string name="audio_outcome_lossless">Lossless</string>
     <string name="audio_outcome_adjusted">Lossless, adjusted</string>
     <string name="audio_outcome_converted">Lossless, converted</string>

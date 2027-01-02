@@ -7,8 +7,6 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,8 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
@@ -32,11 +28,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.unit.toSize
 import androidx.tv.material3.ClickableSurfaceBorder
 import androidx.tv.material3.ClickableSurfaceColors
 import androidx.tv.material3.ClickableSurfaceScale
@@ -173,18 +166,6 @@ internal suspend fun showPress(interactions: MutableInteractionSource, press: Pr
     } finally {
         if (shown) interactions.tryEmit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
     }
-}
-
-/* Scrolls what a finger chose at the edge of a row wholly into view, as focus does for keys, with the start of what
-   stands next to it: else nothing would tell that the row goes on. */
-@Composable
-fun Modifier.shownWhenChosen(chosen: Boolean): Modifier {
-    if (!showsPointerControls()) return this
-    val requester = remember { BringIntoViewRequester() }
-    val beside = with(LocalDensity.current) { TouchTarget.toPx() }
-    var size by remember { mutableStateOf(Size.Zero) }
-    LaunchedEffect(chosen, size) { if (chosen && size != Size.Zero) requester.bringIntoView(Rect(-beside, 0f, size.width + beside, size.height)) }
-    return bringIntoViewRequester(requester).onSizeChanged { size = it.toSize() }
 }
 
 /* Tells of every finger put down, before what is under it reacts. */

@@ -72,8 +72,8 @@ class AndroidMixerControlTest {
         val profiles = listOf(AudioFormat.ENCODING_PCM_24BIT_PACKED to listOf(96_000, 48_000), AudioFormat.ENCODING_PCM_16BIT to listOf(192_000), AudioFormat.ENCODING_PCM_FLOAT to emptyList())
         assertEquals("24 bit: 48000 96000; 16 bit: 192000; float: any rate", ratesOf(profiles))
         assertEquals("nothing", ratesOf(emptyList()))
-        assertEquals("USB audio class 1, packets of up to 388 582 bytes", usbWordsOf(listOf(UsbOutput(0, 582), UsbOutput(0, 388), UsbOutput(0, 582))))
-        assertEquals("USB audio class 2, packets of up to 776 bytes", usbWordsOf(listOf(UsbOutput(0x20, 776))))
+        assertEquals("USB audio class 1, packets of up to 388 582 bytes at interval 1", usbWordsOf(listOf(UsbOutput(0, 582, 1), UsbOutput(0, 388, 1), UsbOutput(0, 582, 1))))
+        assertEquals("USB audio class 2, packets of up to 776 bytes at interval 1 2", usbWordsOf(listOf(UsbOutput(0x20, 776, 2), UsbOutput(0x20, 776, 1))))
         assertEquals("USB description not shown", usbWordsOf(emptyList()))
     }
 }

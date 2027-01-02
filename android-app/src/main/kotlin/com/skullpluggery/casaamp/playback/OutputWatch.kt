@@ -37,22 +37,22 @@ class OutputWatch(scope: CoroutineScope) {
     }
 }
 
-/** One line when a stretch starts, one when it ends, and one at most every ten seconds for what went wrong in between. */
+/** One line when a stretch starts, one when it ends, and one for each new kind of trouble at once, with more of the same at most every ten seconds. */
 internal class OutputLines {
     private var running = false
-    private var troubles = emptyList<String>()
+    private var troubles = emptyMap<Trouble, String>()
     private var toldAtMicros = 0L
 
     fun of(stats: OutputStats): List<String> {
         val start = if (running) null else "goes out: ${formatOf(stats)}, buffer ${bufferOf(stats)}, decoder ${decoderOf(stats)}"
         if (!running) {
-            troubles = emptyList()
-            toldAtMicros = -TROUBLE_EVERY_MICROS
+            troubles = emptyMap()
+            toldAtMicros = 0
         }
         running = !stats.isOver
         val now = troublesOf(stats)
-        val isNews = now != troubles && stats.writtenMicros - toldAtMicros >= TROUBLE_EVERY_MICROS
-        val news = if (isNews && !stats.isOver) "after ${secondsOf(stats)}: ${now.joinToString(", ")}" else null
+        val isNews = now.keys != troubles.keys || (now != troubles && stats.writtenMicros - toldAtMicros >= TROUBLE_EVERY_MICROS)
+        val news = if (isNews && !stats.isOver) "after ${secondsOf(stats)}: ${now.values.joinToString(", ")}" else null
         if (news != null) {
             troubles = now
             toldAtMicros = stats.writtenMicros
@@ -65,22 +65,30 @@ internal class OutputLines {
 internal fun rowsOf(stats: OutputStats): List<ReportRow> = listOf(
     ReportRow("Sound went out", "${formatOf(stats)} for ${secondsOf(stats)}, ${if (stats.isOver) "over" else "not over"}"),
     ReportRow("Output buffer", "${bufferOf(stats)}, ${leftOf(stats.sinkLeft)}"),
-    ReportRow("Underruns", stats.underruns.toString()),
+    ReportRow("Underruns", "${stats.underruns}${inCut(stats)}"),
     ReportRow("Received ahead", leftOf(stats.waiting)),
     ReportRow("Decoding", "${decoderOf(stats)}, ${shareOf(stats)}, longest ${millis(stats.longestDecodeMicros)}"),
     ReportRow("Longest wait between writes", millis(stats.longestPauseMicros)),
-    ReportRow("Lost or altered", (lostOf(stats) + listOfNotNull(amount("resampled by", stats.resampledMicros))).joinToString(", ").ifEmpty { "nothing" }),
+    ReportRow("Lost or altered", (lostOf(stats).values + listOfNotNull(amount("resampled by", stats.resampledMicros))).joinToString(", ").ifEmpty { "nothing" }),
     ReportRow("Against the server's time", "${leadOf(stats.leadAtFirstMicros)} at first, ${leadOf(stats.leadMicros)} at last"),
 )
 
-private fun troublesOf(stats: OutputStats): List<String> = listOfNotNull(counted(stats.underruns, "underrun")) + lostOf(stats)
+private enum class Trouble { UNDERRUN, BREAK, UNDECODED, CUT, PADDED }
 
-private fun lostOf(stats: OutputStats): List<String> = listOfNotNull(
-    counted(stats.breaks, "break")?.let { "$it of up to ${millis(stats.longestBreakMicros)}" },
-    counted(stats.undecoded, "block")?.let { "$it not decoded" },
-    amount("cut", stats.cutMicros),
-    amount("padded", stats.paddedMicros),
+private fun troublesOf(stats: OutputStats): Map<Trouble, String> =
+    present(Trouble.UNDERRUN to counted(stats.underruns, "underrun")?.let { it + inCut(stats) }) + lostOf(stats)
+
+private fun lostOf(stats: OutputStats): Map<Trouble, String> = present(
+    Trouble.BREAK to counted(stats.breaks, "break")?.let { "$it of up to ${millis(stats.longestBreakMicros)}" },
+    Trouble.UNDECODED to counted(stats.undecoded, "block")?.let { "$it not decoded" },
+    Trouble.CUT to amount("cut", stats.cutMicros),
+    Trouble.PADDED to amount("padded", stats.paddedMicros),
 )
+
+private fun present(vararg troubles: Pair<Trouble, String?>): Map<Trouble, String> =
+    troubles.mapNotNull { (kind, words) -> words?.let { kind to it } }.toMap()
+
+private fun inCut(stats: OutputStats): String = if (stats.underrunsInCut == 0) "" else " (${stats.underrunsInCut} during a cut)"
 
 private fun counted(count: Int, what: String): String? = if (count == 0) null else "$count $what${if (count == 1) "" else "s"}"
 

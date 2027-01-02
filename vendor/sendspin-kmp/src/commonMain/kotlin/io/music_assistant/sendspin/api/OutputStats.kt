@@ -14,6 +14,8 @@ public data class OutputStats(
     val writtenMicros: Long,
     /** How often the device had nothing to play. */
     val underruns: Int,
+    /** Those of them that came between the start of a cut and the first write after it. */
+    val underrunsInCut: Int,
     /** Left in the sink once the next chunk was decoded. */
     val sinkLeft: Level?,
     /** Received and not yet decoded. */

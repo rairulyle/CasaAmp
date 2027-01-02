@@ -121,7 +121,7 @@ class OutputWatchTest {
     fun aDecoderThatStallsLongerThanTheBufferLastsIsTellable() = runTest {
         decodeMs = { if (it == 200) 260 else 1 }
         val stats = play(seconds = 12)
-        assertEquals(1, stats.underruns)
+        assertEquals("1", rows(stats)["Underruns"])
         assertEquals(260_000, stats.longestDecodeMicros)
         assertEquals(260_000, stats.longestPauseMicros)
         assertEquals(0, stats.sinkLeft?.leastMicros)
@@ -133,6 +133,23 @@ class OutputWatchTest {
         decodes = { it != 300 }
         val stats = play(seconds = 12) { it == 200 }
         assertEquals("2 breaks of up to 20 ms, 1 block not decoded", rows(stats)["Lost or altered"])
+    }
+
+    @Test
+    fun anUnderrunThatACutBringsIsToldFromTheOneBeforeIt() = runTest {
+        decodeMs = { if (it == 200) 750 else if (it in 201..260) 15 else 1 }
+        val stats = play(seconds = 12)
+        assertTrue(stats.cutMicros > 500_000)
+        assertEquals("2 (1 during a cut)", rows(stats)["Underruns"])
+    }
+
+    @Test
+    fun anotherKindOfTroubleIsLoggedAtOnce() = runTest {
+        decodeMs = { if (it == 200) 260 else 1 }
+        decodes = { it != 300 }
+        play(seconds = 9)
+        val logged = told.flatMap(OutputLines()::of).drop(1).dropLast(1)
+        assertEquals(listOf("after 5 s: 1 underrun", "after 6 s: 1 underrun, 1 break of up to 20 ms, 1 block not decoded"), logged)
     }
 
     @Test

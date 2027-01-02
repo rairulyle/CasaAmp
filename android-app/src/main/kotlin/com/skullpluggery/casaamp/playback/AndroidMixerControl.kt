@@ -74,10 +74,13 @@ internal fun ratesOf(profiles: List<Pair<Int, List<Int>>>): String = profiles.gr
     .joinToString("; ") { (encoding, rates) -> "$encoding: ${rates.flatten().distinct().sorted().joinToString(" ").ifEmpty { "any rate" }}" }
     .ifEmpty { "nothing" }
 
-/* One way a USB device can take sound: the protocol of its interface and the most bytes of a packet. */
-internal data class UsbOutput(val protocol: Int, val packetBytes: Int)
+/* One way a USB device can take sound: the protocol of its interface the most bytes of a packet, and how often one goes as the device declares it. */
+internal data class UsbOutput(val protocol: Int, val packetBytes: Int, val interval: Int)
 
-/* The protocol tells the audio class. Class 1 sends a packet a millisecond, and 192 kHz at 24 bits is 1152 bytes of one. */
+/*
+ * The protocol tells the audio class. 192 kHz at 24 bits is 1152 bytes a millisecond. Interval 1 is a packet each
+ * millisecond at full speed and eight at high speed, and every step up halves that.
+ */
 internal fun usbWordsOf(outputs: List<UsbOutput>): String {
     val audioClass = when (val protocol = outputs.firstOrNull()?.protocol ?: return "USB description not shown") {
         0x00 -> "1"
@@ -85,7 +88,7 @@ internal fun usbWordsOf(outputs: List<UsbOutput>): String {
         0x30 -> "3"
         else -> "not known, protocol $protocol"
     }
-    return "USB audio class $audioClass, packets of up to ${outputs.map { it.packetBytes }.distinct().sorted().joinToString(" ")} bytes"
+    return "USB audio class $audioClass, packets of up to ${outputs.map { it.packetBytes }.distinct().sorted().joinToString(" ")} bytes at interval ${outputs.map { it.interval }.distinct().sorted().joinToString(" ")}"
 }
 
 @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, lambda = 1)
@@ -117,7 +120,7 @@ private class AndroidMixerControl(private val audioManager: AudioManager, privat
         .flatMap { setting ->
             (0 until setting.endpointCount).map(setting::getEndpoint)
                 .filter { it.direction == UsbConstants.USB_DIR_OUT && it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC }
-                .map { UsbOutput(setting.interfaceProtocol, it.maxPacketSize) }
+                .map { UsbOutput(setting.interfaceProtocol, it.maxPacketSize, it.interval) }
         }
 
     override fun mediaRoute(): String = audioManager.getAudioDevicesForAttributes(mediaAttributes)

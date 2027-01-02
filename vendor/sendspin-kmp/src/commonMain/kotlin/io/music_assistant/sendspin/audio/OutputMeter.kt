@@ -7,6 +7,8 @@ import kotlin.math.abs
 
 /** Sums up for [OutputStats] on the audio thread: numbers only, and one report a second. */
 internal class OutputMeter(private val report: (OutputStats) -> Unit) {
+    private enum class Cut { NONE, CUTTING, WRITTEN }
+
     private class Gauge {
         private var least = Long.MAX_VALUE
         private var sum = 0L
@@ -35,6 +37,8 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
     private var writtenMicros = 0L
     private var underrunsBefore = 0
     private var underruns = 0
+    private var underrunsInCut = 0
+    private var cut = Cut.NONE
     private var decodedMicros = 0L
     private var decodingMicros = 0L
     private var longestDecodeMicros = 0L
@@ -59,6 +63,8 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
         this.bufferFrames = bufferFrames
         underrunsBefore = underruns
         this.underruns = underruns
+        underrunsInCut = 0
+        cut = Cut.NONE
         sinkLeft.clear()
         waiting.clear()
         writtenMicros = 0
@@ -100,7 +106,10 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
         nextChunkMicros = chunkMicros + audioMicros
     }
 
+    /** Asked before each chunk, so what is new came since the last one was taken up. */
     fun underruns(count: Int) {
+        if (cut != Cut.NONE) underrunsInCut += (count - underruns).coerceAtLeast(0)
+        if (cut == Cut.WRITTEN) cut = Cut.NONE
         underruns = count
     }
 
@@ -110,6 +119,7 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
 
     fun cut(micros: Long) {
         cutMicros += micros
+        cut = Cut.CUTTING
     }
 
     fun padded(micros: Long) {
@@ -122,6 +132,7 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
 
     fun wrote(micros: Long, leadMicros: Long?, nowMicros: Long) {
         writtenMicros += micros
+        if (cut == Cut.CUTTING) cut = Cut.WRITTEN
         this.leadMicros = leadMicros
         if (isSettled && leadAtFirstMicros == null) leadAtFirstMicros = leadMicros
         if (nowMicros - reportedAtMicros < REPORT_MICROS) return
@@ -143,6 +154,7 @@ internal class OutputMeter(private val report: (OutputStats) -> Unit) {
                 bufferFrames = bufferFrames,
                 writtenMicros = writtenMicros,
                 underruns = (underruns - underrunsBefore).coerceAtLeast(0),
+                underrunsInCut = underrunsInCut,
                 sinkLeft = sinkLeft.level(),
                 waiting = waiting.level(),
                 decodedMicros = decodedMicros,

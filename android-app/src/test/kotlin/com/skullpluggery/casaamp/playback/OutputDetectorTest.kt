@@ -46,7 +46,7 @@ class OutputDetectorTest {
     fun theBuiltInSpeakerIsSent24BitUnlessAnotherFormatIsChosen() {
         val speaker = outputFormatOf("48000", AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, intArrayOf(AudioFormat.ENCODING_PCM_16BIT))
         fun asked(format: StreamFormat, sdkInt: Int = 36) =
-            requestFor(speaker, canPlay24Bit(sdkInt), matchOutput = true, format, prefer24Bit = true, metered = false)
+            requestFor(speaker, canPlay24Bit(sdkInt), matchOutput = true, format, prefer24Bit = true, metered = false, highRates = true)
         listOf(StreamFormat.LOSSLESS, StreamFormat.AUTOMATIC, StreamFormat.FLAC).forEach { assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 24), asked(it)) }
         assertEquals(SpeakerRequest(SpeakerCodec.PCM, 24), asked(StreamFormat.PCM))
         assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 16), asked(StreamFormat.LOSSLESS, sdkInt = 30))

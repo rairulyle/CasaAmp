@@ -73,6 +73,7 @@ class Preferences(private val settings: Settings) {
     private val otherSpeakerControls = Flag("controls_for_other_speakers", default = true)
     private val effects = Flag("reduce_effects", default = false)
     private val matchOutputFlag = Flag("match_output", default = true)
+    private val highRates = Flag("high_sample_rates", default = false)
     private val deepStream = Flag("stream_24_bit", default = true)
     private val openOnPlay = Flag("open_now_playing_on_play", default = true)
     private val nowPlayingWhenIdle = Flag("now_playing_when_idle", default = true)
@@ -104,6 +105,12 @@ class Preferences(private val settings: Settings) {
     val reduceEffects: StateFlow<Boolean> = effects.value
     val matchOutput: StateFlow<Boolean> = matchOutputFlag.value
     val streamFormat: StateFlow<StreamFormat> = format.value
+
+    /*
+     * Whether a USB DAC is sent more than 48 kHz. Off, because some devices take such a rate for a DAC and then play it
+     * with a constant crackle, which nothing tells the app.
+     */
+    val highSampleRates: StateFlow<Boolean> = highRates.value
 
     /* Of a lossless codec chosen by name; a format that follows the audio output takes its depth from there. */
     val prefer24Bit: StateFlow<Boolean> = deepStream.value
@@ -137,6 +144,7 @@ class Preferences(private val settings: Settings) {
     fun setControlsForOtherSpeakers(on: Boolean) = otherSpeakerControls.set(on)
     fun setReduceEffects(on: Boolean) = effects.set(on)
     fun setMatchOutput(on: Boolean) = matchOutputFlag.set(on)
+    fun setHighSampleRates(on: Boolean) = highRates.set(on)
     fun setStreamFormat(choice: StreamFormat) = format.set(choice)
     fun setPrefer24Bit(on: Boolean) = deepStream.set(on)
     fun setControlsStay(choice: ControlsStay) = controls.set(choice)

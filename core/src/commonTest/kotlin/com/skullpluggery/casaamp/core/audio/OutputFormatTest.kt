@@ -59,7 +59,7 @@ class OutputFormatTest {
         bools.flatMap { can -> bools.flatMap { match -> bools.flatMap { deep -> bools.map { metered -> Situation(output, can, match, deep, metered) } } } }
     }
 
-    private fun Situation.asks(format: StreamFormat) = requestFor(output, canPlay24Bit, matchOutput, format, prefer24Bit, metered)
+    private fun Situation.asks(format: StreamFormat) = requestFor(output, canPlay24Bit, matchOutput, format, prefer24Bit, metered, highRates = false)
 
     private fun Situation.lossless() = losslessRequestFor(output, canPlay24Bit, matchOutput)
 

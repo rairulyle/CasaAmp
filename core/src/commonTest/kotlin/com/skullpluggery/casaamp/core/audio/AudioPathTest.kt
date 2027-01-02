@@ -181,6 +181,13 @@ class AudioPathTest {
         assertVerdict(PathVerdict.GOOD, sent, Reason.Resampled(44_100, 48_000), Reason.TimingAdjusted)
     }
 
+    @Test fun withHighRatesOffAHiResTrackIsConvertedByTheServerAndByNothingElse() {
+        val hiRes = AudioFormat("flac", 192_000, 24)
+        val dac = OutputFormat(48_000, null, fromDevice = true, mixerFormats = listOf(48_000, 192_000).map { MixerFormat(it, 24) }).runningAt(RunningMixer(48_000, 24))
+        val sent = path(stream(hiRes, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES, bitPerfect = false), local(output = dac))
+        assertVerdict(PathVerdict.GOOD, sent, Reason.Resampled(192_000, 48_000), Reason.TimingAdjusted)
+    }
+
     @Test fun cd44kDeliveredIntoA48kOutputIsResampledOnThisDevice() {
         val path = path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true)))
         assertTrue(path.outputStage().resampled)

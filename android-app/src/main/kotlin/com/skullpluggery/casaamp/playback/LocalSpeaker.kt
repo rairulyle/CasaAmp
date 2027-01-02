@@ -162,6 +162,7 @@ class LocalSpeaker(
     routedOutput: StateFlow<OutputFormat?>,
     systemVolume: Flow<SystemVolume>,
     matchOutput: StateFlow<Boolean>,
+    private val highSampleRates: StateFlow<Boolean>,
     streamFormat: StateFlow<StreamFormat>,
     prefer24Bit: StateFlow<Boolean>,
     metered: StateFlow<Boolean>,
@@ -221,20 +222,24 @@ class LocalSpeaker(
     }
 
     /* Other rates are asked for by connecting again, which would stop the music when a DAC is plugged in or turns out to
-       refuse them, so a change of what its mixer can be set to waits until nothing plays. */
-    private fun withRatesOnceQuiet(routed: StateFlow<OutputFormat?>): Flow<OutputFormat?> {
+       refuse them, so a change of what its mixer can be set to waits until nothing plays. So does the choice to send them. */
+    private fun withRatesOnceQuiet(routed: StateFlow<OutputFormat?>): Flow<Pair<OutputFormat?, Boolean>> {
         var followed = routed.value?.mixerFormats.orEmpty()
-        return combine(routed, busy) { now, isBusy ->
-            if (!isBusy) followed = now?.mixerFormats.orEmpty()
-            now?.copy(mixerFormats = followed)
+        var highRates = highSampleRates.value
+        return combine(routed, highSampleRates, busy) { now, chosen, isBusy ->
+            if (!isBusy) {
+                followed = now?.mixerFormats.orEmpty()
+                highRates = chosen
+            }
+            now?.copy(mixerFormats = followed) to highRates
         }
     }
 
-    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(routedOutput), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
-        requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
+    private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(routedOutput), matchOutput, streamFormat, prefer24Bit, metered) { (out, highRates), match, format, deep, isMetered ->
+        requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered, highRates)
     }.distinctUntilChanged().onEach {
         val depth = routedOutput.value?.takenDepth ?: "unknown"
-        log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}${if (it.keeps44k) "" else ", no 44100 as the DAC's mixer has none"}: ${streamFormat.value}, matching=${matchOutput.value}, output takes $depth bit" }
+        log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}${if (it.keeps44k) "" else ", no 44100 as the DAC's mixer has none"}: ${streamFormat.value}, matching=${matchOutput.value}, above 48 kHz ${if (highSampleRates.value) "allowed" else "not allowed"}, output takes $depth bit" }
     }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 

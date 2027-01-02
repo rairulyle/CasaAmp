@@ -311,6 +311,7 @@ val appModule = module {
             routedOutput = detector.routed,
             systemVolume = systemVolume(context, detector.output),
             matchOutput = preferences.matchOutput,
+            highSampleRates = preferences.highSampleRates,
             streamFormat = preferences.streamFormat,
             prefer24Bit = preferences.prefer24Bit,
             metered = get<DefaultNetwork>().metered,

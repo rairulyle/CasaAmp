@@ -12,8 +12,8 @@ class MixerFormatTest {
     private val dac = listOf(44_100, 48_000, 96_000, 192_000).flatMap { rate -> listOf(32, 16, 24).map { MixerFormat(rate, it) } }
     private val usb = OutputFormat(48_000, null, fromDevice = true, OutputDevice("DAC", OutputRoute.USB, 192_000, 32), dac)
 
-    private fun asked(output: OutputFormat?, format: StreamFormat = StreamFormat.LOSSLESS, match: Boolean = true, deep: Boolean = true, metered: Boolean = false) =
-        requestFor(output, canPlay24Bit = true, match, format, deep, metered)
+    private fun asked(output: OutputFormat?, format: StreamFormat = StreamFormat.LOSSLESS, match: Boolean = true, deep: Boolean = true, metered: Boolean = false, high: Boolean = true) =
+        requestFor(output, canPlay24Bit = true, match, format, deep, metered, high)
 
     @Test
     fun theMixerGetsTheTracksOwnRateInTheSmallestDepthThatHoldsIt() {
@@ -39,6 +39,15 @@ class MixerFormatTest {
         assertEquals(SpeakerRequest(SpeakerCodec.FLAC, 16, hiResRates = high), asked(usb, StreamFormat.FLAC, deep = false))
         assertEquals(SpeakerRequest(SpeakerCodec.OPUS, 16), asked(usb, StreamFormat.OPUS))
         assertEquals(SpeakerRequest(SpeakerCodec.OPUS, 16), asked(usb, StreamFormat.AUTOMATIC, metered = true))
+    }
+
+    @Test
+    fun withHighRatesOffNoneIsAskedForAndNothingElseChanges() = listOf(usb, without44k, usb.copy(mixerFormats = dac.filter { it.bitDepth == 16 }), OutputFormat(48_000, 16, true), null).forEach { output ->
+        StreamFormat.entries.forEach { format ->
+            listOf(true to false, true to true, false to false).forEach { (match, metered) ->
+                assertEquals(asked(output, format, match, metered = metered).copy(hiResRates = emptyList()), asked(output, format, match, metered = metered, high = false))
+            }
+        }
     }
 
     @Test

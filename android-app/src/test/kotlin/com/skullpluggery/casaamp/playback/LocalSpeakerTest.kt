@@ -116,6 +116,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
     val running = MutableStateFlow<RunningMixer?>(null)
     val systemVolume = MutableStateFlow(SystemVolume.FULL)
     val matchOutput = MutableStateFlow(true)
+    val highSampleRates = MutableStateFlow(true)
     val streamFormat = MutableStateFlow(StreamFormat.LOSSLESS)
     val prefer24Bit = MutableStateFlow(true)
     val metered = MutableStateFlow(false)
@@ -148,6 +149,7 @@ internal class Harness(scope: TestScope, sdkInt: Int = 34) {
         routedOutput = output,
         systemVolume = systemVolume,
         matchOutput = matchOutput,
+        highSampleRates = highSampleRates,
         streamFormat = streamFormat,
         prefer24Bit = prefer24Bit,
         metered = metered,
@@ -864,6 +866,32 @@ class LocalSpeakerTest {
         assertEquals(highRates, h.rates())
         h.plays(true)
         h.output.value = usb
+        advanceTimeBy(60_000)
+        assertEquals(highRates, h.rates())
+        h.plays(false)
+        advanceTimeBy(2_100)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+    }
+
+    @Test
+    fun highRatesAreAskedForOnlyWhereChosenAndAChangeWaitsUntilNothingPlays() = test { h ->
+        h.highSampleRates.value = false
+        h.output.value = dac
+        h.speaker.setWanted(true)
+        h.ready()
+        h.plays(false)
+        advanceTimeBy(2_100)
+        assertEquals(SampleRateRange.STANDARD, h.rates())
+        h.plays(true)
+        val before = h.player.history.size
+        h.highSampleRates.value = true
+        advanceTimeBy(60_000)
+        assertEquals(before, h.player.history.size, "the music goes on as it is")
+        h.plays(false)
+        advanceTimeBy(2_100)
+        assertEquals(highRates, h.rates())
+        h.plays(true)
+        h.highSampleRates.value = false
         advanceTimeBy(60_000)
         assertEquals(highRates, h.rates())
         h.plays(false)

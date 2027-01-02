@@ -25,6 +25,7 @@ fun requestFor(
     format: StreamFormat,
     prefer24Bit: Boolean,
     metered: Boolean,
+    highRates: Boolean,
 ): SpeakerRequest {
     val opus = SpeakerRequest(SpeakerCodec.OPUS, BASE_DEPTH)
     val chosenDepth = deepestOf(prefer24Bit && canPlay24Bit)
@@ -38,6 +39,6 @@ fun requestFor(
     return if (request.codec == SpeakerCodec.OPUS) {
         request
     } else {
-        request.copy(hiResRates = hiResRatesOf(output?.mixerFormats.orEmpty()), keeps44k = !converts44kBefore(output, matchOutput, format))
+        request.copy(hiResRates = if (highRates) hiResRatesOf(output?.mixerFormats.orEmpty()) else emptyList(), keeps44k = !converts44kBefore(output, matchOutput, format))
     }
 }

@@ -3,6 +3,7 @@ package com.skullpluggery.casaamp.core.audio
 import com.skullpluggery.casaamp.core.model.AudioFormat
 
 private const val MIXER_RATE = 48_000
+private const val CD_RATE = 44_100
 internal const val BASE_DEPTH = 16
 private const val HI_RES_DEPTH = 24
 
@@ -35,9 +36,15 @@ enum class SpeakerCodec { FLAC, PCM, OPUS }
 /**
  * What this device advertises to the server. Without [keepsTrackRate] it is only the 16-bit 48 kHz PCM that every
  * Sendspin server must produce, which is also what a server falls back to when it cannot make what is asked for.
- * [hiResRates] are advertised beside 44.1 and 48 kHz.
+ * [hiResRates] are advertised beside 48 kHz and, with [keeps44k], 44.1 kHz.
  */
-data class SpeakerRequest(val codec: SpeakerCodec, val bitDepth: Int, val keepsTrackRate: Boolean = true, val hiResRates: List<Int> = emptyList())
+data class SpeakerRequest(
+    val codec: SpeakerCodec,
+    val bitDepth: Int,
+    val keepsTrackRate: Boolean = true,
+    val hiResRates: List<Int> = emptyList(),
+    val keeps44k: Boolean = true,
+)
 
 internal fun SpeakerRequest.asParts(): FormatParts {
     val lossless = codec != SpeakerCodec.OPUS
@@ -51,14 +58,23 @@ internal fun SpeakerRequest.asFormat(source: AudioFormat?): AudioFormat = AudioF
 )
 
 /* A rate that is not advertised is raised to the next one that is, as Music Assistant does. */
-private fun SpeakerRequest.rateSentFor(rate: Int): Int =
-    if (rate <= MIXER_RATE) rate else hiResRates.filter { it >= rate }.minOrNull() ?: hiResRates.maxOrNull() ?: MIXER_RATE
+private fun SpeakerRequest.rateSentFor(rate: Int): Int = when {
+    rate == CD_RATE && !keeps44k -> MIXER_RATE
+    rate <= MIXER_RATE -> rate
+    else -> hiResRates.filter { it >= rate }.minOrNull() ?: hiResRates.maxOrNull() ?: MIXER_RATE
+}
 
 internal fun deepestOf(canPlay24Bit: Boolean): Int = if (canPlay24Bit) HI_RES_DEPTH else BASE_DEPTH
 
 /* Whether the music is brought to the output's 16 bits before it gets there. */
 fun matchesOutput(output: OutputFormat?, matchOutput: Boolean, format: StreamFormat): Boolean =
     matchOutput && format.followsOutput && output?.takenDepth == BASE_DEPTH
+
+/* A mixer that follows the track, but not at 44.1 kHz: a track that Music Assistant brings to 48 kHz passes it as it is. */
+internal fun converts44kBefore(output: OutputFormat?, matchOutput: Boolean, format: StreamFormat): Boolean {
+    val rates = output?.mixerFormats.orEmpty().map { it.sampleRate }
+    return matchOutput && format.followsOutput && MIXER_RATE in rates && CD_RATE !in rates
+}
 
 /*
  * Music Assistant keeps a track's own rate whenever the player advertises it, so the only way to have
@@ -77,4 +93,4 @@ internal fun matchedCodecAt(sampleRate: Int): SpeakerCodec = if (sampleRate == M
 
 /* Whether the matching is off and would change what this device asks for. */
 fun matchingHelps(output: OutputFormat?, matchOutput: Boolean, format: StreamFormat): Boolean =
-    !matchOutput && matchesOutput(output, matchOutput = true, format)
+    !matchOutput && (matchesOutput(output, matchOutput = true, format) || converts44kBefore(output, matchOutput = true, format))

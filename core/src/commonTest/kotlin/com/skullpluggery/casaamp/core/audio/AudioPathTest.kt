@@ -174,6 +174,12 @@ class AudioPathTest {
         assertTrue(Reason.OutputResampled(192_000, 48_000) in reasons(dac))
     }
 
+    @Test fun whatTheServerConvertsForADacIsItsOwnChangeAlone() {
+        val dac = OutputFormat(48_000, null, fromDevice = true, mixerFormats = listOf(MixerFormat(48_000, 24))).runningAt(RunningMixer(48_000, 24))
+        val sent = path(stream(FLAC_24_44, delivered = FLAC_24_48, inputQuality = AudioQuality.HI_RES, bitPerfect = false), local(output = dac))
+        assertVerdict(PathVerdict.GOOD, sent, Reason.Resampled(44_100, 48_000), Reason.TimingAdjusted)
+    }
+
     @Test fun cd44kDeliveredIntoA48kOutputIsResampledOnThisDevice() {
         val path = path(stream(), local(output = OutputFormat(48000, 16, fromDevice = true)))
         assertTrue(path.outputStage().resampled)

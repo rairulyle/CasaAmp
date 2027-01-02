@@ -229,7 +229,7 @@ class LocalSpeaker(
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
     }.distinctUntilChanged().onEach {
         val depth = routedOutput.value?.takenDepth ?: "unknown"
-        log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}: ${streamFormat.value}, matching=${matchOutput.value}, output takes $depth bit" }
+        log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}${if (it.keeps44k) "" else ", no 44100 as the DAC's mixer has none"}: ${streamFormat.value}, matching=${matchOutput.value}, output takes $depth bit" }
     }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 

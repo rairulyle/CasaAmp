@@ -10,6 +10,7 @@ import io.music_assistant.sendspin.api.VolumeControl
 
 private const val HI_RES_MIN_SDK = 31
 private const val BUFFER_SECONDS = 10
+private const val CD_RATE = 44_100
 
 internal fun canPlay24Bit(sdkInt: Int): Boolean = sdkInt >= HI_RES_MIN_SDK
 
@@ -39,7 +40,7 @@ fun buildConfig(inputs: SpeakerInputs, endpoint: Endpoint.WebSocket, volume: Vol
     // The module adds this to the time each sound is due, so a late output needs it negative.
     userDelayMs = -inputs.delayMs,
     source = null,
-    sampleRates = SampleRateRange.STANDARD + inputs.request.hiResRates,
+    sampleRates = (if (inputs.request.keeps44k) SampleRateRange.STANDARD else SampleRateRange.STANDARD - CD_RATE) + inputs.request.hiResRates,
     volume = volume,
 )
 

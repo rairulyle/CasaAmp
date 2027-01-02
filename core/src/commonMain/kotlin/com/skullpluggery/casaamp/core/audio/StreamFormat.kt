@@ -35,5 +35,9 @@ fun requestFor(
         StreamFormat.FLAC -> SpeakerRequest(SpeakerCodec.FLAC, chosenDepth)
         StreamFormat.PCM -> SpeakerRequest(SpeakerCodec.PCM, chosenDepth)
     }
-    return if (request.codec == SpeakerCodec.OPUS) request else request.copy(hiResRates = hiResRatesOf(output?.mixerFormats.orEmpty()))
+    return if (request.codec == SpeakerCodec.OPUS) {
+        request
+    } else {
+        request.copy(hiResRates = hiResRatesOf(output?.mixerFormats.orEmpty()), keeps44k = !converts44kBefore(output, matchOutput, format))
+    }
 }

@@ -910,7 +910,7 @@ class LocalSpeakerTest {
         h.plays(false)
         advanceTimeBy(60_000)
         val before = h.player.history.size
-        h.output.value = usb.copy(bitDepth = 16, mixerFormats = listOf(MixerFormat(48_000, 16), MixerFormat(192_000, 16)))
+        h.output.value = usb.copy(bitDepth = 16, mixerFormats = listOf(MixerFormat(44_100, 16), MixerFormat(48_000, 16), MixerFormat(192_000, 16)))
         advanceTimeBy(60_000)
         assertEquals(before + 1, h.player.history.size)
         assertEquals(highRates, h.rates())

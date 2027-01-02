@@ -60,6 +60,12 @@ class SpeakerConfigTest {
     }
 
     @Test
+    fun withoutCdRateOnly48kAndTheRatesOfTheDacAreAdvertised() {
+        val config = configOf(inputs.copy(request = inputs.request.copy(hiResRates = listOf(96_000), keeps44k = false)))
+        assertEquals(SampleRateRange.STANDARD - 44_100 + listOf(96_000), config.sampleRates)
+    }
+
+    @Test
     fun pcmOnlyAdvertisesNoCodecSoOnlyTheGuaranteedPcmFormatRemains() {
         val config = configOf(inputs.copy(request = pcmOnly))
         assertEquals(emptyList(), config.codecPreference)

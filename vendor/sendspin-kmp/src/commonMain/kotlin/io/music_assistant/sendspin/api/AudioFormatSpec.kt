@@ -36,6 +36,9 @@ public data class SampleRateRange(internal val rates: List<Int>) {
     /** Also [higher] rates, for an output that plays them without a resample (a USB DAC). */
     public operator fun plus(higher: List<Int>): SampleRateRange = SampleRateRange(rates + higher)
 
+    /** Without [rate], for a server that is to convert it. 48 kHz has to stay, because the PCM fallback has it. */
+    public operator fun minus(rate: Int): SampleRateRange = SampleRateRange(rates - rate)
+
     public companion object {
         /** 48 and 44.1 kHz: every output plays them, and the Android mixer runs at one of them. */
         public val STANDARD: SampleRateRange = SampleRateRange(listOf(ADVERTISED_SAMPLE_RATE, CD_SAMPLE_RATE))

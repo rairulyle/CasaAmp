@@ -232,8 +232,7 @@ data class AudioPath(
 
     val stars: Double? = if (judged) MAX_STARS - starCosts.sum() else null
 
-    /* No change known of is not bit-perfect: what this device's system makes of the samples cannot be told. */
-    val verdict: PathVerdict? = stars?.let(::verdictFor)?.let { if (onThisDevice) maxOf(it, PathVerdict.EXCELLENT) else it }
+    val verdict: PathVerdict? = stars?.let(::verdictFor)
 
     /* The change that makes the outcome what it is; null where there is none, or the path cannot be judged. */
     val decidedBy: NotBitPerfectReason? get() = reasons.firstOrNull { it.outcome == outcome }
@@ -319,7 +318,7 @@ fun audioPathOf(
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
         line = line,
-        outcome = outcomeOf(lossyAt, reasons, sourceQuality, onThisDevice = local != null),
+        outcome = outcomeOf(lossyAt, reasons, sourceQuality),
     )
 }
 

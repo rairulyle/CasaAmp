@@ -241,9 +241,11 @@ class AudioPathRowsTest {
         assertNull(pathSheetOf(path, EnglishStrings, path.reasons.associateWith { PathFix.MatchOutput }).settings)
     }
 
-    @Test fun onThisDeviceUntouchedSamplesGetEveryStarWithoutAClaimThatCannotBeProven() {
+    @Test fun onThisDeviceUntouchedSamplesReadAsOnAnyOtherSpeaker() {
         val summary = sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true), timingAdjusted = false)).summary
-        assertEquals(listOf("Lossless", "Excellent", 5.0, ""), listOf(summary.headline, summary.rating, summary.stars, summary.why))
+        val elsewhere = sheet(stream()).summary
+        assertEquals(listOf("Lossless, untouched", "Bit-perfect", 5.0), listOf(summary.headline, summary.rating, summary.stars))
+        assertEquals(listOf(elsewhere.headline, elsewhere.rating, elsewhere.stars, elsewhere.why), listOf(summary.headline, summary.rating, summary.stars, summary.why))
     }
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {

@@ -235,11 +235,11 @@ class AudioPathTest {
         assertEquals(AudioQuality.LOSSLESS, path(stream()).sourceQuality)
     }
 
-    @Test fun whatThisDeviceLeavesAloneHasEveryStarButIsNotCalledBitPerfect() {
+    @Test fun whatThisDeviceLeavesAloneIsBitPerfectAsOnAnyOtherSpeaker() {
         val path = path(stream(), local(timingAdjusted = false))
-        assertVerdict(PathVerdict.EXCELLENT, path)
+        assertVerdict(PathVerdict.BIT_PERFECT, path)
         assertEquals(5.0, path.stars)
-        assertEquals(PathOutcome.LOSSLESS, path.outcome)
+        assertEquals(PathOutcome.BIT_PERFECT, path.outcome)
         assertNull(path.decidedBy)
         assertEquals(4.5, path(stream(bitPerfect = false), local(volume = 80, timingAdjusted = false)).let { it.stars!! + 1 }, "another change still costs")
     }

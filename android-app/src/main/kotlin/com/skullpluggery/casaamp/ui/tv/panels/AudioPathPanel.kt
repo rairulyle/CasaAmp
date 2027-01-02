@@ -279,9 +279,7 @@ private fun Summary(summary: PathSummary) {
             )
         }
         ChangingText(text = summary.headline, style = CasaType.screenTitle, color = CasaTheme.colors.text)
-        if (summary.why.isNotEmpty()) {
-            ChangingText(text = summary.why, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small / 2))
-        }
+        ChangingText(text = summary.why, style = CasaType.body, color = CasaTheme.colors.textSecondary, modifier = Modifier.padding(top = CasaSpace.small / 2))
         FactGrid(summary.facts)
     }
 }

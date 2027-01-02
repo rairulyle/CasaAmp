@@ -1,8 +1,9 @@
 package com.skullpluggery.casaamp.playback
 
+import com.skullpluggery.casaamp.core.audio.MIXER_RATE
 import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.RunningMixer
-import com.skullpluggery.casaamp.core.audio.highestOf
+import com.skullpluggery.casaamp.core.audio.allowedOf
 import com.skullpluggery.casaamp.core.audio.mixerFormatFor
 import io.music_assistant.sendspin.api.AudioSink
 import io.music_assistant.sendspin.api.SinkFormat
@@ -18,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val STEREO = 2
-private const val STANDARD_RATE = 48_000
 private val IDLE_AFTER = 2_000.milliseconds
 
 private val log = playbackLog("Mixer")
@@ -86,8 +86,10 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
         tryOut(dac) && (tried?.dacId != dac.id || !needsTrial(dac))
     }
 
+    private fun highestOf(dac: UsbDac): MixerFormat? = allowedOf(dac.formats, highRates.value).maxByOrNull { it.sampleRate }
+
     private fun needsTrial(dac: UsbDac): Boolean {
-        val highest = highestOf(dac.formats, highRates.value) ?: return false
+        val highest = highestOf(dac) ?: return false
         return tried?.takeIf { it.dacId == dac.id }.let { it == null || it.rate < highest.sampleRate }
     }
 
@@ -97,7 +99,7 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
      */
     private fun tryOut(dac: UsbDac): Boolean {
         if (setFor != null || !needsTrial(dac)) return true
-        val highest = highestOf(dac.formats, highRates.value) ?: return true
+        val highest = highestOf(dac) ?: return true
         if (attempt { isQuiet() } != true) {
             log.i { "the DAC is not tried yet: music plays" }
             return true
@@ -120,7 +122,7 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
         idle?.cancel()
         val connected = connectedDac()
         val dac = connected?.takeIf(::follows)
-        val wanted = dac?.takeIf { format.channels == STEREO }?.let { mixerFormatFor(format.sampleRate, format.bitDepth, it.formats) }
+        val wanted = dac?.takeIf { format.channels == STEREO }?.let { mixerFormatFor(format.sampleRate, format.bitDepth, allowedOf(it.formats, highRates.value)) }
         log.i { "a track opens: ${format.sampleRate} Hz ${format.bitDepth} bit ${format.channels} ch" }
         if (wanted == null) log.i { "nothing set: ${reasonFor(format, connected)}" }
         sounding = wanted != null && set(dac.id, wanted)
@@ -142,7 +144,8 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
 
     fun resumed(format: SinkFormat): Unit = synchronized(lock) {
         idle?.cancel()
-        sounding = setFor != null || prepare(format)
+        val isAllowed = highRates.value || format.sampleRate <= MIXER_RATE
+        sounding = (setFor != null && isAllowed) || prepare(format)
     }
 
     /* A seek pauses and resumes at once, and the next track opens right after the last one closes. */
@@ -172,7 +175,7 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
 
     /* What a DAC refused above 48 kHz says nothing of the rates that are left once the high ones are switched off. */
     private fun forgetHighRefusal() {
-        if (refusedBy.value == null || highRates.value || refusedRate <= STANDARD_RATE) return
+        if (refusedBy.value == null || highRates.value || refusedRate <= MIXER_RATE) return
         _refusedBy.value = null
         tried = null
     }
@@ -198,6 +201,7 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
         dac.formats.isEmpty() -> "none of what is listed can be used"
         dac.id == refusedBy.value -> "the DAC's mixer took or kept no format before"
         format.channels != STEREO -> "only stereo is followed"
+        !highRates.value && format.sampleRate > MIXER_RATE -> "high sample rates are switched off"
         else -> "no mixer at ${format.sampleRate} Hz, only at ${dac.formats.map { it.sampleRate }.distinct().sorted().joinToString(" ")}"
     }
 

@@ -16,9 +16,8 @@ fun mixerFormatFor(sampleRate: Int, bitDepth: Int, offered: List<MixerFormat>): 
     return atRate.filter { it.bitDepth >= bitDepth }.minByOrNull { it.bitDepth } ?: atRate.maxByOrNull { it.bitDepth }
 }
 
-/* The highest format there can be a stream for, or null where there is none. Without `highRates` nothing above 48 kHz is asked for. */
-fun highestOf(offered: List<MixerFormat>, highRates: Boolean): MixerFormat? =
-    offered.filter { highRates || it.sampleRate <= MIXER_RATE }.maxByOrNull { it.sampleRate }
+/* Those the mixer may be set to: without `highRates` nothing above 48 kHz. */
+fun allowedOf(offered: List<MixerFormat>, highRates: Boolean): List<MixerFormat> = offered.filter { highRates || it.sampleRate <= MIXER_RATE }
 
 internal fun hiResRatesOf(offered: List<MixerFormat>): List<Int> = hiResRates.filter { rate -> offered.any { it.sampleRate == rate } }
 

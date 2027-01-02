@@ -187,6 +187,53 @@ class TrackMixerTest {
     }
 
     @Test
+    fun withHighRatesOffAHighRateStreamLeavesTheMixerAsItIs() = runTest {
+        highRates.value = false
+        val mixer = mixer()
+        val sink = MixerSink(output, mixer)
+        assertEquals("nothing set: high sample rates are switched off", linesOf { sink.open(hiRes) }.last())
+        assertEquals(listOf("clear", "open 192000"), calls)
+        assertNull(mixer.running.value)
+        calls.clear()
+        sink.open(cd)
+        assertEquals(listOf("set 44100/16", "open 44100"), calls)
+    }
+
+    @Test
+    fun switchingHighRatesOffWhileOnePlaysTakesItBackAtTheNextSeekOrSkip() = runTest {
+        val mixer = mixer()
+        val sink = MixerSink(output, mixer)
+        val track = sink.open(hiRes)
+        highRates.value = false
+        assertEquals("us", control.setBy, "what plays goes on")
+        track.pause()
+        track.resume()
+        assertNull(control.setBy)
+        assertNull(mixer.running.value)
+        highRates.value = true
+        sink.open(hiRes)
+        highRates.value = false
+        sink.open(hiRes)
+        assertNull(control.setBy)
+    }
+
+    @Test
+    fun aHighRateLeftSetByTheLastVersionIsTakenBackWithHighRatesOff() = runTest {
+        highRates.value = false
+        control.setBy = "us"
+        control.rate = 192_000
+        MixerSink(output, mixer()).open(hiRes)
+        assertEquals(48_000, control.rate)
+        control.setBy = "us"
+        control.rate = 192_000
+        control.quiet = true
+        calls.clear()
+        mixer().offered()
+        assertEquals(listOf("clear", "set 48000/16", "clear"), calls)
+        assertEquals(48_000, control.rate)
+    }
+
+    @Test
     fun aDacThatRefusesTheLowRatesTooStaysLeftAlone() = runTest {
         control.quiet = true
         control.takes = false

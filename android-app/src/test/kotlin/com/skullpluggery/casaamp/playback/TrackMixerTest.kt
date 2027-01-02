@@ -33,7 +33,6 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     var quiet = false
     var setBy: String? = null
     var takes = true
-    var ignores = false
     var throwsOn = setOf<String>()
     var rate = 48_000
     var afterSet: UsbDac? = null
@@ -49,7 +48,7 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     override fun isQuiet(): Boolean = if ("isQuiet" in throwsOn) throw IllegalStateException() else quiet
     override fun isSet(dacId: Int): Boolean = if ("isSet" in throwsOn) throw IllegalStateException() else setBy != null
     override fun set(dacId: Int, format: MixerFormat) = call("set", "set ${format.sampleRate}/${format.bitDepth}") {
-        if (takes && !ignores) rate = format.sampleRate
+        if (takes) rate = format.sampleRate
         if (takes) setBy = "us"
         afterSet?.let { dac = it }
         takes
@@ -60,7 +59,6 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
             rate = 48_000
         }
     }
-    override fun actualRate(): Int? = if ("actualRate" in throwsOn) throw IllegalStateException() else rate
 }
 
 private object Track : SinkHandle {
@@ -123,8 +121,8 @@ class TrackMixerTest {
     }
 
     @Test
-    fun aTrackPlaysOnWhenWhatItWasSetToCannotBeCheckedOrCleared() = runTest {
-        control.throwsOn = setOf("actualRate", "clear")
+    fun aTrackPlaysOnWhenWhatItWasSetToCannotBeCleared() = runTest {
+        control.throwsOn = setOf("clear")
         val mixer = mixer()
         val sink = MixerSink(output, mixer)
         sink.open(hiRes).pause()
@@ -197,35 +195,6 @@ class TrackMixerTest {
         assertEquals(listOf("set 44100/16", "open 44100", "set 192000/32", "open 192000"), calls)
         assertNull(mixer.refusedBy.value)
         assertEquals(formats, mixer.offered())
-    }
-
-    @Test
-    fun aSystemThatTakesTheFormatAndIgnoresItIsFoundOut() = runTest {
-        control.ignores = true
-        val mixer = mixer()
-        val sink = MixerSink(output, mixer)
-        sink.open(hiRes)
-        advanceTimeBy(1_600)
-        assertEquals(DAC, mixer.refusedBy.value)
-        assertNull(mixer.running.value)
-        assertEquals(emptyList(), mixer.offered())
-        assertEquals(listOf("set 192000/32", "open 192000"), calls, "what plays is left alone")
-        assertSame(Track, sink.open(cd))
-        assertEquals(listOf("clear", "open 44100"), calls.drop(2))
-    }
-
-    @Test
-    fun aPauseAtTheMomentOfTheCheckOnlyPutsItOff() = runTest {
-        control.ignores = true
-        val mixer = mixer()
-        val handle = MixerSink(output, mixer).open(hiRes)
-        advanceTimeBy(1_400)
-        handle.pause()
-        advanceTimeBy(200)
-        handle.resume()
-        assertNull(mixer.refusedBy.value)
-        advanceTimeBy(1_600)
-        assertEquals(DAC, mixer.refusedBy.value)
     }
 
     @Test
@@ -331,16 +300,5 @@ class TrackMixerTest {
         val trial = linesOf { mixer.offered() }
         assertEquals(listOf("the DAC's mixer can be: 16 and 32 bit", "trying the DAC", "192000 Hz 16 bit taken", "the DAC's mixer can be: 48000 alone"), trial)
         assertEquals(listOf("a track opens: 44100 Hz 16 bit 2 ch", "nothing set: no mixer at 44100 Hz, only at 48000"), linesOf { MixerSink(output, mixer).open(cd) })
-    }
-
-    @Test
-    fun theCheckSaysWhatItFoundOrThatItCannotTell() = runTest {
-        fun checked() = linesOf {
-            MixerSink(output, mixer()).open(hiRes)
-            advanceTimeBy(1_600)
-        }.last()
-        assertEquals("asked for 192000 Hz, runs at 192000 Hz", checked())
-        control.throwsOn = setOf("actualRate")
-        assertEquals("cannot tell what the mixer runs at", checked())
     }
 }

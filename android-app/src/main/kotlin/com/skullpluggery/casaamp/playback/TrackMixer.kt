@@ -18,7 +18,6 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val STEREO = 2
 private val IDLE_AFTER = 2_000.milliseconds
-private val CHECK_AFTER = 1_500.milliseconds
 
 private val log = playbackLog("Mixer")
 
@@ -44,27 +43,23 @@ interface MixerControl {
 
     /** Takes back what this app has set, also before it was last started; another app's stays. */
     fun clear(dacId: Int)
-
-    /** The rate of the mixer that media goes through. */
-    fun actualRate(): Int?
 }
 
 /*
  * Has the mixer of a USB DAC follow each track's format, so that Android does not resample. Volume, mute and the sounds of
  * other apps stay with that mixer. Without `system`, or a DAC that offers formats, nothing is done.
  *
- * A system can refuse, or accept and do nothing. Then the DAC's formats are no longer offered until it is plugged in again,
- * and the server is asked for what it was asked for before.
+ * A system can refuse. Then the DAC's formats are no longer offered until it is plugged in again, and the server is asked
+ * for what it was asked for before. No public call tells the rate of the mixer a track goes through, and what
+ * AudioTrack.getNativeOutputSampleRate gives can be another mixer's, so a format that is taken counts as in use.
  */
 class TrackMixer(private val system: MixerControl?, private val scope: CoroutineScope) {
     private val lock = Any()
     private var tried: Int? = null
     private var setFor: Int? = null
-    private var setTo: MixerFormat? = null
     private var listed: Pair<Int, String>? = null
     private var sounding = false
     private var idle: Job? = null
-    private var check: Job? = null
 
     private val _refusedBy = MutableStateFlow<Int?>(null)
     val refusedBy: StateFlow<Int?> = _refusedBy.asStateFlow()
@@ -99,7 +94,6 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     /** Called before a track opens. False when the mixer stays as it is, as for every track without such a DAC. */
     fun prepare(format: SinkFormat): Boolean = synchronized(lock) {
         idle?.cancel()
-        check?.cancel()
         val connected = connectedDac()
         val dac = connected?.takeIf(::follows)
         val wanted = dac?.takeIf { format.channels == STEREO }?.let { mixerFormatFor(format.sampleRate, format.bitDepth, it.formats) }
@@ -112,13 +106,11 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
             return false
         }
         _running.value = RunningMixer(wanted.sampleRate, wanted.bitDepth)
-        checkSoon()
         true
     }
 
     fun openFailed(): Unit = synchronized(lock) {
         sounding = false
-        check?.cancel()
         _refusedBy.value = setFor ?: _refusedBy.value
         release()
         _running.value = null
@@ -126,12 +118,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     fun resumed(format: SinkFormat): Unit = synchronized(lock) {
         idle?.cancel()
-        if (setFor == null) {
-            prepare(format)
-        } else {
-            sounding = true
-            checkSoon()
-        }
+        sounding = setFor != null || prepare(format)
     }
 
     /* A seek pauses and resumes at once, and the next track opens right after the last one closes. */
@@ -146,30 +133,9 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     fun unplugged(ids: Collection<Int>): Unit = synchronized(lock) {
         if (listOf(tried, setFor, refusedBy.value).none { it in ids }) return
-        check?.cancel()
         tried = null
         setFor = null
         _refusedBy.value = null
-        _running.value = null
-    }
-
-    /* A system can take the format and go on as before, which only the rate its mixer then has shows. */
-    private fun checkSoon() {
-        check?.cancel()
-        check = scope.launch {
-            delay(CHECK_AFTER)
-            check()
-        }
-    }
-
-    private fun CoroutineScope.check(): Unit = synchronized(lock) {
-        val dacId = setFor
-        val format = setTo
-        if (!isActive || !sounding || dacId == null || format == null || followedDac()?.id != dacId) return
-        val actual = attempt { actualRate() } ?: return log.w { "cannot tell what the mixer runs at" }
-        log.i { "asked for ${format.sampleRate} Hz, runs at $actual Hz" }
-        if (actual == format.sampleRate) return
-        _refusedBy.value = dacId
         _running.value = null
     }
 
@@ -195,12 +161,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     private fun set(dacId: Int, format: MixerFormat): Boolean {
         val taken = attempt { set(dacId, format) } == true
-        if (taken) {
-            setFor = dacId
-            setTo = format
-        } else {
-            _refusedBy.value = dacId
-        }
+        if (taken) setFor = dacId else _refusedBy.value = dacId
         log.i { "${format.sampleRate} Hz ${format.bitDepth} bit ${if (taken) "taken" else "refused"}" }
         return taken
     }

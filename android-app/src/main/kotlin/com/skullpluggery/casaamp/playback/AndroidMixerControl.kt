@@ -6,7 +6,6 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioMixerAttributes
-import android.media.AudioTrack
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
@@ -104,9 +103,6 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
     override fun clear(dacId: Int) {
         device(dacId)?.let { audioManager.clearPreferredMixerAttributes(mediaAttributes, it) }
     }
-
-    /* Android asks the mixer that the media stream goes to now, unlike PROPERTY_OUTPUT_SAMPLE_RATE, the primary one's. */
-    override fun actualRate(): Int? = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 }
 
     private fun device(id: Int): AudioDeviceInfo? = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.id == id }
 

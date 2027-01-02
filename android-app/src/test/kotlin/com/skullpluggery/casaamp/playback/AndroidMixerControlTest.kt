@@ -16,7 +16,6 @@ private object NoControl : MixerControl {
     override fun isSet(dacId: Int) = false
     override fun set(dacId: Int, format: MixerFormat) = false
     override fun clear(dacId: Int) = Unit
-    override fun actualRate(): Int? = null
 }
 
 class AndroidMixerControlTest {

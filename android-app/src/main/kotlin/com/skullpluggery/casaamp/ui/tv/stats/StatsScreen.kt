@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +54,7 @@ import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.MediaShelf
 import com.skullpluggery.casaamp.ui.common.ReportScroll
 import com.skullpluggery.casaamp.ui.common.ScreenMessage
+import com.skullpluggery.casaamp.ui.common.ScrollingChips
 import com.skullpluggery.casaamp.ui.common.SkeletonLine
 import com.skullpluggery.casaamp.ui.common.SkeletonShelf
 import com.skullpluggery.casaamp.ui.common.StatsContent
@@ -68,7 +67,6 @@ import com.skullpluggery.casaamp.ui.common.rememberFocusMemory
 import com.skullpluggery.casaamp.ui.common.rememberSkeletonPulse
 import com.skullpluggery.casaamp.ui.common.remembersFocus
 import com.skullpluggery.casaamp.ui.common.scrollEdges
-import com.skullpluggery.casaamp.ui.common.shownWhenChosen
 import com.skullpluggery.casaamp.ui.common.theme.CasaAmpTheme
 import com.skullpluggery.casaamp.ui.common.theme.tryRequestFocus
 import com.skullpluggery.casaamp.ui.common.topCut
@@ -167,21 +165,20 @@ fun StatsScreen(ui: StatsUi, baseUrl: String, onSelect: (StatsPeriod) -> Unit, o
 
 @Composable
 private fun Periods(selected: StatsPeriod, selectedFocus: FocusRequester, onSelect: (StatsPeriod) -> Unit, modifier: Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (LocalWindowLayout.current.compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-            .then(inFrame)
-            .focusRestorer(selectedFocus)
-            .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(CasaSpace.small),
+    ScrollingChips(
+        chosen = StatsPeriod.entries.indexOf(selected),
+        gap = CasaSpace.small,
+        startRoom = CasaSpace.control,
+        endRoom = LocalWindowLayout.current.edges.end + CasaSpace.control,
+        modifier = modifier.fillMaxWidth(),
+        rowModifier = Modifier.focusRestorer(selectedFocus).focusGroup(),
     ) {
         StatsPeriod.entries.forEach { period ->
             CasaPill(
                 text = stringResource(period.label),
                 selected = period == selected,
                 onClick = { onSelect(period) },
-                modifier = Modifier.shownWhenChosen(period == selected).then(if (period == selected) Modifier.focusRequester(selectedFocus) else Modifier),
+                modifier = if (period == selected) Modifier.focusRequester(selectedFocus) else Modifier,
             )
         }
     }

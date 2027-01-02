@@ -378,7 +378,7 @@ internal class Scheduler(
                 val drift = correctionMicros(lead, blockMicros)
                 returning = alone && abs(smoothedLeadMicros ?: 0.0) > if (returning) RETURNED_MICROS else ALONE_TOLERANCE_MICROS
                 if (alone && !returning) {
-                    corrector?.reset()
+                    corrector?.finish()?.let { write(out, it) }
                     return write(out, pcm)
                 }
                 val corrected = corrector?.correct(pcm, driftMicros = drift, blockMicros = blockMicros) ?: pcm

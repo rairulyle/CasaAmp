@@ -1,3 +1,4 @@
+// Modified by CasaAmp: finish (see vendored.md).
 package io.music_assistant.sendspin.audio
 
 import kotlin.math.ceil
@@ -67,6 +68,9 @@ internal class DriftCorrector(
         phase = pos - frames
         return out.copyOf(o * frameBytes)
     }
+
+    /** Ends a correction before a block that is not to be corrected: the carried frame, which comes before it, or null. */
+    fun finish(): ByteArray? = carry.also { reset() }
 
     fun reset() {
         phase = 0.0

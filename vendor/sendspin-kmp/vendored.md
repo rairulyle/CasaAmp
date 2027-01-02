@@ -23,6 +23,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 - `flacInputSize` in `AndroidDecoders.kt`: the FLAC decoder's input buffer grows with the stream's block size. Upstream's fixed 32 KiB can be too small for a block at 176.4 or 192 kHz. It is public so that `android-app` can test it.
 - `SendspinDeps.alone`: while no other player plays along, `Scheduler` leaves the samples as they are until the output is 300 ms off the server's timeline, resamples it back gently, and then leaves them alone again. Upstream always resamples beyond 2 ms, and once it has, every later block of the stream goes through its interpolation. Without the flow, or in a group, nothing differs. `AudioPipeline.alone` carries it.
   - The local buffer keeps a second more than it advertises, as an output may then lag by up to 500 ms.
+  - Alone, it is back in time at once after a gap of more than 500 ms and at a format change, and plays out what it lags behind when the server ends the stream after its last chunk. `DriftCorrector.finish` ends a correction without losing a frame.
 - `AudioStatus.adjusted`: whether samples are being altered to stay in time.
 - `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 

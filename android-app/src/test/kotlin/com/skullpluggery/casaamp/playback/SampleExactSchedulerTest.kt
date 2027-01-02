@@ -192,8 +192,10 @@ class SampleExactSchedulerTest {
         pipeline.setAlone(true)
         stream(pipeline, seconds = 20)
         assertFalse(pipeline.isAdjusted)
-        val last = 15 * RATE * FRAME
-        assertContentEquals(sent.toByteArray().takeLast(last), taken.takeLast(last))
+        val frames = { pcm: ByteArray -> pcm.toList().chunked(FRAME).asReversed() }
+        val exact = frames(sent.toByteArray()).zip(frames(taken)).takeWhile { (was, got) -> was == got }.size
+        assertTrue(exact > 15 * RATE)
+        assertEquals(1, exact % (RATE * CHUNK_MS / 1_000), "the last frame before the first exact chunk is not lost")
     }
 
     /* The new rate is the same here, as only what happens to the old output matters. */

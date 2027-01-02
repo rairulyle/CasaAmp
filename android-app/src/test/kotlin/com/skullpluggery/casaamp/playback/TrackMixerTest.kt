@@ -5,6 +5,7 @@ import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.platformLogWriter
 import com.skullpluggery.casaamp.core.audio.MixerFormat
+import com.skullpluggery.casaamp.core.audio.OutputFormat
 import com.skullpluggery.casaamp.core.audio.RunningMixer
 import io.music_assistant.sendspin.api.AudioSink
 import io.music_assistant.sendspin.api.SinkEvent
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -231,6 +233,35 @@ class TrackMixerTest {
         mixer().offered()
         assertEquals(listOf("clear", "set 48000/16", "clear"), calls)
         assertEquals(48_000, control.rate)
+    }
+
+    @Test
+    fun switchingHighRatesOffBringsARefusedDacBackByItself() = runTest {
+        control.quiet = true
+        control.takesUpTo = 48_000
+        val mixer = mixer()
+        val detector = OutputDetector({ OutputFormat(48_000, null, fromDevice = true, mixerFormats = mixer.offered()) }, backgroundScope, mixer.running, mixer.offerChanges)
+        runCurrent()
+        advanceTimeBy(1_000)
+        assertEquals(emptyList(), detector.routed.value?.mixerFormats)
+        highRates.value = false
+        advanceTimeBy(1_000)
+        assertEquals(formats, detector.routed.value?.mixerFormats)
+    }
+
+    @Test
+    fun aTrialThatAnotherAppPreventsIsMadeUpFor() = runTest {
+        control.quiet = true
+        highRates.value = false
+        val mixer = mixer()
+        mixer.offered()
+        highRates.value = true
+        control.setBy = "another"
+        assertEquals(false, mixer.takesHighRates())
+        control.setBy = null
+        calls.clear()
+        assertEquals(true, mixer.takesHighRates())
+        assertEquals(listOf("clear", "set 192000/16", "clear"), calls)
     }
 
     @Test

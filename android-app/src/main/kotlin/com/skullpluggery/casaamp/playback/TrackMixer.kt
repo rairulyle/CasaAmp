@@ -11,9 +11,12 @@ import io.music_assistant.sendspin.api.SinkHandle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -67,6 +70,9 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
     private val _refusedBy = MutableStateFlow<Int?>(null)
     val refusedBy: StateFlow<Int?> = _refusedBy.asStateFlow()
 
+    /** What is offered can have changed. */
+    val offerChanges: Flow<Any?> = merge(refusedBy.drop(1), highRates.drop(1))
+
     private val _running = MutableStateFlow<RunningMixer?>(null)
 
     /** Of the last track, also while it is paused; null while the mixer does not follow the track. */
@@ -104,12 +110,12 @@ class TrackMixer(private val system: MixerControl?, private val highRates: State
             log.i { "the DAC is not tried yet: music plays" }
             return true
         }
-        tried = Trial(dac.id, highest.sampleRate)
         release(dac.id)
         if (attempt { isSet(dac.id) } != false) {
             log.i { "the DAC is not tried: another app has set its format" }
             return true
         }
+        tried = Trial(dac.id, highest.sampleRate)
         log.i { "trying the DAC" }
         if (!set(dac.id, highest)) return false
         release()

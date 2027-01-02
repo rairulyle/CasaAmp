@@ -16,6 +16,7 @@ import com.skullpluggery.casaamp.core.audio.runningAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,9 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -88,7 +89,12 @@ internal fun routeOf(type: Int): OutputRoute? = when (type) {
 /* A plug or unplug arrives as a burst of device callbacks; reading once they settle reconnects the
    speaker once instead of once per callback, and reads the mixer's rate after the switch. */
 @OptIn(FlowPreview::class)
-class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScope, mixer: StateFlow<RunningMixer?> = MutableStateFlow(null)) {
+class OutputDetector(
+    private val read: () -> OutputFormat?,
+    scope: CoroutineScope,
+    mixer: StateFlow<RunningMixer?> = MutableStateFlow(null),
+    offerChanges: Flow<Any?> = emptyFlow(),
+) {
     private val routeChanges = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** As the system tells of it, whatever the mixer is set to for the track that plays. */
@@ -102,6 +108,7 @@ class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScop
         .stateIn(scope, SharingStarted.Eagerly, routed.value)
 
     init {
+        offerChanges.onEach { routeChanged() }.launchIn(scope)
         output.drop(1).onEach { log.i { describe(it) } }.launchIn(scope)
     }
 
@@ -115,7 +122,7 @@ class OutputDetector(private val read: () -> OutputFormat?, scope: CoroutineScop
 
 /* The mixer's rate is what Android's mixer sends to the primary output. Which device media goes to is
    only public from API 33; below it the depth stays unknown, so nothing is reduced on a guess. */
-fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer, highRates: StateFlow<Boolean>): OutputDetector {
+fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer): OutputDetector {
     val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val routed = { if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else audioManager.mediaDevice() }
     val read = {
@@ -126,8 +133,7 @@ fun outputDetector(context: Context, scope: CoroutineScope, mixer: TrackMixer, h
                 mixerFormats = mixer.offered(),
             )
     }
-    val detector = OutputDetector(read, scope, mixer.running)
-    merge(mixer.refusedBy.drop(1), highRates.drop(1)).onEach { detector.routeChanged() }.launchIn(scope)
+    val detector = OutputDetector(read, scope, mixer.running, mixer.offerChanges)
     audioManager.registerAudioDeviceCallback(
         object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = detector.routeChanged()

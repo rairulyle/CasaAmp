@@ -284,7 +284,7 @@ val appModule = module {
     single { QualityProbe(AndroidDecoderFactory()) }
     single { OutputWatch(get()) }
     single { TrackMixer(mixerControl(androidContext()), get<Preferences>().highSampleRates, get()) }
-    single { outputDetector(androidContext(), get(), get(), get<Preferences>().highSampleRates) }
+    single { outputDetector(androidContext(), get(), get()) }
     single { DefaultNetwork(androidContext(), get()) }
     single {
         val context = androidContext()

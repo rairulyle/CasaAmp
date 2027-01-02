@@ -11,6 +11,7 @@ import kotlin.test.assertNull
 
 private object NoControl : MixerControl {
     override fun dac(): UsbDac? = null
+    override fun mediaRoute() = ""
     override fun isQuiet() = false
     override fun isSet(dacId: Int) = false
     override fun set(dacId: Int, format: MixerFormat) = false
@@ -50,5 +51,20 @@ class AndroidMixerControlTest {
             AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
         )
         assertEquals(listOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET), types.filter(::isUsbDac))
+    }
+
+    @Test
+    fun theListingNamesEveryRateAndEncodingAlsoThoseThatAreNotUsed() {
+        fun listed(encoding: Int, rate: Int, behavior: Int = AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT, channels: Int = AudioFormat.CHANNEL_OUT_STEREO) =
+            ListedMixer(behavior, channels, encoding, rate)
+        val mixers = listOf(
+            listed(AudioFormat.ENCODING_PCM_16BIT, 48_000),
+            listed(AudioFormat.ENCODING_PCM_FLOAT, 48_000),
+            listed(AudioFormat.ENCODING_PCM_16BIT, 44_100),
+            listed(AudioFormat.ENCODING_PCM_32BIT, 96_000, AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT),
+            listed(AudioFormat.ENCODING_AC3, 48_000, channels = AudioFormat.CHANNEL_OUT_MONO),
+        )
+        assertEquals("16 bit, stereo: 44100 48000; float, stereo: 48000; 32 bit, stereo, bit-perfect: 96000; encoding 5, channels 4: 48000", listingOf(mixers))
+        assertEquals("nothing", listingOf(emptyList()))
     }
 }

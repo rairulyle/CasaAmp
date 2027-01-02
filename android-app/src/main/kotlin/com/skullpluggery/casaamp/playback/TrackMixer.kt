@@ -22,13 +22,16 @@ private val CHECK_AFTER = 1_500.milliseconds
 
 private val log = playbackLog("Mixer")
 
-/** A connected DAC and the formats the system can run its mixer at for it. */
-class UsbDac(val id: Int, val formats: List<MixerFormat>)
+/** A connected DAC and the formats the system can run its mixer at for it. [listing] is all the system lists, for a report. */
+class UsbDac(val id: Int, val formats: List<MixerFormat>, val listing: String)
 
 /* The system's side; any call may throw. */
 interface MixerControl {
     /** The USB DAC that media goes to, if it does. */
     fun dac(): UsbDac?
+
+    /** Where media goes, for a report. */
+    fun mediaRoute(): String
 
     /** Whether no music plays, here or in another app. */
     fun isQuiet(): Boolean
@@ -58,6 +61,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     private var tried: Int? = null
     private var setFor: Int? = null
     private var setTo: MixerFormat? = null
+    private var listed: Pair<Int, String>? = null
     private var sounding = false
     private var idle: Job? = null
     private var check: Job? = null
@@ -73,12 +77,20 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     /* A DAC is tried once, so that a system that refuses outright is known before the server is asked for anything. */
     fun offered(): List<MixerFormat> = synchronized(lock) {
         val dac = followedDac() ?: return emptyList()
-        if (tried != dac.id && setFor == null && attempt { isQuiet() } == true) {
-            tried = dac.id
-            release(dac.id)
-            if (attempt { isSet(dac.id) } == false) {
-                if (!set(dac.id, dac.formats.maxBy { it.sampleRate })) return emptyList()
-                release()
+        if (tried != dac.id && setFor == null) {
+            if (attempt { isQuiet() } == true) {
+                tried = dac.id
+                release(dac.id)
+                if (attempt { isSet(dac.id) } == false) {
+                    log.i { "trying the DAC" }
+                    if (!set(dac.id, dac.formats.maxBy { it.sampleRate })) return emptyList()
+                    release()
+                    connectedDac()
+                } else {
+                    log.i { "the DAC is not tried: another app has set its format" }
+                }
+            } else {
+                log.i { "the DAC is not tried yet: music plays" }
             }
         }
         dac.formats
@@ -88,8 +100,11 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     fun prepare(format: SinkFormat): Boolean = synchronized(lock) {
         idle?.cancel()
         check?.cancel()
-        val dac = followedDac()
+        val connected = connectedDac()
+        val dac = connected?.takeIf(::follows)
         val wanted = dac?.takeIf { format.channels == STEREO }?.let { mixerFormatFor(format.sampleRate, format.bitDepth, it.formats) }
+        log.i { "a track opens: ${format.sampleRate} Hz ${format.bitDepth} bit ${format.channels} ch" }
+        if (wanted == null) log.i { "nothing set: ${reasonFor(format, connected)}" }
         sounding = wanted != null && set(dac.id, wanted)
         if (wanted == null || !sounding) {
             release(dac?.id)
@@ -151,14 +166,32 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
         val dacId = setFor
         val format = setTo
         if (!isActive || !sounding || dacId == null || format == null || followedDac()?.id != dacId) return
-        val actual = attempt { actualRate() } ?: return
+        val actual = attempt { actualRate() } ?: return log.w { "cannot tell what the mixer runs at" }
         log.i { "asked for ${format.sampleRate} Hz, runs at $actual Hz" }
         if (actual == format.sampleRate) return
         _refusedBy.value = dacId
         _running.value = null
     }
 
-    private fun followedDac(): UsbDac? = attempt { dac() }?.takeIf { it.formats.isNotEmpty() && it.id != refusedBy.value }
+    private fun follows(dac: UsbDac): Boolean = dac.formats.isNotEmpty() && dac.id != refusedBy.value
+
+    private fun followedDac(): UsbDac? = connectedDac()?.takeIf(::follows)
+
+    /* What the system lists is not taken to stay the same, so each change of it leaves a line. */
+    private fun connectedDac(): UsbDac? = attempt { dac() }?.also { dac ->
+        val now = dac.id to dac.listing
+        if (now != listed) log.i { "the DAC's mixer can be: ${dac.listing}" }
+        listed = now
+    }
+
+    private fun reasonFor(format: SinkFormat, dac: UsbDac?): String = when {
+        system == null -> "it takes Android 14"
+        dac == null -> "media goes to ${attempt { mediaRoute() }?.ifEmpty { null } ?: "an unknown output"}"
+        dac.formats.isEmpty() -> "none of what is listed can be used"
+        dac.id == refusedBy.value -> "the DAC's mixer took or kept no format before"
+        format.channels != STEREO -> "only stereo is followed"
+        else -> "no mixer at ${format.sampleRate} Hz, only at ${dac.formats.map { it.sampleRate }.distinct().sorted().joinToString(" ")}"
+    }
 
     private fun set(dacId: Int, format: MixerFormat): Boolean {
         val taken = attempt { set(dacId, format) } == true

@@ -227,7 +227,10 @@ class LocalSpeaker(
 
     private val request: SharedFlow<SpeakerRequest> = combine(withRatesOnceQuiet(routedOutput), matchOutput, streamFormat, prefer24Bit, metered) { out, match, format, deep, isMetered ->
         requestFor(out, canPlay24Bit(sdkInt), matchOutput = match, format, prefer24Bit = deep, isMetered)
-    }.distinctUntilChanged().onEach { log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}" } }
+    }.distinctUntilChanged().onEach {
+        val depth = routedOutput.value?.takenDepth ?: "unknown"
+        log.i { "request ${it.codec} ${it.bitDepth} bit, hi-res rates ${it.hiResRates}: ${streamFormat.value}, matching=${matchOutput.value}, output takes $depth bit" }
+    }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 
     /* What this device adds to the audio path: null until the volume is first read. */

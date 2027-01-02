@@ -12,6 +12,8 @@ import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import com.skullpluggery.casaamp.core.audio.MixerFormat
 
+private val log = playbackLog("Mixer")
+
 internal fun isUsbDac(type: Int): Boolean = type == AudioDeviceInfo.TYPE_USB_DEVICE || type == AudioDeviceInfo.TYPE_USB_HEADSET
 
 /* The same as the audio module's track has: Android matches the two. */
@@ -44,6 +46,23 @@ internal fun mixerFormatOf(behavior: Int, channelMask: Int, encoding: Int, sampl
         null
     }
 
+/* A mixer as Android lists it, usable here or not. */
+internal data class ListedMixer(val behavior: Int, val channelMask: Int, val encoding: Int, val sampleRate: Int)
+
+/* For a report: "16 bit, stereo: 44100 48000; float, stereo, bit-perfect: 96000". */
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+internal fun listingOf(mixers: List<ListedMixer>): String = mixers.groupBy { it.copy(sampleRate = 0) }.entries
+    .joinToString("; ") { (kind, atRates) ->
+        val encoding = when (kind.encoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> "float"
+            else -> depthOfPcm(kind.encoding)?.let { "$it bit" } ?: "encoding ${kind.encoding}"
+        }
+        val channels = if (kind.channelMask == AudioFormat.CHANNEL_OUT_STEREO) "stereo" else "channels ${kind.channelMask}"
+        val bitPerfect = ", bit-perfect".takeIf { kind.behavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }.orEmpty()
+        "$encoding, $channels$bitPerfect: ${atRates.map { it.sampleRate }.distinct().sorted().joinToString(" ")}"
+    }
+    .ifEmpty { "nothing" }
+
 @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, lambda = 1)
 internal fun controlFrom(sdkInt: Int, create: () -> MixerControl): MixerControl? =
     if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) create() else null
@@ -55,7 +74,13 @@ fun mixerControl(context: Context): MixerControl? = controlFrom(Build.VERSION.SD
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private class AndroidMixerControl(private val audioManager: AudioManager) : MixerControl {
     override fun dac(): UsbDac? = audioManager.mediaDevice()?.takeIf { isUsbDac(it.type) }
-        ?.let { device -> UsbDac(device.id, audioManager.getSupportedMixerAttributes(device).mapNotNull(::formatOf).distinct()) }
+        ?.let { device ->
+            val mixers = audioManager.getSupportedMixerAttributes(device)
+            UsbDac(device.id, mixers.mapNotNull(::formatOf).distinct(), listingOf(mixers.map(::listed)))
+        }
+
+    override fun mediaRoute(): String = audioManager.getAudioDevicesForAttributes(mediaAttributes)
+        .joinToString(" and ") { routeOf(it.type)?.name ?: "type ${it.type}" }
 
     override fun isQuiet(): Boolean = !audioManager.isMusicActive
 
@@ -63,10 +88,16 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
         device(dacId)?.let { audioManager.getPreferredMixerAttributes(mediaAttributes, it) } != null
 
     override fun set(dacId: Int, format: MixerFormat): Boolean {
-        val device = device(dacId) ?: return false
-        val mixer = audioManager.getSupportedMixerAttributes(device).firstOrNull { formatOf(it) == format } ?: return false
-        return audioManager.setPreferredMixerAttributes(mediaAttributes, device, mixer) &&
-            audioManager.getPreferredMixerAttributes(mediaAttributes, device) == mixer
+        val device = device(dacId) ?: return failed("the DAC is gone")
+        val mixer = audioManager.getSupportedMixerAttributes(device).firstOrNull { formatOf(it) == format } ?: return failed("the format is no longer listed")
+        if (!audioManager.setPreferredMixerAttributes(mediaAttributes, device, mixer)) return failed("Android said no")
+        val kept = audioManager.getPreferredMixerAttributes(mediaAttributes, device)
+        return kept == mixer || failed("Android keeps ${kept?.let { listingOf(listOf(listed(it))) } ?: "nothing"}")
+    }
+
+    private fun failed(why: String): Boolean {
+        log.w { "not set: $why" }
+        return false
     }
 
     /* Android keeps the app with each setting, clears it for that app alone, and keeps it when the app's process ends. */
@@ -80,5 +111,8 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
     private fun device(id: Int): AudioDeviceInfo? = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.id == id }
 
     private fun formatOf(mixer: AudioMixerAttributes): MixerFormat? =
-        mixer.format.let { mixerFormatOf(mixer.mixerBehavior, it.channelMask, it.encoding, it.sampleRate) }
+        listed(mixer).run { mixerFormatOf(behavior, channelMask, encoding, sampleRate) }
+
+    private fun listed(mixer: AudioMixerAttributes) =
+        mixer.format.let { ListedMixer(mixer.mixerBehavior, it.channelMask, it.encoding, it.sampleRate) }
 }

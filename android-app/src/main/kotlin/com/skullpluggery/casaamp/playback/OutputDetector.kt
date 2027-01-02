@@ -71,7 +71,7 @@ internal fun outputDeviceOf(name: CharSequence?, type: Int, sampleRates: IntArra
     },
 )
 
-private fun routeOf(type: Int): OutputRoute? = when (type) {
+internal fun routeOf(type: Int): OutputRoute? = when (type) {
     AudioDeviceInfo.TYPE_HDMI -> OutputRoute.HDMI
     AudioDeviceInfo.TYPE_HDMI_ARC -> OutputRoute.HDMI_ARC
     AudioDeviceInfo.TYPE_HDMI_EARC -> OutputRoute.HDMI_EARC

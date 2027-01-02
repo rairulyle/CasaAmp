@@ -1,5 +1,9 @@
 package com.skullpluggery.casaamp.playback
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
+import co.touchlab.kermit.platformLogWriter
 import com.skullpluggery.casaamp.core.audio.MixerFormat
 import com.skullpluggery.casaamp.core.audio.RunningMixer
 import io.music_assistant.sendspin.api.AudioSink
@@ -25,13 +29,14 @@ private val hiRes = SinkFormat(192_000, 2, 24)
 private val formats = listOf(44_100, 48_000, 192_000).flatMap { listOf(MixerFormat(it, 16), MixerFormat(it, 32)) }
 
 private class FakeControl(val calls: MutableList<String>) : MixerControl {
-    var dac: UsbDac? = UsbDac(DAC, formats)
+    var dac: UsbDac? = UsbDac(DAC, formats, "16 and 32 bit")
     var quiet = false
     var setBy: String? = null
     var takes = true
     var ignores = false
     var throwsOn = setOf<String>()
     var rate = 48_000
+    var afterSet: UsbDac? = null
 
     private fun <T> call(name: String, said: String = name, result: () -> T): T {
         if (name in throwsOn) throw SecurityException()
@@ -40,11 +45,13 @@ private class FakeControl(val calls: MutableList<String>) : MixerControl {
     }
 
     override fun dac(): UsbDac? = if ("dac" in throwsOn) throw IllegalStateException() else dac
+    override fun mediaRoute(): String = "BLUETOOTH"
     override fun isQuiet(): Boolean = if ("isQuiet" in throwsOn) throw IllegalStateException() else quiet
     override fun isSet(dacId: Int): Boolean = if ("isSet" in throwsOn) throw IllegalStateException() else setBy != null
     override fun set(dacId: Int, format: MixerFormat) = call("set", "set ${format.sampleRate}/${format.bitDepth}") {
         if (takes && !ignores) rate = format.sampleRate
         if (takes) setBy = "us"
+        afterSet?.let { dac = it }
         takes
     }
     override fun clear(dacId: Int) = call("clear") {
@@ -102,7 +109,7 @@ class TrackMixerTest {
 
     @Test
     fun aDacWithoutFormatsPlaysAsBefore() = runTest {
-        control.dac = UsbDac(DAC, emptyList())
+        control.dac = UsbDac(DAC, emptyList(), "float only")
         assertAsBefore(mixer())
     }
 
@@ -275,5 +282,65 @@ class TrackMixerTest {
         assertEquals(DAC, mixer.refusedBy.value)
         failOpens = 1
         assertFailsWith<IllegalStateException> { MixerSink(output, mixer).open(hiRes) }
+    }
+
+    private val lines = mutableListOf<String>()
+
+    private fun TestScope.linesOf(play: TestScope.() -> Unit): List<String> {
+        lines.clear()
+        Logger.setLogWriters(
+            object : LogWriter() {
+                override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                    if (tag == "CasaAmp.Mixer") lines += message
+                }
+            },
+        )
+        try {
+            play()
+        } finally {
+            Logger.setLogWriters(platformLogWriter())
+        }
+        return lines.toList()
+    }
+
+    private val hiResOpens = "a track opens: 192000 Hz 24 bit 2 ch"
+
+    @Test
+    fun everyTrackThatOpensSaysWhatItsMixerWasSetToOrWhyItWasNot() = runTest {
+        fun opens(format: SinkFormat = hiRes, mixer: TrackMixer = mixer()) = linesOf { MixerSink(output, mixer).open(format) }
+        val listing = "the DAC's mixer can be: 16 and 32 bit"
+        assertEquals(listOf(listing, hiResOpens, "192000 Hz 32 bit taken"), opens())
+        assertEquals(listOf(listing, "a track opens: 88200 Hz 24 bit 2 ch", "nothing set: no mixer at 88200 Hz, only at 44100 48000 192000"), opens(SinkFormat(88_200, 2, 24)))
+        assertEquals("nothing set: only stereo is followed", opens(SinkFormat(44_100, 1, 16)).last())
+        assertEquals(listOf(hiResOpens, "nothing set: it takes Android 14"), opens(mixer = mixer(system = null)))
+        control.takes = false
+        val refused = mixer()
+        assertEquals("192000 Hz 32 bit refused", opens(mixer = refused).last())
+        assertEquals("nothing set: the DAC's mixer took or kept no format before", opens(mixer = refused).last())
+        control.dac = UsbDac(DAC, emptyList(), "float only")
+        assertEquals("nothing set: none of what is listed can be used", opens().last())
+        control.dac = null
+        assertEquals(listOf(hiResOpens, "nothing set: media goes to BLUETOOTH"), opens())
+    }
+
+    @Test
+    fun whatTheSystemListsIsLoggedWheneverItChangesAlsoByTheTrial() = runTest {
+        control.quiet = true
+        control.afterSet = UsbDac(DAC, listOf(MixerFormat(48_000, 16)), "48000 alone")
+        val mixer = mixer()
+        val trial = linesOf { mixer.offered() }
+        assertEquals(listOf("the DAC's mixer can be: 16 and 32 bit", "trying the DAC", "192000 Hz 16 bit taken", "the DAC's mixer can be: 48000 alone"), trial)
+        assertEquals(listOf("a track opens: 44100 Hz 16 bit 2 ch", "nothing set: no mixer at 44100 Hz, only at 48000"), linesOf { MixerSink(output, mixer).open(cd) })
+    }
+
+    @Test
+    fun theCheckSaysWhatItFoundOrThatItCannotTell() = runTest {
+        fun checked() = linesOf {
+            MixerSink(output, mixer()).open(hiRes)
+            advanceTimeBy(1_600)
+        }.last()
+        assertEquals("asked for 192000 Hz, runs at 192000 Hz", checked())
+        control.throwsOn = setOf("actualRate")
+        assertEquals("cannot tell what the mixer runs at", checked())
     }
 }

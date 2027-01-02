@@ -21,7 +21,7 @@ data class OutputFormat(
     val mixerFormats: List<MixerFormat> = emptyList(),
 ) {
     /* The depth the output is limited to, which is not the depth it has for the track that plays now. */
-    internal val takenDepth: Int? get() = if (mixerFormats.isEmpty()) bitDepth else mixerFormats.maxOf { it.bitDepth }
+    val takenDepth: Int? get() = if (mixerFormats.isEmpty()) bitDepth else mixerFormats.maxOf { it.bitDepth }
 }
 
 enum class OutputRoute { HDMI, HDMI_ARC, HDMI_EARC, USB, BLUETOOTH, DIGITAL, ANALOG, HEADPHONES, BUILT_IN }

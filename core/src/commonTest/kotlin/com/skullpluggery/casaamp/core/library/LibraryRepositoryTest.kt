@@ -989,4 +989,13 @@ class LibraryRepositoryTest {
         assertEquals(TrackRows(versions = rows.versions), rows)
         assertEquals(listOf("spotify--x://track/sp2"), rows.versions.map { it.uri })
     }
+
+    @Test fun thePicturesOfAnArtistThatWasReadAreKnown() = runTest {
+        reply("music/artists/get", """{"item_id":"7","provider":"library","name":"Band","uri":"library://artist/7","media_type":"artist","metadata":{"images":[{"type":"thumb","path":"a","proxy_id":"own"},{"type":"fanart","path":"b","proxy_id":"wide"}]}}""")
+        val repository = repository()
+        assertEquals(emptyList(), repository.artistImages("7", "library"))
+        repository.item(MediaType.ARTIST, "7", "library")
+        assertEquals(listOf("own", "wide"), repository.artistImages("7", "library").map { it.proxyId })
+        assertEquals(emptyList(), repository.artistImages("8", "library"))
+    }
 }

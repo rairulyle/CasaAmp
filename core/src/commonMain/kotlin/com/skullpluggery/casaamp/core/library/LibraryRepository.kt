@@ -8,6 +8,7 @@ import com.skullpluggery.casaamp.core.api.NoReplyException
 import com.skullpluggery.casaamp.core.api.ServerInfo
 import com.skullpluggery.casaamp.core.api.attempt
 import com.skullpluggery.casaamp.core.api.maJson
+import com.skullpluggery.casaamp.core.model.MediaImage
 import com.skullpluggery.casaamp.core.model.MediaItem
 import com.skullpluggery.casaamp.core.model.MediaType
 import com.skullpluggery.casaamp.core.model.decodeList
@@ -179,6 +180,13 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
 
     /* Ids are each server's own, so what was found on another one is left out. */
     val emptyItems: Flow<EmptyItems> = combine(client.state.filterIsInstance<ConnectionState.Connected>(), knownEmpty) { state, known -> known.of(state.server.serverId) }
+
+    private val artistImages = MutableStateFlow(emptyMap<String, List<MediaImage>>())
+
+    /* The pictures an artist had when last read, for this session: the server's lists send the first thumb alone. */
+    fun artistImages(itemId: String, provider: String): List<MediaImage> = artistImages.value[artistKey(itemId, provider)].orEmpty()
+
+    private fun artistKey(itemId: String, provider: String) = "${client.server?.serverId}/$provider/$itemId"
 
     suspend fun rowItems(row: HomeRow): RowItems {
         val reply = client.call(
@@ -352,7 +360,7 @@ class LibraryRepository(private val client: MaClient, private val decoding: Coro
             } catch (_: SerializationException) {
                 throw invalidData()
             }
-        }
+        }.also { item -> if (mediaType == MediaType.ARTIST) artistImages.update { it + (artistKey(itemId, provider) to item.metadata?.images.orEmpty()) } }
     }
 
     suspend fun libraryItemOf(item: MediaItem): MediaItem? = client.libraryItemOf(item)

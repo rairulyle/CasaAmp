@@ -1,0 +1,54 @@
+package com.skullpluggery.casaamp.playback
+
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioMixerAttributes
+import com.skullpluggery.casaamp.core.audio.MixerFormat
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+private object NoControl : MixerControl {
+    override fun dac(): UsbDac? = null
+    override fun isQuiet() = false
+    override fun isSet(dacId: Int) = false
+    override fun set(dacId: Int, format: MixerFormat) = false
+    override fun clear(dacId: Int) = Unit
+    override fun actualRate(): Int? = null
+}
+
+class AndroidMixerControlTest {
+    private fun formatOf(
+        behavior: Int = AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT,
+        channels: Int = AudioFormat.CHANNEL_OUT_STEREO,
+        encoding: Int = AudioFormat.ENCODING_PCM_24BIT_PACKED,
+    ) = mixerFormatOf(behavior, channels, encoding, 192_000)
+
+    @Test
+    fun belowAndroid14NothingIsEvenCreated() {
+        listOf(28, 33).forEach { assertNull(controlFrom(it) { error("created on $it") }) }
+        listOf(34, 37).forEach { assertNotNull(controlFrom(it) { NoControl }) }
+    }
+
+    @Test
+    fun aBitPerfectMixerIsNeverUsed() {
+        assertEquals(MixerFormat(192_000, 24), formatOf())
+        assertNull(formatOf(behavior = AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT))
+    }
+
+    @Test
+    fun onlyStereoPcmIsUsed() {
+        listOf(AudioFormat.CHANNEL_OUT_MONO, AudioFormat.CHANNEL_OUT_5POINT1, AudioFormat.CHANNEL_INVALID).forEach { assertNull(formatOf(channels = it)) }
+        listOf(AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_AC3).forEach { assertNull(formatOf(encoding = it)) }
+    }
+
+    @Test
+    fun onlyAUsbDacIsFollowed() {
+        val types = listOf(
+            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY,
+            AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        )
+        assertEquals(listOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET), types.filter(::isUsbDac))
+    }
+}

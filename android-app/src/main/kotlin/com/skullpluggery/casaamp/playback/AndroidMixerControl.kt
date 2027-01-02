@@ -8,10 +8,11 @@ import android.media.AudioManager
 import android.media.AudioMixerAttributes
 import android.media.AudioTrack
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import com.skullpluggery.casaamp.core.audio.MixerFormat
 
-private val usbTypes = setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET)
+internal fun isUsbDac(type: Int): Boolean = type == AudioDeviceInfo.TYPE_USB_DEVICE || type == AudioDeviceInfo.TYPE_USB_HEADSET
 
 /* The same as the audio module's track has: Android matches the two. */
 internal val mediaAttributes: AudioAttributes by lazy {
@@ -31,21 +32,30 @@ internal fun depthOfPcm(encoding: Int): Int? = when (encoding) {
     else -> null
 }
 
-fun mixerControl(context: Context): MixerControl? =
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        null
-    } else {
-        AndroidMixerControl(context.applicationContext.getSystemService(AudioManager::class.java))
-    }
-
 /*
  * Only MIXER_BEHAVIOR_DEFAULT is used. With MIXER_BEHAVIOR_BIT_PERFECT Android applies no volume of its own and leaves it to
  * the DAC's own control, which it raises to the full, or to nothing where a DAC has none.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+internal fun mixerFormatOf(behavior: Int, channelMask: Int, encoding: Int, sampleRate: Int): MixerFormat? =
+    if (behavior == AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT && channelMask == AudioFormat.CHANNEL_OUT_STEREO) {
+        depthOfPcm(encoding)?.let { MixerFormat(sampleRate, it) }
+    } else {
+        null
+    }
+
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, lambda = 1)
+internal fun controlFrom(sdkInt: Int, create: () -> MixerControl): MixerControl? =
+    if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) create() else null
+
+fun mixerControl(context: Context): MixerControl? = controlFrom(Build.VERSION.SDK_INT) {
+    AndroidMixerControl(context.applicationContext.getSystemService(AudioManager::class.java))
+}
+
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private class AndroidMixerControl(private val audioManager: AudioManager) : MixerControl {
-    override fun dac(): UsbDac? = audioManager.mediaDevice()?.takeIf { it.type in usbTypes }
-        ?.let { device -> UsbDac(device.id, mixers(device).mapNotNull(::formatOf).distinct()) }
+    override fun dac(): UsbDac? = audioManager.mediaDevice()?.takeIf { isUsbDac(it.type) }
+        ?.let { device -> UsbDac(device.id, audioManager.getSupportedMixerAttributes(device).mapNotNull(::formatOf).distinct()) }
 
     override fun isQuiet(): Boolean = !audioManager.isMusicActive
 
@@ -54,7 +64,7 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
 
     override fun set(dacId: Int, format: MixerFormat): Boolean {
         val device = device(dacId) ?: return false
-        val mixer = mixers(device).firstOrNull { formatOf(it) == format } ?: return false
+        val mixer = audioManager.getSupportedMixerAttributes(device).firstOrNull { formatOf(it) == format } ?: return false
         return audioManager.setPreferredMixerAttributes(mediaAttributes, device, mixer) &&
             audioManager.getPreferredMixerAttributes(mediaAttributes, device) == mixer
     }
@@ -69,9 +79,6 @@ private class AndroidMixerControl(private val audioManager: AudioManager) : Mixe
 
     private fun device(id: Int): AudioDeviceInfo? = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.id == id }
 
-    private fun mixers(device: AudioDeviceInfo): List<AudioMixerAttributes> =
-        audioManager.getSupportedMixerAttributes(device).filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT }
-
-    private fun formatOf(mixer: AudioMixerAttributes): MixerFormat? = mixer.format.takeIf { it.channelMask == AudioFormat.CHANNEL_OUT_STEREO }
-        ?.let { format -> depthOfPcm(format.encoding)?.let { MixerFormat(format.sampleRate, it) } }
+    private fun formatOf(mixer: AudioMixerAttributes): MixerFormat? =
+        mixer.format.let { mixerFormatOf(mixer.mixerBehavior, it.channelMask, it.encoding, it.sampleRate) }
 }

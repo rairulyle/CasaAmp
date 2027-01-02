@@ -66,4 +66,14 @@ class AndroidMixerControlTest {
         assertEquals("16 bit, stereo: 44100 48000; float, stereo: 48000; 32 bit, stereo, bit-perfect: 96000; encoding 5, channels 4: 48000", listingOf(mixers))
         assertEquals("nothing", listingOf(emptyList()))
     }
+
+    @Test
+    fun whatTheDacListsForItselfAndItsUsbClassAreTold() {
+        val profiles = listOf(AudioFormat.ENCODING_PCM_24BIT_PACKED to listOf(96_000, 48_000), AudioFormat.ENCODING_PCM_16BIT to listOf(192_000), AudioFormat.ENCODING_PCM_FLOAT to emptyList())
+        assertEquals("24 bit: 48000 96000; 16 bit: 192000; float: any rate", ratesOf(profiles))
+        assertEquals("nothing", ratesOf(emptyList()))
+        assertEquals("USB audio class 1, packets of up to 388 582 bytes", usbWordsOf(listOf(UsbOutput(0, 582), UsbOutput(0, 388), UsbOutput(0, 582))))
+        assertEquals("USB audio class 2, packets of up to 776 bytes", usbWordsOf(listOf(UsbOutput(0x20, 776))))
+        assertEquals("USB description not shown", usbWordsOf(emptyList()))
+    }
 }

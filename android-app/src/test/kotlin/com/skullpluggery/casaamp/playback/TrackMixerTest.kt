@@ -293,6 +293,12 @@ class TrackMixerTest {
     }
 
     @Test
+    fun whatIsKnownOfTheDacItselfStandsBesideWhatItsMixerIsSaidToTake() = runTest {
+        control.dac = UsbDac(DAC, listOf(MixerFormat(192_000, 24)), "192000", "24 bit: 96000")
+        assertEquals(listOf("the DAC's mixer can be: 192000", "the DAC itself: 24 bit: 96000"), linesOf { MixerSink(output, mixer()).open(hiRes) }.take(2))
+    }
+
+    @Test
     fun whatTheSystemListsIsLoggedWheneverItChangesAlsoByTheTrial() = runTest {
         control.quiet = true
         control.afterSet = UsbDac(DAC, listOf(MixerFormat(48_000, 16)), "48000 alone")

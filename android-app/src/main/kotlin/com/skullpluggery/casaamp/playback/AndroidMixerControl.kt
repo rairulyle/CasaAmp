@@ -1,6 +1,9 @@
 package com.skullpluggery.casaamp.playback
 
 import android.content.Context
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
@@ -10,6 +13,8 @@ import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import com.skullpluggery.casaamp.core.audio.MixerFormat
+
+private const val AUDIO_STREAMING = 2
 
 private val log = playbackLog("Mixer")
 
@@ -45,6 +50,11 @@ internal fun mixerFormatOf(behavior: Int, channelMask: Int, encoding: Int, sampl
         null
     }
 
+private fun encodingName(encoding: Int): String = when (encoding) {
+    AudioFormat.ENCODING_PCM_FLOAT -> "float"
+    else -> depthOfPcm(encoding)?.let { "$it bit" } ?: "encoding $encoding"
+}
+
 /* A mixer as Android lists it, usable here or not. */
 internal data class ListedMixer(val behavior: Int, val channelMask: Int, val encoding: Int, val sampleRate: Int)
 
@@ -52,30 +62,62 @@ internal data class ListedMixer(val behavior: Int, val channelMask: Int, val enc
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 internal fun listingOf(mixers: List<ListedMixer>): String = mixers.groupBy { it.copy(sampleRate = 0) }.entries
     .joinToString("; ") { (kind, atRates) ->
-        val encoding = when (kind.encoding) {
-            AudioFormat.ENCODING_PCM_FLOAT -> "float"
-            else -> depthOfPcm(kind.encoding)?.let { "$it bit" } ?: "encoding ${kind.encoding}"
-        }
+        val encoding = encodingName(kind.encoding)
         val channels = if (kind.channelMask == AudioFormat.CHANNEL_OUT_STEREO) "stereo" else "channels ${kind.channelMask}"
         val bitPerfect = ", bit-perfect".takeIf { kind.behavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }.orEmpty()
         "$encoding, $channels$bitPerfect: ${atRates.map { it.sampleRate }.distinct().sorted().joinToString(" ")}"
     }
     .ifEmpty { "nothing" }
 
+/* For a report. Android can take the one list from the other, so that they agree proves nothing; that they differ does. */
+internal fun ratesOf(profiles: List<Pair<Int, List<Int>>>): String = profiles.groupBy({ encodingName(it.first) }) { it.second }.entries
+    .joinToString("; ") { (encoding, rates) -> "$encoding: ${rates.flatten().distinct().sorted().joinToString(" ").ifEmpty { "any rate" }}" }
+    .ifEmpty { "nothing" }
+
+/* One way a USB device can take sound: the protocol of its interface and the most bytes of a packet. */
+internal data class UsbOutput(val protocol: Int, val packetBytes: Int)
+
+/* The protocol tells the audio class. Class 1 sends a packet a millisecond, and 192 kHz at 24 bits is 1152 bytes of one. */
+internal fun usbWordsOf(outputs: List<UsbOutput>): String {
+    val audioClass = when (val protocol = outputs.firstOrNull()?.protocol ?: return "USB description not shown") {
+        0x00 -> "1"
+        0x20 -> "2"
+        0x30 -> "3"
+        else -> "not known, protocol $protocol"
+    }
+    return "USB audio class $audioClass, packets of up to ${outputs.map { it.packetBytes }.distinct().sorted().joinToString(" ")} bytes"
+}
+
 @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, lambda = 1)
 internal fun controlFrom(sdkInt: Int, create: () -> MixerControl): MixerControl? =
     if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) create() else null
 
 fun mixerControl(context: Context): MixerControl? = controlFrom(Build.VERSION.SDK_INT) {
-    AndroidMixerControl(context.applicationContext.getSystemService(AudioManager::class.java))
+    context.applicationContext.run { AndroidMixerControl(getSystemService(AudioManager::class.java), getSystemService(UsbManager::class.java)) }
 }
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-private class AndroidMixerControl(private val audioManager: AudioManager) : MixerControl {
+private class AndroidMixerControl(private val audioManager: AudioManager, private val usbManager: UsbManager?) : MixerControl {
     override fun dac(): UsbDac? = audioManager.mediaDevice()?.takeIf { isUsbDac(it.type) }
         ?.let { device ->
             val mixers = audioManager.getSupportedMixerAttributes(device)
-            UsbDac(device.id, mixers.mapNotNull(::formatOf).distinct(), listingOf(mixers.map(::listed)))
+            UsbDac(device.id, mixers.mapNotNull(::formatOf).distinct(), listingOf(mixers.map(::listed)), itselfOf(device))
+        }
+
+    private fun itselfOf(device: AudioDeviceInfo): String =
+        "${ratesOf(device.audioProfiles.map { it.format to it.sampleRates.toList() })}; ${usbWordsOf(usbOutputs())}"
+
+    /* Android shows this much of a USB device without being asked for access to it. */
+    private fun usbOutputs(): List<UsbOutput> = runCatching {
+        usbManager?.deviceList?.values.orEmpty().map(::outputsOf).firstOrNull { it.isNotEmpty() }
+    }.getOrNull().orEmpty()
+
+    private fun outputsOf(device: UsbDevice): List<UsbOutput> = (0 until device.interfaceCount).map(device::getInterface)
+        .filter { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == AUDIO_STREAMING }
+        .flatMap { setting ->
+            (0 until setting.endpointCount).map(setting::getEndpoint)
+                .filter { it.direction == UsbConstants.USB_DIR_OUT && it.type == UsbConstants.USB_ENDPOINT_XFER_ISOC }
+                .map { UsbOutput(setting.interfaceProtocol, it.maxPacketSize) }
         }
 
     override fun mediaRoute(): String = audioManager.getAudioDevicesForAttributes(mediaAttributes)

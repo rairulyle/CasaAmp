@@ -21,8 +21,8 @@ private val IDLE_AFTER = 2_000.milliseconds
 
 private val log = playbackLog("Mixer")
 
-/** A connected DAC and the formats the system can run its mixer at for it. [listing] is all the system lists, for a report. */
-class UsbDac(val id: Int, val formats: List<MixerFormat>, val listing: String)
+/** A connected DAC and the formats the system can run its mixer at for it. [listing] is all the system lists, and [itself] what is known of the DAC apart from its mixer, for a report. */
+class UsbDac(val id: Int, val formats: List<MixerFormat>, val listing: String, val itself: String? = null)
 
 /* The system's side; any call may throw. */
 interface MixerControl {
@@ -57,7 +57,7 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
     private val lock = Any()
     private var tried: Int? = null
     private var setFor: Int? = null
-    private var listed: Pair<Int, String>? = null
+    private var listed: List<Any?>? = null
     private var sounding = false
     private var idle: Job? = null
 
@@ -145,8 +145,11 @@ class TrackMixer(private val system: MixerControl?, private val scope: Coroutine
 
     /* What the system lists is not taken to stay the same, so each change of it leaves a line. */
     private fun connectedDac(): UsbDac? = attempt { dac() }?.also { dac ->
-        val now = dac.id to dac.listing
-        if (now != listed) log.i { "the DAC's mixer can be: ${dac.listing}" }
+        val now = listOf(dac.id, dac.listing, dac.itself)
+        if (now != listed) {
+            log.i { "the DAC's mixer can be: ${dac.listing}" }
+            dac.itself?.let { log.i { "the DAC itself: $it" } }
+        }
         listed = now
     }
 

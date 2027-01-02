@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -39,10 +40,12 @@ import com.skullpluggery.casaamp.theme.CasaMotion
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.HeroLook
+import com.skullpluggery.casaamp.theme.HeroPictures
 import com.skullpluggery.casaamp.theme.heroLook
 import com.skullpluggery.casaamp.theme.icon
 import com.skullpluggery.casaamp.theme.pictureAtHand
 import com.skullpluggery.casaamp.theme.pictureFor
+import com.skullpluggery.casaamp.theme.softPicture
 import com.skullpluggery.casaamp.ui.common.CasaIcon
 import com.skullpluggery.casaamp.ui.common.FittedText
 import com.skullpluggery.casaamp.ui.common.HeroNameFits
@@ -80,6 +83,12 @@ internal class ArtistHeroPlace(list: LazyListState) : HeroPlace(list) {
     override val wordsSize get() = words
 }
 
+@Composable
+private fun heroBox(): IntSize {
+    val layout = LocalWindowLayout.current
+    return with(LocalDensity.current) { IntSize(layout.width.roundToPx(), layout.homeHeroHeight.roundToPx()) }
+}
+
 /* The card's picture flies here and back. It stays until the hero's own is ready behind it, and then fades off that. */
 @Composable
 internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPlace) {
@@ -88,7 +97,10 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
     val barHeight = LocalFrame.current.barHeight
     val text = rememberHeroText(place)
     val card = remember(pictures.card) { pictureAtHand(context, pictures.card) }
-    var large by remember { mutableStateOf<Pair<String, ImageBitmap>?>(null) }
+    val box = heroBox()
+    val heroPictures = remember { HeroPictures() }
+    val sharp by produceState<ImageBitmap?>(null, pictures.own, box) { value = pictures.own?.let { pictureFor(context, it, box) } }
+    val soft by produceState<ImageBitmap?>(null, card, box) { value = card?.let { softPicture(it, box.width.toFloat() / box.height) } }
     var loaded by remember { mutableStateOf<String?>(null) }
     var flew by remember { mutableStateOf(false) }
     var landed by remember { mutableStateOf(false) }
@@ -98,12 +110,12 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
             barHasBacking = !layout.sectionsBelow,
             textTop = { text.top / text.height },
             textEnd = text.end,
-            picture = { large?.takeIf { (url) -> url == shown.hero && (landed || url == shown.own) }?.second },
+            sharp = { sharp },
+            soft = { soft },
+            instead = { heroPictures.takeIf { shown.hero != shown.own } },
         )
     }
-    val flight = rememberPageHero(look)
-    val box = with(LocalDensity.current) { IntSize(layout.width.roundToPx(), layout.homeHeroHeight.roundToPx()) }
-    LaunchedEffect(pictures.hero, box) { large = pictures.hero?.let { url -> pictureFor(context, url, box)?.let { url to it } } }
+    val flight = rememberPageHero(look, box.width)
     LaunchedEffect(flight) {
         snapshotFlow { flight?.inFlight == true }.first { it }
         flew = true
@@ -121,8 +133,9 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
             place.failed = null
         },
         onFailed = { place.failed = it },
-        covered = { flight?.inFlight == true || flew && !landed },
+        covered = { flight?.inFlight == true || flew && !landed && pictures.hero == pictures.own },
         hidden = { flight?.inFlight == true },
+        shown = heroPictures,
     )
     if (flight != null && !place.gone) {
         Spacer(
@@ -134,7 +147,7 @@ internal fun ArtistHeroBackground(pictures: ArtistPictures, place: ArtistHeroPla
                 }
                 .then(flight.modifier)
                 .graphicsLayer { alpha = if (flight.inFlight) 1f else staying }
-                .heroLook(card, look) { flight.strength ?: 1f.takeIf { flew && staying > 0f } },
+                .heroLook(card, look) { width -> flight.strengthAt(width) ?: 1f.takeIf { flew && staying > 0f } },
         )
     }
 }

@@ -1,17 +1,14 @@
 package com.skullpluggery.casaamp.ui.common
 
 import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -19,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.skullpluggery.casaamp.core.model.MediaItem
@@ -43,13 +41,18 @@ internal class OpenedCards {
     fun isFrom(page: String, card: Long): Boolean = cards[page] == card
 }
 
-/* One flight between a card and a page with a hero, as either of them sees it. `strength` is how much of the hero's look the picture has:
-   the one that is drawn on the way is always the one it goes to, and that starts out as the other. Null while nothing flies. */
+/* One flight between a card and a page with a hero, as either of them sees it. */
 @Stable
-internal class HeroFlight(val modifier: Modifier, private val flying: () -> Boolean, private val look: State<Float>) {
+internal class HeroFlight(val modifier: Modifier, private val flying: () -> Boolean, private val widths: () -> Pair<Int, Int>?) {
     val inFlight: Boolean get() = flying()
-    val strength: Float? get() = if (flying()) look.value else null
+
+    /* How much of the hero's look a picture this wide has: the one that is drawn on the way is always the one it goes to, and that
+       starts out as the other. By its size and not by the time, as it can set out a few frames after the pages do. Null while
+       nothing flies. */
+    fun strengthAt(width: Float): Float? = if (flying()) widths()?.let { (card, hero) -> partOfWay(width, card, hero) } else null
 }
+
+internal fun partOfWay(width: Float, card: Int, hero: Int): Float = if (hero <= card) 1f else ((width - card) / (hero - card)).coerceIn(0f, 1f)
 
 @Stable
 internal class CoverFlight(private val shared: SharedTransitionScope, val opened: OpenedCards, private val flies: () -> Boolean) {
@@ -60,16 +63,16 @@ internal class CoverFlight(private val shared: SharedTransitionScope, val opened
     /* By the uri of their page, for the cards that take their pictures back. */
     val heroes = mutableStateMapOf<String, HeroLook>()
 
+    /* How wide that card's picture is, and its page's hero. */
+    val cardWidths = mutableStateMapOf<String, Int>()
+    val heroWidths = mutableStateMapOf<String, Int>()
+
     @Composable
     fun heroFlight(page: String, onPage: Boolean): HeroFlight = with(shared) {
         val scope = LocalNavAnimatedContentScope.current
         val state = rememberSharedContentState(page, config)
-        val look = scope.transition.animateFloat(
-            transitionSpec = { if (targetState == EnterExitState.Visible == onPage) CasaMotion.coverBecomesHero else CasaMotion.heroBecomesCover },
-            label = "heroLook",
-        ) { if (it == EnterExitState.Visible == onPage) 1f else 0f }
-        remember(state, scope, look) {
-            HeroFlight(Modifier.sharedElement(state, scope, boundsTransform = coverBounds), { flies() && state.isMatchFound && scope.transition.run { currentState != targetState } }, look)
+        remember(state, scope, page) {
+            HeroFlight(Modifier.sharedElement(state, scope, boundsTransform = coverBounds), { flies() && state.isMatchFound && scope.transition.run { currentState != targetState } }, { cardWidths[page]?.let { card -> heroWidths[page]?.let { hero -> card to hero } } })
         }
     }
 
@@ -126,7 +129,7 @@ private fun CoverFlight.becomesHero(page: String, artUrl: String?): Modifier {
     val context = LocalContext.current
     val picture = remember(artUrl) { pictureAtHand(context, artUrl) } ?: return Modifier
     val hero = heroFlight(page, onPage = false)
-    return hero.modifier.heroLook(picture, heroes[page]) { hero.strength }
+    return Modifier.onSizeChanged { if (!hero.inFlight) cardWidths[page] = it.width }.then(hero.modifier).heroLook(picture, heroes[page], hero::strengthAt)
 }
 
 /* The cover at the top of a page. */
@@ -139,10 +142,13 @@ internal fun Modifier.pageCover(): Modifier {
 
 /* For the hero at the top of a page, whose `look` a card takes over when the picture goes back to it. */
 @Composable
-internal fun rememberPageHero(look: HeroLook): HeroFlight? {
+internal fun rememberPageHero(look: HeroLook, width: Int): HeroFlight? {
     val flight = LocalCoverFlight.current ?: return null
     val page = LocalCoverPage.current ?: return null
-    SideEffect { flight.heroes[page] = look }
+    SideEffect {
+        flight.heroes[page] = look
+        flight.heroWidths[page] = width
+    }
     return flight.heroFlight(page, onPage = true)
 }
 

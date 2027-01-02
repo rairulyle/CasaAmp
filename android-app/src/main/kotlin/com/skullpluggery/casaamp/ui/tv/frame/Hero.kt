@@ -34,6 +34,7 @@ import androidx.tv.material3.Text
 import com.skullpluggery.casaamp.theme.CasaSpace
 import com.skullpluggery.casaamp.theme.CasaTheme
 import com.skullpluggery.casaamp.theme.CasaType
+import com.skullpluggery.casaamp.theme.HeroPictures
 import com.skullpluggery.casaamp.theme.HomeHeroArt
 import com.skullpluggery.casaamp.ui.common.LocalWindowLayout
 import com.skullpluggery.casaamp.ui.common.ScrollRoom
@@ -123,6 +124,7 @@ internal fun HeroBackground(
     onFailed: (url: String) -> Unit,
     covered: () -> Boolean = { false },
     hidden: () -> Boolean = { false },
+    shown: HeroPictures = remember { HeroPictures() },
 ) {
     val layout = LocalWindowLayout.current
     val text = rememberHeroText(place)
@@ -141,6 +143,7 @@ internal fun HeroBackground(
         textEnd = text.end,
         covered = covered,
         hidden = hidden,
+        pictures = shown,
     )
 }
 

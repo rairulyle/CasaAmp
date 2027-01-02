@@ -106,6 +106,8 @@ internal fun backdropAt(y: Float, textTop: Float): Float =
 
 internal fun softnessAt(y: Float): Float = between(softness, y)
 
+internal fun softnessDown(area: Rect) = LinearGradientShader(area.topLeft, area.bottomLeft, softness.map { Color.Black.copy(alpha = it.second) }, softness.map { it.first })
+
 private fun between(stops: List<Pair<Float, Float>>, at: Float): Float {
     val next = stops.indexOfFirst { it.first > at }
     if (next == -1) return stops.last().second
@@ -162,11 +164,11 @@ fun HomeHeroArt(
     textEnd: (() -> Float)? = null,
     covered: () -> Boolean = { false },
     hidden: () -> Boolean = { false },
+    pictures: HeroPictures = remember { HeroPictures() },
 ) {
     val context = LocalContext.current
     val motion = LocalEffects.current.motion
     val backdrop = LocalBackdrop.current
-    val pictures = remember { PagePictures() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val reportLoaded by rememberUpdatedState(onLoaded)
@@ -240,33 +242,33 @@ internal fun presenceOf(from: Boolean, to: Boolean, part: Float): Float = when {
 
 /* The pictures near the page in view, and the change of the one it rests on. */
 @Stable
-private class PagePictures {
+class HeroPictures {
     private val images = mutableStateMapOf<String, HomeHeroPicture>()
     private val without = mutableStateMapOf<String, Unit>()
-    val resting = Wipe<ImageBitmap>()
-    var restingPage by mutableIntStateOf(0)
+    internal val resting = Wipe<ImageBitmap>()
+    internal var restingPage by mutableIntStateOf(0)
         private set
     private var restingPages = emptyList<String?>()
 
-    fun of(url: String?): HomeHeroPicture? = url?.let(images::get)
-    fun failed(url: String?): Boolean = url != null && url in without
-    fun imageAt(pages: List<String?>, page: Int): ImageBitmap? = of(pages.getOrNull(page))?.image
+    internal fun of(url: String?): HomeHeroPicture? = url?.let(images::get)
+    internal fun failed(url: String?): Boolean = url != null && url in without
+    internal fun imageAt(pages: List<String?>, page: Int): ImageBitmap? = of(pages.getOrNull(page))?.image
 
-    fun loaded(url: String, picture: HomeHeroPicture?) {
+    internal fun loaded(url: String, picture: HomeHeroPicture?) {
         if (picture == null) without[url] = Unit else {
             images[url] = picture
             without -= url
         }
     }
 
-    fun keep(urls: List<String>) {
+    internal fun keep(urls: List<String>) {
         images.keys.retainAll(urls.toSet())
         without.keys.retainAll(urls.toSet())
     }
 
     /* A page that was turned to has its picture already. One whose picture is another now, or that took the place of the one
        in view, keeps the old one until the new one is there and wipes it in. */
-    suspend fun settle(pages: List<String?>, page: Int, picture: HomeHeroPicture?, waiting: Boolean, motion: Boolean) {
+    internal suspend fun settle(pages: List<String?>, page: Int, picture: HomeHeroPicture?, waiting: Boolean, motion: Boolean) {
         val turned = page != restingPage && pages == restingPages
         restingPage = page
         restingPages = pages
@@ -295,7 +297,7 @@ private fun DrawScope.drawTurn(from: ImageBitmap?, to: ImageBitmap?, part: Float
     to?.let { picture(it, area, alpha = part) }
 }
 
-private fun DrawScope.drawWipe(leaving: ImageBitmap?, coming: ImageBitmap?, progress: Float, area: Rect) {
+internal fun DrawScope.drawWipe(leaving: ImageBitmap?, coming: ImageBitmap?, progress: Float, area: Rect) {
     if (coming == null || leaving == null) {
         coming?.let { picture(it, area, alpha = progress) }
         leaving?.let { picture(it, area, alpha = 1f - progress) }
@@ -383,7 +385,7 @@ internal class Wipe<T : Any> {
     }
 }
 
-private class HomeHeroPicture(val image: ImageBitmap, val box: IntSize, val atHand: Boolean)
+internal class HomeHeroPicture(val image: ImageBitmap, val box: IntSize, val atHand: Boolean)
 
 private suspend fun loadPicture(context: Context, url: String, box: IntSize): HomeHeroPicture? =
     load(context, url, box, HomeHeroBake(box.width, box.height))?.let {
@@ -431,10 +433,16 @@ internal fun bakeHomeHero(image: Pixels): Pixels {
 
 private fun dimmed(channel: Float): Int = (channel * (1 - HOME_HERO_DIM) + 0.5f).toInt()
 
+/* The whole of a picture as soft as `bakeHomeHero` makes the crop of it that a hero of this `aspect` shows. */
+internal fun softWhole(image: Pixels, aspect: Float): Pixels {
+    val (_, cropped) = coverCrop(image.width, image.height, aspect)
+    return SoftCopy(image, rows = (SOFT_ROWS * image.height / cropped.toFloat()).roundToInt()).toPixels()
+}
+
 /* The image averaged down to a few cells and blurred there; `readRow` reads a row of the image back from them,
    smoothly, as red, green and blue in turn. */
-private class SoftCopy(private val image: Pixels) {
-    private val cell = max(1f, image.height / SOFT_ROWS.toFloat())
+private class SoftCopy(private val image: Pixels, rows: Int = SOFT_ROWS) {
+    private val cell = max(1f, image.height / rows.toFloat())
     private val width = max(1, (image.width / cell).toInt())
     private val height = max(1, (image.height / cell).toInt())
     private val cells = (0 until SOFT_PASSES).fold(averaged()) { from, _ -> blurred(blurred(from, across = 1, down = 0), across = 0, down = 1) }
@@ -463,6 +471,10 @@ private class SoftCopy(private val image: Pixels) {
         }
         sum / (2 * SOFT_RADIUS + 1)
     }
+
+    fun toPixels() = Pixels(IntArray(width * height) { i -> (0xFF shl 24) or (shade(i * 3) shl 16) or (shade(i * 3 + 1) shl 8) or shade(i * 3 + 2) }, width, height)
+
+    private fun shade(at: Int) = (cells[at] + 0.5f).toInt().coerceIn(0, 255)
 
     fun readRow(y: Int, into: FloatArray) {
         val row = ((y + 0.5f) * height / image.height - 0.5f).coerceIn(0f, height - 1f)

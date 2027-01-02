@@ -1,6 +1,7 @@
 package com.skullpluggery.casaamp.ui.common
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -28,5 +29,13 @@ class CoverFlightTest {
         opened.opened(album, 1)
         opened.opened("library://artist/3", 2)
         assertTrue(opened.isFrom(album, 1))
+    }
+
+    @Test fun aPictureHasAsMuchOfTheHerosLookAsItHasGrown() {
+        assertEquals(0f, partOfWay(150f, card = 150, hero = 1080))
+        assertEquals(0.5f, partOfWay(615f, card = 150, hero = 1080))
+        assertEquals(1f, partOfWay(1080f, card = 150, hero = 1080))
+        assertEquals(1f, partOfWay(1100f, card = 150, hero = 1080))
+        assertEquals(0f, partOfWay(140f, card = 150, hero = 1080))
     }
 }

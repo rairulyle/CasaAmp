@@ -124,4 +124,22 @@ class HomeHeroArtTest {
         val clear = bakeHomeHero(Pixels(IntArray(100 * 80), 100, 80))
         assertTrue(clear.argb.all { it == 0xFF shl 24 })
     }
+
+    private fun dimmed(shade: Int) = (shade * (1 - HOME_HERO_DIM) + 0.5f).toInt()
+
+    @Test fun aPictureLandsAsSoftAsTheHeroThatTakesItsPlace() {
+        val side = 256
+        val picture = Pixels(IntArray(side * side) { i -> if (i / side / 40 % 2 == 0) -1 else 0xFF shl 24 }, side, side)
+        val baked = bakeHomeHero(picture)
+        val soft = softWhole(picture, aspect = 1f)
+        listOf(0.01f, 0.05f, 0.1f, 0.9f, 0.97f).forEach { y ->
+            val row = (y * side).toInt()
+            val sharpShade = picture.argb[row * side] and 0xFF
+            val softShade = soft.argb[(y * soft.height).toInt() * soft.width] and 0xFF
+            val lands = dimmed((sharpShade + (softShade - sharpShade) * softnessAt(y)).toInt())
+            assertEquals(baked.argb[row * side] and 0xFF, lands, "at $y", 14)
+        }
+    }
+
+    private fun assertEquals(expected: Int, actual: Int, message: String, within: Int) = assertTrue(kotlin.math.abs(expected - actual) <= within, "$message: $expected, $actual")
 }

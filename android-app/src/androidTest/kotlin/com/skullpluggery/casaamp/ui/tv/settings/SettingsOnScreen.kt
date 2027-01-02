@@ -59,7 +59,7 @@ private val values = SettingsValues(
 )
 
 private val actions = SettingsActions(
-    {}, {}, { _, _ -> }, {}, {}, { true }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, null, {}, null, {}, {}, {},
+    {}, {}, { _, _ -> }, {}, {}, { true }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, null, {}, null, {}, {}, {},
 )
 
 internal val ScreenRule.settingsRows: SemanticsNodeInteraction get() = onNode(hasScrollToIndexAction())

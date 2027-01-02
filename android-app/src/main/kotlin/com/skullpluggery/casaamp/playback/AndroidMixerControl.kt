@@ -91,9 +91,12 @@ internal fun usbWordsOf(outputs: List<UsbOutput>): String {
     return "USB audio class $audioClass, packets of up to ${outputs.map { it.packetBytes }.distinct().sorted().joinToString(" ")} bytes at interval ${outputs.map { it.interval }.distinct().sorted().joinToString(" ")}"
 }
 
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+internal fun canSetMixer(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
 @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, lambda = 1)
 internal fun controlFrom(sdkInt: Int, create: () -> MixerControl): MixerControl? =
-    if (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) create() else null
+    if (canSetMixer(sdkInt)) create() else null
 
 fun mixerControl(context: Context): MixerControl? = controlFrom(Build.VERSION.SDK_INT) {
     context.applicationContext.run { AndroidMixerControl(getSystemService(AudioManager::class.java), getSystemService(UsbManager::class.java)) }

@@ -170,6 +170,8 @@ data class SettingsValues(
     val controlsForOtherSpeakers: Boolean? = null,
     /* Null on a television, which is not touched. */
     val recordTouches: Boolean? = null,
+    /* Null where the system lets no app set the mixer of a USB DAC. */
+    val highSampleRates: Boolean? = null,
 )
 
 /* Null where this build does not look for releases. `note` is what the last check on request came to. */
@@ -197,6 +199,7 @@ class SettingsActions(
     val setReduceEffects: (Boolean) -> Unit,
     val setUseAsSpeaker: (Boolean) -> Unit,
     val setMatchOutput: (Boolean) -> Unit,
+    val setHighSampleRates: (Boolean) -> Unit,
     val setStreamFormat: (StreamFormat) -> Unit,
     val setPrefer24Bit: (Boolean) -> Unit,
     val stepSpeakerDelay: (up: Boolean) -> Unit,
@@ -552,6 +555,7 @@ private fun SettingItem(setting: Setting, values: SettingsValues, actions: Setti
             shown(stringResource(R.string.settings_stream_24_bit_unavailable))
         }
         Setting.MatchOutput -> toggle(R.string.settings_match_output_help, values.matchOutput, actions.setMatchOutput)
+        Setting.HighSampleRates -> toggle(R.string.settings_high_sample_rates_help, values.highSampleRates == true, actions.setHighSampleRates)
         Setting.SignedInAs -> shown(detailsLine(values.displayName.takeIf { it != values.session.username }, values.session.username))
         Setting.SwitchAccount -> opens(actions.switchAccount)
         Setting.AutoSignIn -> toggle(R.string.settings_auto_sign_in_help, values.autoSignIn, actions.setAutoSignIn)
@@ -800,6 +804,7 @@ private val previewValues = SettingsValues(
     releases = ReleaseChecks(daily = true, note = R.string.settings_check_up_to_date),
     controlsForOtherSpeakers = true,
     recordTouches = false,
+    highSampleRates = false,
 )
 
 private val previewActions = SettingsActions(
@@ -823,6 +828,7 @@ private val previewActions = SettingsActions(
     setReduceEffects = {},
     setUseAsSpeaker = {},
     setMatchOutput = {},
+    setHighSampleRates = {},
     setStreamFormat = {},
     setPrefer24Bit = {},
     stepSpeakerDelay = {},

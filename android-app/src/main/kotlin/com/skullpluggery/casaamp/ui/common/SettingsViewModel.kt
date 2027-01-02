@@ -120,6 +120,10 @@ class SettingsViewModel(
 
     fun setMatchOutput(on: Boolean) = preferences.setMatchOutput(on)
 
+    val highSampleRates: StateFlow<Boolean> = preferences.highSampleRates
+
+    fun setHighSampleRates(on: Boolean) = preferences.setHighSampleRates(on)
+
     val streamFormat: StateFlow<StreamFormat> = preferences.streamFormat
 
     fun setStreamFormat(format: StreamFormat) = preferences.setStreamFormat(format)

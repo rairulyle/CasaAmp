@@ -78,6 +78,7 @@ import com.skullpluggery.casaamp.diagnostics.TouchRecord
 import com.skullpluggery.casaamp.playback.LocalSpeaker
 import com.skullpluggery.casaamp.playback.LocalSpeakerStatus
 import com.skullpluggery.casaamp.playback.canPlay24Bit
+import com.skullpluggery.casaamp.playback.canSetMixer
 import com.skullpluggery.casaamp.signin.rememberCertificateChooser
 import com.skullpluggery.casaamp.tags.rememberOffersTagWriting
 import com.skullpluggery.casaamp.theme.CasaTheme
@@ -1170,6 +1171,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
     val reduceEffects by viewModel.reduceEffects.collectAsStateWithLifecycle()
     val useAsSpeaker by viewModel.useAsSpeaker.collectAsStateWithLifecycle()
     val matchOutput by viewModel.matchOutput.collectAsStateWithLifecycle()
+    val highSampleRates by viewModel.highSampleRates.collectAsStateWithLifecycle()
     val streamFormat by viewModel.streamFormat.collectAsStateWithLifecycle()
     val prefer24Bit by viewModel.prefer24Bit.collectAsStateWithLifecycle()
     val speakerDelayMs by viewModel.speakerDelayMs.collectAsStateWithLifecycle()
@@ -1203,6 +1205,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             setReduceEffects = viewModel::setReduceEffects,
             setUseAsSpeaker = viewModel::setUseAsSpeaker,
             setMatchOutput = viewModel::setMatchOutput,
+            setHighSampleRates = viewModel::setHighSampleRates,
             setStreamFormat = viewModel::setStreamFormat,
             setPrefer24Bit = viewModel::setPrefer24Bit,
             stepSpeakerDelay = viewModel::stepSpeakerDelay,
@@ -1243,6 +1246,7 @@ private fun SettingsRoute(accounts: AccountsViewModel, onNavigate: (Destination)
             reduceEffects = reduceEffects,
             useAsSpeaker = useAsSpeaker,
             matchOutput = matchOutput,
+            highSampleRates = highSampleRates.takeIf { canSetMixer(Build.VERSION.SDK_INT) },
             streamFormat = streamFormat,
             prefer24Bit = prefer24Bit,
             canPlay24Bit = canPlay24Bit(Build.VERSION.SDK_INT),

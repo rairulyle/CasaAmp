@@ -2,6 +2,7 @@ package com.skullpluggery.casaamp.ui.tv.settings
 
 import androidx.annotation.StringRes
 import com.skullpluggery.casaamp.R
+import com.skullpluggery.casaamp.core.audio.StreamFormat
 import com.skullpluggery.casaamp.core.audio.followsOutput
 import com.skullpluggery.casaamp.core.audio.hasDepthChoice
 import com.skullpluggery.casaamp.theme.AppIcon
@@ -27,6 +28,7 @@ enum class Setting(@StringRes val label: Int, val icon: AppIcon) {
     StreamFormat(R.string.settings_stream_format, AppIcons.StreamFormat),
     Stream24Bit(R.string.settings_stream_24_bit, AppIcons.Sound),
     MatchOutput(R.string.settings_match_output, AppIcons.Sound),
+    HighSampleRates(R.string.settings_high_sample_rates, AppIcons.Sound),
     SignedInAs(R.string.settings_signed_in_as, AppIcons.Account),
     SwitchAccount(R.string.settings_switch_account, AppIcons.SwitchAccount),
     AutoSignIn(R.string.settings_auto_sign_in, AppIcons.Key),
@@ -81,7 +83,7 @@ enum class SettingsCategory(
         R.string.settings_category_this_device,
         AppIcons.Television,
         SettingGroup(R.string.settings_group_speaker, Setting.UseAsSpeaker, Setting.SpeakerName, Setting.SpeakerDelay),
-        SettingGroup(R.string.settings_group_audio, Setting.StreamFormat, Setting.Stream24Bit, Setting.MatchOutput),
+        SettingGroup(R.string.settings_group_audio, Setting.StreamFormat, Setting.Stream24Bit, Setting.MatchOutput, Setting.HighSampleRates),
     ),
     Account(
         SettingsSection.DeviceAndAccount,
@@ -107,6 +109,7 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
     Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> values.useAsSpeaker
     Setting.Stream24Bit -> values.useAsSpeaker && values.streamFormat.hasDepthChoice
     Setting.MatchOutput -> values.useAsSpeaker && values.streamFormat.followsOutput
+    Setting.HighSampleRates -> values.useAsSpeaker && values.highSampleRates != null && values.streamFormat != StreamFormat.OPUS
     Setting.ControlsForOtherSpeakers -> values.controlsForOtherSpeakers != null
     Setting.RecordTouches -> values.recordTouches != null
     Setting.ClientCertificate -> values.clientCertificate != null || values.certificateWanted
@@ -117,7 +120,7 @@ fun Setting.isShown(values: SettingsValues): Boolean = when (this) {
 
 /* Where the focus goes from a row that is not shown any more: after what was done on it, or just before a key reached it. */
 internal fun Setting.givesFocusTo(values: SettingsValues): Setting? = when (this) {
-    Setting.Stream24Bit, Setting.MatchOutput -> if (values.useAsSpeaker) Setting.StreamFormat else Setting.UseAsSpeaker
+    Setting.Stream24Bit, Setting.MatchOutput, Setting.HighSampleRates -> if (values.useAsSpeaker) Setting.StreamFormat else Setting.UseAsSpeaker
     Setting.SpeakerName, Setting.SpeakerDelay, Setting.StreamFormat -> Setting.UseAsSpeaker
     Setting.RemoveAccount -> Setting.SignOut
     Setting.ClientCertificate -> Setting.ServerAddress

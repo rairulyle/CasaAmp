@@ -92,8 +92,16 @@ class SettingsSummaryTest {
     }
 
     @Test
+    fun highSampleRatesAreOfferedToASpeakerWhoseSystemCanSetADacsMixerAlsoWithoutADac() {
+        val able = values.copy(highSampleRates = false)
+        assertEquals(StreamFormat.entries - StreamFormat.OPUS, StreamFormat.entries.filter { Setting.HighSampleRates.isShown(able.copy(streamFormat = it)) })
+        assertEquals(false, Setting.HighSampleRates.isShown(able.copy(useAsSpeaker = false)))
+        assertEquals(false, Setting.HighSampleRates.isShown(able.copy(highSampleRates = null)))
+    }
+
+    @Test
     fun aRowThatGoesGivesFocusToOneThatIsStillShown() {
-        val all = values.copy(clientCertificate = "listener")
+        val all = values.copy(clientCertificate = "listener", highSampleRates = false)
         val without = listOf(all.copy(useAsSpeaker = false), all.copy(streamFormat = StreamFormat.OPUS), all.copy(clientCertificate = null))
         without.forEach { now ->
             val gone = Setting.entries.filter { it.isShown(all) && !it.isShown(now) }

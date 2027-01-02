@@ -142,6 +142,15 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun highSampleRatesAreOffUntilChosenAndThenStored() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(false, viewModel.highSampleRates.value)
+        viewModel.setHighSampleRates(true)
+        assertEquals(true, viewModel.highSampleRates.value)
+        assertEquals(true, Preferences(settings).highSampleRates.value)
+    }
+
+    @Test
     fun choosingAStreamFormatStoresIt() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.setStreamFormat(StreamFormat.PCM)

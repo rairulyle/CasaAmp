@@ -122,7 +122,7 @@ class DiagnosticsReportTest {
             lastStart = MusicStart("player_queues/play_media", NOW - 90_000, "playlist from spotify, replace", CallOutcome.Answered, 812.milliseconds, 1_900.milliseconds, 2_310.milliseconds, items = 312, source = "spotify"),
             lastCheck = check,
             lastSignIn = attempt,
-            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", StreamFormat.LOSSLESS, matchOutput = true, output, LocalStage(null, output, 80, muted = false), listOf(ReportRow("Underruns", "2"))),
+            own = OwnSpeakerFacts(true, "Ready", "FLAC 24 bit", "Starved", NOW - 180_000, "Garden Party", StreamFormat.LOSSLESS, matchOutput = true, highSampleRates = false, output, LocalStage(null, output, 80, muted = false), listOf(ReportRow("Underruns", "2"))),
             providers = providers,
             aliases = aliases,
             crash = CrashRecord(NOW - 2 * DAY, "0.1.0", listOf("java.lang.IllegalStateException", "  at com.skullpluggery.casaamp.core.X.y:12"), listOf("-0:01.0 Playing: Zoë's Den plays $TITLE")),
@@ -211,6 +211,7 @@ class DiagnosticsReportTest {
         Output: BLUETOOTH, 48000 Hz, 16 bit
         Stream format: lossless
         Match output: yes
+        Above 48 kHz over USB: not allowed
         Volume in the app: 80
         Volume of the device: 100
         Last stop: Starved, 3 min ago

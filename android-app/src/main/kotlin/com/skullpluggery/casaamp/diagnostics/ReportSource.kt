@@ -118,6 +118,7 @@ class ReportSource(
                 name = speaker.name.value,
                 streamFormat = preferences.streamFormat.value,
                 matchOutput = preferences.matchOutput.value,
+                highSampleRates = preferences.highSampleRates.value,
                 output = output.output.value,
                 stage = speaker.stage.value,
                 sound = sound.rows,

@@ -19,6 +19,7 @@ This module is a copy of the `sendspin-kmp` module of Music Assistant's official
 - `AudioTrackSink.resumable`, with `SinkInterruption.resumable` readable: whether the interruption of the output is temporary. Events alone do not say it, and one can be missed while a handle is replaced. `android-app`'s `GroupSink` reads it to keep this device silent in a group while another app has the sound. Nothing else in the module uses it.
   - A refused focus request sets it to false. Upstream only logs the refusal and plays anyway. Here `GroupSink` therefore keeps a grouped device silent after a refusal, until music is asked for on this device; a device that plays alone still plays.
 - `SinkInterruption.kt` starts with a line that says CasaAmp modified it, and the comment on `AudioTrackSink.resumable` says the same of that file (Apache License 2.0, section 4(b)). `README.md` and `build.gradle.kts` start with such a line too.
+- `flacInputSize` in `AndroidDecoders.kt`: the FLAC decoder's input buffer grows with the stream's block size. Upstream's fixed 32 KiB can be too small for a block at 176.4 or 192 kHz. It is public so that `android-app` can test it.
 - `README.md`: the consumer check's command names `vendor/sendspin-kmp/consumer-check` where upstream has `sendspin-kmp/consumer-check`.
 
 ## What was left out

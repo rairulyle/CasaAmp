@@ -1,3 +1,4 @@
+// Modified by CasaAmp: the FLAC input buffer fits the blocks of high sample rates (see vendored.md).
 // PCM bit-depth literals (16/24) and codec frame-size hints are audio-format standards.
 @file:Suppress("MagicNumber")
 
@@ -78,7 +79,7 @@ internal class FlacDecoder : AudioDecoder {
             format.sampleRate,
             format.channels,
         ).apply {
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_SIZE)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, flacInputSize(format, codecHeader))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // The framework converts to the requested encoding, so float is what arrives.
                 floatOutput = format.bitDepth == 24
@@ -204,13 +205,25 @@ internal class FlacDecoder : AudioDecoder {
     }
 
     private companion object {
-        const val MAX_INPUT_SIZE = 32_768
         const val TIMEOUT_US = 10_000L
         const val MAX_INPUT_RETRIES = 3
 
         /** Bound on waiting for a queued frame's output; one FLAC block is ~96 ms of audio. */
         const val OUTPUT_WAIT_US = 100_000L
     }
+}
+
+private const val MIN_FLAC_INPUT_SIZE = 32_768
+private const val FLAC_FRAME_OVERHEAD = 1_024
+
+/** Where the largest block size is in a header of the `fLaC` marker, a block header and STREAMINFO. */
+private const val MAX_BLOCK_SIZE_AT = 10
+
+/** Bytes for the largest frame of the stream: FLAC stores a block that it cannot compress as it is. */
+public fun flacInputSize(format: AudioFormatSpec, codecHeader: ByteArray?): Int {
+    val block = codecHeader?.takeIf { it.size >= MAX_BLOCK_SIZE_AT + 2 && it.decodeToString(0, 4) == "fLaC" }
+        ?.let { (it[MAX_BLOCK_SIZE_AT].toInt() and 0xff shl 8) or (it[MAX_BLOCK_SIZE_AT + 1].toInt() and 0xff) } ?: 0
+    return maxOf(MIN_FLAC_INPUT_SIZE, block * format.channels * format.bitDepth / 8 + FLAC_FRAME_OVERHEAD)
 }
 
 /**

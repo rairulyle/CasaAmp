@@ -57,7 +57,8 @@ private fun stream(
     audioProcessing = if (chain) AudioProcessing(AudioFidelity(inputQuality, null), queue, listOf(OutputDetails(listOf("living"), dsp, delivered, AudioFidelity(quality, bitPerfect), channel))) else null,
 )
 
-private fun thisDevice(output: OutputFormat?, volume: Int = 100) = LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false)
+private fun thisDevice(output: OutputFormat?, volume: Int = 100, timingAdjusted: Boolean = true) =
+    LocalStage(StreamQualityInfo("FLAC", 44100, 16), output, volume, muted = false, timingAdjusted = timingAdjusted)
 
 private fun sheet(stream: StreamDetails, local: LocalStage? = null, speaker: Player? = null) =
     pathSheetOf(audioPathOf(stream, "living", "living", local, names, speaker)!!, EnglishStrings)
@@ -238,6 +239,11 @@ class AudioPathRowsTest {
         assertNull(sheet(stream()).settings)
         val path = audioPathOf(stream(), "living", "living", local, names)!!
         assertNull(pathSheetOf(path, EnglishStrings, path.reasons.associateWith { PathFix.MatchOutput }).settings)
+    }
+
+    @Test fun onThisDeviceUntouchedSamplesGetEveryStarWithoutAClaimThatCannotBeProven() {
+        val summary = sheet(stream(), thisDevice(OutputFormat(44100, 16, fromDevice = true), timingAdjusted = false)).summary
+        assertEquals(listOf("Lossless", "Excellent", 5.0, ""), listOf(summary.headline, summary.rating, summary.stars, summary.why))
     }
 
     @Test fun onThisDeviceAnUnseenOutputIsNeverCalledBitPerfect() {

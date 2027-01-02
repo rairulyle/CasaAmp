@@ -60,7 +60,8 @@ private fun local(
     volume: Int = 100,
     muted: Boolean = false,
     decoded: StreamQualityInfo? = StreamQualityInfo("FLAC", 44100, 16),
-) = LocalStage(decoded, output, volume, muted)
+    timingAdjusted: Boolean = true,
+) = LocalStage(decoded, output, volume, muted, timingAdjusted = timingAdjusted)
 
 private fun path(stream: StreamDetails, local: LocalStage? = null, speaker: String = "living", leader: String = speaker) =
     audioPathOf(stream, speaker, leader, local, NAMES)!!
@@ -232,6 +233,15 @@ class AudioPathTest {
         assertVerdict(PathVerdict.BIT_PERFECT, path(stream()))
         assertEquals(5.0, path(stream()).stars)
         assertEquals(AudioQuality.LOSSLESS, path(stream()).sourceQuality)
+    }
+
+    @Test fun whatThisDeviceLeavesAloneHasEveryStarButIsNotCalledBitPerfect() {
+        val path = path(stream(), local(timingAdjusted = false))
+        assertVerdict(PathVerdict.EXCELLENT, path)
+        assertEquals(5.0, path.stars)
+        assertEquals(PathOutcome.LOSSLESS, path.outcome)
+        assertNull(path.decidedBy)
+        assertEquals(4.5, path(stream(bitPerfect = false), local(volume = 80, timingAdjusted = false)).let { it.stars!! + 1 }, "another change still costs")
     }
 
     @Test fun thisDevicesOwnPlayerAdjustsTheTimingSoItIsNeverBitPerfect() {

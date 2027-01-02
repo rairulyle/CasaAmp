@@ -97,7 +97,7 @@ class AudioPathPanelTest {
 
     private fun show(fontScale: Float = 1f, fixes: Map<NotBitPerfectReason, PathFix> = emptyMap(), layout: WindowLayout = window, touched: Boolean = false) {
         val stream = PlayingStream(details, "den", "den", "den")
-        val local = LocalStage(null, OutputFormat(48_000, 24, fromDevice = true, OutputDevice("AV Receiver", OutputRoute.HDMI, 192_000, 24)), 100, muted = false)
+        val local = LocalStage(null, OutputFormat(48_000, 24, fromDevice = true, OutputDevice("AV Receiver", OutputRoute.HDMI, 192_000, 24)), 100, muted = false, timingAdjusted = true)
         val path = audioPathOf(details, "den", "den", local, ProviderNames(mapOf("files" to "Dev Files"), emptyMap()))!!
         val playing = PlayingTrack(PlayingNow(previewNowPlaying, stream), PlayingPath(stream, local, path))
         scaleText(fontScale)

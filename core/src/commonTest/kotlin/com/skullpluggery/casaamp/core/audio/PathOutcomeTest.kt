@@ -25,7 +25,7 @@ private val lossy = setOf(PathOutcome.LOSSY_SOURCE, PathOutcome.LOSSY_DELIVERY, 
 
 private fun output(rate: Int = 44100, depth: Int? = 16, route: OutputRoute? = null) = OutputFormat(rate, depth, true, OutputDevice(null, route, null, null))
 
-private fun here(output: OutputFormat? = output(), volume: Int = 100, decoded: StreamQualityInfo? = null) = LocalStage(decoded, output, volume, muted = false)
+private fun here(output: OutputFormat? = output(), volume: Int = 100, decoded: StreamQualityInfo? = null) = LocalStage(decoded, output, volume, muted = false, timingAdjusted = true)
 
 private fun path(stream: StreamDetails, local: LocalStage? = null) = audioPathOf(stream, "living", "living", local, NAMES)!!
 

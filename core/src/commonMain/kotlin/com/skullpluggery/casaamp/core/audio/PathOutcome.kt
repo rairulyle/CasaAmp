@@ -18,7 +18,7 @@ internal fun lossyStepOf(source: AudioFormat?, sourceQuality: AudioQuality, deli
 enum class PathOutcome {
     BIT_PERFECT,
 
-    /* Nothing is known to be changed but the timing, or something could not be confirmed. */
+    /* Nothing is known to be changed but the timing, or something could not be confirmed, as ever on this device. */
     LOSSLESS,
 
     /* The rate, the depth and the channels are the source's, the samples are not. */
@@ -34,12 +34,17 @@ enum class PathOutcome {
 }
 
 /* `reasons` is null where the path cannot be judged. Between the lossless outcomes, the change that goes furthest decides. */
-internal fun outcomeOf(lossyAt: LossyStep?, reasons: List<NotBitPerfectReason>?, sourceQuality: AudioQuality): PathOutcome = when (lossyAt) {
+internal fun outcomeOf(
+    lossyAt: LossyStep?,
+    reasons: List<NotBitPerfectReason>?,
+    sourceQuality: AudioQuality,
+    onThisDevice: Boolean = false,
+): PathOutcome = when (lossyAt) {
     LossyStep.SOURCE -> PathOutcome.LOSSY_SOURCE
     LossyStep.DELIVERY -> PathOutcome.LOSSY_DELIVERY
     LossyStep.BLUETOOTH -> PathOutcome.LOSSY_BLUETOOTH
     null -> when {
-        reasons != null -> reasons.maxOfOrNull { it.outcome } ?: PathOutcome.BIT_PERFECT
+        reasons != null -> reasons.maxOfOrNull { it.outcome } ?: if (onThisDevice) PathOutcome.LOSSLESS else PathOutcome.BIT_PERFECT
         tierOf(sourceQuality) != null -> PathOutcome.LOSSLESS_SOURCE
         else -> PathOutcome.UNKNOWN
     }

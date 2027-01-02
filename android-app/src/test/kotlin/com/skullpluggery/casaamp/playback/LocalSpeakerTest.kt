@@ -92,8 +92,8 @@ internal class FakePlayer(val config: StateFlow<LocalPlayerConfig?>, scope: Coro
         checks++
     }
 
-    fun connect(id: String = PLAYER_ID, phase: AudioPhase = AudioPhase.Idle) {
-        state.value = PlayerState.Connected(id, "Home", ClockQuality.Good, AudioStatus(phase, 0, false))
+    fun connect(id: String = PLAYER_ID, phase: AudioPhase = AudioPhase.Idle, adjusted: Boolean = false) {
+        state.value = PlayerState.Connected(id, "Home", ClockQuality.Good, AudioStatus(phase, 0, false, adjusted))
     }
 
     suspend fun emit(event: PlayerEvent) = events.emit(event)
@@ -978,6 +978,15 @@ class LocalSpeakerTest {
         h.output.value = OutputFormat(48_000, 24, fromDevice = true)
         h.output.value = OutputFormat(44_100, null, fromDevice = false)
         assertEquals(before, h.player.history.size)
+    }
+
+    @Test
+    fun theStageTellsOfAdjustedTimingOnlyWhileThePlayerDoes() = test { h ->
+        assertEquals(false, h.speaker.stage.value?.timingAdjusted)
+        h.player.connect(phase = AudioPhase.Playing, adjusted = true)
+        assertEquals(true, h.speaker.stage.value?.timingAdjusted)
+        h.player.connect(phase = AudioPhase.Playing)
+        assertEquals(false, h.speaker.stage.value?.timingAdjusted)
     }
 
     @Test

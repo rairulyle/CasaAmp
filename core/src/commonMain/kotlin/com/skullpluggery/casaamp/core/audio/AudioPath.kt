@@ -28,6 +28,8 @@ data class LocalStage(
     val volumeLevel: Int,
     val muted: Boolean,
     val asked: SpeakerRequest? = null,
+    /* Whether its player alters samples now to stay in time, which it mostly does only beside other speakers. */
+    val timingAdjusted: Boolean = false,
 )
 
 sealed interface PathStage {
@@ -170,7 +172,7 @@ sealed interface NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
 
-    /* This device's own player interpolates samples whenever it drifts from the server's clock, alone or in a group. */
+    /* This device's own player interpolates, adds or cuts samples to follow the server's clock. */
     data object TimingAdjusted : NotBitPerfectReason {
         override val cap get() = PathVerdict.EXCELLENT
     }
@@ -230,7 +232,8 @@ data class AudioPath(
 
     val stars: Double? = if (judged) MAX_STARS - starCosts.sum() else null
 
-    val verdict: PathVerdict? = stars?.let(::verdictFor)
+    /* No change known of is not bit-perfect: what this device's system makes of the samples cannot be told. */
+    val verdict: PathVerdict? = stars?.let(::verdictFor)?.let { if (onThisDevice) maxOf(it, PathVerdict.EXCELLENT) else it }
 
     /* The change that makes the outcome what it is; null where there is none, or the path cannot be judged. */
     val decidedBy: NotBitPerfectReason? get() = reasons.firstOrNull { it.outcome == outcome }
@@ -316,7 +319,7 @@ fun audioPathOf(
         reasons = reasons.orEmpty(),
         onThisDevice = local != null,
         line = line,
-        outcome = outcomeOf(lossyAt, reasons, sourceQuality),
+        outcome = outcomeOf(lossyAt, reasons, sourceQuality, onThisDevice = local != null),
     )
 }
 
@@ -435,7 +438,7 @@ private fun LocalStage.reasonsOf(stage: PathStage.Output?): List<NotBitPerfectRe
     NotBitPerfectReason.Muted.takeIf { muted },
     NotBitPerfectReason.OutputNotDetected.takeIf { output == null },
     /* Last, so that every other change is charged before it. */
-    NotBitPerfectReason.TimingAdjusted,
+    NotBitPerfectReason.TimingAdjusted.takeIf { timingAdjusted },
 )
 
 private val activeCrossfades = setOf(CrossfadeMode.SMART_CROSSFADE, CrossfadeMode.STANDARD_CROSSFADE)

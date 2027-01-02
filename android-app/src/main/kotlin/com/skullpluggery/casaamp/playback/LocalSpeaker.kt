@@ -12,6 +12,7 @@ import com.skullpluggery.casaamp.core.server.ServerAddress
 import com.skullpluggery.casaamp.core.session.SessionState
 import com.skullpluggery.casaamp.core.session.isServerSupported
 import io.music_assistant.sendspin.api.AudioPhase
+import io.music_assistant.sendspin.api.AudioStatus
 import io.music_assistant.sendspin.api.Endpoint
 import io.music_assistant.sendspin.api.FailureCause
 import io.music_assistant.sendspin.api.LocalPlayerConfig
@@ -136,11 +137,13 @@ private fun eventName(event: PlayerEvent): String = when (event) {
     is PlayerEvent.Warning -> "Warning(${event.code::class.simpleName})"
 }
 
-private fun phaseOf(state: PlayerState): AudioPhase = when (state) {
-    is PlayerState.Connected -> state.audio.phase
-    is PlayerState.Reconnecting -> state.audio.phase
-    else -> AudioPhase.Idle
+private fun audioOf(state: PlayerState): AudioStatus? = when (state) {
+    is PlayerState.Connected -> state.audio
+    is PlayerState.Reconnecting -> state.audio
+    else -> null
 }
+
+private fun phaseOf(state: PlayerState): AudioPhase = audioOf(state)?.phase ?: AudioPhase.Idle
 
 class LocalSpeaker(
     session: StateFlow<SessionState>,
@@ -233,9 +236,11 @@ class LocalSpeaker(
     }
         .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 
+    private val timingAdjusted: Flow<Boolean> = player.state.map { audioOf(it)?.adjusted == true }.distinctUntilChanged()
+
     /* What this device adds to the audio path: null until the volume is first read. */
-    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels(), request) { decoded, out, level, asked ->
-        LocalStage(decoded, out, level.volume, level.muted, asked)
+    val stage: StateFlow<LocalStage?> = combine(probe.quality, output, volume.levels(), request, timingAdjusted) { decoded, out, level, asked, adjusted ->
+        LocalStage(decoded, out, level.volume, level.muted, asked, adjusted)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
     val isPlaying: StateFlow<Boolean> = player.state.map { phaseOf(it) == AudioPhase.Playing }.stateIn(scope, SharingStarted.Eagerly, false)
